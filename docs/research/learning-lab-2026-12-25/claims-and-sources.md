@@ -1,0 +1,20 @@
+# Evidence check (direction: evidence), 2026-12-25
+Checked through web search summaries of the primary papers (abstract level; full texts NOT read). "memory" = not re-checked today.
+
+| Claim in the October research | Check | Verdict |
+|---|---|---|
+| Worked example first, then fade help (S5, S6) | Barbieri et al. 2023, Educ Psychol Rev, doi 10.1007/s10648-023-09745-1: g = 0.48 in mathematics; self-explanation prompts added to examples LOWERED the effect; correct-only examples beat mixes with incorrect ones | Holds. Do not add "explain why" prompts or wrong examples to every film |
+| Short attempt before instruction "can help" (S19) | Sinha & Kapur 2021, Rev Educ Res: g = 0.36 for problem-first; grades 2-5 show the reverse (instruction first better) | Docs are cautious enough. For a 12-year-old without algebra keep film (example) before lab |
+| Prediction before observation (Brod 2019/2020) | Brod 2021, Psychon Bull Rev, doi 10.3758/s13423-021-01904-1: review limited to simple facts, not conceptual change; Brod 2020 (in repo list): only children with higher executive function gained from being proven wrong | Weaker than the product's universal "Предскажи" label implies. Keep prediction optional and without score (it is) |
+| Retrieval practice, spacing (S9-S11) | Latimier, Peyre & Ramus 2021, doi 10.1007/s10648-020-09572-8: spaced retrieval helps (g about 0.74), expanding intervals no better than equal ones (g = 0.03) | Holds; an "expanding interval" scheduler has no support |
+| Mixed practice (S12) | Brunmair & Richter 2019, Psychol Bull: overall moderate, mathematics small and unstable | Weaker for math than a reader may assume; low priority |
+| Segmenting | Rey et al. 2019, doi 10.1007/s10648-018-9456-4: 56 studies, small-to-medium gains in retention and transfer, longer learning time; larger retention gain for HIGH prior knowledge | Holds, but "novices gain most" is not supported |
+| Signalling | Alpizar, Adesope & Wong 2020, ETR&D: d = 0.38 | Holds, small-to-medium |
+| Seductive details | Repo cites only Harp & Mayer 1998. Sundararajan & Adesope 2020, doi 10.1007/s10648-020-09522-4: 58 studies, >7,500 learners, extra interesting-but-irrelevant material lowers learning | Stronger than the repo states |
+| Key terms before the lesson | Mayer pre-training principle: 5 of 5 lab tests, median d = 0.85, few studies, mostly students | Supports naming a few main parts first; does not support seven terms in the first 45 words |
+| Multiple representations | Rau 2017, doi 10.1007/s10648-016-9365-3: help only if the learner can connect them | Holds: every extra view needs a visible link to the same numbers |
+| Children read worse on screens | Delgado et al. 2018: paper advantage g = -0.21, expository text, larger under time pressure; Clinton 2019 similar (secondary). Sanchez & Wiley 2009: scrolling hurt low-working-memory undergraduates; later studies mixed; no child study found | Small effect, adults mostly. Supports shorter pages weakly; does not prove paging |
+| Simulations need light guidance | Lazonder & Harmsen 2016 (memory; in repo list); PhET research page: "designed with minimal text", 4-6 think-aloud interviews per simulation | Holds |
+| Readability in Russian | Oborneva adaptation of Flesch exists; no validated threshold for age 12 found | No number may be claimed; use counts (sentence length, new terms) and a real reader |
+
+Products looked at today: Transformer Explainer (page fetched: about 15 words of labels before the live demo; overview names 3 parts, sections expand each), PhET research page, Brilliant pages ("one manageable idea at a time", visuals before notation, lesson = short problem sequence + skills check), Duolingo (research paper: 12-15 exercises per lesson; blog: 5-7 new words per lesson), Khan Academy help (4 levels; level depends on kind of evidence), Stepik author guide (at most 16 steps per lesson, theory lesson at most 30 minutes; old document). From memory only: 3Blue1Brown, TensorFlow Playground, Seeing Theory, Distill, fast.ai.

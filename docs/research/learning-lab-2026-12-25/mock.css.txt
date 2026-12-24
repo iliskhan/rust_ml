@@ -1,0 +1,65 @@
+/* Proposed additions. Order = smallest first. Each block is independent. */
+
+/* [V1] tokens: the scale the product already mostly uses, named. */
+:root{
+  --fs-label:12px;   /* eyebrow, axis ticks, kbd, table head only - never a sentence */
+  --fs-note:14px;    /* notes, status lines, captions */
+  --fs-body:16px;    /* panel prose */
+  --fs-lead:17px;    /* lesson intro */
+  --fs-h3:18px; --fs-h2:22px;  /* h1 keeps its clamp */
+  --radius-control:7px; --radius-panel:12px;
+  --measure:72ch;
+}
+
+/* [V2] reading size and measure */
+.panel .note{font-size:var(--fs-note);line-height:1.65}
+.panel p:not(.note):not(.formula){font-size:var(--fs-body);line-height:1.7}
+.exercise p{font-size:var(--fs-body)}
+.lesson-intro,.panel>p,.panel>.note,.exercise>p,.practice-panel p,.practice-account p{max-width:var(--measure)}
+@media(max-width:560px){.panel p:not(.note):not(.formula),.exercise p{font-size:16px}.panel .note{font-size:14px}.lesson-next>span{font-size:14px}}
+
+/* [V3] heading ranks: lesson section above embedded practice */
+.panel>h3{font-size:var(--fs-h2);letter-spacing:-.4px}
+.practice-panel h2{font-size:var(--fs-h3);margin:4px 0 10px;letter-spacing:0}
+.lesson-body>.practice-panel,.lesson-body .practice-panel{border-left:4px solid #b4c6a0}
+@media(max-width:560px){.panel>h3{font-size:20px}.practice-panel h2{font-size:17px}}
+
+/* [V4] the lesson outline stays in view and shows the current part */
+.lesson-outline{position:sticky;top:0;z-index:5;background:#f7f8f2;margin-inline:-10px;padding:8px 10px;border-top:0}
+.lesson-outline button{min-height:40px}
+.lesson-outline button[aria-current=true]{background:var(--deep);color:var(--paper);border-color:var(--deep)}
+.lesson-outline .outline-count{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+.lesson-anchor{scroll-margin-top:72px}
+@media(max-width:560px){
+  .lesson-outline{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-18px;padding-inline:18px}
+  .lesson-outline>span:first-child{display:none}
+  .lesson-outline button{flex:none;white-space:nowrap;min-height:44px}
+  .lesson-outline .outline-count{order:-1;margin:0 4px 0 0}
+}
+
+/* [V5] three button ranks instead of one */
+button.quiet{border-color:transparent;background:transparent;color:var(--green);padding-inline:4px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+button.quiet:hover{background:var(--soft);border-color:transparent}
+button.quiet:disabled{text-decoration:none}
+.lesson-animation-chapters button{min-height:40px;padding:6px 12px;font-size:13px}
+@media(pointer:coarse){.lesson-animation-chapters button{min-height:44px}}
+
+/* [V6] phone header in one row; the lesson starts 70-80 px higher */
+@media(max-width:560px){
+  .site-header:has(.header-actions){flex-wrap:nowrap;min-height:60px;padding-block:8px}
+  .site-header .brand small,.site-header .header-link,.concept-search-trigger kbd{display:none}
+  .sidebar{padding-top:10px}
+  .main-content{padding-top:16px}
+  .lesson-header{margin-bottom:14px}
+  .lesson-header .eyebrow{margin-bottom:4px}
+}
+
+/* [V7] the desktop list of 19 sections fits a 900 px window */
+@media(pointer:fine) and (min-width:801px){
+  .sidebar{padding-top:20px}
+  .sidebar nav{gap:12px;margin-top:12px}
+  .sidebar nav a{min-height:34px;padding:5px 12px}
+  .nav-group-title{padding-bottom:2px}
+  .sidebar-note{margin-top:14px;padding-top:12px}
+  .sidebar-note p{display:none}
+}
