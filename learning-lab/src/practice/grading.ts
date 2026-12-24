@@ -28,7 +28,7 @@ export function gradeMessage(attempt: CloudAttempt) {
   if (attempt.status === 'queued') return 'Отправлено. Ожидаем серверную проверку.'
   if (attempt.status === 'running') return 'Сервер проверяет открытые примеры.'
   if (attempt.status === 'error') return 'Проверка сейчас недоступна. Код сохранён; отправьте его ещё раз позже.'
-  return `Облачная версия ${attempt.draft_revision}. Открытые примеры: ${attempt.passed_tests}/${attempt.expected_tests}. ${attempt.verdict === 'pass' ? 'Проверка пройдена.' : failures[attempt.error_kind ?? ''] ?? 'Результат не совпал с примерами.'} ${attempt.assistance === 'none' ? 'Без открытой помощи.' : 'С открытой помощью; самостоятельное подтверждение не выдано.'}`
+  return `Облачная версия ${attempt.draft_revision}. Открытые примеры: ${attempt.passed_tests}/${attempt.expected_tests}. ${attempt.verdict === 'pass' ? 'Проверка пройдена.' : failures[attempt.error_kind ?? ''] ?? 'Результат не совпал с примерами.'} ${attempt.assistance === 'none' ? 'Без открытой помощи в этом задании на этом языке.' : 'С открытой помощью; самостоятельное подтверждение не выдано.'}`
 }
 function pause(milliseconds: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -62,7 +62,12 @@ export function createGrading({ cloud, storage, locks = globalThis.navigator?.lo
       const owner = scope.ownerId
       // One budget covers hashing, waiting for another tab, preparing CAS and polling.
       const deadline = Date.now() + deadlineMs
-      const runSignal = AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)])
+      // Joined by hand: in a browser without AbortSignal.any no submission could start.
+      const control = new AbortController(), runSignal = control.signal
+      for (const source of [signal, AbortSignal.timeout(deadlineMs)]) {
+        if (source.aborted) control.abort()
+        else source.addEventListener('abort', () => control.abort(), { once: true })
+      }
       const ask = <T,>(promise: Promise<T>) => new Promise<T>((resolve, reject) => {
         const aborted = () => reject(new PracticeCloudError('Проверка продолжается. Повторите получение результата.', 'grading_pending'))
         runSignal.addEventListener('abort', aborted, { once: true })
@@ -123,7 +128,7 @@ export function createGrading({ cloud, storage, locks = globalThis.navigator?.lo
         if (!attempt) throw invalid()
         validateGradeAttempt(attempt, pending)
         pending.attemptId = attempt.id; await save()
-        update(gradeMessage(attempt))
+        update(gradeMessage(attempt) + (pending.sourceHash === hash ? '' : ' Это прежняя отправка: код в редакторе с тех пор изменился. Чтобы проверить текущий код, после результата нажмите кнопку проверки ещё раз.'))
         if (attempt.status === 'graded' || attempt.status === 'error') {
           pending.finished = true; pending.terminalStatus = attempt.status; await save()
           if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('rustml-practice-grade', { detail: { ownerId: owner } }))
