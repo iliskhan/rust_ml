@@ -119,6 +119,10 @@ test('CSS: input, select and textarea never use a border below 3:1', () => {
   assert.ok(checked >= 10, `only ${checked} borders found`);
 });
 
+test('CSS: a select of the Transformer courses never widens its column to the longest option', () => {
+  assert.equal(value('transformer-course.css', '.transformer-course label:has(> select)', 'grid-template-columns'), 'minmax(0, 1fr)');
+});
+
 test('CSS: table headers keep the letter case of formulas', () => {
   for (const { file, selectors, declarations } of rules)
     if (selectors.some(selector => /table|\bth\b|\bthead\b|matrix/.test(selector)))
