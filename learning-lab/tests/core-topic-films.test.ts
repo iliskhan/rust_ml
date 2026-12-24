@@ -26,7 +26,7 @@ test('21 dedicated films: continuous captions, delayed reveal, numeric alternati
   assert.equal(f.lesson.media,slug);assert.equal(f.lesson.question.time,9);assert.ok(f.lesson.practice.question.includes('Новый случай'))
   assert.ok(f.lesson.table.rows.length>=5);assert.ok(f.lesson.transcript.length>=5)
   assert.ok(f.lesson.transcript.every((line:unknown)=>typeof line==='string' && line.length>0))
-  assert.ok(!f.lesson.table.rows.flat().some((cell:string)=>/\d\.\d/.test(cell)),slug+': decimal point in the table')
+  assert.doesNotMatch(JSON.stringify(f.lesson),/\d\.\d/,slug+': decimal point in a text')
   const {question,options,correct,explanation}=f.lesson.question
   assert.deepEqual(f.lesson.transcript.slice(1,3),[question,options[correct]],slug+': the text without video must ask before it answers')
   assert.equal(new Set(options).size,3);assert.notEqual(explanation,options[correct],slug+': the explanation repeats the answer')
@@ -182,7 +182,7 @@ test('exact softmax replay: varying tile sizes preserves every output',()=>{
  same(tiledAttention(q,k,v,n.block,n.causal,n.row),n.trace);same(fullAttentionReference(q,k,v,n.causal),n.reference)
  // Only the first tile sets the maximum here, so the text must not promise a later rescale.
  same(n.trace.trace.map((t:{rescale:number})=>t.rescale),[0,1,1])
- assert.ok(lesson.transcript[3].includes(`m = ${n.trace.trace[0].max.toFixed(2)}`));assert.match(lesson.transcript[3],/множитель 0.*множитель 1/)
+ assert.ok(lesson.transcript[3].includes(`m = ${n.trace.trace[0].max.toFixed(2).replace('.',',')}`));assert.match(lesson.transcript[3],/множитель 0.*множитель 1/)
  for(const size of [1,2,3,8]) assert.ok(maxError(tiledAttention(q,k,v,size,n.causal,n.row).output,n.reference.output)<1e-12)
 })
 test('SSM and delta replay: decay before addressed error and exact replacement new case',()=>{

@@ -2834,7 +2834,7 @@
     "media": "tinytraining",
     "title": "Tiny Transformer: сквозной backward",
     "label": "Tiny Transformer: сквозной backward",
-    "description": "Маленький Transformer обучается целиком на заданной последовательности. Применение: исходные параметры tiny Transformer, η=0.08, ноль шагов; train/validation-история сбрасывается. Возврат восстанавливает ваши настройки и историю; обучение остаётся на паузе.",
+    "description": "Маленький Transformer обучается целиком на заданной последовательности. Применение: исходные параметры tiny Transformer, η=0,08, ноль шагов; train/validation-история сбрасывается. Возврат восстанавливает ваши настройки и историю; обучение остаётся на паузе.",
     "target": "tinytraining-controls",
     "jumpLabel": "К лаборатории ↓",
     "chapters": [

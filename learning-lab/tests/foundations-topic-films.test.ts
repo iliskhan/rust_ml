@@ -17,12 +17,12 @@ test('MSE keeps the two untouched residuals after changing only the third predic
 test('probability BCE and logits give the same value with different input gradients',()=>{
   const f=fixture('bce');for(let i=0;i<f.probabilities.length;i++){const p=f.probabilities[i],z=f.logits[i];assert.deepEqual(f.losses[i],bceProbability(p,1));assert.deepEqual(f.logitLosses[i],bceLogit(z,1));assert.ok(Math.abs(f.losses[i].loss-f.logitLosses[i].loss)<1e-14);assert.ok(Math.abs(f.losses[i].grad*p*(1-p)-f.logitLosses[i].grad)<1e-14)}
 })
-test('foundation films keep spaces between words and numbers',()=>{
-  const glued=/[а-яё](?=[0-9≈−[a-z])|[a-zη](?=0\.)|(?:seed|train|validation|batch)(?=[0-9])|[0-9](?=[a-zа-яё]{2})|:(?=[0-9])/i
+test('foundation films keep spaces between words and numbers and write a decimal comma',()=>{
+  const glued=/[а-яё](?=[0-9≈−[a-z])|[a-zη](?=0[.,])|(?:seed|train|validation|batch)(?=[0-9])|[0-9](?=[a-zа-яё]{2})|:(?=[0-9])/i
   const strings=(x:unknown):string[]=>typeof x==='string'?[x]:x&&typeof x==='object'?Object.values(x).flatMap(strings):[]
   for(const name of ['activations','mse','bce','boundary']){
     const cues=readFileSync(new URL(`../public/animations/${name}/captions.ru.vtt`,import.meta.url),'utf8').split(/\r?\n/).filter(line=>!line.includes('-->'))
-    for(const text of [...strings(fixture(name).lesson),...cues])assert.doesNotMatch(text,glued,name)
+    for(const text of [...strings(fixture(name).lesson),...cues]){assert.doesNotMatch(text,glued,name);assert.doesNotMatch(text,/\d\.\d/,name)}
   }
 })
 test('boundary replay separates training from held-out metrics and preserves the initial saved run',()=>{
