@@ -43,7 +43,7 @@ pnpm preview --port 5178 --strictPort
 
 Авторские проверки практики также требуют Python 3.10+ и Rust 1.87+.
 Файлы `practice-advanced` и `practice-concept-advanced` запускают Python и Rust всегда;
-`PRACTICE_VERIFY_ALL_LANGUAGES=1` включает остальные четыре проверки на трёх языках;
+`PRACTICE_VERIFY_ALL_LANGUAGES=1` включает остальные пять проверок на трёх языках;
 `PRACTICE_PYTHON` и `PRACTICE_RUSTC` позволяют указать точные пути к установленным
 интерпретатору и компилятору. Эти тесты выполняют только авторские решения,
 а не код из редактора ученика. CI устанавливает Rust 1.87 и включает полный прогон.

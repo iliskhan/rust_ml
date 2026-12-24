@@ -253,7 +253,7 @@ test('Python and Rust authored adapters (opt-in local toolchains)', { skip: proc
       const bundle = buildBundle(item, 'python'), current = bundle.grading_tests[index]
       return `scope={}\nexec(${JSON.stringify(item.solution.python)},scope)\nvalues.append(scope['${bundle.runner_spec.entrypoint}'](*json.loads(${JSON.stringify(JSON.stringify(orderedArguments(bundle.runner_spec, current.input)))})))`
     }).join('\n') + '\nprint(json.dumps(values,allow_nan=False))\n')
-    const result = spawnSync(process.env.PRACTICE_PYTHON || 'python', ['-X', 'utf8', py], { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 })
+    const result = spawnSync(process.env.PRACTICE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-X', 'utf8', py], { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 })
     assert.equal(result.status, 0, result.stderr || result.error?.message)
     const pyValues = JSON.parse(result.stdout)
     const modules = exercises.map((item, index) => rustCaseProgram(item.solution.rust, runnerSpec(item, 'rust'), buildBundle(item, 'rust').grading_tests[0], 'author_' + index))
