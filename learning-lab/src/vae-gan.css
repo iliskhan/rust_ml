@@ -9,6 +9,7 @@
 :is(.vae-course,.gan-course) .vg-heading h2 { margin-top: 7px; }
 :is(.vae-course,.gan-course) .vg-idea { font-size: 1.125rem; line-height: 1.85; max-width: 82ch; margin-bottom: 15px; }
 :is(.vae-course,.gan-course) .vg-prompt { background: #edf2e8; border-left: 3px solid #729562; padding: 13px 17px; margin: 18px 0 23px; }
+:is(.vae-course,.gan-course) [id$="-lab"] + .vg-columns { margin-top: 15px; }
 :is(.vae-course,.gan-course) .vg-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 :is(.vae-course,.gan-course) .vg-columns > * { min-width: 0; }
 :is(.vae-course,.gan-course) .vg-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 21px; }

@@ -101,9 +101,9 @@ export function GANCourse() {
     <div className="vg-heading"><span>Раздел {chapter + 1} из {SECTIONS.length}</span><h2 tabIndex={-1} ref={heading}>{SECTIONS[chapter][1]}</h2></div>
 
     <div hidden={chapter !== 0}>
+      <p className="vg-idea">Представьте ученика, который делает игрушечные яблоки, и проверяющего, который отличает их от настоящих. Ученик — генератор G. Проверяющий — дискриминатор D. Их <ConceptLink concept="adversarial-game">состязательная игра</ConceptLink> даёт генератору сигнал, какие изменения помогают.</p>
       <SharedTopicFilm slug="ganforward" example={filmExample} />
       <h3 id="ganforward-lab" tabIndex={-1}>Ваш опыт</h3>
-      <p className="vg-idea">Представьте ученика, который делает игрушечные яблоки, и проверяющего, который отличает их от настоящих. Ученик — генератор G. Проверяющий — дискриминатор D. Их <ConceptLink concept="adversarial-game">состязательная игра</ConceptLink> даёт генератору сигнал, какие изменения помогают.</p>
       <p className="vg-prompt"><strong>Предскажите.</strong> Два разных z обязательно дадут очень разные x? Подвигайте z и следите за G(z), а не только за оценкой D.</p>
       <div className="vg-columns"><section className="panel"><h3>Один поддельный и один настоящий пример</h3>
         <Range label="Шум z на входе генератора" value={z} min={-2.5} max={2.5} step={0.05} onChange={setZ} />
@@ -123,9 +123,9 @@ export function GANCourse() {
     </div>
 
     <div hidden={chapter !== 1}>
+      <p className="vg-idea">Один пример получает две разные роли. Для D подделка имеет метку 0. Для non-saturating-цели G полезно увеличить D(fake). Поэтому у сетей разные потери и разные обновляемые веса.</p>
       <SharedTopicFilm slug="ganobjectives" example={filmExample} />
       <h3 id="ganobjectives-lab" tabIndex={-1}>Ваш опыт</h3>
-      <p className="vg-idea">Один пример получает две разные роли. Для D подделка имеет метку 0. Для non-saturating-цели G полезно увеличить D(fake). Поэтому у сетей разные потери и разные обновляемые веса.</p>
       <div className="vg-columns"><section className="panel"><h3>Шаг D: правильно различать источники</h3>
         <p><ConceptLink concept="cross-entropy">Бинарная кросс-энтропия</ConceptLink> штрафует D за неправильный ответ. Мы суммируем два средних: по real и по fake. Это важно для масштаба loss.</p>
         <p className="formula">LD = E_real[−log D(x)] + E_z[−log(1−D(G(z)))]<br />Для одной пары: LD = softplus(−s_real) + softplus(s_fake)<br />= {fmt(binaryCrossEntropy(realJudgment.output, 1))} + {fmt(binaryCrossEntropy(fakeJudgment.output, 0))} = {fmt(dExampleLoss)}<br /><br />∂LD/∂s_real = D(real)−1 = {fmt(-sigmoid(-realJudgment.output))}<br />∂LD/∂s_fake = D(fake) = {fmt(fakeScore)}</p>
@@ -175,9 +175,9 @@ export function GANCourse() {
     </div>
 
     <div hidden={chapter !== 3}>
+      <p className="vg-idea">Генератор может научиться делать один убедительный образец и почти перестать использовать z. Это называется mode collapse — потеря разнообразия или пропуск частей распределения.</p>
       <SharedTopicFilm slug="gandiversity" example={filmExample} />
       <h3 id="gandiversity-lab" tabIndex={-1}>Ваш опыт</h3>
-      <p className="vg-idea">Генератор может научиться делать один убедительный образец и почти перестать использовать z. Это называется mode collapse — потеря разнообразия или пропуск частей распределения.</p>
       <div className="vg-columns"><section className="panel"><h3>Сколько шума превращается в разные ответы</h3>
         <Chart xLabel="шум z" yLabel="выход G(z)" series={[{ name: 'Текущий генератор', points: plotPoints(value => networkTrace(run.model.generator, value).output, -3, 3) }]} />
         <div className="vg-stats"><div><span>Среднее 64 выходов</span><strong>{fmt(sampleMean)}</strong></div><div><span>Стандартное отклонение</span><strong>{fmt(sampleSd)}</strong></div><div><span>Выходов слева от нуля</span><strong>{percent(metrics.leftFraction)}</strong></div><div><span>Выходов в промежутке |x| &lt; 0,6</span><strong>{percent(bridge)}</strong></div></div>
@@ -226,7 +226,7 @@ export function GANCourse() {
       <Exercise question="Если рядом с BCE-GAN нарисовать расстояние W₁ между выборками, он станет WGAN?" options={['Да, имя графика определяет модель', 'Нет: нужно изменить цель и ограничения critic', 'Да, если число W₁ уменьшается']} correct={1} explanation="Диагностика только измеряет результат. WGAN определяется способом обучения critic и генератора с Lipschitz-ограничением, которого у нашего BCE-дискриминатора нет." />
     </div>
 
-    <PracticeSection lessonId="gan" topicId={practiceChapter('gan', chapter)} /><div className="vg-chapter-actions"><button disabled={chapter === 0} onClick={() => move(chapter - 1)}>← Предыдущий раздел</button><button disabled={chapter === SECTIONS.length - 1} onClick={() => move(chapter + 1)}>Следующий раздел →</button></div>
+    <PracticeSection lessonId="gan" topicId={practiceChapter('gan', chapter)} /><div className="vg-chapter-actions"><button disabled={chapter === 0} onClick={() => move(chapter - 1)}>{chapter > 0 ? `←\u00a0${SECTIONS[chapter - 1][0]}` : '← Предыдущий раздел'}</button><button disabled={chapter === SECTIONS.length - 1} onClick={() => move(chapter + 1)}>{chapter < SECTIONS.length - 1 ? `Дальше: ${SECTIONS[chapter + 1][0]}\u00a0→` : 'Следующий раздел →'}</button></div>
     <details className="vg-sources"><summary>Первичные источники и воспроизводимость</summary><ul>
       <li><a href="https://arxiv.org/abs/1406.2661" target="_blank" rel="noreferrer">Goodfellow et al. — Generative Adversarial Nets</a>: minimax, чередование шагов и non-saturating-цель; идеальное равновесие при достаточной мощности моделей.</li>
       <li><a href="https://arxiv.org/abs/1411.1784" target="_blank" rel="noreferrer">Mirza & Osindero — Conditional Generative Adversarial Nets</a>: условие на входах обеих сетей.</li>
