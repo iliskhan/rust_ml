@@ -117,7 +117,7 @@ export const advancedConceptPracticeTopics:PracticeTopic[]=[...fragments,...grap
       prompt:`${f.contexts[index]} Реализуйте solve(values) для любого допустимого входа. ${f.contract} Все числа конечны, |value|≤1000. Не меняйте input. Невалидные данные: ValueError/RangeError/InputError (Rust Result). Допуск atol=1e−12,rtol=1e−10. Область subskill: ${f.scope}`,
       formula:f.formula,hints:[f.hint,f.facts[index]],explanation:`${f.trace} ${f.facts[index]} Границы: ${f.scope} Это открытая formative самопроверка; quiz/fixture не создают server pass.`,...code(f),
       fixtures:f.cases.map((_,offset)=>{const [values,output]=f.cases[(index+offset)%f.cases.length];return {input:JSON.stringify({values}),output:JSON.stringify(output)};}),
-      quiz:{question:`${index===0?'Формула':index===1?'Перенос A':'Перенос B'} · ${f.title}: ${index===2?'найдите неверное утверждение.':'какое утверждение верно?'}`,options,correctIndex:index,
+      quiz:{question:`${index===0?'Формула':index===1?'Контроль A':'Контроль B'} · ${f.title}: ${index===2?'найдите неверное утверждение.':'какое утверждение верно?'}`,options,correctIndex:index,
         explanation:index===2?`Неверное утверждение — «${f.wrong}» Верный факт: ${f.facts[2]}`:f.facts[index]},
     };
   }),

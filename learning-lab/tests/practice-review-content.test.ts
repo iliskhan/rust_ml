@@ -47,7 +47,7 @@ test('metadata corrections retain every immutable published statement, starter a
 test('overlays reach existing exercises and keep the published examples first',()=>{
   const keys=new Set(exercises.flatMap(exercise=>[exercise.id,exercise.topicId]));
   for(const overlay of [contractNotes,quizExplanations,extraCases])for(const key of Object.keys(overlay))assert.ok(keys.has(key),key);
-  assert.equal(exercises.filter(exercise=>exercise.extraFixtures).length,226);
+  assert.equal(exercises.filter(exercise=>exercise.extraFixtures).length,243);
   for(const exercise of exercises){
     const cases=gradedFixtures(exercise);
     assert.deepEqual(cases.slice(0,exercise.fixtures.length),exercise.fixtures,exercise.id);
@@ -70,9 +70,17 @@ test('a self-check prints neither the tracked explanation nor the first hint, an
     assert.notEqual(quiz.explanation,quiz.options[quiz.correctIndex],id+' repeats the correct option');
     assert.ok(!explanation.includes(quiz.explanation),id+' shows a part of the tracked explanation');
     assert.ok(!quiz.explanation.includes(hints[0]),id+' hint'); // in the concept catalog hint 2 is the very fact that the self-check asks about
-    for(const text of [quiz.question,...quiz.options,quiz.explanation])assert.doesNotMatch(text,/[а-яё]\d/,id);
+    for(const text of [quiz.question,...quiz.options,quiz.explanation])assert.doesNotMatch(text,/[а-яё]\d|—[а-яёa-z]|[a-z]{3}[ij]>/,id);
     // The panel hides a hint that repeats the visible formula; only the last hint may be hidden, or the next one stays locked.
     assert.ok(hints.slice(0,-1).every(hint=>hint!==formula),id+' formula hint');
+  }
+});
+
+test('a self-check explains the wrong statement itself and is named like its exercise',()=>{
+  for(const {id,title,quiz} of exercises){
+    if(/найдите неверное утверждение/.test(quiz.question))assert.ok(quizExplanations[id],id+' falls back to an unrelated fact');
+    const name=/^(?:Перенос|Контроль) [AB]/;
+    assert.ok(!name.test(quiz.question)||title.startsWith(quiz.question.match(name)![0]),id+' has two names');
   }
 });
 
@@ -92,6 +100,8 @@ test('numbers quoted in the notes equal the reference solutions',()=>{
   for(const values of [[0,0,1],[5,5,1]])assert.equal(solve('concept.gaussian.transfer-a',values)[0].toFixed(4),'-0.9189');
   near(solve('unit.frontier.clip.transfer-a',[.7,-.3,.2,1.1])[0],solve('unit.frontier.clip.transfer-a',[1.1,.2,-.3,.7])[0]);
   near(solve('unit.frontier.kan.transfer-b',[.25,2,4,8])[0],5);near(solve('unit.frontier.kan.transfer-b',[.25,3,5,9])[0],6);
+  assert.deepEqual(solve('unit.transformer.generation.guided',[.2,Math.log(3),Math.log(2),0],1,2,.55),[0,1,0,0]);
+  assert.deepEqual(solve('unit.advanced.lora.transfer-b',[2,3,0,0,1]),[6,0,0]);
   assert.equal(solve('concept.tensor.transfer-b',[3,2],[1,1])[1],3);assert.equal(solve('concept.tensor.transfer-b',[2,3],[1,1])[1],4);
 });
 

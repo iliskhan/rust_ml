@@ -10,13 +10,15 @@ const sum=a=>a.reduce((s,x)=>s+x,0),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),sig
 const sm=(z,T=1)=>{const m=Math.max(...z),e=z.map(a=>Math.exp((a-m)/T)),t=sum(e);return e.map(a=>a/t)};
 const softmaxM={'uniform':z=>z.map(()=>1/z.length),'z/sum':z=>z.map(a=>a/sum(z))};
 const lse=(x,y)=>Math.log(Math.exp(x)+Math.exp(y)),softplus=x=>Math.max(x,0)+Math.log1p(Math.exp(-Math.abs(x)));
+// Метрики классификации с заданным правилом «p относится к положительным»; defined=true объявляет определёнными и дроби 0/0.
+const metrics=(positive,defined=false)=>(p,y,t)=>{const c=[0,0,0,0];p.forEach((a,i)=>c[positive(a,t)?(y[i]?0:1):(y[i]?2:3)]++);const[a,b,d,e]=c;return{accuracy:(a+e)/p.length,precisionDefined:defined||a+b>0,precision:a+b?a/(a+b):0,recallDefined:defined||a+d>0,recall:a+d?a/(a+d):0,counts:c}};
 
 /** Ключ — последняя часть ID темы unit.architecture.*; функция получает массив values. */
 const architecture={
 dense:{'ignores x,w (z=b)':v=>[v[4],Math.tanh(v[4])],'no bias':v=>{const z=v[0]*v[2]+v[1]*v[3];return[z,Math.tanh(z)]},'no tanh':v=>{const z=v[0]*v[2]+v[1]*v[3]+v[4];return[z,z]},'swapped order':v=>{const z=v[0]*v[2]+v[1]*v[3]+v[4];return[Math.tanh(z),z]}},
-cnn:{'flipped kernel':v=>{const z=v[0]*v[7]+v[1]*v[6]+v[2]*v[5]+v[3]*v[4]+v[8];return[z,Math.max(0,z)]},'no bias':v=>{const z=dot(v.slice(0,4),v.slice(4,8));return[z,Math.max(0,z)]},'no relu':v=>{const z=dot(v.slice(0,4),v.slice(4,8))+v[8];return[z,z]}, 'only b+x0k0-x3..':v=>[v[8],Math.max(0,v[8])]},
+cnn:{'flipped kernel':v=>{const z=v[0]*v[7]+v[1]*v[6]+v[2]*v[5]+v[3]*v[4]+v[8];return[z,Math.max(0,z)]},'no bias':v=>{const z=dot(v.slice(0,4),v.slice(4,8));return[z,Math.max(0,z)]},'no relu':v=>{const z=dot(v.slice(0,4),v.slice(4,8))+v[8];return[z,z]}, 'only b+x0k0-x3..':v=>[v[8],Math.max(0,v[8])],'two corners only':v=>{const z=v[0]*v[4]+v[3]*v[7]+v[8];return[z,Math.max(0,z)]}},
 'cnn-training':{'no 1/2':v=>{const e=dot(v.slice(0,4),v.slice(4,8))+v[8]-v[9],g=e*v[0];return[e*e,g,e,v[4]-v[10]*g]},'no eta':v=>{const e=dot(v.slice(0,4),v.slice(4,8))+v[8]-v[9],g=e*v[0];return[e*e/2,g,e,v[4]-g]},'no bias':v=>{const e=dot(v.slice(0,4),v.slice(4,8))-v[9],g=e*v[0];return[e*e/2,g,e,v[4]-v[10]*g]},'g=e':v=>{const e=dot(v.slice(0,4),v.slice(4,8))+v[8]-v[9],g=e;return[e*e/2,g,e,v[4]-v[10]*g]}},
-'cnn-shift':{'zeros':()=>[0,0,0,0],'shift wraps (circular)':([a,b,c,d,k,l])=>[k*a+l*b,k*c+l*d,k*d+l*a,k*b+l*c],'left shift':([a,b,c,d,k,l])=>[k*a+l*b,k*c+l*d,k*b+l*c,k*d]},
+'cnn-shift':{'zeros':()=>[0,0,0,0],'shift wraps (circular)':([a,b,c,d,k,l])=>[k*a+l*b,k*c+l*d,k*d+l*a,k*b+l*c],'left shift':([a,b,c,d,k,l])=>[k*a+l*b,k*c+l*d,k*b+l*c,k*d],'shift swaps the kernel':([a,b,c,d,k,l])=>[k*a+l*b,k*c+l*d,k*a,l*b+k*c]},
 rnn:{'no bias':v=>{const h=Math.tanh(v[2]*v[0]+v[3]*v[1]);return[h,v[3]*(1-h*h)]},'dh=w_h':v=>{const h=Math.tanh(v[2]*v[0]+v[3]*v[1]+v[4]);return[h,v[3]]},'dh=w_h(1-h)':v=>{const h=Math.tanh(v[2]*v[0]+v[3]*v[1]+v[4]);return[h,v[3]*(1-h)]}},
 bptt:{'last only':([a,b,c,d,e,f])=>{const h1=Math.tanh(d*a+e*c),h2=Math.tanh(d*b+e*h1),g=(h2-f)*(1-h2*h2);return[(h2-f)**2/2,g*h1]},'no 1/2':([a,b,c,d,e,f])=>{const h1=Math.tanh(d*a+e*c),h2=Math.tanh(d*b+e*h1),g=(h2-f)*(1-h2*h2);return[(h2-f)**2,g*h1+g*e*(1-h1*h1)*c]}},
 lstm:{'ignores i (uses 1-f)':([c,f,i,o,g])=>{const n=f*c+(1-f)*g;return[n,o*Math.tanh(n)]},'h=tanh(o*c)':([c,f,i,o,g])=>{const n=f*c+i*g;return[n,Math.tanh(o*n)]},'h=o*c':([c,f,i,o,g])=>{const n=f*c+i*g;return[n,o*n]}},
@@ -44,7 +46,7 @@ scaled_attention:{'uniform over allowed':(q,k,v,al)=>{const n=al.filter(Boolean)
 grouped_kv:{'h%k':(q,k,t,d,b)=>({mapping:Array.from({length:q},(_,i)=>i%k),bytes:2*t*k*d*b})},
 rope:{'all pairs angle=pos (base ignored)':rope((i,n,p)=>p),'wrong exponent':rope((i,n,p,b)=>p*b**(-2*i/n)),'neg':rope((i,n,p,b)=>-p)},
 sinusoidal_position:{'all pairs angle=pos (base ignored)':(w,p)=>Array.from({length:w},(_,i)=>i%2?Math.cos(p):Math.sin(p))},
-layer_norm:{'n-1':(x,e)=>{const m=sum(x)/x.length;return x.map(a=>(a-m)/Math.sqrt(sum(x.map(b=>(b-m)**2))/(x.length-1)+e))},'eps outside':(x,g,b,e)=>{if(e===undefined){e=g;g=x.map(()=>1);b=x.map(()=>0)}const m=sum(x)/x.length,s=Math.sqrt(sum(x.map(a=>(a-m)**2))/x.length)+e;return x.map((a,i)=>g[i]*(a-m)/s+b[i])}},
+layer_norm:{'n-1':(x,e)=>{const m=sum(x)/x.length;return x.map(a=>(a-m)/Math.sqrt(sum(x.map(b=>(b-m)**2))/(x.length-1)+e))},'eps outside':(x,g,b,e)=>{if(e===undefined){e=g;g=x.map(()=>1);b=x.map(()=>0)}const m=sum(x)/x.length,s=Math.sqrt(sum(x.map(a=>(a-m)**2))/x.length)+e;return x.map((a,i)=>g[i]*(a-m)/s+b[i])},'gamma and beta ignored':(x,g,b,e)=>{if(e===undefined)return x.map(()=>0);const m=sum(x)/x.length,s=Math.sqrt(sum(x.map(a=>(a-m)**2))/x.length+e);return x.map(a=>(a-m)/s)}}, // в unit.transformer.block та же функция принимает только (x,eps)
 ffn_scalar:{'no b1':(x,w,b,w2,b2)=>w2*Math.max(0,w*x)+b2},
 residual_backward:{'g*d':(g,d)=>g.map((a,i)=>a*d[i])},
 append_cache:{'drops prefix':(k,v,a,b)=>({keys:[a],values:[b]})},
@@ -53,18 +55,21 @@ sample_cdf:{'<=':(p,u)=>{let c=0;for(let i=0;i<p.length;i++){c+=p[i];if(p[i]>0&&
 head_gradient:{'uniform p, ignores W':(h,W,t)=>W.map((_,j)=>h.map(a=>(1/W.length-(j===t))*a)),'y-p':(h,W,t)=>W.map((_,j)=>h.map(a=>-(1/W.length-(j===t))*a))},
 stable_softmax:softmaxM,
 quadratic:{'2x':x=>2*x},secant_quadratic:{'2x':x=>2*x,'|h|':(x,h)=>((x+h)**2-x*x)/Math.abs(h)},
-coordinate_difference:{'one-sided':(p,a,h)=>{const L=p=>(p[0]**2+8*p[1]**2)/2,q=[...p];q[a]+=h;return(L(q)-L(p))/h},'wrong axis':(p,a)=>a?p[0]:8*p[1]},
-quadratic_gradient:{'no 8':(p,d)=>[p[0],p[1],dot(p,d)]},
+coordinate_difference:{'one-sided':(p,a,h)=>{const L=p=>(p[0]**2+8*p[1]**2)/2,q=[...p];q[a]+=h;return(L(q)-L(p))/h},'wrong axis':(p,a)=>a?p[0]:8*p[1],'axis ignored':p=>p[0]},
+quadratic_prediction:{'x^2 as the derivative':(x,d)=>[x*x,x*x*d,(x+d)**2-x*x]},
+quadratic_gradient:{'no 8':(p,d)=>[p[0],p[1],dot(p,d)],'slope=gx':p=>[p[0],8*p[1],p[0]]},
 composite_derivative:{'no a':(x,a,b,c)=>2*(a*x+b)+c,'no c':(x,a,b)=>2*(a*x+b)*a},
 matmul:{'AB^T':(a,b)=>a.map(r=>b.map(q=>dot(r,q))),'elementwise':(a,b)=>a.map((r,i)=>r.map((x,j)=>x*(b[i]?.[j]??0))),'BA':(a,b)=>b.map(r=>a[0].map((_,j)=>r.reduce((s,v,k)=>s+v*(a[k]?.[j]??0),0)))},
 flat_index:{'column-major':(s,i)=>{let n=1,o=0;s.forEach((d,k)=>{o+=i[k]*n;n*=d});return[n,o]},'always last':s=>{const n=s.reduce((a,b)=>a*b,1);return[n,n-1]}},
 expectation:{'plain mean':(p,v)=>sum(v)/v.length},weighted_variance:{'E[x]':(p,v)=>dot(p,v),'n-1':(p,v)=>{const m=dot(p,v);return dot(p,v.map(x=>(x-m)**2))*v.length/(v.length-1)}},
-entropy:{'log2':p=>-sum(p.map(a=>a?a*Math.log2(a):0))},negative_log_probability:{'mean':p=>-sum(p.map(Math.log))/p.length,'log2':p=>-sum(p.map(Math.log2))},
-softmax:{'ignore T':z=>sm(z),'times T':(z,T)=>sm(z,1/T)},
+shifted_exp:{'no max shift':v=>v.map(a=>Math.exp(a)/Math.exp(Math.max(...v)))},
+entropy:{'log2':p=>-sum(p.map(a=>a?a*Math.log2(a):0)),'no zero skip':p=>-sum(p.map(a=>a*Math.log(a)))},negative_log_probability:{'mean':p=>-sum(p.map(Math.log))/p.length,'log2':p=>-sum(p.map(Math.log2))},
+softmax:{'ignore T':z=>sm(z),'times T':(z,T)=>sm(z,1/T),'exp without max shift':(z,T=1)=>{const e=z.map(a=>Math.exp(a/T)),t=sum(e);return e.map(a=>a/t)}},
 mean_squared_error:{'sum':(p,t)=>sum(p.map((a,i)=>(a-t[i])**2)),'MAE':(p,t)=>sum(p.map((a,i)=>Math.abs(a-t[i])))/p.length,'half':(p,t)=>sum(p.map((a,i)=>(a-t[i])**2))/2},
-logit_cross_entropy:{'entropy':z=>{const p=sm(z);return-sum(p.map(a=>a?a*Math.log(a):0))},'argmax':z=>-Math.log(Math.max(...sm(z)))},
-sgd_step:{'+':(t,g,e)=>Array.isArray(t)?t.map((a,i)=>a+e*g[i]):t+e*g},
+logit_cross_entropy:{'entropy':z=>{const p=sm(z);return-sum(p.map(a=>a?a*Math.log(a):0))},'argmax':z=>-Math.log(Math.max(...sm(z))),'log of softmax':(z,t)=>-Math.log(sm(z)[t])},
+sgd_step:{'+':(t,g,e)=>Array.isArray(t)?t.map((a,i)=>a+e*g[i]):t+e*g,'theta ignored':(t,g,e)=>Array.isArray(t)?g.map(a=>-e*a):-e*g},
 backprop_graph:{'2q only':(x,w,t)=>{const q=w*x,p=q*q+q,e=p-t,d=e*2*q;return[q,p,e*e/2,d*w,d*x]},'no 1/2':(x,w,t)=>{const q=w*x,p=q*q+q,e=p-t,d=e*(2*q+1);return[q,p,e*e,d*w,d*x]}},
+group_membership:{'first train group only':(g,t)=>g.map(x=>+(x===t[0]))},
 fit_standardizer:{'n-1':x=>{const m=sum(x)/x.length,v=sum(x.map(a=>(a-m)**2))/(x.length-1);return[m,Math.sqrt(v)||1]},'variance not std':x=>{const m=sum(x)/x.length,v=sum(x.map(a=>(a-m)**2))/x.length;return[m,v||1]}},
 transform_scalar:{'no scale':(x,m)=>x-m,'times':(x,m,s)=>(x-m)*s},
 generalization_gap:{'train len':(a,b)=>[sum(a)/a.length,sum(b)/a.length,sum(b)/a.length-sum(a)/a.length]},
@@ -73,7 +78,7 @@ fan_in_scale:{'he always':a=>[2/a,Math.sqrt(2/a)],'xavier always':(a,b)=>[2/(a+b
 batch_indices:{'drop tail':(n,b)=>Array.from({length:Math.floor(n/b)},(_,k)=>Array.from({length:b},(_,i)=>k*b+i))},
 weighted_epoch_loss:{'plain':m=>sum(m)/m.length},
 adamw_decay_step:{'no eta':(t,a,e,l)=>t.map((w,i)=>w*(1-l)-e*a[i])},
-classification_metrics:{'swapped P/R':(p,y,t)=>{const c=[0,0,0,0];p.forEach((a,i)=>c[a>=t?(y[i]?0:1):(y[i]?2:3)]++);const[a,b,d,e]=c;return{accuracy:(a+e)/p.length,precisionDefined:a+d>0,precision:a+d?a/(a+d):0,recallDefined:a+b>0,recall:a+b?a/(a+b):0,counts:c}}},
+classification_metrics:{'swapped P/R':(p,y,t)=>{const c=[0,0,0,0];p.forEach((a,i)=>c[a>=t?(y[i]?0:1):(y[i]?2:3)]++);const[a,b,d,e]=c;return{accuracy:(a+e)/p.length,precisionDefined:a+d>0,precision:a+d?a/(a+d):0,recallDefined:a+b>0,recall:a+b?a/(a+b):0,counts:c}},'strict >':metrics((a,t)=>a>t),'always defined':metrics((a,t)=>a>=t,true)},
 embedding_lookup:{'no pos':(i,E)=>i.map(k=>E[k])},grouped_mix:{'h%k':(w,v)=>w.map((r,h)=>dot(r,v[h%v.length]))},attention_mask:{'transposed':(q,k,t)=>Array.from({length:q},(_,i)=>Array.from({length:k},(_,j)=>t!=='causal'||j>=i)),'strict':(q,k,t)=>Array.from({length:q},(_,i)=>Array.from({length:k},(_,j)=>t!=='causal'||j<i))},
 };
 /** Ключ — ID темы. */
@@ -87,7 +92,7 @@ const byTopic={
 'unit.gan.game':{'sigmoid(fake) instead of logit*':(z,g,b,d,c)=>[g*z+b,c+d*(g*z+b),sig(c)],'D ignores fake (logit=d+c)':(z,g,b,d,c)=>[g*z+b,d+c,sig(d+c)]},
 'unit.gan.gradients':{'saturating gradient -D(fake)':(z,g,b,d,c)=>{const a=d*(g*z+b)+c,q=-sig(a);return[softplus(-a),q*d*z,q*d]},'loss ignoring G (a=c)':(z,g,b,d,c)=>[softplus(-c),-sig(-c)*d*z,-sig(-c)*d]},
 'unit.gan.train':{'G uses OLD D':(p,r,z,ed,eg)=>{const[g,b,d,c]=p,f=g*z+b,R=-sig(-(d*r+c)),F=sig(d*f+c),dn=d-ed*(R*r+F*f),cn=c-ed*(R+F),q=-sig(-(d*f+c))*d;return[g-eg*q*z,b-eg*q,dn,cn]},'never update c':(p,r,z,ed,eg)=>{const[g,b,d,c]=p,f=g*z+b,R=-sig(-(d*r+c)),F=sig(d*f+c),dn=d-ed*(R*r+F*f),q=-sig(-(dn*f+c))*dn;return[g-eg*q*z,b-eg*q,dn,c]},'no fake term for d, fixed .5 probabilities':(p,r,z,ed,eg)=>{const[g,b,d,c]=p,dn=d+ed*.5*r,q=-.5*dn;return ed===0?[g+eg*.5*d*z,b+eg*.5*d,d,c]:[g-eg*q*z,b-eg*q,dn,c]}},
-'unit.gan.diversity':{'coverage over count':(s)=>{const l=s.filter(v=>v<0).length,r=s.filter(v=>v>0).length,m=s.reduce((a,b)=>a+b,0)/s.length;return[l,r,((l>0)+(r>0))/2,s.reduce((a,v)=>a+(v-m)**2,0)/s.length]},'second moment not variance':(s)=>{const l=s.filter(v=>v>=-1.5&&v<=-.5).length,r=s.filter(v=>v>=.5&&v<=1.5).length;return[l,r,((l>0)+(r>0))/2,s.reduce((a,v)=>a+v*v,0)/s.length]},'n-1 variance':(s)=>{const l=s.filter(v=>v>=-1.5&&v<=-.5).length,r=s.filter(v=>v>=.5&&v<=1.5).length,m=s.reduce((a,b)=>a+b,0)/s.length;return[l,r,((l>0)+(r>0))/2,s.reduce((a,v)=>a+(v-m)**2,0)/(s.length-1)]}},
+'unit.gan.diversity':{'coverage over count':(s)=>{const l=s.filter(v=>v<0).length,r=s.filter(v=>v>0).length,m=s.reduce((a,b)=>a+b,0)/s.length;return[l,r,((l>0)+(r>0))/2,s.reduce((a,v)=>a+(v-m)**2,0)/s.length]},'second moment not variance':(s)=>{const l=s.filter(v=>v>=-1.5&&v<=-.5).length,r=s.filter(v=>v>=.5&&v<=1.5).length;return[l,r,((l>0)+(r>0))/2,s.reduce((a,v)=>a+v*v,0)/s.length]},'n-1 variance':(s)=>{const l=s.filter(v=>v>=-1.5&&v<=-.5).length,r=s.filter(v=>v>=.5&&v<=1.5).length,m=s.reduce((a,b)=>a+b,0)/s.length;return[l,r,((l>0)+(r>0))/2,s.reduce((a,v)=>a+(v-m)**2,0)/(s.length-1)]},'exclusive bounds':(s)=>{const l=s.filter(v=>v>-1.5&&v<-.5).length,r=s.filter(v=>v>.5&&v<1.5).length,m=s.reduce((a,b)=>a+b,0)/s.length;return[l,r,((l>0)+(r>0))/2,s.reduce((a,v)=>a+(v-m)**2,0)/s.length]}},
 'unit.gan.variants':{'sums instead of means':(r,f)=>{const a=r.reduce((x,y)=>x+y,0),b=f.reduce((x,y)=>x+y,0);return[b-a,-b]},'sign flip LG':(r,f)=>{const a=r.reduce((x,y)=>x+y,0)/r.length,b=f.reduce((x,y)=>x+y,0)/f.length;return[b-a,b]}},
 'unit.diffusion.noise':{'last beta only':(bs,x,e)=>{const a=bs.length?1-bs.at(-1):1;return[a,Math.sqrt(a)*x+Math.sqrt(1-a)*e]},'no sqrt':(bs,x,e)=>{const a=bs.reduce((p,b)=>p*(1-b),1);return[a,a*x+(1-a)*e]},'sqrt signal, (1-a) noise':(bs,x,e)=>{const a=bs.reduce((p,b)=>p*(1-b),1);return[a,Math.sqrt(a)*x+(1-a)*e]}},
 'unit.diffusion.training':{'grad without /N':(p,e)=>{const d=p.map((v,i)=>v-e[i]);return[d.reduce((a,v)=>a+v*v,0)/d.length,...d.map(v=>2*v)]},'grad without 2':(p,e)=>{const d=p.map((v,i)=>v-e[i]);return[d.reduce((a,v)=>a+v*v,0)/d.length,...d.map(v=>v/d.length)]},'grad=e':(p,e)=>{const d=p.map((v,i)=>v-e[i]);return[d.reduce((a,v)=>a+v*v,0)/d.length,...d]}},
@@ -114,14 +119,14 @@ const byTopic={
 'unit.frontier.egnn':{'m=c/(1+d)':v=>{const a=v.slice(0,3),b=v.slice(3,6),d=a.map((x,i)=>x-b[i]),q=d.reduce((s,x)=>s+x*x,0),m=v[6]/(1+Math.sqrt(q));return[...a.map((x,i)=>x+m*d[i]),...b.map((x,i)=>x-m*d[i]),q]},'c ignored':v=>{const a=v.slice(0,3),b=v.slice(3,6),d=a.map((x,i)=>x-b[i]),q=d.reduce((s,x)=>s+x*x,0),m=1/(1+q);return[...a.map((x,i)=>x+m*d[i]),...b.map((x,i)=>x-m*d[i]),q]},'d^2 along x only, only x moved':v=>{const d=v[0]-v[3],q=d*d,m=v[6]/(1+q);return[v[0]+m*d,v[1],v[2],v[3]-m*d,v[4],v[5],q]}},
 'unit.frontier.neural-fields':{'c0 ignored':spread((s0,d0,c0,s1,d1,c1,g)=>{const a=Math.exp(-s0*d0),b=Math.exp(-s1*d1);return[1-a+a*(1-b)*c1+a*b*g,1-a*b,a*b]}),'opacity sum':spread((s0,d0,c0,s1,d1,c1,g)=>{const a=Math.exp(-s0*d0),b=Math.exp(-s1*d1);return[(1-a)*c0+(1-b)*c1+a*b*g,1-a*b,a*b]})},
 'unit.frontier.dpo':{'reference ignored':spread((l,m,r,s,b)=>{const z=b*(l-m),g=-b*sig(-z);return[softplus(-z),g,-g]}),'reference sign wrong (+)':spread((l,m,r,s,b)=>{const z=b*((l+r)-(m+s)),g=-b*sig(-z);return[softplus(-z),g,-g]})},
-'unit.frontier.quantization':{'no lower clamp':spread((w,s,z)=>{const q=Math.min(7,Math.floor(w/s+.5)+z),y=(q-z)*s;return[q,y,y-w]}),'clamp before zero':spread((w,s,z)=>{const q=Math.max(-8,Math.min(7,Math.floor(w/s+.5)))+z,y=(q-z)*s;return[q,y,y-w]})},
+'unit.frontier.quantization':{'no lower clamp':spread((w,s,z)=>{const q=Math.min(7,Math.floor(w/s+.5)+z),y=(q-z)*s;return[q,y,y-w]}),'clamp before zero':spread((w,s,z)=>{const q=Math.max(-8,Math.min(7,Math.floor(w/s+.5)))+z,y=(q-z)*s;return[q,y,y-w]}),'truncation instead of floor':spread((w,s,z)=>{const q=Math.max(-8,Math.min(7,Math.trunc(w/s+.5)+z)),y=(q-z)*s;return[q,y,y-w]})},
 'unit.frontier.speculative':{'residual normalizer = p0-q0 only':spread((p0,q0)=>{const p=[p0,1-p0],q=[q0,1-q0],a=p.map((x,i)=>q[i]?Math.min(1,x/q[i]):0),m=p.map((x,i)=>Math.max(x-q[i],0)),z=m[0],r=z?m.map(x=>x/z):p;return[...a,...r,z,...p.map((x,i)=>Math.min(x,q[i])+z*r[i])]})},
 'unit.frontier.long-context':{'slope not multiplied by distance':spread((n,f,d,w,s)=>{if(d>w)return[1,0];const g=f-s,m=Math.max(n,g),a=Math.exp(n-m),b=Math.exp(g-m);return[a/(a+b),b/(a+b)]}),'scores ignored':spread((n,f,d,w,s)=>{if(d>w)return[1,0];const b=Math.exp(-s*d);return[1/(1+b),b/(1+b)]}),'distance>=window masked':spread((n,f,d,w,s)=>{if(d>=w)return[1,0];const g=f-s*d,m=Math.max(n,g),a=Math.exp(n-m),b=Math.exp(g-m);return[a/(a+b),b/(a+b)]})},
 'unit.frontier.masked-text':{'SUM, no division by mask count':spread((p,q,m,n)=>[m*-Math.log(p)+n*-Math.log(q),m+n]),'second position ignored':spread((p,q,m,n)=>[m?-Math.log(p):0,m])},
 'unit.frontier.vit-training':{'loss=|e|, g=2':spread((x,w,b,t,e,o)=>{const d=w*x+b-t;return[Math.abs(d),2*x,2,w-e*2*x*o,b-e*2*o]})},
 'unit.frontier.moe-training':{'target ignored':spread((z,a,b,t,l)=>{const p=sig(z),y=p*a+(1-p)*b,B=2*(p*p+(1-p)**2)-1;return[y,y*y,B,y*y+l*B,(2*y*(a-b)+l*(8*p-4))*p*(1-p)]}),'lambda ignored':spread((z,a,b,t,l)=>{const p=sig(z),y=p*a+(1-p)*b,B=2*(p*p+(1-p)**2)-1;return[y,(y-t)**2,B,(y-t)**2+B,(2*(y-t)*(a-b)+(8*p-4))*p*(1-p)]})},
 'unit.frontier.ssm-training':{'x0 ignored':spread((a,b,x)=>{const A=Math.tanh(a);return[A,b*A**5,5*b*A**4*(1-A*A),A**5]})},
-'unit.frontier.denoiser-training':{'display always 1':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,1]})},
+'unit.frontier.denoiser-training':{'display always 1':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,1]}),'no lower display clamp':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,Math.min(1,p)]})},
 'concept.gaussian':{'forgot /sigma^2 in exponent':spread((x,m,s)=>[-Math.log(s)-.5*Math.log(2*Math.PI)-.5*(x-m)**2]),'no square: |x-mu|':spread((x,m,s)=>[-Math.log(s)-.5*Math.log(2*Math.PI)-.5*Math.abs(x-m)])},
 'concept.kl-divergence':{'means ignored':spread((a,s,b,p)=>[Math.log(p/s)+s*s/(2*p*p)-.5])},
 'concept.likelihood':{'mu and sigma ignored':v=>[v.slice(2).reduce((s,x)=>s-.5*Math.log(2*Math.PI)-.5*x*x,0)],'x ignored entirely':v=>[(v.length-2)*(-.5*Math.log(2*Math.PI)-.5)]},
@@ -130,7 +135,8 @@ const byTopic={
 'concept.bellman-equation':{'V0 only via action1 etc':spread((v0,v1,a,b,c,d,g)=>[b+g*v1,c+g*v0]),'in-place sweep':spread((v0,v1,a,b,c,d,g)=>{const n=Math.max(a+g*v0,b+g*v1);return[n,Math.max(c+g*n,d+g*v1)]})},
 'concept.q-value':{'second outcome never bootstraps':spread((p,r0,r1,v0,v1,g,t0,t1)=>[p*(r0+g*(1-t0)*v0)+(1-p)*r1])},
 'concept.latent-variable':{'constant [.3,.7]':v=>[.3,.7],'max over z':spread((a,b,c,d)=>[Math.max(a,b),Math.max(c,d)])},
-'concept.adversarial-game':{'D loss averaged .5':spread((r,f)=>[(softplus(-r)+softplus(f))/2,softplus(-f),sig(f)-1]),'gradient of D fake loss':spread((r,f)=>[softplus(-r)+softplus(f),softplus(-f),-sig(f)])},
+'concept.adversarial-game':{'D loss averaged .5':spread((r,f)=>[(softplus(-r)+softplus(f))/2,softplus(-f),sig(f)-1]),'gradient of D fake loss':spread((r,f)=>[softplus(-r)+softplus(f),softplus(-f),-sig(f)]),'gradient -1 for a negative logit':spread((r,f)=>[softplus(-r)+softplus(f),softplus(-f),f<0?-1:sig(f)-1])},
+'concept.policy-gradient':{'sigmoid(|theta|)':spread((t,a,b)=>{const p=sig(Math.abs(t)),g=p*(1-p)*(a-b);return[p,p*a+(1-p)*b,g,g]})},
 'concept.monte-carlo':{'n denominators':v=>{const n=v.length,m=v.reduce((a,b)=>a+b)/n;if(n===1)return[m,0,0,0];const s=v.reduce((a,x)=>a+(x-m)**2,0)/n;return[m,s,Math.sqrt(s/n),1]}},
 'concept.markov-chain':{'P*col':spread((p,a,b)=>[p*a+(1-p)*(1-a),p*b+(1-p)*(1-b)])},
 'concept.bayes-rule':{'normalize likelihood':spread((p,a,b)=>[a/(a+b),b/(a+b),p*a+(1-p)*b])},
@@ -141,13 +147,24 @@ const mutantsOf=exercise=>exercise.topicId.startsWith('unit.architecture.')?arch
 
 /**
  * Известные пробелы. Дополнительный пример один на задание, а у positions.transfer-a уже четыре опубликованных: больше проверяющий не примет.
- * Каждую из этих ошибок отвергают примеры другого задания той же темы.
+ * Каждую из этих ошибок, кроме «no lower clamp», отвергают примеры другого задания той же темы.
  */
 const knownSurvivors=[
   'unit.neuron.activation.transfer-a / relu g0=1',
   'unit.transformer.positions.transfer-a / all pairs angle=pos (base ignored)',
   'unit.transformer.positions.transfer-a / wrong exponent',
+  // Свободное место одно, а один пример не отвергает и это, и «truncation»: обрезка до −8 скрывает разницу. Граница −8 есть в формуле, а int() и `as i64` ошибаются молча.
+  'unit.frontier.quantization.guided / no lower clamp',
+  'unit.frontier.quantization.transfer-a / no lower clamp',
+  'unit.frontier.quantization.transfer-b / no lower clamp',
+  'unit.gan.diversity.transfer-a / exclusive bounds',
+  'unit.gan.diversity.transfer-b / exclusive bounds',
   'unit.rl.q-learning.guided / flags ignored',
+  'concept.derivative.transfer-b / x^2 as the derivative',
+  'concept.exponential.transfer-b / no max shift',
+  'concept.entropy.transfer-b / no zero skip',
+  'concept.softmax.transfer-b / exp without max shift',
+  'concept.cross-entropy.transfer-a / log of softmax',
 ];
 
 test('open examples reject every plausible wrong solution, except the listed gaps',()=>{
@@ -159,6 +176,6 @@ test('open examples reject every plausible wrong solution, except the listed gap
       if(gradedFixtures(exercise).every(({input,output})=>equivalent(wrong(...Object.values(JSON.parse(input))),JSON.parse(output),atol,rtol)))survivors.push(`${exercise.id} / ${name}`);
     }
   }
-  assert.equal(pairs,692); // a renamed topic or function must not silently drop its mutants
+  assert.equal(pairs,752); // a renamed topic or function must not silently drop its mutants
   assert.deepEqual(survivors,knownSurvivors);
 });
