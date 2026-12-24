@@ -65,11 +65,24 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     ...[...read('Experiments.tsx').matchAll(/<(?:ellipse|line)\b[^>]* stroke="([^"]+)"/g)].map(([, stroke]) => ['line of the optimizer plot', stroke, paper, 3] as [string, string, string, number]),
     // Colours of lines drawn in Foundations.tsx and GNNCourse.tsx.
     ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#6f8375', paper, 3],
+    // Contours and the ∇L label drawn in ConceptLesson.tsx.
+    ['contour line', '#778c78', '#f5f8f2', 3], ['gradient label', '#9f4a19', '#f5f8f2', 4.5],
+    ['number of concepts found', root('--muted'), page, 4.5],
   ];
+  assert.equal(value('concept-lessons.css', '.curriculum-dictionary .curriculum-search-status', 'color'), 'var(--muted)');
   for (const [name, foreground, background, minimum] of pairs) {
     const actual = contrast(foreground, background);
     assert.ok(actual >= minimum, `${name}: ${foreground} on ${background} is ${actual.toFixed(2)}:1, needs ${minimum}:1`);
   }
+});
+
+test('CSS: the text of a concept plot grows on a phone, because its viewBox shrinks', () => {
+  const sizes = rules.filter(rule => rule.file === 'concept-lessons.css' && rule.selectors.includes('.concept-plane text')).flatMap(rule => rule.declarations).filter(([name]) => name === 'font-size').map(([, size]) => size);
+  assert.deepEqual(sizes, ['12px', '16px']);
+});
+
+test('CSS: scenes and sliders that keep vertical scrolling also keep the two-finger zoom', () => {
+  for (const [file, selector] of [['styles.css', 'input[type=range]'], ['scene3d.css', '.scene3d-view>svg']]) assert.equal(value(file, selector, 'touch-action'), 'pan-y pinch-zoom');
 });
 
 test('CSS: the rays of the Word2Vec map, whose angles the lesson compares, reach 3:1', () => {

@@ -4,7 +4,9 @@ export type StudyRoute = 'all' | 'beginner' | 'training' | 'transformer' | 'beyo
 export type CurriculumTopic = {
   id: string; title: string; group: string; routes: StudyRoute[];
   summary: string; example: string; limit: string; concepts: string[];
-  lesson?: string; chapter?: string; lessonLabel?: string; source?: { title: string; url: string };
+  lesson?: string; chapter?: string; lessonLabel?: string;
+  /** Without a lesson: the concept page whose demo carries out the example. */
+  concept?: string; source?: { title: string; url: string };
 };
 
 export const studyRoutes: { id: StudyRoute; label: string; description: string }[] = [
@@ -29,15 +31,15 @@ export const curriculum: CurriculumTopic[] = [
   { id: 'numbers-shapes', title: 'Векторы, матрицы и формы', group: 'math', routes: ['beginner', 'transformer'],
     summary: 'Скалярное произведение собирает один выход; матрица — несколько. Форма объясняет, как совместить данные со слоем.',
     example: 'Измените строку матрицы 2×2 и проследите, какая выходная координата изменилась.',
-    limit: 'Векторы и матрицы считаются интерактивно; тензоры объясняются на примере осей без общего тензорного редактора.', concepts: ['vector', 'dot-product', 'matrix', 'tensor'] },
+    limit: 'Векторы и матрицы считаются интерактивно; тензоры объясняются на примере осей без общего тензорного редактора.', concepts: ['vector', 'dot-product', 'matrix', 'tensor'], concept: 'matrix' },
   { id: 'calculus', title: 'От функции к градиенту', group: 'math', routes: ['beginner', 'training'],
     summary: 'Сначала связь входа с выходом, затем секущая и предел, потом частные производные и градиент.',
     example: 'При x=2 уменьшите h: наклон секущей 4+h приближается к 4. Затем перейдите на двумерную поверхность.',
-    limit: 'Локальные гладкие примеры; это введение, не полный курс математического анализа.', concepts: ['function', 'slope', 'limit', 'derivative', 'partial-derivative', 'gradient', 'chain-rule'] },
+    limit: 'Локальные гладкие примеры; это введение, не полный курс математического анализа.', concepts: ['function', 'slope', 'limit', 'derivative', 'partial-derivative', 'gradient', 'chain-rule'], concept: 'limit' },
   { id: 'probability-language', title: 'Вероятности и язык потерь', group: 'math', routes: ['beginner', 'training', 'transformer'],
     summary: 'Экспонента делает веса положительными, softmax превращает их в доли, логарифм связывает вероятность с потерей.',
     example: 'Прибавьте 1000 ко всем логитам: вероятности останутся прежними. Смените правильный класс и сравните потерю.',
-    limit: 'Дискретные малые распределения; калибровка вероятностей требует отдельной оценки.', concepts: ['probability', 'expectation', 'variance', 'exponential', 'logarithm', 'entropy', 'softmax', 'cross-entropy'] },
+    limit: 'Дискретные малые распределения; калибровка вероятностей требует отдельной оценки.', concepts: ['probability', 'expectation', 'variance', 'exponential', 'logarithm', 'entropy', 'softmax', 'cross-entropy'], concept: 'softmax' },
   { id: 'data-split', title: 'Train, validation и test', group: 'data', routes: ['beginner', 'training', 'transformer'],
     summary: 'Веса подбирают на train, настройки — по validation, а итоговую оценку получают на test после выбора решения.',
     example: 'Обучите сеть и выберите настройки по validation. Затем в «Итоговой проверке на новых данных» зафиксируйте веса и порог, откройте итоговый набор и сравните его ошибку с validation.',
@@ -97,7 +99,7 @@ export const curriculum: CurriculumTopic[] = [
   { id: 'generalization', title: 'Переобучение видно на новых данных', group: 'quality', routes: ['beginner', 'training'],
     summary: 'Точное попадание в train-точки может скрывать подгонку к шуму. Сравнивайте разные наборы, а не только одну падающую кривую.',
     example: 'Увеличьте гибкость игрушечной кривой: train MSE падает до нуля, validation MSE растёт на видимых новых точках.',
-    limit: 'Предзаданное семейство полиномов с одним шумным наблюдением; пример показывает механизм, а не общую теорему о размере сети.', concepts: ['overfitting', 'train-validation-test'] },
+    limit: 'Предзаданное семейство полиномов с одним шумным наблюдением; пример показывает механизм, а не общую теорему о размере сети.', concepts: ['overfitting', 'train-validation-test'], concept: 'overfitting' },
   { id: 'training-practice', title: 'Mini-batch, L2 и воспроизводимость', group: 'quality', routes: ['training', 'transformer'],
     summary: 'Различайте штраф L2 и decoupled weight decay; контролируйте масштаб старта, batch size и число обновлений.',
     example: 'В лаборатории границ сравните batch size и λ при одинаковых seed данных и весов. Сравнивайте число просмотренных примеров, а не только число обновлений.',
@@ -141,7 +143,7 @@ export const curriculum: CurriculumTopic[] = [
   { id: 'autoencoder-vae', title: 'Автоэнкодеры и VAE', group: 'beyond', routes: ['beyond'], lesson: 'vae', lessonLabel: 'Исследовать VAE',
     summary: 'Автоэнкодер учится восстанавливать вход из промежуточного представления. VAE вводит распределение скрытого кода и обучает вероятностную модель через вариационную границу.',
     example: 'В разделе «Обучение» сделайте 100 шагов, увеличьте вес KL (β), сделайте ещё 100 и сравните ошибку восстановления (NLL) и KL.',
-    limit: 'Одномерный линейный Gaussian VAE: 6 параметров, реальное обучение, реконструкция и генерация. Точный ELBO разбирается в отдельной Gaussian-модели; β≠1 меняет стандартную цель. Изображения и большие модели не реализованы.', concepts: ['gaussian', 'latent-variable', 'kl-divergence', 'elbo', 'reparameterization'], source: { title: 'Kingma & Welling · Auto-Encoding Variational Bayes', url: 'https://arxiv.org/abs/1312.6114' } },
+    limit: 'Одномерный линейный Gaussian VAE: 6 параметров, реальное обучение, реконструкция и генерация. Точный ELBO разбирается в отдельной Gaussian-модели; β≠1 меняет стандартную цель. Изображения и большие модели не реализованы.', concepts: ['gaussian', 'latent-variable', 'kl-divergence', 'elbo', 'monte-carlo', 'reparameterization'], source: { title: 'Kingma & Welling · Auto-Encoding Variational Bayes', url: 'https://arxiv.org/abs/1312.6114' } },
   { id: 'gan', title: 'GAN: генератор и различитель', group: 'beyond', routes: ['beyond'], lesson: 'gan', lessonLabel: 'Исследовать GAN',
     summary: 'Генератор создаёт примеры, различитель учится отличать их от данных. Обучение связывает две меняющиеся модели вместо одной фиксированной функции потерь.',
     example: 'В разделе «Обучение» проведите 50 циклов, сбросьте обе сети, измените число шагов D перед одним шагом G и повторите. Сравните кривые «Данные» и «Текущий G».',

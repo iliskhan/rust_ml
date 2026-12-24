@@ -39,6 +39,7 @@ export function CurriculumView() {
           <div className="curriculum-topic-example"><strong>Попробуйте</strong><p>{topic.example}</p></div>
           <div className="curriculum-concept-links">{topic.concepts.map(id => <ConceptLink key={id} concept={id}>{getConcept(id)!.title.split(':')[0]}</ConceptLink>)}</div>
           {topic.lesson && <a className="curriculum-open" href={topic.chapter ? explanationHref(topic.lesson, topic.chapter) : `#${topic.lesson}`} onClick={openExplanation}>{topic.lessonLabel} →</a>}
+          {topic.concept && <div className="curriculum-open"><ConceptLink concept={topic.concept}>Открыть опыт: {getConcept(topic.concept)!.title.split(':')[0]}</ConceptLink></div>}
           {topic.source && <a className="curriculum-open" href={topic.source.url} target="_blank" rel="noreferrer">{topic.source.title} ↗</a>}
           <details><summary>Точный охват</summary><p>{topic.limit}</p></details>
         </article>)}</div>

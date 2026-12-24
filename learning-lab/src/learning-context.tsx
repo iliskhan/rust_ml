@@ -19,6 +19,8 @@ type LearningContextValue = {
 
 const LearningContext = createContext<LearningContextValue | null>(null);
 const LearningActiveContext = createContext(true);
+/** The concept of the surrounding page: its shared demos must not link to the page itself. The value is fixed per page, so a link that keeps the return focus never disappears. */
+export const CurrentConcept = createContext('');
 
 export function LearningProvider({ children }: { children: ReactNode }) {
   const [navigation, dispatch] = useReducer(learningNavigation, initialNavigation);
@@ -78,9 +80,9 @@ export function LearningActivity({ active, children }: { active: boolean; childr
 export function useLearningActive() { return useContext(LearningActiveContext); }
 
 export function ConceptLink({ concept, children }: { concept: string; children?: ReactNode }) {
-  const context = useContext(LearningContext);
+  const context = useContext(LearningContext), current = useContext(CurrentConcept);
   const entry = getConcept(concept);
-  if (!context || !entry) return <span>{children ?? entry?.title ?? concept}</span>;
+  if (!context || !entry || concept === current) return <span>{children ?? entry?.title ?? concept}</span>;
   return <button type="button" className="concept-link" aria-haspopup="dialog" title={`Разобрать понятие: ${entry.title}`} onClick={event => context.openConcept(concept, event.currentTarget)}>{children ?? entry.title}<span className="concept-link-mark" aria-hidden="true">↗</span></button>;
 }
 

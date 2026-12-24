@@ -48,6 +48,54 @@ test('every lesson and every chapter renders without a crash, NaN or duplicate i
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });
 
+test('charts, scenes and concept pages name and mark up their parts correctly', async t => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalError = console.error;
+  // The server renderer warns about effects; browsers do not use this renderer.
+  console.error = () => {};
+  try {
+    await t.test('a chart names both axes in the nominative and its title is not empty', async () => {
+      const { Chart } = await server.ssrLoadModule('/src/ui.tsx');
+      const html = renderToStaticMarkup(h(Chart, { series: [{ name: 'Потеря', points: [{ x: 0, y: 1 }, { x: 1, y: 0 }] }], xLabel: 'Шаг SGD', yLabel: 'Потери' }));
+      const name = 'По вертикали: Потери; по горизонтали: Шаг SGD';
+      assert.ok(html.includes(`role="img" aria-label="${name}"`) && html.includes(`<title>${name}</title>`), html.slice(0, 400));
+      assert.doesNotMatch(html, /в зависимости от/);
+    });
+    await t.test('a range without a slider is one number field named by the visible label', async () => {
+      const { Range } = await server.ssrLoadModule('/src/ui.tsx');
+      const render = (props: object) => renderToStaticMarkup(h(Range, { label: 'Seed', value: 42, min: 0, max: 4294967295, step: 1, onChange() {}, ...props }));
+      const html = render({ slider: false });
+      assert.doesNotMatch(html, /type="range"|<output|aria-label/);
+      assert.equal(html.match(/<label for="([^"]+)">Seed</)![1], html.match(/<input type="number" id="([^"]+)"/)![1]);
+      assert.match(render({}), /type="range"[^]*<input type="number" aria-label="Seed \(точное значение\)"/);
+      assert.match(render({ value: .6711409395973155, max: 1, step: .1 }), /<input type="number"[^>]* value="0\.671141"/);
+    });
+    await t.test('a scene explains clipped and missing points in a quiet note', async () => {
+      const { default: Scene3D } = await server.ssrLoadModule('/src/Scene3D.tsx');
+      const axis = { label: 'x', min: 0, max: 1 };
+      const note = (x: number) => renderToStaticMarkup(h(Scene3D, { title: 'Сцена', description: 'Одна точка.', axes: [axis, axis, axis], points: [{ name: 'A', position: [x, 0, 0] }] }));
+      assert.match(note(2), /<p class="scene3d-note">Часть данных выходит за диапазон осей/);
+      assert.match(note(NaN), /<p class="scene3d-note">Точки с нечисловыми координатами пропущены/);
+      assert.doesNotMatch(note(NaN), /выходит за диапазон/);
+      assert.doesNotMatch(note(.5), /выходит за диапазон|пропущены/);
+      for (const x of [2, NaN]) assert.doesNotMatch(note(x), /role="status"|aria-live="(polite|assertive)"/);
+    });
+    await t.test('a concept page does not link to itself, use later ideas or announce numbers', async () => {
+      const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+      const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
+      const { ConceptLesson } = await server.ssrLoadModule('/src/ConceptLesson.tsx');
+      const page = (id: string) => renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(ConceptLesson, { id }))));
+      const links = (id: string) => [...page(id).matchAll(/title="Разобрать понятие: ([^":]+)/g)].map(match => match[1]);
+      assert.ok(!links('logarithm').includes('Логарифм') && links('logarithm').includes('Softmax'), String(links('logarithm')));
+      assert.ok(links('exponential').includes('Логарифм'));
+      for (const [id, title] of [['expectation', 'Математическое ожидание'], ['variance', 'Дисперсия'], ['entropy', 'Энтропия']]) assert.ok(!links(id).includes(title), id);
+      assert.ok(page('slope').includes('Секущая') && !/Касательная|Производная 2x/.test(page('slope')) && page('derivative').includes('Касательная'));
+      assert.ok(!page('probability').includes('Var(X)') && page('variance').includes('Var(X)'));
+      for (const id of ['gradient', 'learning-rate']) assert.match(page(id), /<span role="status">[^<\d]+<\/span>/, id);
+    });
+  } finally { console.error = originalError; await server.close(); }
+});
+
 test('Transformer tables name what their rows are, and the VAE says that its model is untrained', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const originalWindow = globalThis.window, originalError = console.error;

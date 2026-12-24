@@ -1,7 +1,7 @@
 import { advancedConcepts, advancedSources } from './advancedConcepts.ts';
 
 export type AdvancedConceptDemo = 'gaussian' | 'kl' | 'reparameterization' | 'variational' | 'adversarial' | 'noise' | 'score' | 'graph' | 'discount' | 'bellman';
-export type ConceptDemo = 'function' | 'derivative' | 'gradient' | 'chain' | 'vector' | 'matrix' | 'probability' | 'exponential' | 'softmax' | 'normalization' | 'loss' | 'rate' | 'backprop' | 'overfitting' | AdvancedConceptDemo;
+export type ConceptDemo = 'function' | 'slope' | 'derivative' | 'gradient' | 'chain' | 'vector' | 'matrix' | 'outcomes' | 'probability' | 'exponential' | 'softmax' | 'normalization' | 'loss' | 'rate' | 'backprop' | 'overfitting' | AdvancedConceptDemo;
 export type Concept = {
   id: string; title: string; prerequisites: string[]; idea: string; example: string;
   observe: string; formal: string; limits: string; demo?: ConceptDemo; source: string;
@@ -34,7 +34,7 @@ export const concepts: Concept[] = [
     limits: 'График с одной осью входа — только простейший случай. У сети входом обычно служит вектор или тензор; условная случайность, например dropout, требует отдельно задать случайный выбор.',
   },
   {
-    id: 'slope', title: 'Наклон: изменение выхода на единицу входа', prerequisites: ['function'], demo: 'derivative', source: 'calculus',
+    id: 'slope', title: 'Наклон: изменение выхода на единицу входа', prerequisites: ['function'], demo: 'slope', source: 'calculus',
     idea: 'Наклон между двумя точками сравнивает изменение выхода с изменением входа. Если за шаг вправо на 2 график поднялся на 6, средний наклон равен 3.',
     example: 'Для x² между x=2 и x=3: (9−4)/(3−2)=5. Между x=2 и x=2,1 наклон уже 4,1: кривая меняет крутизну.',
     observe: 'Меняйте расстояние h между точками. Секущая проходит через обе точки; её наклон относится ко всему интервалу.',
@@ -93,7 +93,7 @@ export const concepts: Concept[] = [
     id: 'dot-product', title: 'Скалярное произведение: попарно умножить и сложить', prerequisites: ['vector'], demo: 'vector', source: 'algebra',
     idea: 'Скалярное произведение превращает два вектора с одинаковым числом координат в одно число. Так нейрон собирает взвешенную сумму входов, а внимание сравнивает query и key.',
     example: '(2;1)·(1;−1)=2·1+1·(−1)=1. Если заменить второй вектор на (−1;1), знак результата сменится.',
-    observe: 'Поверните и растяните векторы ползунками. Итог складывается из двух видимых произведений; перпендикулярные ненулевые векторы дают 0.',
+    observe: 'Меняйте координаты векторов ползунками. Итог складывается из двух видимых произведений; перпендикулярные ненулевые векторы дают 0.',
     formal: 'x·w=Σi xᵢwᵢ. В евклидовом пространстве x·w=||x||·||w||·cos(угол). Поэтому результат зависит и от направлений, и от длин.',
     limits: 'Большое скалярное произведение не доказывает смысловую похожесть текстов. Даже геометрически это не только угол: удвоение длины одного вектора удваивает результат.',
   },
@@ -114,7 +114,7 @@ export const concepts: Concept[] = [
     limits: 'Это вычислительное употребление слова «тензор». Геометрическое определение через закон преобразования координат шире. Одинаковые размеры осей не означают одинаковый смысл данных.',
   },
   {
-    id: 'probability', title: 'Вероятность: распределить единицу между исходами', prerequisites: [], demo: 'probability', source: 'probability',
+    id: 'probability', title: 'Вероятность: распределить единицу между исходами', prerequisites: [], demo: 'outcomes', source: 'probability',
     idea: 'Вероятность p описывает неопределённость события числом от 0 до 1. Для двух взаимоисключающих исходов их вероятности p и 1−p складываются в 1.',
     example: 'При p=0,7 для класса «да» на класс «нет» остаётся 0,3. Это не обещание ровно семи ответов «да» в следующих десяти наблюдениях.',
     observe: 'Меняйте p: две полосы делят одну и ту же общую ширину. Среднее число единиц в 100 независимых испытаниях — 100p, а конкретное число случайно.',

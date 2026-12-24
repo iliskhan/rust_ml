@@ -38,7 +38,7 @@
 .concept-matrix table{border-left:2px solid #749068;border-right:2px solid #749068;border-radius:5px;border-collapse:separate;border-spacing:5px;margin:8px auto;font-variant-numeric:tabular-nums;background:#edf2e6}
 .concept-matrix th{padding:2px 6px;text-align:center;font-size:12px;font-weight:600;color:#5c7152}
 .concept-matrix td{padding:5px 8px;text-align:center;font-size:17px}
-.concept-probability-bar{height:32px;display:flex;overflow:hidden;border-radius:7px;border:1px solid #b9cbb0;margin-top:20px}
+.concept-probability-bar{height:32px;display:flex;overflow:hidden;border-radius:7px;border:1px solid #b9cbb0;margin-top:20px;gap:2px;background:var(--paper)}
 .concept-probability-bar>span:first-child{background:#27694e}
 .concept-probability-bar>span:last-child{background:#c48245}
 .concept-class-bars{display:flex;flex-direction:column;gap:13px;margin:24px 0}
@@ -81,7 +81,7 @@
 .curriculum-dictionary>p{font-size:14px;color:#526a48}
 .curriculum-dictionary label{margin-top:21px;font-size:13px}
 .curriculum-dictionary input{border:1px solid var(--field-border);border-radius:7px;background:#fffefa;color:#284522;padding:11px 13px;font:inherit;font-size:16px;min-height:44px;width:100%}
-.curriculum-dictionary .curriculum-search-status{font-size:12px;margin:13px 0;color:#6a7b5c}
+.curriculum-dictionary .curriculum-search-status{font-size:12px;margin:13px 0;color:var(--muted)}
 .curriculum-dictionary-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
 .curriculum-dictionary-links>div{padding:13px 0;border-top:1px solid #e3e8dc;line-height:1.5;min-width:0}
 .curriculum-dictionary-links .concept-link{font-size:13px;text-align:left}
@@ -90,4 +90,4 @@
 .curriculum-boundary h2{font-size:18px;margin-bottom:12px}
 .curriculum-boundary p{font-size:13px;line-height:1.85;color:#626d53}
 @media(max-width:700px){.curriculum-topics{grid-template-columns:1fr}.curriculum-dictionary-links{grid-template-columns:repeat(2,minmax(0,1fr))}.curriculum-intro{padding:24px}.curriculum-stage-heading h2{font-size:21px}.concept-two{gap:10px 16px}}
-@media(max-width:430px){.concept-experiment{padding:15px 12px}.concept-two{grid-template-columns:1fr;gap:0}.concept-numbers>span{flex-basis:120px}.concept-idea{font-size:16px}.concept-class-bars>div{grid-template-columns:90px minmax(16px,1fr) 59px;gap:7px;font-size:12px}.concept-flow{gap:8px}.concept-flow>div,.concept-flow>span{padding:12px 10px;flex-basis:85px}.concept-flow strong{font-size:16px}.concept-paths{gap:10px}.curriculum-topic{padding:20px}.curriculum-intro{padding:21px}.curriculum-stage-heading{gap:12px}.curriculum-stage-heading>span{width:34px;height:34px}.curriculum-dictionary-links{grid-template-columns:1fr}.curriculum-route-selector button{font-size:12px}}
+@media(max-width:430px){.concept-plane text{font-size:16px}.concept-experiment{padding:15px 12px}.concept-two{grid-template-columns:1fr;gap:0}.concept-numbers>span{flex-basis:120px}.concept-idea{font-size:16px}.concept-class-bars>div{grid-template-columns:90px minmax(16px,1fr) 59px;gap:7px;font-size:12px}.concept-flow{gap:8px}.concept-flow>div,.concept-flow>span{padding:12px 10px;flex-basis:85px}.concept-flow strong{font-size:16px}.concept-paths{gap:10px}.curriculum-topic{padding:20px}.curriculum-intro{padding:21px}.curriculum-stage-heading{gap:12px}.curriculum-stage-heading>span{width:34px;height:34px}.curriculum-dictionary-links{grid-template-columns:1fr}.curriculum-route-selector button{font-size:12px}}

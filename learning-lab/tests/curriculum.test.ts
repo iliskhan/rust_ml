@@ -56,13 +56,20 @@ test('curriculum destinations are real, every topic has an experiment and routes
     assert.ok(topic.summary.length > 40 && topic.example.length > 40 && topic.limit.length > 40, `Thin topic ${topic.id}`);
     topic.concepts.forEach(id => assert.ok(getConcept(id), `${topic.id} links to missing ${id}`));
     if (topic.lesson) assert.ok(lessons.has(topic.lesson), `Unknown lesson ${topic.lesson}`);
-    assert.ok(topic.lesson || topic.concepts.some(id => getConcept(id)!.demo), `No experiment for ${topic.id}`);
+    assert.ok(topic.lesson || (topic.concepts.includes(topic.concept!) && getConcept(topic.concept!)!.demo), `No button that opens the experiment of ${topic.id}`);
     assert.doesNotMatch(`${topic.summary} ${topic.example} ${topic.limit}`, /#[a-z]+/, `Raw route id in ${topic.id}`);
     if (topic.chapter) assert.ok(topicChapter(topic.lesson!, topic.chapter) >= 0, `Unknown chapter ${topic.chapter}`);
     if (topic.lesson === 'frontiers' || topic.lesson === 'advanced') assert.ok(topic.chapter, `${topic.id} opens the lesson root`);
   }
   for (const route of studyRoutes) assert.ok(topicsForRoute(route.id).length > 0, `Empty route ${route.id}`);
   for (const group of groups) assert.ok(curriculum.some(topic => topic.group === group), `Empty group ${group}`);
+});
+
+test('every concept is on a card or among the prerequisites of a concept on a card', () => {
+  const reachable = new Set<string>();
+  const visit = (id: string) => { if (!reachable.has(id)) { reachable.add(id); getConcept(id)!.prerequisites.forEach(visit); } };
+  curriculum.flatMap(topic => topic.concepts).forEach(visit);
+  assert.deepEqual(concepts.map(concept => concept.id).filter(id => !reachable.has(id)), []);
 });
 
 test('implemented architecture directions have destinations and sources', () => {
