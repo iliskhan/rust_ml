@@ -196,7 +196,7 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
         const code = hint.includes('draft_conflict') ? 'draft_conflict' : hint.includes('grading_unavailable') ? 'grading_unavailable' : response.status === 401 ? 'unauthenticated' : 'cloud_error'
         const message = code === 'draft_conflict' ? 'Облачный черновик уже изменился. Загрузите его перед сохранением.' :
           code === 'grading_unavailable' ? 'Серверная проверка пока недоступна.' : code === 'unauthenticated' ? 'Сессия истекла. Войдите снова.' :
-          response.status === 429 ? 'Слишком много запросов. Повторите позже.' : 'Сервис аккаунта не выполнил запрос. Код и прогресс остаются на устройстве; повторите позже.'
+          response.status === 429 ? 'Слишком много запросов. Повторите позже.' : 'Сервис аккаунта не выполнил запрос. Код остаётся в редакторе; повторите позже.'
         throw new PracticeCloudError(message, code, code === 'draft_conflict' ? 409 : response.status)
       }
       return body as T
