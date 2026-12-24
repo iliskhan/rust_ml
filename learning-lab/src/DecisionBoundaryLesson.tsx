@@ -48,6 +48,11 @@ export function DecisionBoundaryLesson({ parameters, step, onPause, onTrain }: {
   const x = (value: number) => left + value * (right - left);
   const y = (value: number) => bottom - value * (bottom - top);
   const boundaryPath = grid.boundary.map(([a, b]) => `M${x(a[0])},${y(a[1])}L${x(b[0])},${y(b[1])}`).join(' ');
+  function train(count: number) {
+    if (step >= 4000) return;
+    onPause();
+    onTrain(count);
+  }
   function chooseProbe(event: MouseEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
     const px = (event.clientX - bounds.left) * width / bounds.width;
@@ -123,7 +128,7 @@ export function DecisionBoundaryLesson({ parameters, step, onPause, onTrain }: {
           </dl>
           <p className="note">{margin === 0 ? 'Ровно на пороге: класс 1 по правилу равенства.' : margin > 0 ? 'Ответ выше порога — выбран класс 1.' : 'Ответ ниже порога — выбран класс 0.'} Числа округлены, сравнение использует полный результат сети.</p>
         </div>
-        <div className="button-row"><button disabled={step >= 4000} onClick={() => { onPause(); onTrain(100); }}>Обучить ещё 100 шагов</button><button disabled={step >= 4000} onClick={() => { onPause(); onTrain(1); }}>Один шаг обучения</button></div>
+        <div className="button-row"><button aria-disabled={step >= 4000} onClick={() => train(100)}>Обучить ещё 100 шагов</button><button aria-disabled={step >= 4000} onClick={() => train(1)}>Один шаг обучения</button></div>
         <p className="note">Шаг обучения: <strong>{step}</strong>. Обучение меняет общие веса этой сети и её границу. Порог и выбранная точка сохраняются.{step >= 4000 && ' Достигнут предел 4000 шагов; для нового опыта используйте «Сброс» выше.'}</p>
       </div>
     </div>
