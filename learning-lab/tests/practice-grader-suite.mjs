@@ -208,7 +208,9 @@ test('actual JavaScript adapter: the learner may export the solution in either m
   const { entrypoint } = runnerSpec(exercise, 'javascript'), source = exercise.solution.javascript
   assert.ok(source.startsWith('function '))
   for (const exported of ['export ' + source, 'export default ' + source, `${source}\nexport { ${entrypoint} }`,
-    `${source}\nmodule.exports = { ${entrypoint} }`, `${source}\nexports.${entrypoint} = ${entrypoint}`])
+    `${source}\nmodule.exports = { ${entrypoint} }`, `${source}\nexports.${entrypoint} = ${entrypoint}`,
+    `${source}\nif (typeof module !== 'undefined' && require.main === module) throw Error('demo')`,
+    `${source}\nif (typeof exports !== 'undefined') require('node:assert').ok(true)`])
     assert.deepEqual(runPackage(exercise, 'javascript', exported), { passed: true, error: null }, exported)
   assert.equal(runPackage(exercise, 'javascript', 'module.exports = { other() {} }').error, 'compile_error')
 })
