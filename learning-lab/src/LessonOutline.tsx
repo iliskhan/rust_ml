@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import './learning-ux.css';
 
 export function focusLessonSection(id: string) {
@@ -6,6 +7,48 @@ export function focusLessonSection(id: string) {
   target?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
+/**
+ * Index of the part at the reading line, 40 % of the window height from its top; -1 above the first part.
+ * A click or a topic link focuses the heading of a part. That part wins while its heading stays above the line,
+ * because two headings can stand side by side, and also at the end of the page, where a heading cannot rise to the line.
+ */
+export function currentPart(tops: (number | null)[], height: number, focused = -1, atEnd = false): number {
+  const line = .4 * height, top = tops[focused] ?? -1;
+  if (top >= 0 && (top <= line || atEnd)) return focused;
+  return tops.reduce<number>((last, value, i) => value !== null && value <= line ? i : last, -1);
+}
+
 export function LessonOutline({ items }: { items: { id: string; label: string }[] }) {
-  return <nav className="lesson-outline" aria-label="В этом уроке"><span>В этом уроке</span>{items.map(item => <button key={item.id} type="button" onClick={() => focusLessonSection(item.id)}>{item.label}</button>)}</nav>;
+  const nav = useRef<HTMLElement>(null), ids = items.map(item => item.id).join(' ');
+  const [current, setCurrent] = useState(-1);
+  // A joined string: React skips the render when a scroll step changes nothing.
+  const [missing, setMissing] = useState(ids);
+  useLayoutEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      // A closed lesson stays in the page without boxes, so it has no positions to compare.
+      if (!nav.current?.getClientRects().length) return;
+      const list = ids.split(' '), targets = list.map(id => document.getElementById(id)), page = document.documentElement;
+      setCurrent(currentPart(targets.map(target => target && target.getBoundingClientRect().top), innerHeight,
+        list.indexOf(document.activeElement?.id ?? ''), scrollY + innerHeight >= page.scrollHeight - 1));
+      setMissing(list.filter((_, i) => !targets[i]).join(' '));
+      if (targets.every(Boolean)) clearInterval(timer);
+    };
+    const schedule = () => { frame ||= requestAnimationFrame(update); };
+    // Parts of a lazy block appear after this effect.
+    const timer = setInterval(update, 500);
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => { clearInterval(timer); cancelAnimationFrame(frame); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); };
+  }, [ids]);
+  // On a narrow screen the row scrolls sideways; show the button in it without moving the page.
+  function show(button?: HTMLElement | null) {
+    const row = nav.current!;
+    row.scrollLeft = button ? button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2 : 0;
+  }
+  useLayoutEffect(() => show(nav.current!.querySelector<HTMLElement>('[aria-current]')), [current]);
+  return <nav ref={nav} className="lesson-outline" aria-label="В этом уроке"><span>В этом уроке</span>{items.map((item, i) => <button key={item.id} type="button" disabled={missing.split(' ').includes(item.id)} aria-current={current === i ? 'location' : undefined}
+    onFocus={event => { if (event.currentTarget.matches(':focus-visible')) show(event.currentTarget); }} onClick={() => { focusLessonSection(item.id); setCurrent(i); }}>{item.label}</button>)}</nav>;
 }
