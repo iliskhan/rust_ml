@@ -178,10 +178,10 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
   </div>;
 }
 
-export function Exercise({ question, options, correct, explanation }: { question: string; options: string[]; correct: number; explanation: string }) {
+export function Exercise({ question, options, correct, explanation, eyebrow = 'Предскажи → измени → проверь' }: { question: string; options: string[]; correct: number; explanation: string; eyebrow?: string }) {
   const [answer, setAnswer] = useState<number | null>(null);
   return <section className="exercise" aria-label="Небольшое упражнение">
-    <span className="eyebrow">Предскажи → измени → проверь</span>
+    <span className="eyebrow">{eyebrow}</span>
     <h3>{question}</h3>
     <div className="button-row">{optionOrder(options).map(i => <button key={options[i]} aria-pressed={answer === i} onClick={() => setAnswer(i)}>{options[i]}</button>)}</div>
     <div role="status">{answer !== null && <p className={answer === correct ? 'feedback-correct' : 'feedback-retry'}>{answerFeedback({ options, correct, explanation }, answer)}</p>}</div>

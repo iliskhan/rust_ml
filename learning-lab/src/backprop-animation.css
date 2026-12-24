@@ -7,6 +7,24 @@
   background: #101622;
 }
 
+/* Room for two lines, on a phone for three, so that few captions move the page below. */
+.lesson-animation .film-caption {
+  min-height: 3.2em;
+  margin-block: 0 12px;
+  font-size: .9375rem;
+  line-height: 1.6;
+}
+
+.film-end {
+  padding: 16px;
+  margin-block: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.film-end .button-row { margin-bottom: 0; }
+
 .lesson-animation-chapters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -55,6 +73,15 @@
     aspect-ratio: 1;
     object-fit: contain;
     object-position: center 20%;
+  }
+
+  .lesson-animation .film-caption { min-height: 4.8em; }
+  .film-end { padding-inline: 12px; }
+
+  .lesson-animation-question {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
   }
 
   .lesson-animation-chapters {
