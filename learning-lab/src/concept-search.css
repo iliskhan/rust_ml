@@ -15,4 +15,4 @@
 .concept-search-results strong,.concept-search-results span { display:block; overflow-wrap:anywhere; }
 .concept-search-results span { font-size:.8125rem; font-weight:400; line-height:1.65; margin-top:4px; color:#4d6151; }
 @media(max-width:1050px){.site-header .header-note{display:none}}
-@media(max-width:560px){.site-header{gap:12px;min-height:74px}.header-actions{gap:12px}.concept-search-trigger kbd{display:none}.concept-search-dialog{padding:18px}.concept-search-header h2{font-size:1.375rem}.concept-search-header button{min-height:44px}}
+@media(max-width:560px){.site-header:has(.header-actions){min-height:60px;padding-block:8px}.site-header{gap:12px}.site-header .brand small,.site-header .header-link{display:none}.concept-search-trigger kbd{display:none}.concept-search-dialog{padding:18px}.concept-search-header h2{font-size:1.375rem}.concept-search-header button{min-height:44px}}
