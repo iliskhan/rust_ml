@@ -28,7 +28,7 @@
 .tc-matrix th, .tc-matrix td { border: 1px solid var(--tc-border); padding: .48rem; text-align: center; white-space: nowrap; }
 .tc-matrix th { font-weight: 550; }
 .tc-matrix th:first-child { text-align: left; }
-.tc-matrix td input { width: 4.5rem; max-width: 100%; min-height: 2.2rem; padding: .25rem; background: transparent; border: 1px solid var(--field-border); border-radius: .25rem; color: inherit; }
+.tc-matrix td input { width: 4.5rem; max-width: 100%; min-height: 44px; padding: .25rem; background: transparent; border: 1px solid var(--field-border); border-radius: .25rem; color: inherit; }
 .tc-matrix td input[aria-invalid=true] { border-color: #a14426; border-width: 2px; }
 .tc-matrix th button { padding: .35rem .5rem; }
 .tc-matrix .tc-masked { background: repeating-linear-gradient(135deg, transparent 0, transparent 5px, #849a9d20 5px, #849a9d20 7px); }
