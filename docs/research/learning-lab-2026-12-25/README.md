@@ -19,7 +19,7 @@
 | [openings.md](openings.md) | Вступления 16 глав о новых архитектурах |
 | [lab-standard.md](lab-standard.md) | Общие правила для опытов и роликов |
 | [ui-texts.md](ui-texts.md) | Тексты панели практики |
-| [concept-checks.ts.txt](concept-checks.ts.txt) | 20 вопросов по понятиям без кода |
+| [concept-checks.ts.txt](concept-checks.ts.txt), [check-tasks.mjs](check-tasks.mjs) | 20 вопросов по понятиям без кода и проверка их чисел |
 | [refresh-cards.md](refresh-cards.md) | Карточки «Быстро вспомнить» |
 | [search-and-record.md](search-and-record.md) | Поиск простыми словами и запись о пройденном |
 | [claims-and-sources.md](claims-and-sources.md) | Проверка утверждений об обучении по источникам |

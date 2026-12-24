@@ -6,7 +6,8 @@ const twoSignificant = new Intl.NumberFormat('ru-RU', { maximumSignificantDigits
 export function fmt(value: number, digits = 3): string {
   if (!Number.isFinite(value)) return value === Infinity ? '∞' : value === -Infinity ? '−∞' : 'не определено';
   const size = Math.abs(value);
-  if (value !== 0 && (size < .001 || (size >= 1e6 && !Number.isSafeInteger(value)))) return value.toExponential(2).replace('.', ',');
+  // With six or more decimals a plain number keeps three significant digits down to 0.0001.
+  if (value !== 0 && (size < (digits < 6 ? .001 : .0001) || (size >= 1e6 && !Number.isSafeInteger(value)))) return value.toExponential(2).replace('.', ',');
   const rounded = Number(value.toFixed(digits));
   if (rounded === 0) return value === 0 ? '0' : twoSignificant.format(value);
   let format = formats.get(digits);

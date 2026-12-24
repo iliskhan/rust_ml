@@ -15,6 +15,7 @@ function vector(actual: number[], expected: number[]) {
   assert.equal(actual.length, expected.length);
   actual.forEach((value, i) => close(value, expected[i]));
 }
+const stems = (text: string) => new Set((text.toLowerCase().match(/[a-zа-яё]{3,}/g) ?? []).map(word => word.slice(0, 5)));
 for (const slug of slugs) test(slug + ': timing, accessible alternative and geometry are complete', () => {
   const f = fixture(slug);
   assert.equal(f.duration, 40);
@@ -38,6 +39,11 @@ for (const slug of slugs) test(slug + ': timing, accessible alternative and geom
   const { question, options, correct, explanation } = f.lesson.question;
   assert.equal(new Set(options).size, 3);
   assert.doesNotMatch(options[correct], /^(Нет|Да)$/, 'the wording of the options must not give the answer away');
+  const before = [f.lesson.title, f.lesson.label, f.lesson.description, f.lesson.transcript[0], vtt.split(/\r?\n\r?\n/)[1]].join(' ');
+  const known = stems(before), other = stems([question, ...options.filter((_: string, i: number) => i !== correct)].join(' '));
+  // The flow film has to name its velocity field before it asks what the integrator reads.
+  if (slug !== 'flowmatching') assert.deepEqual([...stems(options[correct])].filter(stem => known.has(stem) && !other.has(stem)), [], 'the text before the question tells the answer');
+  assert.doesNotMatch(before, /обучаем|замор/i, 'what is trained and what is frozen belongs to the answer');
   assert.ok(vtt.includes(question), 'captions ask another question');
   assert.equal(f.lesson.transcript[1], question);
   // This film explains the answer over two captions.
@@ -157,6 +163,9 @@ test('ViT training: full trace on held-out pixels and SGD checkpoint', () => {
   assert.deepEqual(A.vitTrainingTrace(s.run.parameters, A.visionTrainingData('validation')[s.example]), f.data.b);
   close(A.evaluateVit(s.run.parameters, A.visionTrainingData('train')).loss, s.run.history.at(-1).train);
   A.trainingGroups('vit').forEach(g => assert.ok(s.run.parameters.slice(g.offset, g.offset + g.size).some((v: number, i: number) => v !== f.data.initial[g.offset + i])));
+  // The answer of the film: only Q and K stay almost in place.
+  const moved = A.trainingGroups('vit').filter(g => Math.hypot(...s.run.parameters.slice(g.offset, g.offset + g.size).map((v: number, i: number) => v - f.data.initial[g.offset + i])) > .001);
+  assert.deepEqual(moved.map(g => g.name), ['patch', 'position', 'v', 'ff', 'head']);
 });
 test('MoE training: router and experts replay, probabilities normalize', () => {
   const f = fixture('moetraining'), s = f.state;
