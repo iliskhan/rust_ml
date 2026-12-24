@@ -130,6 +130,26 @@ test('resend creates a fresh PKCE flow without credentials or a session', async 
   assert.ok(storage.getItem(`${key}:pkce`))
 })
 
+test('a refused or lost repeat request keeps the link of the e-mail sent before it', async () => {
+  for (const [failure, code] of [['limit', 'over_email_send_rate_limit'], ['offline', 'network_error']]) {
+    const storage = memoryStorage()
+    let first = ''
+    const client = createPracticeCloud(config, { storage, fetch: async (url, init) => {
+      const { pathname } = new URL(String(url))
+      if (pathname === '/auth/v1/signup') { first = storage.getItem(`${key}:pkce`)!; return Response.json(auth.user) }
+      if (pathname === '/auth/v1/resend') {
+        if (failure === 'offline') throw new Error('offline')
+        return Response.json({ error_code: code }, { status: 429 })
+      }
+      assert.deepEqual(JSON.parse(init!.body as string), { auth_code: 'code-a', code_verifier: first })
+      return Response.json(auth)
+    } })
+    await client.signUpWithPassword('a@example.com', 'secret-password', redirect)
+    await assert.rejects(client.resendConfirmation('a@example.com', redirect), (error: unknown) => error instanceof PracticeCloudError && error.code === code)
+    assert.equal((await client.completeOAuth('code-a')).user.id, 'user-a')
+  }
+})
+
 for (const method of ['password', 'signup', 'resend'] as const) {
   for (const change of ['logout', 'account', 'verifier'] as const) test(`late ${method} cannot undo ${change}`, async () => {
     const storage = memoryStorage(), started = deferred<void>(), response = deferred<Response>()
@@ -184,6 +204,22 @@ test('logout clears locally before the network completes, and its late failure p
   logout.resolve(Response.json({ message: 'offline upstream' }, { status: 503 }))
   await assert.rejects(pending)
   assert.deepEqual(client.session, newer)
+})
+
+for (const renewable of [true, false]) test(`logout with an expired access token ${renewable ? 'ends the server session with a renewed one' : 'succeeds when the refresh token is dead too'}`, async () => {
+  const storage = memoryStorage(), calls: string[] = []
+  storage.setItem(key, JSON.stringify({ ...auth, expires_at: 1 }))
+  const client = createPracticeCloud(config, { storage, fetch: async (_url, init) => {
+    const token = new Headers(init?.headers).get('Authorization')
+    calls.push(token ?? 'refresh')
+    assert.equal(storage.length, 0, 'the browser is signed out before every request and stays so')
+    if (token) return token === 'Bearer access-new' ? new Response(null, { status: 204 }) : Response.json({ error_code: 'bad_jwt' }, { status: 403 })
+    assert.deepEqual(JSON.parse(init!.body as string), { refresh_token: auth.refresh_token })
+    return renewable ? Response.json({ ...auth, access_token: 'access-new', refresh_token: 'refresh-new' }) : Response.json({ error_code: 'refresh_token_not_found' }, { status: 400 })
+  } })
+  await client.signOut('user-a')
+  assert.deepEqual(calls, ['Bearer access-a', 'refresh', ...(renewable ? ['Bearer access-new'] : [])])
+  assert.equal(storage.length, 0)
 })
 
 test('concurrent authenticated reads share one refresh and use its new access token', async () => {
