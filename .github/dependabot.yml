@@ -4,11 +4,21 @@ updates:
     directory: /learning-lab
     schedule:
       interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
+    # A 0.x minor release can break the API, so it keeps its own pull request.
+    groups:
+      patch:
+        update-types: [patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

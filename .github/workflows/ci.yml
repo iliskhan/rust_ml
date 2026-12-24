@@ -1,9 +1,35 @@
 name: CI
 
+# Journals and reports start no jobs. The last two patterns bring back the files that the Node
+# tests read; README.md stays in because rustml/src/lib.rs compiles it as doctests.
 on:
   push:
     branches: [master]
+    paths:
+      - '**'
+      - '!PLAN.md'
+      - '!PROGRESS.md'
+      - '!docs/**'
+      - '!learning-lab/PROGRESS.md'
+      - '!learning-lab/docs/**'
+      - '!learning-lab/research/**'
+      - '!learning-lab/work/**'
+      - '!learning-lab/evidence/**'
+      - learning-lab/docs/practice-topic-inventory.json
+      - learning-lab/evidence/training-labs/**
   pull_request:
+    paths:
+      - '**'
+      - '!PLAN.md'
+      - '!PROGRESS.md'
+      - '!docs/**'
+      - '!learning-lab/PROGRESS.md'
+      - '!learning-lab/docs/**'
+      - '!learning-lab/research/**'
+      - '!learning-lab/work/**'
+      - '!learning-lab/evidence/**'
+      - learning-lab/docs/practice-topic-inventory.json
+      - learning-lab/evidence/training-labs/**
 
 permissions:
   contents: read
