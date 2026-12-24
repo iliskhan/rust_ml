@@ -15,6 +15,7 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const pressed = useRef('');
   useEffect(() => {
     setDraft(null);
     setInvalid(false);
@@ -42,8 +43,9 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
         title="Точное значение: Enter — применить, Esc — отменить"
         onChange={e => { setDraft(e.target.value); setInvalid(false); }}
         onBlur={e => commit(e.currentTarget)}
-        // The arrow keys and the spinner give a complete number, so it is applied on release.
-        onPointerUp={e => commit(e.currentTarget)}
+        // The arrow keys and the spinner give a complete number, so it is applied on release. A click that only places the caret changes nothing.
+        onPointerDown={e => { pressed.current = e.currentTarget.value; }}
+        onPointerUp={e => { if (e.currentTarget.value !== pressed.current) commit(e.currentTarget); }}
         onKeyUp={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') commit(e.currentTarget); }}
         onKeyDown={e => {
           if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget); }

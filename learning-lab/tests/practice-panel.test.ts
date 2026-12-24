@@ -35,7 +35,8 @@ export function mount(element) {
   const expand = (node, path) => {
     if (Array.isArray(node)) return node.map((child, i) => expand(child, path + '/' + (child?.key ?? i)))
     if (!node || typeof node !== 'object') return node
-    if (typeof node.type !== 'function') return { type: node.type, props: { ...node.props, children: expand(node.props.children, path + '.') } }
+    // The only class components are error boundaries: without an error they show their children.
+    if (typeof node.type !== 'function' || node.type.prototype instanceof Component) return { type: node.type, props: { ...node.props, children: expand(node.props.children, path + '.') } }
     const id = path + node.type.name + ':' + node.key
     if (!root.instances.has(id)) root.instances.set(id, { cells: [], root })
     root.seen.add(id); instance = root.instances.get(id); index = 0
@@ -410,6 +411,27 @@ test('a login callback is exchanged once and its code leaves the address', async
     assert.equal(address, '/learning/#practice')
     assert.match(text(root.tree), /Вы вошли: a@example\.com/)
   } finally { window.location.search = '' }
+})
+
+test('a click inside a number field keeps the typed draft, and a spinner step applies its number', async () => {
+  const { Range } = await server.ssrLoadModule('/src/ui.tsx'), sent: number[] = []
+  const root = mount({ type: Range, key: null, props: { label: 'x', value: -1, min: -3, max: 3, onChange: (next: number) => sent.push(next) } })
+  const input = { value: '-1', validity: { valid: true }, get valueAsNumber() { return Number(this.value) } }, event = { target: input, currentTarget: input }
+  const fire = (name: string) => { all(root, node => node.props.type === 'number')[0].props[name]?.(event); root.render() }
+  const enter = (value: string) => { input.value = value; fire('onChange') }
+  enter('2'); fire('onPointerDown'); fire('onPointerUp')
+  assert.deepEqual(sent, [], 'the click only places the caret')
+  fire('onPointerDown'); enter('2.1'); fire('onPointerUp')
+  assert.deepEqual(sent, [2.1])
+})
+
+test('the name of the minimum stays on the other side of the gradient plot than the step', async () => {
+  const { ConceptLesson } = await server.ssrLoadModule('/src/ConceptLesson.tsx')
+  const root = mount({ type: ConceptLesson, key: null, props: { id: 'gradient' } })
+  const label = (name: string) => all(root, node => node.type === 'text' && text(node) === name)[0].props
+  assert.ok(label('шаг').x > 170 && label('минимум').x < 170 && label('минимум').textAnchor === 'end')
+  all(root, node => node.type === 'input' && node.props.type === 'range')[0].props.onChange({ target: { value: '-2' } }); root.render()
+  assert.ok(label('шаг').x < 170 && label('минимум').x > 170 && label('минимум').textAnchor === 'start')
 })
 
 test('a concept dialog has no link to itself, while the practice page keeps the link', () => {
