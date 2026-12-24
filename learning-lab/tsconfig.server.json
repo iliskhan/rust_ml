@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "allowJs": true, "checkJs": true, "strict": false, "noUnusedLocals": false, "noUnusedParameters": false, "noImplicitReturns": false },
+  "include": ["api", "grader", "scripts", "supabase"]
+}

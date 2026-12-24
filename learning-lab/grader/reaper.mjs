@@ -20,6 +20,7 @@ export function createReaper({list=options=>Sandbox.list(options),get=options=>S
   maxPages=5,maxCount=20,maxRunMs=20000,operationMs=1500}={}) {
   if(![maxPages,maxCount,maxRunMs,operationMs].every(Number.isSafeInteger) || maxPages<1 || maxPages>10
     || maxCount<1 || maxCount>50 || maxRunMs<1 || maxRunMs>30000 || operationMs<1 || operationMs>5000)throw Error('invalid_reaper_limits')
+  /** @param {{signal?: AbortSignal}} [options] */
   return async function reap({signal}={}) {
     const result={status:'complete',pages:0,scanned:0,eligible:0,attempted:0,stopped:0,deleted:0,skipped:0,failed:0,timedOut:false,truncated:false}
     const cutoff=now()-ageMs, controller=new AbortController(), seenNames=new Set(),seenCursors=new Set()
@@ -77,7 +78,8 @@ export function createReaper({list=options=>Sandbox.list(options),get=options=>S
   }
 }
 
-/** Await the bounded sweep in the authenticated cron request; no detached/untracked work. */
+/** Await the bounded sweep in the authenticated cron request; no detached/untracked work.
+ * @param {{secret?: string, reap?: ReturnType<typeof createReaper>}} [options] */
 export function createReaperHandler({secret,reap=createReaper()}={}) {
   const counts=['pages','scanned','eligible','attempted','stopped','deleted','skipped','failed']
   const reply=(body,status=200,extra={})=>Response.json(body,{status,headers:{'Cache-Control':'no-store',...extra}})

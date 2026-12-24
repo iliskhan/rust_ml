@@ -32,6 +32,9 @@ export function runnerSpec(exercise, language) {
   return spec
 }
 
+/** @param {any} exercise
+ * @param {string} language
+ * @param {{runtimeDigest?: string, snapshotId?: string, toolchainSha256?: string}} [runtime] */
 export function buildBundle(exercise, language, { runtimeDigest, snapshotId, toolchainSha256 } = {}) {
   const runner_spec = runnerSpec(exercise, language)
   if (runtimeDigest !== undefined) {
