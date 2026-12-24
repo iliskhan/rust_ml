@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { boundaryBatchIndices, boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, boundaryParameterCount, makeBoundaryDataset, predictBoundary, type BoundaryConfig, type BoundaryKind } from './boundaryNetworkMath';
-import { advanceBoundaryExperiment as advance, BoundaryStorageWriter, boundaryStorageKey, boundaryStepLimit as stepLimit, boundaryStepsToEpoch, boundaryTrainingSettings, createBoundaryExperiment as createExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings as initialSettings, readBoundaryImport, restoreBoundaryRun, saveBoundaryRun, type BoundarySettings as Settings, type BoundarySlots, type SavedBoundaryRun } from './boundaryExperiment';
+import { boundaryBatchIndices, boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, boundaryParameterCount, boundaryPredictor, makeBoundaryDataset, predictBoundary, type BoundaryConfig, type BoundaryKind } from './boundaryNetworkMath';
+import { advanceBoundaryExperiment as advance, boundarySettingsDifferences, BoundaryStorageWriter, boundaryStepLimit as stepLimit, boundaryStepsToEpoch, boundaryTrainingSettings, createBoundaryExperiment as createExperiment, encodeBoundaryWorkspace, initialBoundarySettings as initialSettings, readBeforeFilm, readBoundaryImport, readBoundaryStorage, removeBeforeFilm, restoreBoundaryRun, saveBeforeFilm, saveBoundaryRun, type BeforeFilm, type BoundarySettings as Settings, type BoundarySlots, type SavedBoundaryRun } from './boundaryExperiment';
 import { BoundaryComparison } from './BoundaryComparison';
 import { BoundaryDiagnostics } from './BoundaryDiagnostics';
 import { BoundaryLessons } from './BoundaryLessons';
@@ -10,9 +10,10 @@ import { mergeBoundaryEvaluationReceipts } from './boundaryExperiment';
 import { probabilityGrid } from './decisionBoundaryMath';
 import { HiddenRepresentations } from './HiddenRepresentations';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
+import { focusLessonSection } from './LessonOutline';
 import { type Activation, type OptimizerKind } from './math';
 import { Scene3D, type SceneLine, type Vec3 } from './ThreeD';
-import { Chart, fmt, Range } from './ui';
+import { Chart, fmt, plural, Range } from './ui';
 import { PracticeSection, usePracticeAccount } from './practice/PracticeCloudProvider';
 import './boundary-playground.css';
 import { TopicAnimation } from './TopicAnimation';
@@ -25,12 +26,14 @@ const targetColors = ['#27669a', '#26724b'];
 const regionColors = ['#e0ecf4', '#c6dfd0'];
 const boundaryColor = '#8c411d', probeColor = '#694799';
 
-function readInitialWorkspace() {
-  try {
-    const raw = window.localStorage.getItem(boundaryStorageKey);
-    return { saved: raw === null ? null : decodeBoundaryWorkspace(raw), raw, error: null };
-  }
-  catch (error) { return { saved: null, raw: null, error: error instanceof Error ? error.message : 'Хранилище браузера недоступно.' }; }
+// Access is lazy: reading window.localStorage itself can throw.
+const browserStorage = { getItem: (key: string) => window.localStorage.getItem(key), setItem: (key: string, value: string) => window.localStorage.setItem(key, value), removeItem: (key: string) => window.localStorage.removeItem(key) };
+
+function downloadJson(content: string, name: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = name; link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function BoundaryPlayground() {
@@ -38,14 +41,15 @@ export function BoundaryPlayground() {
   const id = useId(), active = useLearningActive();
   const account = usePracticeAccount();
   const lessonScope = account?.user?.id ?? 'guest';
-  const [initial] = useState(readInitialWorkspace);
+  const [initial] = useState(() => readBoundaryStorage(browserStorage));
   const [experiment, setExperiment] = useState(() => initial.saved ? restoreBoundaryRun(initial.saved.current) : createExperiment(initialSettings));
   const [threshold, setThreshold] = useState(initial.saved?.current.threshold ?? .5);
   const [probe, setProbe] = useState<[number, number]>(initial.saved?.current.probe ?? [.5, .5]);
   const [slots, setSlots] = useState<BoundarySlots>(initial.saved?.slots ?? { A: null, B: null });
   const [evaluationReceipts, setEvaluationReceipts] = useState<string[]>(initial.saved?.evaluationReceipts ?? []);
   const [evaluationError, setEvaluationError] = useState('');
-  const [storageWriter] = useState(() => new BoundaryStorageWriter({ getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value) }, initial.raw));
+  const [storageWriter] = useState(() => new BoundaryStorageWriter(browserStorage, initial.raw));
+  const [damagedRecord, setDamagedRecord] = useState(initial.error ? initial.raw : null);
   const workspaceVersion = useRef(0);
   useLayoutEffect(() => {
     workspaceVersion.current++;
@@ -69,6 +73,36 @@ export function BoundaryPlayground() {
     setExperiment(restoreBoundaryRun(merged.current));setThreshold(value.run.threshold);setProbe([...value.run.probe]);setEvaluationReceipts(merged.evaluationReceipts ?? []);
     setProbabilityColors(value.probabilityColors);setProjection(value.projection);setTargetEpochs(value.targetEpochs);
   },filmInitial);
+  // A copy left by an earlier visit; its own button returns it. The film button returns only what was applied in this visit.
+  const [beforeFilm, setBeforeFilm] = useState(() => readBeforeFilm(browserStorage));
+  const [copyFailed, setCopyFailed] = useState(false);
+  // Texts of the copy written in this visit and of the copy that the next successful save makes unnecessary.
+  const writtenCopy = useRef<string | null>(null), copyToRemove = useRef<string | null>(null);
+  // The film replaced an untouched film run of an earlier visit, so «restore» means the copy that still waits.
+  const restoresOlderCopy = useRef(false);
+  function returnCopy(copy: BeforeFilm) { loadRun(copy.run, 'Опыт до ролика'); setBeforeFilm(null); copyToRemove.current = copy.text; }
+  const filmControls = {
+    canRestore: filmExample.canRestore,
+    onApply() {
+      if (!filmExample.canRestore) {
+        const copy = readBeforeFilm(browserStorage), step = experiment.optimizer.step; // another tab may have written it
+        const keepCopy = copy !== null && step === 0; // a run without training never replaces a copy
+        if (copy && !keepCopy && !window.confirm(`В браузере уже есть копия опыта до примера ролика: шаг ${copy.run.optimizer.step}. Заменить её текущим опытом, шаг ${step}? Прежняя копия будет удалена. Чтобы сохранить оба опыта, откажитесь, запишите текущий в A/B или JSON и верните копию в разделе «Сохранение, файлы и сравнение A/B».`)) { setBeforeFilm(copy); return; }
+        copyToRemove.current = null;
+        restoresOlderCopy.current = keepCopy && !boundarySettingsDifferences(experiment.settings, filmInitial.run.settings).length;
+        writtenCopy.current = keepCopy ? null : saveBeforeFilm(browserStorage, saveBoundaryRun(experiment, threshold, probe));
+        setBeforeFilm(keepCopy ? copy : null);
+        setCopyFailed(!keepCopy && writtenCopy.current === null);
+      }
+      filmExample.onApply();
+    },
+    onRestore() {
+      filmExample.onRestore();
+      setCopyFailed(false);
+      if (restoresOlderCopy.current && beforeFilm) returnCopy(beforeFilm);
+      else copyToRemove.current = writtenCopy.current;
+    },
+  };
   const map = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(400);
   const { settings, dataset, optimizer, history, error } = experiment;
@@ -87,6 +121,8 @@ export function BoundaryPlayground() {
     let cancelled = false;
     void storageWriter.save(saveBoundaryRun(experiment, threshold, probe), slots, () => !cancelled, evaluationReceipts).then(saved => {
       if (!saved || cancelled) return;
+      // The restored run is on disk now, so the copy is no longer the only one.
+      if (copyToRemove.current !== null) { removeBeforeFilm(browserStorage, copyToRemove.current); copyToRemove.current = null; }
       setStorageError(null);
       setStorageStatus('Текущий опыт и A/B сохранены в этом браузере. После перезагрузки обучение будет на паузе.');
     }).catch(error => {
@@ -157,16 +193,21 @@ export function BoundaryPlayground() {
   }
   function exportFile() {
     try {
-      const content = encodeBoundaryWorkspace(saveBoundaryRun(experiment, threshold, probe), slots, evaluationReceipts);
-      const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url; link.download = `rustml-boundary-step-${optimizer.step}.json`; link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadJson(encodeBoundaryWorkspace(saveBoundaryRun(experiment, threshold, probe), slots, evaluationReceipts), `rustml-boundary-step-${optimizer.step}.json`);
       setFileError(null);
       setFileStatus('JSON текущего опыта и A/B подготовлен для скачивания. Завершение сохранения файла зависит от браузера.');
     } catch {
       setFileError('Не удалось подготовить файл экспорта. Текущий опыт и A/B сохранены в памяти страницы.');
     }
+  }
+  async function replaceDamagedRecord(record: string) {
+    try {
+      downloadJson(record, 'rustml-boundary-damaged.json');
+      await storageWriter.replaceDamaged(saveBoundaryRun(experiment, threshold, probe), slots, evaluationReceipts);
+      setDamagedRecord(null);
+      setSaveEnabled(true);
+      focusLessonSection('boundary-experiment');
+    } catch (error) { setStorageError(error instanceof Error ? error.message : 'Хранилище браузера недоступно.'); }
   }
   async function importFile(file: File) {
     const version = workspaceVersion.current;
@@ -184,7 +225,10 @@ export function BoundaryPlayground() {
     } finally { setImporting(false); }
   }
 
-  const grid = useMemo(() => probabilityGrid((a, b) => predictBoundary(optimizer.params, config, [a, b]), threshold, segments), [optimizer.params, config, threshold]);
+  const grid = useMemo(() => {
+    const predict = boundaryPredictor(optimizer.params, config);
+    return probabilityGrid((a, b) => predict([a, b]), threshold, segments);
+  }, [optimizer.params, config, threshold]);
   const scores = useMemo(() => ({ train: boundaryMetrics(optimizer.params, config, dataset.train, threshold),
     validation: boundaryMetrics(optimizer.params, config, dataset.validation, threshold) }), [optimizer.params, config, dataset, threshold]);
   const probability = predictBoundary(optimizer.params, config, probe);
@@ -211,18 +255,24 @@ export function BoundaryPlayground() {
   ], [grid, projection, probe, probability]);
   const architecture = [boundaryInputSize(config), ...config.layers.map(layer => layer.width), 1].join(' → ');
 
-  return <><TopicAnimation film={boundaryFilm.lesson} videoRef={filmVideo} example={filmExample} onPlayback={()=>setExperiment(current=>({...current,auto:false,remaining:0}))} />
+  return <><TopicAnimation film={boundaryFilm.lesson} videoRef={filmVideo} example={filmControls} onPlayback={()=>setExperiment(current=>({...current,auto:false,remaining:0}))} />
   <section className="panel boundary-playground" aria-labelledby="boundary-experiment" onFocusCapture={()=>filmVideo.current?.pause()} onPointerDownCapture={()=>filmVideo.current?.pause()}>
     <span className="eyebrow">Лаборатория · данные, сеть, обучение</span>
     <h3 id="boundary-experiment" tabIndex={-1}>Лаборатория границ: данные и сеть</h3>
     <p>Запустите 100 шагов и посмотрите, как меняется граница классов — коричневая линия на карте.</p>
     <div id="boundary-lesson-start" tabIndex={-1}><BoundaryLessons key={lessonScope} scope={lessonScope} settings={settings} step={optimizer.step} threshold={threshold} probe={probe} params={optimizer.params} metrics={scores} busy={busy} controlsId="boundary-lesson-settings" /></div>
     <p className="note boundary-save-status" role="status">{storageStatus}</p>
-    {storageError && <div className="boundary-error" role="alert"><p>Локальная копия не обновлена: {storageError} Текущий опыт доступен в памяти страницы; сохраните JSON перед закрытием.</p><button onClick={() => { setSaveEnabled(true); setSaveAttempt(attempt => attempt + 1); }}>Сохранить текущий опыт локально</button></div>}
+    {copyFailed && <p className="boundary-error" role="alert">Копию вашего опыта до ролика не удалось записать в браузер: вернуть его можно только до перезагрузки страницы. Нажмите «Вернуть мои настройки» и сохраните JSON.</p>}
+    {storageError && <div className="boundary-error" role="alert"><p>Локальная копия не обновлена: {storageError} Текущий опыт доступен в памяти страницы; сохраните JSON перед закрытием.</p>{damagedRecord === null
+      ? <button onClick={() => { setSaveEnabled(true); setSaveAttempt(attempt => attempt + 1); }}>Сохранить текущий опыт локально</button>
+      : <><p>Прежняя локальная запись осталась без изменений: автосохранение не заменяет запись, которую нельзя прочитать. Кнопка скачает её файлом и запишет на её место текущий опыт и A/B. История раскрытия итоговых проверок из повреждённой записи будет потеряна.</p>
+        <button onClick={() => void replaceDamagedRecord(damagedRecord)}>Скачать повреждённую запись и заменить её</button></>}</div>}
     <details className="boundary-saved">
       <summary>Сохранение, файлы и сравнение A/B<span>A: {slots.A ? `шаг ${slots.A.optimizer.step}` : 'пусто'} · B: {slots.B ? `шаг ${slots.B.optimizer.step}` : 'пусто'}</span></summary>
       <p className="note">Автосохранение хранит настройки, точные веса и состояние оптимизатора, историю, порог и пробу только в этом браузере. JSON переносит текущий опыт и оба слота; импорт заменит их после проверки файла. Данные никуда не отправляются. Очистка данных браузера удалит локальную копию.</p>
       <div className="button-row"><button onClick={exportFile}>Экспорт JSON</button><button disabled={importing} onClick={() => importInput.current?.click()}>{importing ? 'Чтение файла…' : 'Импорт JSON'}</button></div>
+      {beforeFilm && <><p className="note">В браузере есть копия вашего опыта до примера ролика, шаг {beforeFilm.run.optimizer.step}. Возврат заменит текущий опыт; A/B останутся прежними.</p>
+        <div className="button-row"><button disabled={importing} onClick={() => { filmExample.onRestore(); returnCopy(beforeFilm); focusLessonSection('boundary-experiment'); }}>Вернуть опыт до примера ролика</button></div></>}
       <input ref={importInput} className="boundary-import-input" type="file" accept=".json,application/json" aria-label="JSON текущего опыта и A/B" disabled={importing} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file); }} />
       {fileError && <p className="boundary-error" role="alert">{fileError}</p>}
       {fileStatus && <p className="note" role="status">{fileStatus}</p>}
@@ -248,7 +298,7 @@ export function BoundaryPlayground() {
         <label>Признаки на входе<select value={config.features ?? 'raw'} onChange={event => changeSettings({ config: { ...config, features: event.target.value as 'raw' | 'radial' } })}><option value="raw">u, v · два центрированных входа</option><option value="radial">u, v, u² + v² · радиальный признак</option></select></label>
       </div>
       <p className="note">u = 2x₁ − 1, v = 2x₂ − 1. {config.features === 'radial' ? 'Третий вход u² + v² — квадрат расстояния от центра в этих координатах. Даже без скрытого слоя граница в x₁/x₂ теперь может быть нелинейной.' : 'Без скрытого слоя логит линеен по u и v.'} Карта всегда показывает исходные x₁ и x₂.</p>
-      <p className="note">Обучение: {dataset.train.length} точек; изменено меток: {changedLabels} (округление до целого). Проверка: {dataset.validation.length} чистых точек. Меньшие train — вложенные подмножества одного пула; validation остаётся той же. Координаты слегка смещены на ±0,018; это отдельный механизм, метки проверочных точек он не меняет.</p>
+      <p className="note">Обучение: {dataset.train.length} {plural(dataset.train.length, 'точка', 'точки', 'точек')}; изменено меток: {changedLabels} (округление до целого). Проверка: {dataset.validation.length} {plural(dataset.validation.length, 'чистая точка', 'чистые точки', 'чистых точек')}. Меньшие train — вложенные подмножества одного пула; validation остаётся той же. Координаты слегка смещены на ±0,018; это отдельный механизм, метки проверочных точек он не меняет.</p>
       <details><summary>Опыт: переобучение на ошибочных метках</summary>
         <p>Сначала предположите: может ли ошибка на знакомых примерах уменьшаться, а на новых — расти? Сохраните текущую работу в A/B или JSON, затем задайте круги, 24 train, 20% ошибок меток (5 точек), два слоя по 16 tanh, Adam 0,02, batch 24, λ=0. Для данных, весов и batch используйте seed 42.</p>
         <p>Сравните обе BCE на шагах 100 и 1000. В проверенном образце train BCE снизилась с 0,13739 до 0,00029, а validation выросла с 1,27687 до 2,41866. Объясните, почему запоминание ошибочных меток не помогло восстановить чистое правило.</p>
@@ -270,14 +320,14 @@ export function BoundaryPlayground() {
       <Range label="Скорость обучения η" value={settings.lr} min={.001} max={.2} step={.001} onChange={lr => changeSettings({ lr })} />
       <Range label="Размер batch · train-примеры" value={training.batchSize} min={1} max={dataset.train.length} step={1} onChange={batchSize => changeSettings({ batchSize })} />
       <Range label="L2 λ · штраф весов" value={training.lambda} min={0} max={1} step={.001} onChange={lambda => changeSettings({ lambda })} />
-      <p className="note">Полный batch — {dataset.train.length} примеров. Меньшие пакеты перемешиваются без повторений внутри эпохи; последний пакет может быть короче. Validation никогда не входит в обновление. Большая η может мешать сходимости. При уходе из урока обучение ставится на паузу.</p>
+      <p className="note">Полный batch — {dataset.train.length} {plural(dataset.train.length, 'пример', 'примера', 'примеров')}. Меньшие пакеты перемешиваются без повторений внутри эпохи; последний пакет может быть короче. Validation никогда не входит в обновление. Большая η может мешать сходимости. При уходе из урока обучение ставится на паузу.</p>
       <p className="note">Для двух исходных признаков сравните прямую границу без скрытых слоёв с нелинейным скрытым слоем. Затем проверьте, что меняет добавление радиального признака.</p>
     </details>
 
     <div className="boundary-experiment-layout">
       <div>
         <div className="boundary-training" id="boundary-lesson-training" tabIndex={-1}>
-          <p className="boundary-architecture"><strong>{architecture}</strong><span>{boundaryParameterCount(config)} параметров · выход sigmoid</span></p>
+          <p className="boundary-architecture"><strong>{architecture}</strong><span>{boundaryParameterCount(config)} {plural(boundaryParameterCount(config), 'параметр', 'параметра', 'параметров')} · выход sigmoid</span></p>
           <p className="note boundary-current-settings">{settings.method === 'adam' ? 'Adam' : settings.method === 'sgd' ? 'SGD' : 'Momentum'} · η = {fmt(settings.lr, 3)} · batch {training.batchSize} · λ = {fmt(training.lambda, 3)} · seed данных {settings.seed}</p>
           <div className="button-row">
             <button disabled={busy || atLimit || !!error} onClick={() => train(1)}>1 шаг</button>
@@ -285,13 +335,13 @@ export function BoundaryPlayground() {
             <button disabled={atLimit || !!error} onClick={() => setExperiment(current => ({ ...current, auto: !busy, remaining: 0 }))}>{busy ? 'Пауза' : 'Авто'}</button>
             <button aria-describedby={`${id}-reset-help`} onClick={() => setExperiment(current => ({ ...createExperiment(current.settings), finalResult: current.finalResult }))}>Сброс</button>
           </div>
-          <p className="note boundary-run-status" data-step={optimizer.step} data-running={busy}>Обновлений: <strong>{optimizer.step}</strong> / {stepLimit} · обработано train-примеров: <strong>{budget.examples}</strong> · эквивалентных эпох: <strong>{fmt(budget.epochs, 3)}</strong>.{experiment.remaining > 0 && ` Осталось ${experiment.remaining} обновлений выбранного запуска.`}</p>
+          <p className="note boundary-run-status" data-step={optimizer.step} data-running={busy}>Обновлений: <strong>{optimizer.step}</strong> / {stepLimit} · обработано train-примеров: <strong>{budget.examples}</strong> · эквивалентных эпох: <strong>{fmt(budget.epochs, 3)}</strong>.{experiment.remaining > 0 && ` Осталось ${experiment.remaining} ${plural(experiment.remaining, 'обновление', 'обновления', 'обновлений')} выбранного запуска.`}</p>
           <div className="boundary-budget">
             <Range label="Целевой бюджет · полных эпох" value={targetEpochs} min={1} max={40} step={1} onChange={setTargetEpochs} />
-            <button disabled={busy || atLimit || !!error || stepsToTarget === 0} onClick={() => train(stepsToTarget)}>До {targetEpochs} эпох · {targetEpochs * dataset.train.length} примеров</button>
-            <p className="note">Абсолютная цель от старта опыта: ещё {stepsToTarget} обновлений. Для A/B сбросьте оба опыта и обучите до одного числа эпох. Равное число шагов при разных batch не означает равный бюджет примеров.</p>
+            <button disabled={busy || atLimit || !!error || stepsToTarget === 0} onClick={() => train(stepsToTarget)}>До {targetEpochs} {plural(targetEpochs, 'эпохи', 'эпох', 'эпох')} · {targetEpochs * dataset.train.length} {plural(targetEpochs * dataset.train.length, 'пример', 'примера', 'примеров')}</button>
+            <p className="note">Абсолютная цель от старта опыта: ещё {stepsToTarget} {plural(stepsToTarget, 'обновление', 'обновления', 'обновлений')}. Для A/B сбросьте оба опыта и обучите до одного числа эпох. Равное число шагов при разных batch не означает равный бюджет примеров.</p>
           </div>
-          {!atLimit && <details><summary>Следующий пакет: {nextBatch.length} train-примеров</summary><p className="note">Эпоха {budget.epoch + 1}, позиция {budget.cursor + 1}–{budget.cursor + nextBatch.length}. ID: {nextBatch.map(i => `T${String(i + 1).padStart(3, '0')}`).join(', ')}.</p></details>}
+          {!atLimit && <details><summary>Следующий пакет: {nextBatch.length} {plural(nextBatch.length, 'train-пример', 'train-примера', 'train-примеров')}</summary><p className="note">Эпоха {budget.epoch + 1}, позиция {budget.cursor + 1}–{budget.cursor + nextBatch.length}. ID: {nextBatch.map(i => `T${String(i + 1).padStart(3, '0')}`).join(', ')}.</p></details>}
           <p className="note boundary-training-status" role="status">{error ? `Обучение остановлено из-за ошибки на шаге ${optimizer.step}.` : atLimit ? `Достигнут предел: ${optimizer.step} шагов. Сброс начинает новый опыт.` : busy ? experiment.auto ? 'Автообучение идёт.' : 'Выполняется выбранный запуск.' : `Обучение на паузе. Итоговый шаг: ${optimizer.step}.`}</p>
           <p className="note boundary-reset-help" id={`${id}-reset-help`}>Сброс вернёт начальные веса и шаг 0, очистит историю. Слоты A/B, порог и проба сохранятся.</p>
           {error && <p className="boundary-error" role="alert">{error}</p>}
@@ -317,7 +367,7 @@ export function BoundaryPlayground() {
             <text x={left} y="13">Вход x₂</text><text x={(left + right) / 2} y={bottom + 44} textAnchor="middle">Вход x₁</text>
             <circle className="boundary-probe-marker" data-x={probe[0]} data-y={probe[1]} data-probability={probability} cx={x(probe[0])} cy={y(probe[1])} r="8"><title>Проба: p = {fmt(probability, 6)}, класс {Number(probability >= threshold)}</title></circle>
           </svg></div>
-          <div className="boundary-legend" aria-label="Легенда карты">
+          <div className="boundary-legend" role="group" aria-label="Легенда карты">
             <span><i className="boundary-key-circle" />Цель 0</span><span><i className="boundary-key-triangle" />Цель 1</span>
             <span><i className="boundary-key-train" />Обучение · {dataset.train.length}</span><span><i className="boundary-key-validation" />Проверка · {dataset.validation.length}</span>
             <span><i className="boundary-key-line" />Граница p = τ</span><span><i className="boundary-key-probe" />Проба</span>
@@ -328,7 +378,7 @@ export function BoundaryPlayground() {
         <p className="note boundary-contour-note">{contourMessage}</p>
       </div>
       <div className="boundary-probe-controls">
-        <div className="boundary-scores" aria-label="Качество выбранной сети">
+        <div className="boundary-scores" role="group" aria-label="Качество выбранной сети">
           <div><h4>Обучение · train</h4><p><strong>{scores.train.correct} / {scores.train.total}</strong> верно · {fmt(100 * scores.train.accuracy, 1)}%</p><p>BCE: <strong>{fmt(scores.train.loss, 6)}</strong></p></div>
           <div><h4>Проверка · validation</h4><p><strong>{scores.validation.correct} / {scores.validation.total}</strong> верно · {fmt(100 * scores.validation.accuracy, 1)}%</p><p>BCE: <strong>{fmt(scores.validation.loss, 6)}</strong></p></div>
         </div>
@@ -367,13 +417,13 @@ export function BoundaryPlayground() {
     <details className="boundary-3d" onToggle={event => { const open = event.currentTarget.open; setSceneOpen(open); if (open) setSceneVisited(true); }}>
       <summary>3D: граница выбранной сети</summary>
       <p>На полу расположены два входа x₁ и x₂. Высота зелёной поверхности — вероятность p, которую вычисляет выбранная сеть. Плоскость на высоте τ пересекает её по коричневой линии. Пунктирная проекция этой линии на пол повторяет границу 2D.</p>
-      <p className="note">Третья ось — ответ сети p. Все {samples.length} точек данных стоят на полу, на высоте 0; их цвет показывает известную цель. Фиолетовая вертикаль показывает предсказание для пробы.</p>
+      <p className="note">Третья ось — ответ сети p. Все {samples.length} точек данных стоят на полу, на высоте 0: круги — цель 0, треугольники — цель 1, пустые фигуры — проверка. Фиолетовая вертикаль показывает предсказание для пробы.</p>
       <label className="boundary-check"><input type="checkbox" checked={projection} onChange={event => setProjection(event.target.checked)} />Проекция границы на пол · пунктир</label>
       {sceneVisited && <LearningActivity active={sceneOpen}><Scene3D title="Обучаемая граница в 3D"
-        description="Два входа x₁ и x₂ от 0 до 1; высота p от 0 до 1 — вероятность класса 1 выбранной сети. Данные расположены на полу, синие — цель 0, зелёные — цель 1. Сечение p = τ совпадает с вычисленным контуром карты 2D."
+        description="Два входа x₁ и x₂ от 0 до 1; высота p от 0 до 1 — вероятность класса 1 выбранной сети. Данные расположены на полу: синие круги — цель 0, зелёные треугольники — цель 1, пустые фигуры — проверка. Сечение p = τ совпадает с вычисленным контуром карты 2D."
         axes={[{ label: 'Вход x₁', min: 0, max: 1 }, { label: 'Вход x₂', min: 0, max: 1 }, { label: 'Вероятность p', min: 0, max: 1 }]}
         surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: '#498d76', opacity: .62 }, { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: '#b98b48', opacity: .18 }]}
-        lines={lines} points={[...samples.map(({ input, target, validation }) => ({ name: `${validation ? 'Проверка' : 'Обучение'} · цель ${target} · [${input.map(value => fmt(value, 3)).join('; ')}]`, position: [input[0], input[1], 0] as Vec3, color: targetColors[target] })), { name: 'Проба · вероятность p', position: [probe[0], probe[1], probability], color: probeColor }]} showLegend={false}
+        lines={lines} points={[...samples.map(({ input, target, validation }) => ({ name: `${validation ? 'Проверка' : 'Обучение'} · цель ${target} · [${input.map(value => fmt(value, 3)).join('; ')}]`, position: [input[0], input[1], 0] as Vec3, color: targetColors[target], shape: target === 0 ? 'circle' as const : 'triangle' as const, hollow: validation })), { name: 'Проба · вероятность p', position: [probe[0], probe[1], probability], color: probeColor }]} showLegend={false}
       /></LearningActivity>}
       <p className="note">Поверхность, её пересечения и перекрытия в SVG приближённые. Для точного ответа используйте численную пробу; плоская карта и метрики выше доступны без вращения.</p>
     </details>

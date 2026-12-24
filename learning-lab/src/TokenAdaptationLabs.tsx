@@ -1,6 +1,6 @@
 import { CoreTopicFilm } from './CoreTopicFilms';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Chart, Range, fmt } from './ui';
+import { Chart, Range, TableScroll, fmt, fmtVector, plural } from './ui';
 import { PredictionExperiment } from './PredictionExperiment';
 import { Scene3D, type SceneAxes, type Vec3 } from './ThreeD';
 import { activation, activationDerivative, adaptationInitial, adaptationStep, adaptationGradients,
@@ -9,10 +9,10 @@ import { activation, activationDerivative, adaptationInitial, adaptationStep, ad
 import './token-adaptation-labs.css';
 
 const visible = (token: string) => JSON.stringify(token);
-const vector = (values: readonly number[], digits = 4) => `[${values.map(v => fmt(v, digits)).join('; ')}]`;
+const vector = (values: readonly number[]) => fmtVector(values, 4);
 const norm = (matrix: Matrix) => Math.hypot(...matrix.flat());
 function ScrollTable({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="token-lab-table" tabIndex={0} role="region" aria-label={`${label}. Таблица с горизонтальной прокруткой`}>{children}</div>;
+  return <TableScroll className="token-lab-table" label={label}>{children}</TableScroll>;
 }
 function MatrixTable({ values, title }: { values: Matrix; title: string }) {
   return <ScrollTable label={title}><table className="data-table"><caption>{title}</caption>
@@ -43,7 +43,7 @@ export function BpeLab() {
         {trained.steps.length > 0 && <Range label="Применено обученных слияний" value={currentStep} min={0} max={trained.steps.length} step={1} onChange={setStep} />}
         <div className="button-row"><button type="button" disabled={currentStep >= trained.steps.length} onClick={() => setStep(currentStep + 1)}>Следующее слияние</button>
           <button type="button" onClick={() => setStep(0)}>Начать с символов</button></div>
-        <p>Исходных символов: {Array.from(corpus).length}. Токенов после {currentStep} слияний: {model.tokens.length}. Словарь: {model.vocabulary.length} токенов.</p>
+        <p>Исходных символов: {Array.from(corpus).length}. Выполнено слияний: {currentStep}. Токенов в корпусе: {model.tokens.length}. Токенов в словаре: {model.vocabulary.length}.</p>
         <p className="note">Обучение ограничено 20 правилами. Пары сортируются по частоте; при равенстве — по строковому ключу JSON [левый, правый] в порядке UTF-16. Замена идёт слева направо без перекрытия: «aaaa» даёт частоту «a+a» = 3, но две замены.</p>
       </section>
       <section className="panel"><h3>Какая пара будет следующей?</h3>
@@ -51,12 +51,12 @@ export function BpeLab() {
           <ScrollTable label="Частоты пар"><table className="data-table"><caption>Первые 8 пар в детерминированном порядке</caption><thead><tr><th scope="col">Пара</th><th scope="col">Частота</th></tr></thead>
             <tbody>{nextPairs.slice(0, 8).map(pair => <tr key={JSON.stringify([pair.left, pair.right])}><th scope="row"><code>{visible(pair.left)} + {visible(pair.right)}</code></th><td>{pair.count}</td></tr>)}</tbody></table></ScrollTable></>
           : <p>Соседних пар нет: корпус пуст или остался один токен.</p>}
-        <p className="token-lab-tokens" aria-label="Токены обучающего корпуса">{model.tokens.map((token, i) => <code key={i}>{visible(token)}</code>)}</p>
+        <div className="token-lab-tokens" role="group" aria-label="Токены обучающего корпуса">{model.tokens.map((token, i) => <code key={i}>{visible(token)}</code>)}</div>
       </section>
     </div>
     <section className="panel"><h3>2. Применение уже выученных правил</h3>
       <label>Новый текст: меняет только токенизацию, а не правила<textarea value={text} maxLength={500} rows={2} onChange={event => setText(event.target.value)} /></label>
-      <p>Сначала текст разбивается на символы, затем выполняются первые {currentStep} правил в порядке обучения. Частоты нового текста не пересчитываются.</p>
+      <p>Сначала текст разбивается на символы, затем применяются выученные правила в порядке обучения; сейчас их {currentStep}. Частоты нового текста не пересчитываются.</p>
       <ScrollTable label="Токены и ID нового текста"><table className="data-table"><caption>Токены, ID в текущем словаре и точное восстановление</caption><thead><tr><th scope="col">Позиция</th><th scope="col">Токен (JSON)</th><th scope="col">ID</th></tr></thead>
         <tbody>{encoded.tokens.map((token, i) => <tr key={i}><th scope="row">{i + 1}</th><td><code>{visible(token)}</code></td><td>{encoded.ids[i] ?? 'вне словаря'}</td></tr>)}</tbody></table></ScrollTable>
       <p>Восстановленный текст: <code className="token-lab-decoded">{visible(encoded.decoded)}</code>. Совпадает с исходным: {encoded.decoded === text ? 'да' : 'нет'}.</p>
@@ -67,10 +67,11 @@ export function BpeLab() {
           <tbody>{model.vocabulary.map((token, i) => <tr key={i}><th scope="row">{i}</th><td><code>{visible(token)}</code></td></tr>)}</tbody></table></ScrollTable>
       </details>
     </section>
+    {currentStep >= trained.steps.length && <p>{trained.steps.length ? 'Все правила применены. Верните ползунок назад, чтобы проверить прогноз.' : 'В этом корпусе нет пар для слияния. Введите хотя бы два символа, чтобы проверить прогноз.'}</p>}
     <PredictionExperiment question="Если применить следующее обученное слияние к корпусу, число токенов…" options={['Уменьшится', 'Увеличится', 'Не изменится']} disabled={!next || currentStep >= trained.steps.length}
       run={prediction => {
         const after = trainBpe(corpus, currentStep + 1); setStep(currentStep + 1);
-        return { correct: prediction === 0, before: `${model.tokens.length} токенов`, after: `${after.tokens.length} токенов`, explanation: 'Выбранная пара встретилась в корпусе; хотя бы одна неперекрывающаяся замена соединит два токена в один.' };
+        return { correct: prediction === 0, before: `Токенов: ${model.tokens.length}`, after: `Токенов: ${after.tokens.length}`, explanation: 'Выбранная пара встретилась в корпусе; хотя бы одна неперекрывающаяся замена соединит два токена в один.' };
       }} />
     <p className="note">Одинаковый текст может получать другие ID после изменения корпуса. ID — индекс словаря, не смысловая координата. Слитые пробелы и целые фразы здесь допустимы; промышленные токенизаторы добавляют свои правила и ограничения.</p>
     <p className="note">Источник алгоритма: <a href="https://huggingface.co/learn/llm-course/chapter6/5" target="_blank" rel="noreferrer">Hugging Face: Byte-Pair Encoding tokenization</a>. Наш опыт явно упрощает предварительную обработку и сохраняет неизвестные символы без ID.</p>
@@ -96,12 +97,12 @@ export function GatedFfnLab() {
       <section className="panel"><h3>Численный выход и локальная чувствительность</h3>
         <p className="formula">y = {vector(trace.output)}<br />∂y/∂x₁ = {vector(trace.derivative)}</p>
         <p>SwiGLU использует SiLU(g) = g·σ(g). Значение gate может быть отрицательным или больше 1; это множитель, а не вероятность. При отрицательном gate знак u может измениться.</p>
-        <Chart xLabel="Аргумент z (безразмерный)" yLabel="Значение нелинейности" series={(['relu', 'gelu', 'swiglu'] as FfnKind[]).map(k => ({ name: k === 'swiglu' ? 'SiLU (gate SwiGLU)' : k.toUpperCase(), points: Array.from({ length: 81 }, (_, i) => { const x = -4 + i * .1; return { x, y: activation(x, k) }; }) }))} />
+        <Chart xLabel="Аргумент z (безразмерный)" yLabel="Значение нелинейности" series={(['relu', 'gelu', 'swiglu'] as FfnKind[]).map(k => ({ name: { relu: 'ReLU', gelu: 'GELU', swiglu: 'SiLU (gate SwiGLU)' }[k], points: Array.from({ length: 81 }, (_, i) => { const x = -4 + i * .1; return { x, y: activation(x, k) }; }) }))} />
       </section>
     </div>
     <section className="panel"><h3>Трасса {label}: скрытый канал и производная</h3>
       <ScrollTable label="Численная трасса FFN"><table className="data-table"><caption>Все скрытые каналы; x₂ и x₃ фиксированы при дифференцировании по x₁</caption>
-        <thead><tr><th scope="col">Канал j</th><th scope="col">uⱼ = Wup x</th><th scope="col">{kind === 'swiglu' ? 'gⱼ = Wgate x' : 'zⱼ = uⱼ'}</th><th scope="col">{kind === 'swiglu' ? 'SiLU(gⱼ)' : 'f(zⱼ)'}</th><th scope="col">f′(zⱼ)</th><th scope="col">pⱼ</th><th scope="col">∂pⱼ/∂x₁</th></tr></thead>
+        <thead><tr><th scope="col">Канал j</th><th scope="col">uⱼ = Wup x</th><th scope="col">{kind === 'swiglu' ? 'gⱼ = Wgate x' : 'zⱼ = uⱼ'}</th><th scope="col">{kind === 'swiglu' ? 'SiLU(gⱼ)' : 'f(zⱼ)'}</th><th scope="col">{kind === 'swiglu' ? 'SiLU′(gⱼ)' : 'f′(zⱼ)'}</th><th scope="col">pⱼ</th><th scope="col">∂pⱼ/∂x₁</th></tr></thead>
         <tbody>{trace.rows.map((row, i) => <tr key={i}><th scope="row">{i + 1}</th>{[row.up, row.gate, row.activated, row.localDerivative, row.product, row.derivative].map((v, j) => <td key={j}>{fmt(v, 5)}</td>)}</tr>)}</tbody></table></ScrollTable>
       <p className="formula">{kind === 'swiglu' ? <>∂pⱼ/∂uⱼ = SiLU(gⱼ); ∂pⱼ/∂gⱼ = uⱼ SiLU′(gⱼ)<br />∂pⱼ/∂x₁ = SiLU′(gⱼ) Wgate[j,1] uⱼ + SiLU(gⱼ) Wup[j,1]</> : <>∂pⱼ/∂x₁ = f′(uⱼ) Wup[j,1]</>}<br />∂yᵢ/∂x₁ = Σⱼ Wdown[i,j] ∂pⱼ/∂x₁</p>
       <Chart xLabel="Вход x₁; x₂, x₃ фиксированы" yLabel="Выход FFN (безразмерный)" series={[0, 1, 2].map(i => ({ name: `y${i + 1}`, points: sweep.map(point => ({ x: point.x, y: point.output[i] })) }))} />
@@ -109,7 +110,7 @@ export function GatedFfnLab() {
       <details><summary>Матрицы и локальные производные умножения</summary><MatrixTable title="Wup: 4×3" values={FFN_UP} />{kind === 'swiglu' && <MatrixTable title="Wgate: 4×3" values={FFN_GATE} />}<MatrixTable title="Wdown: 3×4" values={FFN_DOWN} />
         <ScrollTable label="Локальные производные произведения"><table className="data-table"><caption>Производные по независимым ветвям</caption><thead><tr><th scope="col">Канал</th><th scope="col">∂p/∂u</th><th scope="col">∂p/∂g</th></tr></thead><tbody>{trace.rows.map((row, i) => <tr key={i}><th scope="row">{i + 1}</th><td>{fmt(row.dProductDUp, 6)}</td><td>{kind === 'swiglu' ? fmt(row.dProductDGate, 6) : 'Нет gate'}</td></tr>)}</tbody></table></ScrollTable>
       </details>
-      <div className="button-row"><button type="button" aria-pressed={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D выходного вектора</button></div>
+      <div className="button-row"><button type="button" aria-expanded={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D выходного вектора</button></div>
       {geometry && <Scene3D title="Выходы FFN при изменении x₁" description="Линия соединяет настоящие тройки (y₁, y₂, y₃) при фиксированных x₂ и x₃. Текущее положение — выход для выбранного входа; индекс канала и x₁ не являются дополнительными осями. Числа доступны в графике и таблице." axes={outputAxes(sweep.map(point => point.output))}
         lines={[{ name: 'Траектория y при x₁ от −2 до 2', points: sweep.map(point => point.output as unknown as Vec3) }]} points={[{ name: 'Текущий y', position: trace.output as unknown as Vec3, color: '#b75d24' }]} />}
     </section>
@@ -138,9 +139,10 @@ export function LoraLab() {
         <label>Истинное изменение задачи<select value={taskRank} onChange={event => restart(() => setTaskRank(Number(event.target.value) as 1 | 3))}><option value="1">Ранг 1: представим одним адаптером</option><option value="3">Ранг 3: ограничение ранга r=1 видно</option></select></label>
         <Range label="Шум только обучающих ответов" value={noise} min={0} max={.5} step={.01} onChange={n => restart(() => setNoise(n))} />
         <Range label="Скорость SGD η" value={eta} min={.05} max={1} step={.05} onChange={n => restart(() => setEta(n))} />
-        <div className="button-row">{[1, 50, 500].map(count => <button type="button" key={count} disabled={epochs >= 1000} onClick={() => setEpochs(Math.min(1000, epochs + count))}>+{count} {count === 1 ? 'эпоха' : 'эпох'}</button>)}<button type="button" onClick={() => setEpochs(0)}>Сбросить обучение</button></div>
+        <div className="button-row">{[1, 50, 500].map(count => <button type="button" key={count} aria-disabled={epochs >= 1000} onClick={() => setEpochs(Math.min(1000, epochs + count))}>+{count} {count === 1 ? 'эпоха' : 'эпох'}</button>)}<button type="button" onClick={() => setEpochs(0)}>Сбросить обучение</button></div>
+        {epochs >= 1000 && <p>Достигнут предел 1000 эпох. Сбросьте обучение, чтобы начать заново.</p>}
         <p role="status">Выполнено эпох: {epochs}. На каждой эпохе считается полный градиент по 16 обучающим примерам; held-out не участвует в градиенте.</p>
-        <p>Обучаемых параметров: Full 24; LoRA r(8+3) = {rank * 11}. {rank * 11 < 24 ? `Экономия ${24 - rank * 11} весов.` : 'Экономии обучаемых весов при этом ранге нет.'} Базовые 24 веса LoRA остаются в памяти.</p>
+        <p>Обучаемых параметров: Full 24; LoRA r(8+3) = {rank * 11}. {rank * 11 < 24 ? `Экономия: ${24 - rank * 11} ${plural(24 - rank * 11, 'вес', 'веса', 'весов')}.` : 'Экономии обучаемых весов при этом ранге нет.'} Базовые 24 веса LoRA остаются в памяти.</p>
         <p className="note">Одинаковые данные и η; методы имеют разную параметризацию и скорость сходимости. Опыт не сравнивает стоимость обучения больших моделей.</p>
       </section>
       <section className="panel"><h3>Ошибки train и held-out</h3>
@@ -166,7 +168,7 @@ export function LoraLab() {
       <Range label="Номер примера held-out (индекс)" value={sampleIndex + 1} min={1} max={8} step={1} onChange={n => setSampleIndex(n - 1)} />
       <p>x = {vector(sample.x)}</p>
       <ScrollTable label="Предсказания на held-out"><table className="data-table"><caption>Три настоящие компоненты выхода для одного общего входа</caption><thead><tr><th scope="col">Метод</th><th scope="col">y₁</th><th scope="col">y₂</th><th scope="col">y₃</th></tr></thead><tbody>{['База W₀x', 'Цель', 'Full', 'LoRA'].map((name, i) => <tr key={name}><th scope="row">{name}</th>{predictions[i].map((v, j) => <td key={j}>{fmt(v, 6)}</td>)}</tr>)}</tbody></table></ScrollTable>
-      <div className="button-row"><button type="button" aria-pressed={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D сравнение выхода</button></div>
+      <div className="button-row"><button type="button" aria-expanded={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D сравнение выхода</button></div>
       {geometry && <Scene3D title="База, цель и два адаптированных выхода" description="Три оси — реальные компоненты одного выходного вектора y₁, y₂, y₃. Отрезки показывают изменение выхода относительно замороженной базы. Номер примера и эпоха не являются пространственными координатами. Точные значения есть в таблице выше." axes={outputAxes(predictions)}
         points={['База', 'Цель', 'Full', 'LoRA'].map((name, i) => ({ name, position: predictions[i] as unknown as Vec3, color: ['#6a52a0', '#2a7293', '#27694e', '#b75d24'][i] }))}
         lines={[{ name: 'Обновление Full', points: [baseOutput as unknown as Vec3, fullOutput as unknown as Vec3], color: '#27694e' }, { name: 'Обновление LoRA', points: [baseOutput as unknown as Vec3, loraOutput as unknown as Vec3], color: '#b75d24' }]} />}

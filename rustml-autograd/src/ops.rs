@@ -2,7 +2,7 @@
 
 use crate::{graph::Operation, Variable};
 use rustml_core::{FloatDType, Result, RustMLError};
-use rustml_tensor::{ops::TensorOps, Tensor};
+use rustml_tensor::ops::TensorOps;
 use std::ops::{Add, Mul, Sub};
 
 impl<T: FloatDType> Variable<T> {
@@ -20,10 +20,10 @@ impl<T: FloatDType> Variable<T> {
         }
         let mut data = self.data().clone();
         data.data_mut().mapv_inplace(|value| {
-            if value.is_nan() || value > <T as rustml_core::DType>::zero() {
+            if value.is_nan() || value > T::zero() {
                 value
             } else {
-                <T as rustml_core::DType>::zero()
+                T::zero()
             }
         });
         let operation = self
@@ -41,7 +41,8 @@ impl<T: FloatDType> Variable<T> {
     }
 
     /// Mean of every element, returning a scalar. Empty inputs are rejected.
-    /// Floating point values follow IEEE 754, as tensor arithmetic does.
+    /// Floating point values follow IEEE 754, as tensor arithmetic does. The sum
+    /// is accumulated in f64 and the mean is rounded to the value's dtype.
     ///
     /// ```
     /// use rustml_autograd::Variable;
@@ -62,8 +63,12 @@ impl<T: FloatDType> Variable<T> {
         let count = T::from(self.data().numel()).ok_or_else(|| RustMLError::NumericalError {
             message: "mean element count cannot be represented".into(),
         })?;
-        let sum = self.data().sum_to_shape([])?;
-        let data = (&sum / &Tensor::scalar(count))?;
+        let mut data = self.data().sum_to_shape([])?;
+        // A running f32 sum of ones stops growing at 2^24; accumulate in f64.
+        let values = self.data().data().iter();
+        let sum: f64 = values.map(|v| v.to_f64().unwrap_or(f64::NAN)).sum();
+        let mean = T::from(sum / self.data().numel() as f64).unwrap_or_else(T::nan);
+        data.data_mut().fill(mean);
         let operation = self
             .requires_grad()
             .then(|| Operation::Mean([self.clone()], count));

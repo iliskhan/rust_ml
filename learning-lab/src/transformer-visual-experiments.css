@@ -8,6 +8,9 @@
 .tv-lab .tv-map text { font-size: 12px; fill: currentColor; }
 .tv-lab .tv-map .tv-map-point-label { font-weight: 600; paint-order: stroke; stroke: var(--paper, white); stroke-width: 3px; stroke-linejoin: round; }
 .tv-lab .tv-legend { display: flex; flex-wrap: wrap; gap: .6rem; }
+.tv-lab .tv-legend > span { display: inline-flex; align-items: center; gap: .4rem; }
+.tv-lab .tv-legend i { position: relative; width: 1.1rem; height: .9rem; flex-shrink: 0; border: 1px solid; }
+.tv-lab .tv-legend i::before { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .28; }
 .tv-lab .tv-selected { background: rgba(40,127,128,.13); }
 .tv-lab .tv-backward { padding: 1rem; border: 2px solid #287f80; border-radius: 8px; overflow-wrap: anywhere; }
 .tv-lab .tv-gradient-fork { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem .5rem; margin: 1rem 0; text-align: center; }

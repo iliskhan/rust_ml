@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
-import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const trained=R.trainClip(50,.08,.2),a=R.clipObjective(R.clipInitial(),.2),b=trained.metrics;
 const state={steps:50,temperature:.2,eta:.08,query:0,geometry:false};
 const before=a.imageEmbeddings.map((p,i)=>[p.slice(0,2),a.textEmbeddings[i].slice(0,2)]),after=b.imageEmbeddings.map((p,i)=>[p.slice(0,2),b.textEmbeddings[i].slice(0,2)]),data={a,b,parameters:trained.parameters};

@@ -75,6 +75,16 @@ test('snapshot is independent of source mutation; evaluating grid never updates 
   assert.deepEqual(snapshot, original);
 });
 
+test('one grid with lambda 1 gives the regularized loss of every lambda', () => {
+  const config: BoundaryConfig = { layers: [{ width: 3, activation: 'tanh' }] };
+  const snapshot = captureBoundarySlice(createBoundaryParameters(config, 7), config, makeBoundaryDataset('moons', 8), 4, 11);
+  const grid = boundarySliceGrid(snapshot, [0, 1], 1, 16, 4, 1).flat();
+  for (const lambda of [0, .004, .2]) boundarySliceGrid(snapshot, [0, 1], 1, 16, 4, lambda).flat().forEach((cell, i) => {
+    close(grid[i].train.loss + lambda * grid[i].penalty, cell.regularized.loss, 1e-12);
+    assert.deepEqual([grid[i].values, grid[i].batch, grid[i].train], [cell.values, cell.batch, cell.train]);
+  });
+});
+
 test('batch selection matches training API including a short last batch, train stays fixed', () => {
   const snapshot = captureBoundarySlice([.4, -.3, .2], linear, makeBoundaryDataset('spiral', 13), 7, 21);
   const a = evaluateBoundarySlice(snapshot, [0, 1], [.4, -.3], 13, 7, .2);

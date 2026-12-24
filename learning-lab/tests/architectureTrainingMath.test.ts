@@ -5,10 +5,28 @@ import {
   visionTrainingData, vitTrainingTrace, evaluateVit, moeTrainingData, moeTrainingTrace,
   ssmTrainingData, ssmTrainingTrace, evaluateSsm, denoisingTrainingData, denoisingAlpha,
   denoiserTrainingTrace, denoiserPrediction, evaluateDenoiser, sampleDenoiser, DENOISING_STEPS,
-  type TrainingFamily,
+  type DenoiserKind, type TrainingFamily,
 } from '../src/architectureTrainingMath.ts';
+import { streamSeed } from '../src/streamSeed.ts';
 
 const close = (a: number, b: number, tolerance = 1e-7) => assert.ok(Math.abs(a - b) < tolerance, `${a} ≉ ${b}`);
+
+function trainDenoiser(kind: DenoiserKind, rate: number, steps: number) {
+  const train = denoisingTrainingData('train');
+  let p = initialArchitectureParameters(kind);
+  for (let step = 0; step < steps; step++) {
+    const batch = Array.from({ length: 4 }, (_, i) => train[(step * 4 + i) % train.length]);
+    p = architectureSgd(p, meanArchitectureGradients(batch.map(s => denoiserTrainingTrace(kind, p, s))), rate);
+  }
+  return p;
+}
+
+test('every weight group of a family has its own label', () => {
+  for (const family of ['vit', 'moe', 'ssm', 'unet', 'dit'] as TrainingFamily[]) {
+    const labels = trainingGroups(family).map(group => group.label);
+    assert.equal(new Set(labels).size, labels.length, family);
+  }
+});
 
 test('analytic reverse-mode gradients of every architecture match independent central differences', () => {
   for (const family of ['vit', 'moe', 'ssm', 'unet', 'dit'] as TrainingFamily[]) {
@@ -72,6 +90,19 @@ test('real SGD trains patch/QKV/FFN/head and generalizes tiny orientation patter
   assert.equal(evaluateVit(p, validation).accuracy, 1);
   for (const g of trainingGroups('vit')) assert.ok(p.slice(g.offset, g.offset + g.size).some((x, i) => Math.abs(x - original[g.offset + i]) > 1e-6), g.name);
   assert.deepEqual(original, initialArchitectureParameters('vit'));
+  // The lab says that this task does not need Q and K: the patches of a striped image are almost equal.
+  const noAttention = p.map((x, i) => trainingGroups('vit').some(g => (g.name === 'q' || g.name === 'k') && i >= g.offset && i < g.offset + g.size) ? 0 : x);
+  close(evaluateVit(noAttention, validation).loss, evaluateVit(p, validation).loss, 1e-3);
+  for (const sample of validation) for (const row of vitTrainingTrace(p, sample, false).attention) row.forEach(weight => close(weight, .25, .01));
+});
+
+test('ViT quiz answer: with patch and Q/K/V frozen, positions, FFN and head still change', () => {
+  const original = initialArchitectureParameters('vit'), train = visionTrainingData('train'), groups = trainingGroups('vit');
+  const frozen = original.map((_, i) => groups.some(g => ['patch', 'q', 'k', 'v'].includes(g.name) && i >= g.offset && i < g.offset + g.size));
+  let p = original;
+  for (let step = 0; step < 10; step++) p = architectureSgd(p, meanArchitectureGradients(train.map(s => vitTrainingTrace(p, s))).map((g, i) => frozen[i] ? 0 : g), .12);
+  const changed = groups.filter(g => p.slice(g.offset, g.offset + g.size).some((x, i) => Math.abs(x - original[g.offset + i]) > 1e-4)).map(g => g.name);
+  assert.deepEqual(changed, ['position', 'ff', 'head']);
 });
 
 test('MoE jointly learns experts/router; balance is batch importance and hard routing is separate', () => {
@@ -107,14 +138,10 @@ test('both complete denoisers learn epsilon, lower held-out MSE and run reproduc
   assert.ok(train.every(a => validation.every(b => a.noise.join() !== b.noise.join())));
   for (const kind of ['unet', 'dit'] as const) {
     const original = initialArchitectureParameters(kind);
-    let p = original;
-    const before = evaluateDenoiser(kind, p, validation);
-    for (let step = 0; step < 160; step++) {
-      const batch = Array.from({ length: 4 }, (_, i) => train[(step * 4 + i) % train.length]);
-      p = architectureSgd(p, meanArchitectureGradients(batch.map(s => denoiserTrainingTrace(kind, p, s))), .06);
-    }
-    assert.ok(evaluateDenoiser(kind, p, train) < .65, kind);
-    assert.ok(evaluateDenoiser(kind, p, validation) < before * .8, kind);
+    const p = trainDenoiser(kind, .06, 160);
+    const before = evaluateDenoiser(kind, original, validation), after = evaluateDenoiser(kind, p, validation);
+    assert.ok(evaluateDenoiser(kind, p, train) < .2, kind);
+    assert.ok(after < .25 && after < before * .8, kind);
     for (const g of trainingGroups(kind)) assert.ok(p.slice(g.offset, g.offset + g.size).some((x, i) => Math.abs(x - original[g.offset + i]) > 1e-6), `${kind}/${g.name}`);
     const trajectory = sampleDenoiser(kind, p, 42);
     assert.equal(trajectory.length, DENOISING_STEPS + 1);
@@ -128,6 +155,27 @@ test('both complete denoisers learn epsilon, lower held-out MSE and run reproduc
       row.pixels.forEach((x, j) => close(trajectory[i + 1].pixels[j], Math.sqrt(previous / a) * x + (Math.sqrt(1 - previous) - Math.sqrt(previous / a) * Math.sqrt(1 - a)) * noise[j], 1e-10));
     }
   }
+});
+
+test('samples come closer to a clean pattern with DiT .2/320 than with U-Net .06/160, as the lab text says', () => {
+  const patterns = [denoisingTrainingData('train')[0].clean, denoisingTrainingData('train')[DENOISING_STEPS].clean];
+  assert.notDeepEqual(patterns[0], patterns[1]);
+  const medianDistance = (kind: DenoiserKind, p: number[]) => Array.from({ length: 31 }, (_, i) => {
+    const pixels = sampleDenoiser(kind, p, streamSeed(701, i)).at(-1)!.pixels;
+    return Math.min(...patterns.map(clean => Math.sqrt(pixels.reduce((s, x, j) => s + (x - clean[j]) ** 2, 0) / 16)));
+  }).sort((a, b) => a - b)[15];
+  // .6 is the distance from an empty image to either pattern.
+  assert.ok(medianDistance('unet', trainDenoiser('unet', .06, 160)) > .6);
+  assert.ok(medianDistance('dit', trainDenoiser('dit', .2, 320)) < .6);
+});
+
+test('start noise of the seed slider is normal in its first pixel too', () => {
+  const p = initialArchitectureParameters('unet').map(() => 0);
+  const first = Array.from({ length: 999 }, (_, i) => sampleDenoiser('unet', p, streamSeed(701, i + 1 - 701))[0].pixels[0]);
+  const mean = first.reduce((s, x) => s + x, 0) / first.length, variance = first.reduce((s, x) => s + (x - mean) ** 2, 0) / first.length;
+  assert.ok(variance > .85 && variance < 1.15, String(variance));
+  assert.ok(Math.max(...first.map(Math.abs)) > 2.5);
+  assert.deepEqual(sampleDenoiser('unet', p, streamSeed(701, 0)), sampleDenoiser('unet', p, 701));
 });
 
 test('invalid shapes and controls fail clearly; zero learning rate preserves parameters', () => {

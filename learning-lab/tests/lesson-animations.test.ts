@@ -49,20 +49,3 @@ test('attention film preserves projections, mask, softmax and coordinate mixing'
   assert.ok(unmasked.weights[row][2] > unmasked.weights[row][1]);
   assert.notDeepEqual(unmasked.output[row], trace.output[row]);
 });
-
-test('new films have ordered captions covering their source timelines', () => {
-  for (const [name, duration] of [['neuron', 44], ['attention', 50]] as const) {
-    const captions = readFileSync(new URL(`../public/animations/${name}/captions.ru.vtt`, import.meta.url), 'utf8');
-    const seconds = (stamp: string) => stamp.split(':').reduce((value, part) => value * 60 + Number(part), 0);
-    const cues = [...captions.matchAll(/((?:\d{2}:)?\d{2}:\d{2}\.\d{3}) --> ((?:\d{2}:)?\d{2}:\d{2}\.\d{3})/g)];
-    assert.ok(captions.startsWith('WEBVTT'));
-    assert.ok(cues.length > 0);
-    let previous = 0;
-    for (const cue of cues) {
-      assert.equal(seconds(cue[1]), previous);
-      assert.ok(seconds(cue[2]) > previous);
-      previous = seconds(cue[2]);
-    }
-    assert.equal(previous, duration);
-  }
-});

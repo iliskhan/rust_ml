@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
-import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const a=R.trainSuperposition(0,.15),b=R.trainSuperposition(200,.15),causal=R.causalIntervention([.8,-.5],[-.8,-.5],0,'zero');
 const state={steps:200,frequency:.15,first:0,second:1,pair:true,strength:.8,signal:.8,nuisance:-.5,neuron:0,baseline:'zero',corruption:'flip',operation:'patch'};
 const rays=(p:typeof b.parameters)=>[0,1,2,3,4].map(i=>[[0,0],p.weights.map(row=>row[i])]);

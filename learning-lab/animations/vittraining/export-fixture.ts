@@ -1,7 +1,4 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
-import * as I from '../../src/inferenceFrontierMath.ts';
 import * as A from '../../src/architectureTrainingMath.ts';
 function run(family:A.TrainingFamily,count:number,rate:number) {
  let parameters=A.initialArchitectureParameters(family);

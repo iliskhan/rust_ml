@@ -1,10 +1,11 @@
 import { dotProduct } from './conceptMath.ts';
+import { snapToGrid } from './lessonSceneMath.ts';
 import { activate, type Activation } from './math.ts';
 import { temperatureSoftmax } from './transformerMath.ts';
 
 type SnapshotSource = { readonly origin: string; readonly detail: string };
 export type MathSnapshot = SnapshotSource & (
-  | { readonly kind: 'dot-product'; readonly inputs: readonly number[]; readonly weights: readonly number[]; readonly bias: number; readonly activation?: Activation; readonly accumulation?: 'bias-first' | 'bias-last' }
+  | { readonly kind: 'dot-product'; readonly inputs: readonly number[]; readonly weights: readonly number[]; readonly bias: number; readonly activation?: Activation; readonly accumulation?: 'bias-first' | 'bias-last'; /** The numbers sit on a slider grid: show sums without binary noise, as the lesson does. */ readonly grid?: boolean }
   | { readonly kind: 'softmax'; readonly scores: readonly number[]; readonly temperature: number; readonly mask?: readonly boolean[] }
 );
 
@@ -19,8 +20,9 @@ export function analyzeMathSnapshot(snapshot: MathSnapshot) {
       || (snapshot.accumulation !== undefined && !['bias-first', 'bias-last'].includes(snapshot.accumulation))) {
       throw new RangeError('Для суммы нужны конечное смещение и допустимая активация.');
     }
-    const { terms, value } = dotProduct([...snapshot.inputs], [...snapshot.weights]);
-    const z = snapshot.accumulation === 'bias-first' ? terms.reduce((sum, term) => sum + term, snapshot.bias) : value + snapshot.bias;
+    const clean = snapshot.grid ? snapToGrid : (number: number) => number, exact = dotProduct([...snapshot.inputs], [...snapshot.weights]);
+    const terms = exact.terms.map(clean), value = clean(exact.value);
+    const z = clean(snapshot.accumulation === 'bias-first' ? terms.reduce((sum, term) => sum + term, snapshot.bias) : value + snapshot.bias);
     if (![...terms, value, z].every(Number.isFinite)) throw new RangeError('Эти произведения или их сумма превышают числовой диапазон браузера.');
     return { kind: 'dot-product' as const, terms, sum: value, z, output: snapshot.activation ? activate(z, snapshot.activation) : z };
   }

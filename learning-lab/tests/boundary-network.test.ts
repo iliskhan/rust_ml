@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  boundaryLossGradient, boundaryMetrics, boundaryParameterCount,
+  boundaryLossGradient, boundaryMetrics, boundaryParameterCount, boundaryPredictor,
   createBoundaryParameters, makeBoundaryDataset, predictBoundary,
   type BoundaryConfig, type BoundaryKind, type BoundarySample,
 } from '../src/boundaryNetworkMath.ts';
@@ -68,6 +68,8 @@ test('центральные разности проверяют каждый п
       offset += inputs * layer.width + layer.width;
       inputs = layer.width;
     }
+    const predict = boundaryPredictor(params, config);
+    for (const { input } of examples) assert.equal(predict(input), predictBoundary(params, config, input));
     const analytic = boundaryLossGradient(params, config, examples).grad;
     const numerical = finiteDifference(p => boundaryLossGradient(p, config, examples).loss, params);
     assert.equal(analytic.length, boundaryParameterCount(config));

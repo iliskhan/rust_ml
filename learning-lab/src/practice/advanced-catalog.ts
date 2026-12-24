@@ -164,11 +164,16 @@ function code(fragment: Fragment): Pick<PracticeExercise,'starter'|'solution'> {
 }
 
 function understandingQuiz(fragment:Fragment,index:number):PracticeExercise['quiz'] {
-  const options=[misconception[fragment.id],'Один верный fixture доказывает полное освоение родительской модели.'];
-  options.splice(index,0,fragment.checks[index]);
+  const {checks}=fragment,wrong=misconception[fragment.id];
+  if(index===2)return {
+    question:`Перенос B: найдите неверное утверждение про «${fragment.title}».`,
+    options:[checks[0],checks[1],wrong],correctIndex:2,explanation:`Неверное утверждение — «${wrong}» Верный факт: ${checks[2]}`,
+  };
+  const options=[wrong,'Один верный fixture доказывает полное освоение родительской модели.'];
+  options.splice(index,0,checks[index]);
   return {
-    question:`${index===0?'Проверьте формулу':index===1?'Перенос A':'Перенос B'}: какое утверждение верно для «${fragment.title}»?`,
-    options,correctIndex:index,explanation:`${fragment.checks[index]} ${fragment.hint}`,
+    question:`${index===0?'Проверьте формулу':'Перенос A'}: какое утверждение верно для «${fragment.title}»?`,
+    options,correctIndex:index,explanation:checks[index],
   };
 }
 

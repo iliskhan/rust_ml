@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
 import * as F from '../../src/flowGeometryMath.ts';
-import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const tr=F.equivarianceTrace(F.EGNN_COORDINATES,F.EGNN_FEATURES,65,-25,false,[.6,-.3,.2],.4),broken=F.equivarianceTrace(F.EGNN_COORDINATES,F.EGNN_FEATURES,65,-25,false,[.6,-.3,.2],.4,true);
 const state={coordinates:F.EGNN_COORDINATES,features:F.EGNN_FEATURES,z:65,y:-25,reflection:false,translation:[.6,-.3,.2],strength:.4,selected:0,broken:false};
 const before=[tr.original.positions.map(p=>p.slice(0,2))],after=[tr.transformed.positions.map(p=>p.slice(0,2))],data={tr,broken};

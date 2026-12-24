@@ -18,6 +18,21 @@ export function headGeometryProbe(hidden: number[], parameters: HeadParameters) 
   return { logits, probabilities: temperatureSoftmax(logits), winner: logits.indexOf(Math.max(...logits)) };
 }
 
+/** Winner in the centre of each of 20×20 cells on [−range; range]², and one label place per token that owns at least 6 cells. */
+export function headWinnerMap(parameters: HeadParameters, range: number) {
+  const cells = Array.from({ length: 400 }, (_, index) => {
+    const column = Math.floor(index / 20), row = index % 20;
+    const hidden = [column, row].map(cell => -range + (cell + .5) * 2 * range / 20);
+    return { column, row, hidden, winner: headGeometryProbe(hidden, parameters).winner };
+  });
+  const labels = parameters.bias.flatMap((_, token) => {
+    const own = cells.filter(cell => cell.winner === token);
+    // A region where one affine function is the largest is convex, so the mean of its cells lies inside it.
+    return own.length < 6 ? [] : [{ token, hidden: [0, 1].map(d => own.reduce((sum, cell) => sum + cell.hidden[d], 0) / own.length) }];
+  });
+  return { cells, labels };
+}
+
 /** A deliberately scalar stack; local identity and branch gradients add before the next backward step. */
 export function residualGradientTrace(input: number, weight: number, depth: number, residual: boolean) {
   if (![input, weight].every(Number.isFinite) || !Number.isInteger(depth) || depth < 1 || depth > 12) throw new RangeError('Нужны конечные h, a и глубина 1…12');

@@ -3,7 +3,7 @@
 .boundary-final h4{margin:6px 0 12px;font-size:18px}
 .boundary-final h5{font-size:15px;margin:0 0 10px}
 .boundary-final label{display:block;font-size:14px;font-weight:600;margin:12px 0 7px}
-.boundary-final textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:80px;font:inherit;font-size:16px;line-height:1.5;padding:10px;border:1px solid #819786;border-radius:5px;background:#fffefa;color:#172c24}
+.boundary-final textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:80px;font:inherit;font-size:16px;line-height:1.5;padding:10px;border:1px solid var(--field-border);border-radius:5px;background:#fffefa;color:#172c24}
 .boundary-final details{margin:12px 0}
 .boundary-final-snapshot{margin-top:18px;padding-top:16px;border-top:1px solid #cbd8ce;overflow-wrap:anywhere}
 .boundary-final-result{padding:12px;background:#e5efdf;border-radius:6px;margin-top:14px}
@@ -30,7 +30,7 @@
 .boundary-comparison-map{margin:0;min-width:0}
 .boundary-comparison-map figcaption{font-weight:600;font-size:13px;color:var(--deep);margin-bottom:8px}
 .boundary-comparison-map svg{display:block;width:100%;max-width:320px;height:auto;margin:auto}
-.boundary-comparison-map text{font:11px "Segoe UI",Arial,sans-serif;fill:#233d30}
+.boundary-comparison-map text{font:12px "Segoe UI",Arial,sans-serif;fill:#233d30}
 .boundary-comparison-warning{padding:10px 12px;border-left:3px solid #b88f71;background:#f6f0e5}
 @media(max-width:560px){.boundary-slot-controls{grid-template-columns:1fr}.boundary-playground .boundary-saved{padding:10px 12px}.boundary-comparison-table th,.boundary-comparison-table td{padding:8px 5px}.boundary-comparison-map figcaption{font-size:12px}.boundary-comparison-maps{grid-template-columns:1fr;gap:20px}.boundary-comparison-map text{font-size:14px}}
 .boundary-playground #boundary-experiment,.boundary-playground #network-representations{scroll-margin-top:20px}
@@ -46,7 +46,7 @@
 .boundary-playground .boundary-run-status,.boundary-playground .boundary-training .note{overflow-wrap:anywhere}
 .boundary-playground label{min-width:0}
 .boundary-settings>label,.boundary-layers label{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:500;color:var(--deep)}
-.boundary-playground select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px 28px 9px 10px;border:1px solid #d0d8cc;border-radius:5px;background:#fffefa;color:var(--deep);font:inherit}
+.boundary-playground select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px 28px 9px 10px;border:1px solid var(--field-border);border-radius:5px;background:#fffefa;color:var(--deep);font:inherit}
 .boundary-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:20px}
 .boundary-layers fieldset{min-width:0;margin:0;padding:15px 14px;border:1px solid #dce1d6;border-radius:7px;background:#f8f9f3}
 .boundary-layers legend{padding:0 6px;font-size:13px;font-weight:600;color:var(--deep)}

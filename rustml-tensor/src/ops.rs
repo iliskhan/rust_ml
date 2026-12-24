@@ -114,16 +114,20 @@ impl<T: DType> TensorOps<T> for Tensor<T> {
         let n = other.data().shape()[1];
         if inner != other.data().shape()[0] {
             return Err(RustMLError::dimension_mismatch(
-                inner,
-                other.data().shape()[0],
+                format!("a right matmul operand with row count {inner}"),
+                other.shape(),
             ));
         }
         let mut result = Self::try_zeros([m, n])?;
+        // Fixed-rank views: dynamic-rank indexing would dominate the inner loop.
+        let left = self.data().view().into_dimensionality::<ndarray::Ix2>();
+        let right = other.data().view().into_dimensionality::<ndarray::Ix2>();
+        let (left, right) = (left.expect("rank checked"), right.expect("rank checked"));
         for i in 0..m {
             for j in 0..n {
-                let mut sum = <T as DType>::zero();
+                let mut sum = T::zero();
                 for k in 0..inner {
-                    let product = self.data()[[i, k]].checked_mul(other.data()[[k, j]]);
+                    let product = left[[i, k]].checked_mul(right[[k, j]]);
                     sum = product
                         .and_then(|value| sum.checked_add(value))
                         .ok_or_else(|| RustMLError::NumericalError {
@@ -317,8 +321,8 @@ mod tests {
     fn test_checked_integer_arithmetic_all_supported_widths() {
         fn check_unsigned<T: DType>(max: T) {
             let high = Tensor::scalar(max);
-            let one = Tensor::scalar(<T as DType>::one());
-            let zero = Tensor::scalar(<T as DType>::zero());
+            let one = Tensor::scalar(T::one());
+            let zero = Tensor::scalar(T::zero());
             let two = (&one + &one).unwrap();
             for result in [&high + &one, &zero - &one, &high * &two, &high / &zero] {
                 assert!(matches!(result, Err(RustMLError::NumericalError { .. })));
@@ -327,8 +331,8 @@ mod tests {
         fn check_signed<T: DType>(min: T, max: T, minus_one: T) {
             let low = Tensor::scalar(min);
             let high = Tensor::scalar(max);
-            let one = Tensor::scalar(<T as DType>::one());
-            let zero = Tensor::scalar(<T as DType>::zero());
+            let one = Tensor::scalar(T::one());
+            let zero = Tensor::scalar(T::zero());
             let negative = Tensor::scalar(minus_one);
             for result in [
                 &high + &one,

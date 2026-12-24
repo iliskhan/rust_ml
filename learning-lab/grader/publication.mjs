@@ -1,5 +1,15 @@
 import { buildBundle, canonical, exercises, languages } from './bundles.mjs'
 
+// runtimes.json is keyed by the full runtime pin; publication needs one pin per language.
+export function runtimesByLanguage(runtimes) {
+  const result = {}
+  for (const { language, image, snapshotId, toolchainSha256 } of Object.values(runtimes)) {
+    if (result[language]) throw Error('ambiguous_runtime:' + language)
+    result[language] = { digest: image.slice(image.indexOf('@') + 1), snapshotId, toolchainSha256 }
+  }
+  return result
+}
+
 // The rows come from the published database catalog. No new edition may silently
 // replace the learner's original statement, starter contract or public examples.
 export function prepareManifests(rows, runtimes, edition = 1) {

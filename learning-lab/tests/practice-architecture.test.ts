@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { architecturePracticeTopics as topics } from '../src/practice/architecture-catalog.ts';
+import { practiceTopics } from '../src/practice/all-catalog.ts';
 
 const exercises=topics.flatMap(t=>t.exercises);
 const near=(a:number,e:number,tol=1e-9)=>assert.ok(Number.isFinite(a)&&Math.abs(a-e)<=tol*(1+Math.abs(e)),`${a} != ${e}`);
@@ -28,6 +29,14 @@ test('architecture: exactly nine inventory IDs, one guided and two distinct tran
       assert.ok(e.prompt.includes(`atol=${e.tolerance!.atol.toExponential().replace('e-', 'e−')}, rtol=${e.tolerance!.rtol.toExponential().replace('e-', 'e−')}`));
     }
     for(const e of topic.exercises)for(const lang of ['python','javascript','rust'] as const)assert.ok(e.solution[lang].length>100&&e.starter[lang]!==e.solution[lang]);
+  }
+});
+test('architecture: prerequisites follow the inventory and lead to existing topics',()=>{
+  const inventory=JSON.parse(readFileSync(new URL('../docs/practice-topic-inventory.json',import.meta.url),'utf8'));
+  for(const topic of topics){
+    const unit=inventory.units.find((u:{id:string})=>u.id===topic.id);
+    for(const id of unit.prerequisite_concept_ids)assert.ok(topic.prerequisites.includes('concept.'+id),topic.id+' needs '+id);
+    for(const id of topic.prerequisites)assert.ok(practiceTopics.some(t=>t.id===id),topic.id+' -> '+id);
   }
 });
 test('architecture: every published fixture executes against its trusted JS source without input mutation',()=>{

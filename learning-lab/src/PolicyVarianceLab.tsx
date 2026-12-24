@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Range, fmt } from './ui';
+import { Range, fmt, plural } from './ui';
 import { PredictionExperiment } from './PredictionExperiment';
 import { gradientHistogram, policyGradientMoments, policyGradientSamples } from './policyVarianceMath';
 import './policy-variance.css';
@@ -11,8 +11,8 @@ export default function PolicyVarianceLab({ theta, rewards, settings, onSettings
   const setSeed = (seed: number) => onSettings({ ...settings, seed });
   const [left, right] = rewards;
   const data = useMemo(() => {
-    const raw = policyGradientSamples(theta, [left, right], 0, count, seed);
-    const adjusted = policyGradientSamples(theta, [left, right], baseline, count, seed);
+    const raw = policyGradientSamples(theta, [left, right], 0, count, seed, 80, true);
+    const adjusted = policyGradientSamples(theta, [left, right], baseline, count, seed, 80, true);
     const values = [...raw.means, ...adjusted.means, raw.gradient];
     const min = Math.min(...values), max = Math.max(...values), pad = Math.max((max - min) * .08, .01);
     const domain: [number, number] = [min - pad, max + pad];
@@ -38,10 +38,10 @@ export default function PolicyVarianceLab({ theta, rewards, settings, onSettings
     <figure>
       <figcaption>Распределение 80 оценок. По горизонтали — средняя оценка градиента, по вертикали — число наборов (0…{data.peak}).</figcaption>
       <div className="pv-legend"><span>Сплошной: b=0</span><span>Штрихованный: b={fmt(baseline)}</span><span>Пунктир: точный градиент</span></div>
-      <div className="pv-bars" role="img" aria-label={`Гистограмма 80 оценок по ${count} эпизодам: точный градиент ${fmt(data.raw.gradient, 6)}. Численные данные доступны ниже.`}>
+      <div className="pv-bars" role="img" aria-label={`Гистограмма 80 оценок по ${count} ${plural(count, 'эпизоду', 'эпизодам', 'эпизодам')}: точный градиент ${fmt(data.raw.gradient, 6)}. Численные данные доступны ниже.`}>
         {data.histograms[0].map((row, i) => <div className="pv-bin" key={i}>
-          <span className="pv-raw" style={{ height: `${100 * row.count / data.peak}%` }} title={`b=0: ${row.count} наборов`} />
-          <span className="pv-adjusted" style={{ height: `${100 * data.histograms[1][i].count / data.peak}%` }} title={`b=${baseline}: ${data.histograms[1][i].count} наборов`} />
+          <span className="pv-raw" style={{ height: `${100 * row.count / data.peak}%` }} title={`b=0: ${row.count} ${plural(row.count, 'набор', 'набора', 'наборов')}`} />
+          <span className="pv-adjusted" style={{ height: `${100 * data.histograms[1][i].count / data.peak}%` }} title={`b=${fmt(baseline)}: ${data.histograms[1][i].count} ${plural(data.histograms[1][i].count, 'набор', 'набора', 'наборов')}`} />
         </div>)}
         <span className="pv-exact" style={{ left: `${100 * (data.raw.gradient - data.domain[0]) / (data.domain[1] - data.domain[0])}%` }} />
       </div>
@@ -71,7 +71,7 @@ export default function PolicyVarianceLab({ theta, rewards, settings, onSettings
       options={['Уменьшится в 64 раза', 'Останется нулевой', 'Увеличится в 64 раза']}
       run={prediction => {
         const before = policyGradientMoments(theta, [left, right], baseline, 1);
-        const after = policyGradientSamples(theta, [left, right], baseline, 64, seed);
+        const after = policyGradientSamples(theta, [left, right], baseline, 64, seed, 80, true);
         setCount(64);
         const zero = before.variance < 1e-28;
         return { correct: prediction === (zero ? 1 : 0),

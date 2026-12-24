@@ -1,4 +1,5 @@
 import { rnnForward, type RecurrentWeights } from './architectures.ts';
+import { fmt } from './format.ts';
 
 export type BpttStep = {
   t: number; x: number; previous: number; z: number; h: number;
@@ -55,4 +56,16 @@ export function trainBptt(input: readonly number[], weights: RecurrentWeights, t
     losses.push(after.loss);
   }
   return { weights: current, before, after, losses };
+}
+
+/** Long sequences with zero inputs. The target 0.3 is closer to the state 0 than to a saturated ±1, so one exploding step visibly raises the loss. */
+export function bpttPreset(kind: 'vanish' | 'grow' | 'saturate') {
+  return { input: Array<number>(12).fill(0), h0: 0, target: 0.3,
+    weights: { wx: 0.8, wh: kind === 'vanish' ? 0.5 : 1.6, b: kind === 'saturate' ? 2 : 0 } };
+}
+
+/** The sentence next to the two losses, which the lab prints with 6 decimals. */
+export function sgdOutcome(before: number, after: number) {
+  return fmt(before, 6) === fmt(after, 6) ? 'Ошибка почти не изменилась.'
+    : after < before ? 'Ошибка уменьшилась.' : 'Ошибка выросла: шаг слишком велик для такого градиента.';
 }

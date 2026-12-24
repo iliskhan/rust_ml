@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BoundaryLessonStore, boundaryLessonStorageKey, createLessonRecord, currentLessonAttempt, decodeLessonRecord, newThresholdAttempt, type BoundaryLessonLock } from '../src/boundaryLessonStorage.ts';
 import { checkThresholdLesson, createLessonAttempt, hiddenComparisonMismatches, hiddenLessonMismatches, lessonEvidence, thresholdLessonQuestion, thresholdObservationMismatches, type LessonObservation } from '../src/boundaryLessonMath.ts';
-import { initialBoundarySettings } from '../src/boundaryExperiment.ts';
+import { createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, restoreBoundaryRun, saveBoundaryRun } from '../src/boundaryExperiment.ts';
 
 function memory() {
   const values = new Map<string, string>();
@@ -71,6 +71,7 @@ test('damaged, denied and quota-limited storage remain intact and never claim in
     assert.equal(storage.getItem(store.key), raw);
     assert.match(lessonEvidence(store.record.attempts[1], store.verified), /не установлена/);
   }
+  assert.throws(() => decodeLessonRecord('{oops', 'guest'), /^Error: Учебная запись повреждена: не удалось прочитать JSON\. Прежняя запись сохранена/);
   const denied = new TestStore({ getItem() { throw new Error('denied'); }, setItem() { assert.fail('must not write'); } }, 'guest');
   assert.equal(denied.verified, false);
   const quota = new TestStore({ getItem() { return null; }, setItem() { throw new Error('quota exceeded'); } }, 'guest');
@@ -148,6 +149,17 @@ test('objective answers include threshold equality; exposure and help never beco
   attempt.exposed = true; assert.match(lessonEvidence(attempt, true), /образцом/);
   attempt.exposed = false; attempt.help = true; assert.match(lessonEvidence(attempt, true), /помощь/);
 });
+test('a reload of the experiment does not look like changed settings in the threshold lesson', () => {
+  const own = createBoundaryExperiment({ ...initialBoundarySettings, data: { labelNoise: .1, trainSize: 48, version: 2 }, batchSize: 16 });
+  const reloaded = restoreBoundaryRun(decodeBoundaryWorkspace(encodeBoundaryWorkspace(saveBoundaryRun(own, .5, [.2, .5]), { A: null, B: null })).current);
+  assert.notEqual(JSON.stringify(own.settings), JSON.stringify(reloaded.settings)); // the key order is different
+  const before: LessonObservation = { name: 'До действия', step: 0, settings: own.settings, threshold: .5, probe: [.2, .5], probability: .5, params: own.optimizer.params, trainLoss: .69, validationLoss: .7 };
+  const after = { ...before, name: 'После порога', settings: reloaded.settings, params: reloaded.optimizer.params, threshold: .7 };
+  assert.deepEqual(thresholdObservationMismatches(before, after, 'threshold'), []);
+  for (const change of [{ lr: .03 }, { data: { version: 2 as const, trainSize: 48 as const, labelNoise: .2 } }, { lambda: .001 }]) {
+    assert.deepEqual(thresholdObservationMismatches(before, { ...after, settings: { ...reloaded.settings, ...change } }, 'threshold'), ['настройки сети/данных изменились']);
+  }
+});
 test('hidden-layer comparison rejects unequal seeds, budget and noncanonical controls', async () => {
   const settings = { ...initialBoundarySettings, kind: 'circles' as const, config: { layers: [] } };
   assert.deepEqual(hiddenLessonMismatches(settings), []);
@@ -156,6 +168,10 @@ test('hidden-layer comparison rejects unequal seeds, budget and noncanonical con
   const b: LessonObservation = { ...structuredClone(a), name: 'B', settings: { ...settings, config: { layers: [{ width: 8, activation: 'tanh' }] } } };
   assert.deepEqual(hiddenComparisonMismatches(a, b), []);
   assert.match(hiddenComparisonMismatches(a, { ...b, step: 699 }).join(), /700/);
+  // Touching the data selects and returning them writes explicit defaults; the points are the same.
+  const withData = (trainSize: 48 | 96) => ({ ...b, settings: { ...b.settings, data: { version: 2 as const, trainSize, labelNoise: 0 } } });
+  assert.deepEqual(hiddenComparisonMismatches(a, withData(96)), []);
+  assert.match(hiddenComparisonMismatches(a, withData(48)).join(), /96 train/);
   assert.match(hiddenComparisonMismatches(a, { ...b, settings: { ...b.settings, seed: 77 } }).join(), /seed данных/);
   assert.deepEqual(thresholdObservationMismatches(a, { ...a, threshold: .7 }, 'threshold'), []);
   assert.match(thresholdObservationMismatches(a, { ...a, threshold: .7, step: 701 }, 'threshold').join(), /шаг обучения/);

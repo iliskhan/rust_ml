@@ -1,7 +1,7 @@
 import { lazy, Suspense, useId, useState } from 'react';
 import { ConceptLink } from './learning-context';
 import { conceptSources, getConcept, type ConceptDemo } from './concepts';
-import { Chart, Range, fmt } from './ui';
+import { Chart, Range, TableScroll, fmt } from './ui';
 import { bernoulli, chainSquare, crossEntropyLogits, descent1D, dotProduct, finiteDifference, linear, mse, normalize, quadratic, regressionErrors, regressionPrediction, regressionTrain, regressionValidation, secant, sharedGraph, stableSoftmax } from './conceptMath';
 import './concept-lessons.css';
 import { Scene3D } from './ThreeD';
@@ -25,7 +25,7 @@ export function ConceptLesson({ id }: { id: string }) {
     <details className="concept-formal"><summary>Точная запись и обозначения</summary><p>{concept.formal}</p></details>
     <aside className="concept-boundary"><strong>Где заканчивается этот пример</strong><p>{concept.limits}</p></aside>
     <p className="concept-source"><a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a></p>
-    <PracticeSection lessonId="math" topicId={`concept.${id}`} />
+    <details className="concept-practice"><summary>Практика кодом — по желанию</summary><PracticeSection lessonId="math" topicId={`concept.${id}`} /></details>
   </div>;
 }
 
@@ -79,6 +79,8 @@ function DerivativeDemo({ simple = false }: { simple?: boolean }) {
   </section>;
 }
 
+const planeLabel = (x: number, y: number) => ({ x: Math.min(292, Math.max(48, x)), y: Math.min(287, Math.max(33, y)), textAnchor: 'middle', dominantBaseline: 'central', stroke: '#f5f8f2', strokeWidth: 3, paintOrder: 'stroke' }) as const;
+
 function GradientDemo() {
   const [sceneOpened, setSceneOpened] = useState(false);
   const [x, setX] = useState(2), [y, setY] = useState(1), [eta, setEta] = useState(.1), [angle, setAngle] = useState(45);
@@ -87,6 +89,8 @@ function GradientDemo() {
   const norm = Math.hypot(...grad), direction = [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)];
   const slope = dotProduct(grad, direction).value;
   const key = useId().replace(/:/g, ''), px = (v: number) => 170 + v * 45, py = (v: number) => 160 - v * 45;
+  // The names of ∇L and the step continue their arrows; u is named beside its tip, on the side away from the nearer of these two.
+  const beyond = norm > 0 ? [grad[0] / norm * 16, -grad[1] / norm * 16] : [0, 0], aside = (grad[0] * direction[1] - grad[1] * direction[0]) * slope < 0 ? -16 : 16;
   return <section className="concept-experiment" aria-label="Градиент на контурах поверхности">
     <div className="concept-two"><Range label="Координата x" value={x} min={-2.5} max={2.5} step={.1} onChange={setX} /><Range label="Координата y" value={y} min={-2} max={2} step={.1} onChange={setY} /></div>
     <Range label="Размер шага η" value={eta} min={0} max={.3} step={.01} onChange={setEta} />
@@ -102,6 +106,9 @@ function GradientDemo() {
         <line x1={px(x)} y1={py(y)} x2={px(x + direction[0] * .7)} y2={py(y + direction[1] * .7)} stroke="#6a52a0" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#${key}-arrow)`} />
         <circle cx={px(x)} cy={py(y)} r="5" fill="#203e31" /><circle cx={px(next[0])} cy={py(next[1])} r="5" fill="white" stroke="#27694e" strokeWidth="2" />
         <text x="176" y="178">минимум</text>
+        {norm > 0 && <text {...planeLabel(px(x + grad[0] / norm * .65) + beyond[0], py(y + grad[1] / norm * .65) + beyond[1])} style={{ fill: '#b75d24' }}>∇L</text>}
+        {eta * norm * 45 >= 8 && <text {...planeLabel(px(next[0]) - beyond[0], py(next[1]) - beyond[1])} style={{ fill: '#27694e' }}>шаг</text>}
+        <text {...planeLabel(px(x + direction[0] * .7) - direction[1] * aside, py(y + direction[1] * .7) - direction[0] * aside)} style={{ fill: '#6a52a0' }}>u</text>
       </g>
       {[-3, 0, 3].map(t => <g key={t}><text x={px(t)} y="315" textAnchor="middle">{t}</text><text x="26" y={py(t) + 4} textAnchor="end">{t}</text></g>)}
       <text x="170" y="340" textAnchor="middle">Координата x</text><text transform="translate(12 160) rotate(-90)" textAnchor="middle">y</text>
@@ -152,7 +159,7 @@ function MatrixDemo() {
   const input = [x1, x2], weights = [[a, b], [-1, 1]], out = linear([input], weights, [0, 0])[0];
   return <section className="concept-experiment" aria-label="Умножение матрицы на вектор">
     <div className="concept-two"><Range label="Вход x₁" value={x1} min={-3} max={3} onChange={setX1} /><Range label="Вход x₂" value={x2} min={-3} max={3} onChange={setX2} /><Range label="W₁₁: первая строка, первый столбец" value={a} min={-3} max={3} onChange={setA} /><Range label="W₁₂: первая строка, второй столбец" value={b} min={-3} max={3} onChange={setB} /></div>
-    <div className="concept-matrix"><div><small>W · форма [2,2]</small><table><tbody>{weights.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{fmt(v)}</td>)}</tr>)}</tbody></table></div><b>×</b><div><small>x · [2]</small><table><tbody>{input.map((v, i) => <tr key={i}><td>{fmt(v)}</td></tr>)}</tbody></table></div><b>=</b><div><small>Wx · [2]</small><table><tbody>{out.map((v, i) => <tr key={i}><td>{fmt(v)}</td></tr>)}</tbody></table></div></div>
+    <div className="concept-matrix"><div><table><caption><small>W · форма [2,2]</small></caption><thead><tr><td /><th scope="col">x₁</th><th scope="col">x₂</th></tr></thead><tbody>{weights.map((row, i) => <tr key={i}><th scope="row">строка {i + 1}</th>{row.map((v, j) => <td key={j}>{fmt(v)}</td>)}</tr>)}</tbody></table></div><b>×</b><div><table><caption><small>x · [2]</small></caption><tbody>{input.map((v, i) => <tr key={i}><th scope="row">{i ? 'x₂' : 'x₁'}</th><td>{fmt(v)}</td></tr>)}</tbody></table></div><b>=</b><div><table><caption><small>Wx · [2]</small></caption><tbody>{out.map((v, i) => <tr key={i}><th scope="row">строка {i + 1}</th><td>{fmt(v)}</td></tr>)}</tbody></table></div></div>
     <table className="data-table"><caption>Одна выходная координата на строку W</caption><thead><tr><th scope="col">Строка</th><th scope="col">Скалярное произведение</th><th scope="col">Выход</th></tr></thead><tbody>{weights.map((row, i) => <tr key={i}><th scope="row">{i + 1}</th><td>({fmt(row[0])})·({fmt(x1)}) + ({fmt(row[1])})·({fmt(x2)})</td><td>{fmt(out[i])}</td></tr>)}</tbody></table>
   </section>;
 }
@@ -192,7 +199,7 @@ function SoftmaxDemo() {
     <div className="button-row"><button aria-pressed={shift === 0} onClick={() => setShift(0)}>Общий сдвиг 0</button><button aria-pressed={shift === 1000} onClick={() => setShift(1000)}>Прибавить 1000 ко всем</button></div>
     <label className="concept-select">Правильный класс <select value={target} onChange={e => setTarget(Number(e.target.value))}>{logits.map((_, i) => <option key={i} value={i}>Класс {i + 1}</option>)}</select></label>
     <div className="concept-class-bars">{probabilities.map((p, i) => <div key={i}><span>Класс {i + 1}{i === target ? ' · цель' : ''}</span><div><i style={{ width: `${p * 100}%` }} /></div><strong>{fmt(p * 100, 2)}%</strong></div>)}</div>
-    <div className="concept-table-wrap"><table className="data-table"><caption>От логитов к долям и градиентам</caption><thead><tr><th scope="col">Класс</th><th scope="col">z + сдвиг</th><th scope="col">exp((z−max)/T)</th><th scope="col">∂L/∂z</th></tr></thead><tbody>{logits.map((_, i) => <tr key={i}><th scope="row">{i + 1}</th><td>{fmt(shifted[i])}</td><td>{fmt(exps[i])}</td><td>{fmt(result.gradient[i] / temperature)}</td></tr>)}</tbody></table></div>
+    <TableScroll label="От логитов к долям и градиентам" className="concept-table-wrap"><table className="data-table"><caption>От логитов к долям и градиентам</caption><thead><tr><th scope="col">Класс</th><th scope="col">z + сдвиг</th><th scope="col">exp((z−max)/T)</th><th scope="col">∂L/∂z</th></tr></thead><tbody>{logits.map((_, i) => <tr key={i}><th scope="row">{i + 1}</th><td>{fmt(shifted[i])}</td><td>{fmt(exps[i])}</td><td>{fmt(result.gradient[i] / temperature)}</td></tr>)}</tbody></table></TableScroll>
     <div className="concept-numbers"><span>Сумма вероятностей<strong>{fmt(probabilities.reduce((a, b) => a + b, 0))}</strong></span><span>Cross-entropy<strong>{fmt(result.loss, 5)}</strong></span></div>
     <p className="concept-live">L = ln(Σ exp((z−max)/T)) − (zцели−max)/T. При T ≠ 1 градиенты по исходным логитам дополнительно делятся на T.</p>
   </section>;

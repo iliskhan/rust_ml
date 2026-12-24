@@ -1,6 +1,6 @@
 import { CoreTopicFilm } from './CoreTopicFilms';
 import { useState } from 'react';
-import { Exercise, Range, fmt } from './ui';
+import { Exercise, Range, TableScroll, fmt } from './ui';
 import { VISION_IMAGE, PATCH_PROJECTION, VISION_Q, VISION_K, VISION_V, visionTransformerTrace, MOE_INPUT, ROUTER_WEIGHTS, EXPERTS, mixtureExpertsTrace, IMAGE_NOISE, UNET_KERNEL, DIT_READOUT, imageDenoiserTrace } from './visionRoutingMath';
 import './vision-routing-labs.css';
 
@@ -9,7 +9,7 @@ const copy = (grid: Grid) => grid.map(row => [...row]);
 function NumericGrid({ values, label, selected, marked, onSelect, columns }: {
   values: Grid; label: string; selected?: number; marked?: (r: number, c: number) => boolean; onSelect?: (index: number) => void; columns?: string[];
 }) {
-  return <div className="vr-table-scroll" tabIndex={0} role="region" aria-label={`${label}. Численная таблица`}>
+  return <TableScroll className="vr-table-scroll" label={label}>
     <table className="data-table vr-matrix"><caption>{label}</caption>
       <thead><tr><th scope="col">r / c</th>{values[0].map((_, c) => <th key={c} scope="col">{columns?.[c] ?? c + 1}</th>)}</tr></thead>
       <tbody>{values.map((row, r) => <tr key={r}><th scope="row">{r + 1}</th>{row.map((value, c) => {
@@ -19,7 +19,7 @@ function NumericGrid({ values, label, selected, marked, onSelect, columns }: {
           : <>{fmt(value)}{inPatch && ' ◂'}</>}</td>;
       })}</tr>)}</tbody>
     </table>
-  </div>;
+  </TableScroll>;
 }
 function PixelEditor({ image, onChange, label, marked, min = -1, max = 1 }: { image: Grid; onChange: (image: Grid) => void; label: string; marked?: (r: number, c: number) => boolean; min?: number; max?: number }) {
   const [selected, setSelected] = useState(0);
@@ -55,7 +55,7 @@ export function VisionTransformerLab() {
     <div className="panel"><h4>3. Реальные Q, K, V и attention</h4>
       <p className="formula">Q = X Wq; K = X Wk; V = X Wv; A = softmax(QKᵀ / √2); Y = X + AV.</p>
       <div className="vr-grids"><NumericGrid values={trace.attention.q} label="Q: 4 × 2" /><NumericGrid values={trace.attention.k} label="K: 4 × 2" /><NumericGrid values={trace.attention.v} label="V: 4 × 2" /><NumericGrid values={trace.attention.scaledScores} label="QKᵀ / √2: 4 × 4" /><NumericGrid values={trace.attention.weights} label="A: query-патч → key-патч" marked={r => r === patch} /><NumericGrid values={trace.output} label="Y = X + AV: 4 × 2" /></div>
-      <p role="status">Патч {patch + 1} читает патчи 1…4 с весами [{trace.attention.weights[patch].map(value => fmt(value, 4)).join('; ')}]. Сумма = {fmt(trace.attention.weights[patch].reduce((a, b) => a + b, 0), 6)}. Средний выход двух признаков: [{trace.pooled.map(value => fmt(value)).join('; ')}].</p>
+      <p>Патч {patch + 1} читает патчи 1…4 с весами [{trace.attention.weights[patch].map(value => fmt(value, 4)).join('; ')}]. Сумма = {fmt(trace.attention.weights[patch].reduce((a, b) => a + b, 0), 6)}. Средний выход двух признаков: [{trace.pooled.map(value => fmt(value)).join('; ')}].</p>
       <p>Вес внимания описывает этот расчёт смешивания. Он сам по себе не доказывает причинную важность пикселей. Чтобы проверить изменение выхода, измените вход и сравните числа Y.</p>
       <details><summary>Фиксированные матрицы головы</summary><div className="vr-grids"><NumericGrid values={VISION_Q} label="Wq" /><NumericGrid values={VISION_K} label="Wk" /><NumericGrid values={VISION_V} label="Wv" /></div></details>
     </div>
@@ -85,12 +85,12 @@ export function MixtureExpertsLab() {
       <NumericGrid values={trace.scores} label="Scores токенов для экспертов 1…3" marked={r => r === selected} />
       <NumericGrid values={trace.probabilities} label="Вероятности softmax для экспертов 1…3" marked={r => r === selected} />
       <NumericGrid values={[trace.requestedLoads, trace.loads]} label="Загрузка: строка 1 — запрошено, строка 2 — принято" columns={['Э1', 'Э2', 'Э3']} />
-      <p role="status">Принято {accepted} из {requested} назначений; отброшено {requested - accepted}. Capacity ограничивает нагрузку в этом батче из четырёх токенов.</p>
+      <p>Принято {accepted} из {requested} назначений; отброшено {requested - accepted}. Capacity ограничивает нагрузку в этом батче из четырёх токенов.</p>
     </div></div>
     <div className="panel"><h4>Выбранный токен {selected + 1}: фактические вычисления</h4>
       <p>Токены обрабатываются в порядке 1 → 4. Каждый выбранный маршрут занимает одно место у эксперта. При переполнении маршрут отбрасывается без перенаправления. Вероятности сначала нормируются на top-k, затем заново на принятые маршруты.</p>
-      <div className="vr-table-scroll" tabIndex={0} role="region" aria-label="Маршруты выбранного токена"><table className="data-table"><caption>Σ вес × выход FFN</caption><thead><tr><th scope="col">Эксперт</th><th scope="col">Top-k вес</th><th scope="col">Принят?</th><th scope="col">Вес после capacity</th><th scope="col">Выход FFN</th></tr></thead><tbody>{token.routes.map(route => <tr key={route.expert}><th scope="row">{route.expert + 1}</th><td>{fmt(route.selectedWeight, 4)}</td><td>{route.accepted ? 'Да' : 'Переполнение'}</td><td>{fmt(route.weight, 4)}</td><td>{route.computation ? `[${route.computation.output.map(value => fmt(value)).join('; ')}]` : 'Не вычислялся'}</td></tr>)}</tbody></table></div>
-      <p role="status">Выход MoE: [{token.output.map(value => fmt(value, 4)).join('; ')}]. {token.fullyDropped ? 'Все маршруты отброшены: вклад MoE равен нулю; residual в этом эксперименте не добавляется.' : `Сумма принятых весов = ${fmt(token.routes.reduce((sum, route) => sum + route.weight, 0), 6)}.`}</p>
+      <TableScroll className="vr-table-scroll" label="Маршруты выбранного токена"><table className="data-table"><caption>Σ вес × выход FFN</caption><thead><tr><th scope="col">Эксперт</th><th scope="col">Top-k вес</th><th scope="col">Принят?</th><th scope="col">Вес после capacity</th><th scope="col">Выход FFN</th></tr></thead><tbody>{token.routes.map(route => <tr key={route.expert}><th scope="row">{route.expert + 1}</th><td>{fmt(route.selectedWeight, 4)}</td><td>{route.accepted ? 'Да' : 'Переполнение'}</td><td>{fmt(route.weight, 4)}</td><td>{route.computation ? `[${route.computation.output.map(value => fmt(value)).join('; ')}]` : 'Не вычислялся'}</td></tr>)}</tbody></table></TableScroll>
+      <p>Выход MoE: [{token.output.map(value => fmt(value, 4)).join('; ')}]. {token.fullyDropped ? 'Все маршруты отброшены: вклад MoE равен нулю; residual в этом эксперименте не добавляется.' : `Сумма принятых весов = ${fmt(token.routes.reduce((sum, route) => sum + route.weight, 0), 6)}.`}</p>
       <p>Всего параметров: {trace.totalParameters} = роутер {trace.routerParameters} + 3 × FFN {trace.expertParameters}. Для этого токена реально использовано {token.activeParameters}: роутер 9 + {token.routes.filter(route => route.accepted).length} × 17. При свободной capacity top-1 использует 26, top-2 — 43; это число коэффициентов, не измерение скорости или памяти.</p>
       <NumericGrid values={trace.tokens.map(item => item.output)} label="Выходы всех четырёх токенов" />
       <details><summary>Просмотреть веса и скрытые активации экспертов</summary>{EXPERTS.map((expert, i) => {
@@ -119,12 +119,12 @@ export function ImageDenoiserLab() {
     <div className="lab-grid"><div className="panel"><h4>U-Net: карта → пирамида → карта</h4>
       <p className="formula">4 × 4 → pool 2 × 2 → pool 1 × 1 → up 2 × 2 → up 4 × 4.</p>
       <p>Encoder: свёртка 3 × 3 с нулевым дополнением, tanh(conv + 0,1t), average pooling. Bottleneck: tanh(0,8·down₁ + 0,15t).</p>
-      <button type="button" aria-pressed={skip} onClick={() => setSkip(!skip)}>{skip ? 'Skip-пути включены' : 'Skip-пути выключены'}</button>
+      <button type="button" aria-pressed={skip} onClick={() => setSkip(!skip)}>Skip-пути</button> <span>Сейчас {skip ? 'включены' : 'выключены'}.</span>
       <p>После nearest upsample два канала [up, skip] конкатенируются. Decoder 2 × 2: tanh(0,6up + 0,4skip + 0,1t); decoder 4 × 4: tanh(0,5up + 0,5skip + 0,05t). Readout: ε̂ = 0,6·decoder. Выключение skip обнуляет второй канал обоих concat.</p>
       <div className="vr-grids"><NumericGrid values={trace.unet.encoder4} label="Encoder 4 × 4: skip высокого разрешения" /><NumericGrid values={trace.unet.down2} label="Average pool: 2 × 2" /><NumericGrid values={trace.unet.encoder2} label="Encoder 2 × 2: второй skip" /><NumericGrid values={trace.unet.bottleneck} label="Bottleneck 1 × 1" /></div>
       <details><summary>Посмотреть upsample, concat и decoder</summary><div className="vr-grids"><NumericGrid values={UNET_KERNEL} label="Общее ядро encoder 3 × 3" /><NumericGrid values={trace.unet.down1} label="Average pool: 1 × 1" /><NumericGrid values={trace.unet.up2} label="Upsample 1 → 2" /><NumericGrid values={trace.unet.concat2.flat()} label="Concat 2 × 2: четыре позиции × [up, skip]" columns={['up', 'skip']} /><NumericGrid values={trace.unet.decoder2} label="Decoder 2 × 2" /><NumericGrid values={trace.unet.up4} label="Upsample 2 → 4" /><NumericGrid values={trace.unet.concat4.flat()} label="Concat 4 × 4: 16 позиций × [up, skip]" columns={['up', 'skip']} /><NumericGrid values={trace.unet.decoder4} label="Decoder 4 × 4" /></div></details>
     </div><div className="panel"><h4>DiT: патчи + время → attention → патчи ε̂</h4>
-      <p>Общая проекция 4 → 2 и позиция как в ViT выше. Время: e(t) = [sin(πt/2), cos(πt/2) − 1] = [{trace.dit.timeEmbedding.map(value => fmt(value, 4)).join('; ')}]. Xcond = Xpatch + position + 0,4e(t).</p>
+      <p>Общая проекция 4 → 2 и позиция такие же, как в лаборатории 5 «ViT»; матрицы есть в раскрывающемся блоке ниже. Время: e(t) = [sin(πt/2), cos(πt/2) − 1] = [{trace.dit.timeEmbedding.map(value => fmt(value, 4)).join('; ')}]. Xcond = Xpatch + position + 0,4e(t).</p>
       <p>Далее та же немаскированная голова Q/K/V; residual + маленький FFN с tanh. Readout 2 → 4 предсказывает четыре пикселя шума каждого патча. Патчи укладываются обратно на позиции 4 × 4.</p>
       <p>Это миниатюрный DiT-подобный блок с аддитивным временем; в статье DiT применяется более развитое условное управление блоками, включая adaLN.</p>
       <div className="vr-grids"><NumericGrid values={trace.dit.conditioned} label="Xcond: четыре патча × два признака" /><NumericGrid values={trace.dit.attention.weights} label="Attention между патчами: 4 × 4" /><NumericGrid values={trace.dit.patchPredictions} label="Readout: четыре патча × четыре ε̂" /></div>
@@ -132,7 +132,7 @@ export function ImageDenoiserLab() {
     </div></div>
     <div className="panel"><h4>Сравни предсказание с известной целью</h4>
       <div className="vr-grids"><NumericGrid values={noise} label="Цель ε" /><NumericGrid values={trace.unet.prediction} label="U-Net: предсказание ε̂" /><NumericGrid values={trace.dit.prediction} label="DiT: предсказание ε̂" /></div>
-      <p role="status">MSE U-Net: {fmt(trace.unetMse, 5)}. MSE DiT: {fmt(trace.ditMse, 5)}. MSE = Σ(ε̂ − ε)² / 16.</p>
+      <p>MSE U-Net: {fmt(trace.unetMse, 5)}. MSE DiT: {fmt(trace.ditMse, 5)}. MSE = Σ(ε̂ − ε)² / 16.</p>
       <details><summary>Одношаговая оценка чистой картинки x̂₀</summary><p className="formula">x̂₀ = (xₜ − √(1 − ᾱ) ε̂) / √ᾱ. Это алгебраическая оценка по ручному предиктору, без цикла генерации; значения не обрезаются до [0; 1].</p><div className="vr-grids"><NumericGrid values={trace.unetReconstruction} label="U-Net: оценка x̂₀" /><NumericGrid values={trace.ditReconstruction} label="DiT: оценка x̂₀" /></div></details>
     </div>
     <Exercise question="Что именно переносит skip-путь U-Net?" options={['Признаки encoder того же разрешения', 'Дополнительную пространственную ось времени', 'Готовую целевую картинку']} correct={0} explanation="Skip передаёт вычисленные признаки, здесь через concat двух каналов. Их коэффициенты decoder реально входят в предсказание; выключение пути меняет результат." />

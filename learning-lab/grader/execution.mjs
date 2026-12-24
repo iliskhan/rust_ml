@@ -18,7 +18,7 @@ function rustValue(value, type) {
     return '&[' + value.map(item => rustValue(item, element)).join(',') + ']'
   }
   if (typeof value !== 'number' || !Number.isFinite(value)) throw Error('invalid_input')
-  if (type === 'f64') return Object.is(value, -0) ? '-0.0f64' : Number.isInteger(value) ? value + '.0f64' : String(value) + 'f64'
+  if (type === 'f64') return Object.is(value, -0) ? '-0.0f64' : Number.isInteger(value) && Math.abs(value) < 1e21 ? value + '.0f64' : String(value) + 'f64'
   if (!['usize', 'u32', 'i32'].includes(type) || !Number.isSafeInteger(value) || (type !== 'i32' && value < 0)) throw Error('invalid_input')
   return String(value) + type
 }
@@ -67,7 +67,7 @@ writeFileSync('result.json',JSON.stringify(result));`,
     const prefix = rustString(JSON.stringify({ protocol: 1, case_id: test.id }).slice(0, -1) + ',"value":')
     const error = rustString(JSON.stringify({ protocol: 1, case_id: test.id, error: 'runtime_error' }))
     return { files: { 'run.rs': `${program.serialization}\n${program.module}\nfn main(){let output=match ${program.expression}{Ok(value)=>format!("{}{}{}",${prefix},value.json(),"}"),Err(_)=>${error}.to_string()};std::fs::write("result.json",output).unwrap();}\n` },
-      compile: ['rustc', '--edition=2021', 'run.rs', '-o', 'solution'], run: ['./solution'], result_file }
+      compile: ['rustc', '--edition=2021', '--error-format=short', '-Awarnings', 'run.rs', '-o', 'solution'], run: ['./solution'], result_file }
   }
   throw Error('unsupported_language')
 }

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNetwork, networkLossGradient, optimizerStep, createOptimizerState } from '../src/math.ts';
-import { functionSurface, quadraticHeight, quadraticTangent, neuronHeight, networkHeight, mseHeight } from '../src/lessonSceneMath.ts';
+import { readFileSync } from 'node:fs';
+import { activationDerivative, createNetwork, networkLossGradient, optimizerStep, createOptimizerState } from '../src/math.ts';
+import { functionSurface, quadraticHeight, quadraticTangent, neuronHeight, networkHeight, mseHeight, snapToGrid } from '../src/lessonSceneMath.ts';
 
 test('quadratic surface has known heights, and its tangent agrees to first order', () => {
   assert.equal(quadraticHeight(-3, 1.5), 13.5);
@@ -19,6 +20,26 @@ test('neuron surfaces distinguish ReLU kink and bounded nonlinearities', () => {
   assert.equal(neuronHeight(0, 0, 1, 1, 0, 'sigmoid'), .5);
   assert.equal(neuronHeight(0, 0, 1, 1, 0, 'tanh'), 0);
   assert.ok(neuronHeight(3, 3, 2, 2, 2, 'tanh') <= 1);
+});
+
+test('slider sums that are 0 on paper stay 0 and get the slope that the lesson promises', () => {
+  for (const z of [1.5 * .8 + 2 * -.4 - .4, .1 + .2 - .3]) {
+    assert.notEqual(z, 0);
+    assert.equal(snapToGrid(z), 0);
+    assert.equal(activationDerivative(snapToGrid(z), 'relu'), 0);
+  }
+  assert.equal(snapToGrid(-1e-17), 0);
+  assert.equal(snapToGrid(-2.9 * 1.9 + .1), -5.41);
+});
+
+// Only a click in a browser shows these two defects, so the source is checked instead.
+test('film snapshots hold no panel state, and both neuron films share one snapshot', () => {
+  const read = (name: string) => readFileSync(new URL(`../src/${name}.tsx`, import.meta.url), 'utf8');
+  const snapshots = ['ArchitectureLesson', 'BpttLab'].flatMap(name => [...read(name).matchAll(/<CoreTopicFilm slug="(\w+)" current=\{\{(.+?)\}\} example=/g)]);
+  assert.ok(snapshots.length >= 5, `${snapshots.length} film snapshots found`);
+  for (const [, slug, current] of snapshots) assert.doesNotMatch(current, /(Open|Visited)\b/, slug);
+  const neuron = read('Foundations').split('export function LossLesson')[0];
+  assert.equal(neuron.match(/= useAnimationExample\(/g)?.length, 1);
 });
 
 test('MSE slice keeps the third prediction fixed and displays its true minimum', () => {

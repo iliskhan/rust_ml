@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
-import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const a=R.trainKanComparison(0,7,.08,'additive'),b=R.trainKanComparison(200,7,.08,'additive'),grid=Array.from({length:31},(_,i)=>-1+i/15);
 const state={steps:200,knots:7,eta:.08,task:'additive',x:.2,y:.3,surface:'none'};
 const before=[0,1].map(j=>grid.map(x=>[x,R.kanEdge(a.kan,j,x)])),after=[0,1].map(j=>grid.map(x=>[x,R.kanEdge(b.kan,j,x)])),data={a:a.kan,b:b.kan,metrics:b.metrics};

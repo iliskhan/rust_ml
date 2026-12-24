@@ -1,5 +1,5 @@
 import { canonical, sha256 } from './digest.mjs'
-import { practiceTopics } from '../src/practice/all-catalog.ts'
+import { gradedFixtures, practiceTopics } from '../src/practice/all-catalog.ts'
 import { signature, orderedArguments } from './parameters.mjs'
 export { canonical, sha256 } from './digest.mjs'
 
@@ -44,10 +44,11 @@ export function buildBundle(exercise, language, { runtimeDigest, snapshotId, too
     runner_spec.snapshot_id = snapshotId
     runner_spec.toolchain_sha256 = toolchainSha256
   }
-  const grading_tests = exercise.fixtures.map((fixture, index) => ({
+  const grading_tests = gradedFixtures(exercise).map((fixture, index) => ({
     id: 'public-' + index, visibility: 'public', input: JSON.parse(fixture.input), expected: JSON.parse(fixture.output),
   }))
   if (!grading_tests.length) throw Error('empty_grading_bundle')
+  if (grading_tests.length > 4) throw Error('grading_case_limit') // supervisor.mjs refuses larger bundles
   for (const test of grading_tests) orderedArguments(runner_spec, test.input)
   const manifest = { grading_tests, runner_spec }
   return { exercise_key: exercise.id, language, ...manifest, expected_tests: grading_tests.length,

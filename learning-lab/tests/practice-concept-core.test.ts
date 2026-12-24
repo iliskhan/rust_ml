@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { conceptCoreTopics } from '../src/practice/concept-core-catalog.ts';
+import { getConcept } from '../src/concepts.ts';
 import type { PracticeExercise } from '../src/practice/catalog.ts';
 
 const all=conceptCoreTopics.flatMap(t=>t.exercises);
@@ -61,6 +62,7 @@ test('concept core identities, granular authored content, three language variant
   assert.deepEqual(conceptCoreTopics.map(t=>t.id).sort(),expected.sort());
   for(const t of conceptCoreTopics){
     assert.equal(t.lessonId,'math');assert.equal(t.sourceSection,`src/concepts.ts · ${t.id.slice(8)}`);
+    assert.deepEqual(t.prerequisites,getConcept(t.id.slice(8))!.prerequisites.map(id=>'concept.'+id),t.id);
     assert.deepEqual(t.exercises.map(e=>e.id),['guided','transfer-a','transfer-b'].map(s=>t.id+'.'+s));
     for(const e of t.exercises){assert.ok(e.prompt.length>100&&e.formula.length>5&&e.explanation.length>25);assert.ok(e.hints.length&&e.fixtures.length);assert.ok(e.quiz.correctIndex<e.quiz.options.length&&e.quiz.correctIndex>=0);for(const lang of ['python','javascript','rust']as const){assert.notEqual(e.starter[lang],e.solution[lang]);assert.ok(!e.solution[lang].includes('todo!')&&!e.solution[lang].includes('NotImplementedError'));}}
   }

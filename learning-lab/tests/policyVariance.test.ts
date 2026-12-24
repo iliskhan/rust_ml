@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { policyGradientBandit } from '../src/rlMath.ts';
 import { gradientHistogram, policyGradientMoments, policyGradientSamples } from '../src/policyVarianceMath.ts';
 
@@ -38,4 +39,24 @@ test('histogram counts every endpoint and rejects invalid experiment inputs', ()
   assert.throws(() => gradientHistogram([2], [0, 1]));
   assert.throws(() => policyGradientMoments(0, [0, 1], 0, 0));
   assert.throws(() => policyGradientSamples(0, [0, 1], 0, 16, NaN));
+});
+test('independent streams: neighbouring seeds give new samples with the binomial spread', () => {
+  const rewards: [number, number] = [-.4, 1], seeds = Array.from({ length: 99 }, (_, i) => i + 1);
+  for (const count of [1, 16]) {
+    const samples = seeds.map(seed => policyGradientSamples(0, rewards, 0, count, seed, 80, true));
+    if (count === 1) assert.ok(new Set(samples.map(sample => sample.means.join())).size > 90);
+    // At θ=0 a right action gives .5 and a left action .2, so the mean returns the number of right actions.
+    const rights = samples.map(sample => (sample.empiricalMean - .2) / .3 * 80 * count);
+    const mean = rights.reduce((a, b) => a + b, 0) / rights.length, deviation = Math.sqrt(rights.reduce((sum, value) => sum + (value - mean) ** 2, 0) / rights.length);
+    const expected = Math.sqrt(80 * count / 4);
+    assert.ok(Math.abs(deviation / expected - 1) < .3, `N=${count}: ${deviation} instead of ${expected}`);
+  }
+});
+test('an open details block is not a film setting: applying a film must not empty it', () => {
+  for (const [file, call, flag] of [['RLCourse', 'slug="rlpolicy"', 'varianceVisited'], ['FlowGeometryLabs', "useFrontierFilm('flowmatching'", 'dataOpen']]) {
+    const source = readFileSync(new URL(`../src/${file}.tsx`, import.meta.url), 'utf8');
+    const films = source.split('\n').filter(line => line.includes(call));
+    assert.equal(films.length, 1, file); assert.ok(source.includes(flag), `${file}: ${flag} was renamed`);
+    assert.ok(!films[0].includes(flag), `${file}: ${flag} is in the film snapshot`);
+  }
 });

@@ -27,10 +27,30 @@ test('22 exported film traces replay current mathematics; chapters, narration an
     assert.equal(narration.duration, 40);
     assert.deepEqual(narration.segments.map((s: {start:number;end:number}) => [s.start,s.end]), [[0,5.7],[6,8.8],[12,18],[18.5,25.7],[26,33.5],[34,39.7]]);
     assert.ok(narration.segments.every((s: {text:string}) => s.text.split(/\s+/u).length <= 16), `${slug}: narration must fit`);
+    const copy = filmCopy[slug];
+    assert.deepEqual(narration.segments.map((s: {text:string}) => s.text), copy.slice(10), `${slug}: narration differs from the catalog`);
     const captions = readFileSync(new URL(`../public/animations/${slug}/captions.ru.vtt`, import.meta.url), 'utf8');
+    assert.deepEqual([...captions.matchAll(/ --> .+\r?\n(.+)/g)].map(m => m[1].trimEnd()), [copy[10], copy[1], copy[12], copy[13], payload.summary, copy[15]], `${slug}: captions differ from the catalog`);
     const times = [...captions.matchAll(/00:00:(\d+\.\d+) --> 00:00:(\d+\.\d+)/g)].map(m => [Number(m[1]),Number(m[2])]);
     assert.deepEqual(times, [[0,6],[6,12],[12,18.5],[18.5,26],[26,34],[34,40]], `${slug}: caption gap`);
   }
+});
+
+test('film texts agree with the numbers and the picture next to them', () => {
+  const vae = cases.vaetraining, grew = vae.after.filter((value, i) => value > vae.before[i]).length;
+  assert.ok(grew > 0 && grew < vae.before.length);
+  assert.match(filmCopy.vaetraining[13], /против градиента/);
+  assert.doesNotMatch(filmCopy.vaetraining[13], /уменьшает параметры/);
+  // The forward diffusion scene moves one point; it has no density curve.
+  assert.ok(!filmCopy.diffusionforward.some(text => typeof text === 'string' && text.includes('Два пика')));
+  // The scene draws the sum; the reported CE is its mean over the training nodes.
+  const { before } = cases.gnntraining.graphStep;
+  close(before.loss, g.GRAPH_TRAIN.reduce((sum, i) => sum - Math.log(before.probabilities[i][g.GRAPH_LABELS[i]]), 0) / g.GRAPH_TRAIN.length);
+  assert.ok(cases.gnntraining.summary.includes(`делится на ${g.GRAPH_TRAIN.length}`));
+  // The film shows 12 points; the share comes from the larger evaluation sample.
+  const { regular, rows, before: points } = cases.gandiversity;
+  assert.notEqual(regular.generated.length, points.length);
+  rows.forEach(row => assert.ok(String(row[0]).includes(`по ${regular.generated.length} образцам`)));
 });
 
 test('VAE: exact negative ELBO bounds marginal NLL; sampled objective has the reparameterized gradient', () => {

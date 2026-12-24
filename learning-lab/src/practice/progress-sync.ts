@@ -47,13 +47,25 @@ async function stableId(parts: unknown[]): Promise<string> {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`
 }
 
+const isCorrupt = (error: unknown) => (error as { kind?: string } | null)?.kind === 'corrupt'
+// SQL004 refuses a whole batch for one event dated before 2000 or more than a day ahead.
+const day = 86_400_000
+const datedForUpload = (event: LearningEvent) => {
+  const at = Date.parse(event.occurred_at)
+  // Five minutes of margin: this clock may run slightly ahead of the server's.
+  return at >= Date.UTC(2000, 0) && at <= Date.now() + day - 300_000
+}
+
 /** Enumerates only an explicit owner's authored catalog; guest records are never uploaded implicitly. */
-export async function collectLearningEvents(store: LocalPracticeStore, topics: readonly PracticeTopic[], release: string, owner: string, storage?: StorageLike): Promise<LearningEvent[]> {
+export async function collectLearningEvents(store: LocalPracticeStore, topics: readonly PracticeTopic[], release: string, owner: string, storage?: StorageLike, onCorrupt: () => void = () => {}): Promise<LearningEvent[]> {
   if (!owner) throw new Error('Для синхронизации нужен аккаунт.')
   const events: LearningEvent[] = []
   for (const topic of topics) for (const exercise of topic.exercises) for (const language of languages) {
     const scope = { releaseId: release, exerciseId: exercise.id, language, ownerId: owner }
-    const record = store.read(scope) as SyncedLearningRecord
+    let record: SyncedLearningRecord
+    // One damaged record must not stop the other exercises; it stays in storage unchanged.
+    try { record = store.read(scope) }
+    catch (error) { if (!isCorrupt(error)) throw error; onCorrupt(); continue }
     const base = { exercise_key: exercise.id, language }
     const duplicates = new Map<string, number>()
     for (const quiz of record.history as SyncedQuiz[]) {
@@ -126,7 +138,13 @@ export function rememberLanguagePreference(storage: StorageLike, release: string
   storage.setItem(languagePreferenceKey(release, owner), JSON.stringify(learningEventFields(event)))
 }
 export function recordLanguagePreference(storage: StorageLike, release: string, owner: string, language: PracticeLanguage, at = new Date().toISOString()): LearningEvent {
-  const event: LearningEvent = { event_id: crypto.randomUUID(), exercise_key: null, language, kind: 'language', occurred_at: at, payload: {} }
+  // A choice synced from a device whose clock runs ahead must not outrank this newer explicit one.
+  // More than a day ahead means that one of the two clocks is wrong; such a choice is not outranked.
+  let prior = 0
+  try { prior = Date.parse(readLanguagePreference(storage, release, owner)?.occurred_at ?? '') || 0 } catch { /* a corrupt preference is replaced */ }
+  const chosen = Date.parse(at)
+  const occurred_at = prior >= chosen && prior <= chosen + day ? new Date(prior + 1).toISOString() : at
+  const event: LearningEvent = { event_id: crypto.randomUUID(), exercise_key: null, language, kind: 'language', occurred_at, payload: {} }
   rememberLanguagePreference(storage, release, owner, event)
   return event
 }
@@ -142,7 +160,9 @@ export async function syncLearningProgress(options: {
   cloud: { syncLearning: (release: string, events: readonly LearningEvent[], after: number) => Promise<unknown> }
   store: LocalPracticeStore; storage: StorageLike; topics: readonly PracticeTopic[]
   releaseKey: string; releaseId: string; ownerId: string; assertOwner?: () => void; uploaded?: Set<string>
-}): Promise<{ received: number; uploadError?: string }> {
+  /** Skip the network when there is nothing new to send; the result is then marked `idle`. */
+  pushOnly?: boolean
+}): Promise<{ received: number; uploadError?: string; skipped?: number; idle?: true }> {
   const { cloud, store, storage, topics, releaseKey, releaseId, ownerId, assertOwner = () => {} } = options
   if (!ownerId) throw new Error('Для синхронизации нужен аккаунт.')
   const cursorKey = `rustml-practice:learning-cursor:v1:${JSON.stringify([releaseId, ownerId])}`
@@ -150,7 +170,11 @@ export async function syncLearningProgress(options: {
   const rawCursor = storage.getItem(cursorKey)
   let cursor = rawCursor === null ? 0 : Number(rawCursor)
   if (!integer(cursor) || rawCursor !== null && (!rawCursor || !/^\d+$/.test(rawCursor))) throw new Error('Состояние синхронизации прогресса повреждено.')
-  const events = (await collectLearningEvents(store, topics, releaseKey, ownerId, storage)).filter(e => !options.uploaded?.has(e.event_id))
+  let skipped = 0
+  const pending = (await collectLearningEvents(store, topics, releaseKey, ownerId, storage, () => { skipped++ })).filter(e => !options.uploaded?.has(e.event_id))
+  const events = pending.filter(datedForUpload)
+  skipped += pending.length - events.length
+  if (options.pushOnly && !events.length) return { received: 0, idle: true }
   const exerciseIds = new Set(topics.flatMap(t => t.exercises.map(e => e.id)))
   let received = 0
   const mergePage = async (raw: unknown) => {
@@ -168,7 +192,9 @@ export async function syncLearningProgress(options: {
     }
     for (const group of groups.values()) {
       assertOwner()
-      await store.mergeLearning({ releaseId: releaseKey, exerciseId: group[0].exercise_key!, language: group[0].language, ownerId }, group)
+      // Holding the cursor for a damaged record would refetch this page forever.
+      try { await store.mergeLearning({ releaseId: releaseKey, exerciseId: group[0].exercise_key!, language: group[0].language, ownerId }, group) }
+      catch (error) { if (!isCorrupt(error)) throw error }
     }
     assertOwner()
     await store.mergePrimaryLanguage(releaseKey, ownerId, page)
@@ -198,5 +224,5 @@ export async function syncLearningProgress(options: {
     assertOwner()
     count = await mergePage(await cloud.syncLearning(releaseId, [], cursor))
   } while (count === 500)
-  return { received, ...(uploadError ? { uploadError } : {}) }
+  return { received, ...(uploadError ? { uploadError } : {}), ...(skipped ? { skipped } : {}) }
 }

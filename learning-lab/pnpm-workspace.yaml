@@ -1,3 +1,8 @@
 storeDir: .pnpm-store
 allowBuilds:
   esbuild: true
+# Security patches for transitive packages; drop a line when its parent allows the fixed version.
+overrides:
+  undici@7: ^7.30.1
+  cross-spawn@7: ^7.1.1
+  '@vercel/cli-config>zod': 4.6.6

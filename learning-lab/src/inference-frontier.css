@@ -10,13 +10,13 @@
 .inference-frontier .if-scroll th, .inference-frontier .if-scroll td { min-width: 4.5rem; padding: .5rem; }
 .inference-frontier .if-probabilities { display: grid; gap: 1.2rem; margin-block: 1rem; }
 .inference-frontier .if-probability { display: grid; grid-template-columns: 1.2rem minmax(0, 1fr) 4.5rem; align-items: center; gap: .5rem; margin-block: .5rem; }
-.inference-frontier .if-probability output { text-align: right; font-variant-numeric: tabular-nums; }
-.inference-frontier .if-bar { display: block; height: .8rem; background: var(--paper); }
+.inference-frontier .if-probability .if-value { text-align: right; font-variant-numeric: tabular-nums; }
+.inference-frontier .if-bar { display: block; height: .8rem; background: var(--soft); border: 1px solid #6f8577; }
 .inference-frontier .if-bar > span { display: block; height: 100%; background: var(--tc-accent); }
 .inference-frontier .if-token-flow { display: flex; flex-wrap: wrap; gap: .6rem; padding: 0; list-style-position: inside; }
 .inference-frontier .if-token-flow li { flex: 1 1 8rem; padding: .65rem; background: var(--tc-soft); }
 .inference-frontier .if-token-flow strong, .inference-frontier .if-token-flow span, .inference-frontier .if-token-flow small { display: block; margin-top: .2rem; }
-.inference-frontier .if-token-flow li[data-state="rejected"] { border-bottom: 3px solid var(--accent); }
+.inference-frontier .if-token-flow li[data-state="rejected"] { border-bottom: 3px solid var(--orange); }
 .inference-frontier .if-token-flow li[data-state="discarded"] { background: var(--paper); }
 .inference-frontier .if-context-strip { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: 1rem; }
 .inference-frontier .if-context-strip > span { min-width: 3.7rem; padding: .4rem; text-align: center; background: var(--tc-soft); }

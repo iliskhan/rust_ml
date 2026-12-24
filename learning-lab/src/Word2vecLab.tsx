@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ConceptLink } from './learning-context';
-import { Chart, Exercise, Range, fmt } from './ui';
+import { Chart, Exercise, Range, fmt, plural } from './ui';
 import { PredictionExperiment } from './PredictionExperiment';
+import { attentionGeometryDomain } from './attentionGeometryMath';
 import {
-  WORD2VEC_CORPORA, cosineSimilarity, initialWord2vec, word2vecData, word2vecExamples,
+  WORD2VEC_CORPORA, cosineSimilarity, groupWordPoints, initialWord2vec, placeWordLabels, word2vecData, word2vecExamples,
   word2vecExampleLoss, word2vecExampleStep, word2vecExampleTrace, word2vecNegatives, word2vecNoiseDistribution,
   type Word2vecArchitecture, type Word2vecObjective,
 } from './word2vecMath';
@@ -28,6 +29,29 @@ function Table({ title, children }: { title: string; children: ReactNode }) {
   return <div className="word2vec-table" tabIndex={0} role="region" aria-label={`${title}. Таблица с горизонтальной прокруткой`}>
     <table className="data-table"><caption>{title}</caption>{children}</table>
   </div>;
+}
+
+/** Input vectors in their two real coordinates, with one scale for both axes, so that angles from zero are true. */
+function WordMap({ words, points, selected }: { words: string[]; points: number[][]; selected: number }) {
+  const domain = attentionGeometryDomain(points), span = domain.max - domain.min;
+  const x = (value: number) => 30 + (value - domain.min) / span * 380, y = (value: number) => 440 - x(value), zero = x(0);
+  const groups = groupWordPoints(points, span * .04).map(ids => ({ ids, x: x(points[ids[0]][0]), y: y(points[ids[0]][1]),
+    lines: ids.flatMap((_, i) => i % 2 ? [] : [ids.slice(i, i + 2).map(id => words[id]).join(', ')]) }));
+  const places = placeWordLabels(groups, 440, { x: zero, y: y(0) });
+  // The group of the selected word is drawn last, on top of the others.
+  const marks = groups.map((group, i) => ({ ...group, place: places[i], active: group.ids.includes(selected) })).sort((a, b) => Number(a.active) - Number(b.active));
+  const near = marks[marks.length - 1].ids.filter(id => id !== selected).map(id => words[id]);
+  return <div className="word2vec-map"><svg viewBox="0 0 440 440" role="img" aria-label={`Карта входных векторов: оси E₁ и E₂ в одном масштабе, от ${fmt(domain.min, 2)} до ${fmt(domain.max, 2)}. Выбрано слово «${words[selected]}»${near.length ? `, почти в той же точке: ${near.join(', ')}` : ''}. Координаты всех слов — в таблице под картой.`}>
+    <line className="word2vec-map-axis" x1="30" x2="410" y1={y(0)} y2={y(0)} /><line className="word2vec-map-axis" x1={zero} x2={zero} y1="30" y2="410" />
+    <text x="410" y={y(0) - 8} textAnchor="end">E₁ →</text><text x={zero + 8} y="30" dy=".35em">↑ E₂</text><text x={zero + 5} y={y(0)} dy="1.1em">0</text>
+    {[domain.min, domain.max].map((value, i) => <g key={i}><text x={x(value)} y={y(0)} dy="1.1em" textAnchor={i ? 'end' : 'start'}>{fmt(value, 2)}</text><text x={zero - 6} y={y(value)} dy=".35em" textAnchor="end">{fmt(value, 2)}</text></g>)}
+    {marks.map(({ ids, lines, place, active, ...dot }) => <g key={ids[0]} className={active ? 'is-selected' : undefined}>
+      {ids.map(id => <line key={id} className="word2vec-map-ray" x1={zero} y1={y(0)} x2={x(points[id][0])} y2={y(points[id][1])} />)}
+      {place.shift !== 0 && <line className="word2vec-map-leader" x1={dot.x} y1={dot.y} x2={place.x} y2={place.y} />}
+      {ids.map(id => <circle key={id} className="word2vec-map-point" cx={x(points[id][0])} cy={y(points[id][1])} r={active ? 7 : 4} />)}
+      <text className="word2vec-map-label" y={place.y} textAnchor={place.side < 0 ? 'end' : 'start'}>{lines.map((line, i) => <tspan key={i} x={place.x} dy={i ? '1.15em' : `${.35 - (lines.length - 1) * .575}em`}>{line}</tspan>)}</text>
+    </g>)}
+  </svg></div>;
 }
 
 export function Word2vecLab() {
@@ -99,10 +123,10 @@ export function Word2vecLab() {
         <p className="note">Смена архитектуры, цели, k, корпуса или окна сбрасывает модель, историю и прогноз.
           Потери разных целей напрямую несопоставимы. Начальные веса воспроизводимы.</p>
         <details><summary>Весь корпус: {data.sentences.length} предложений</summary><ul>{WORD2VEC_CORPORA[corpusIndex].sentences.map((sentence, i) => <li key={i}>{sentence}</li>)}</ul></details>
-        <p>{data.vocabulary.length} слов в словаре, {examples.length} обучающих примеров с учётом повторов.
+        <p>{data.vocabulary.length} слов в словаре, {examples.length} {plural(examples.length, 'обучающий пример', 'обучающих примера', 'обучающих примеров')} с учётом повторов.
           Окно не пересекает границу предложения и исключает центральную позицию.</p>
         <Range label="Номер примера" value={exampleIndex + 1} min={1} max={examples.length} step={1} onChange={value => setExampleIndex(value - 1)} />
-        <p className="word2vec-sentence" aria-label="Предложение с выбранным примером">{data.sentences[example.sentence].map((id, position) => {
+        <p className="word2vec-sentence" role="group" aria-label="Предложение с выбранным примером">{data.sentences[example.sentence].map((id, position) => {
           const isInput = cbow ? example.contextPositions.includes(position) : position === example.position;
           const isTarget = cbow ? position === example.position : example.contextPositions.includes(position);
           return <span key={position} className={isInput ? 'word2vec-center' : isTarget ? 'word2vec-context' : undefined}>
@@ -191,19 +215,25 @@ export function Word2vecLab() {
     </section>
 
     <section className="panel"><h2>4. Что выучили векторы?</h2>
-      <p>На графике — две настоящие координаты входной таблицы E, без проекции. Отдельные оси не имеют заданного смысла.
-        Выбранное ниже слово выделено тёмной точкой; точные координаты доступны в таблице.</p>
-      <Chart xLabel="E₁, безразмерная координата" yLabel="E₂, безразмерная координата" series={data.vocabulary.map((word, i) => ({
-        name: word, points: [{ x: run.model.input[i][0], y: run.model.input[i][1] }], color: i === wordIndex ? '#163b46' : undefined,
-      }))} />
+      <p>На карте — две настоящие координаты входной таблицы E, без проекции и единиц измерения. Отдельные оси не имеют заданного смысла.
+        Масштаб осей одинаковый, линии идут из нуля: угол между ними — настоящий угол между векторами.</p>
+      <p>Если точки почти совпали, у них одна общая подпись. Пунктир ведёт от точки к отодвинутой подписи.
+        Выбранное ниже слово показано крупной точкой и жирной подписью.</p>
+      <WordMap words={data.vocabulary} points={run.model.input} selected={wordIndex} />
+      <details><summary>Координаты всех точек карты</summary>
+        <Table title="Входные векторы E сейчас"><thead><tr><th scope="col">Слово</th><th scope="col">E₁</th><th scope="col">E₂</th></tr></thead>
+          <tbody>{data.vocabulary.map((word, i) => <tr key={word}><th scope="row">{word}</th><td>{fmt(run.model.input[i][0], 4)}</td><td>{fmt(run.model.input[i][1], 4)}</td></tr>)}</tbody>
+        </Table>
+      </details>
       <label>Слово для сравнения<select value={wordIndex} onChange={event => setWordIndex(Number(event.target.value))}>
         {data.vocabulary.map((word, i) => <option key={word} value={i}>{word}</option>)}
       </select></label>
       <p>Входной вектор «{data.vocabulary[wordIndex]}»: {vector(initial.input[wordIndex])} → {vector(run.model.input[wordIndex])}.
-        Ближайшее по косинусу другое слово сейчас: <strong>{neighbors[0].word}</strong>.</p>
+        Ближайшее по косинусу другое слово сейчас: <strong>{neighbors[0].word}</strong>.
+        {run.steps === 0 && ' Обучения ещё не было: это сходство случайно и получилось из начальных чисел.'}</p>
       <Table title={`Сходство входных векторов с «${data.vocabulary[wordIndex]}»`}>
-        <thead><tr><th scope="col">Слово</th><th scope="col">E до обучения</th><th scope="col">E сейчас</th><th scope="col">Косинус</th></tr></thead>
-        <tbody>{neighbors.map(({ word, id, similarity }) => <tr key={word}><th scope="row">{word}</th><td>{vector(initial.input[id])}</td><td>{vector(run.model.input[id])}</td><td>{fmt(similarity, 4)}</td></tr>)}</tbody>
+        <thead><tr><th scope="col">Слово</th><th scope="col">E до обучения</th><th scope="col">E сейчас</th><th scope="col">Косинус до обучения</th><th scope="col">Косинус сейчас</th></tr></thead>
+        <tbody>{neighbors.map(({ word, id, similarity }) => <tr key={word}><th scope="row">{word}</th><td>{vector(initial.input[id])}</td><td>{vector(run.model.input[id])}</td><td>{fmt(cosineSimilarity(initial.input[wordIndex], initial.input[id]), 4)}</td><td>{fmt(similarity, 4)}</td></tr>)}</tbody>
       </Table>
       <p className="note">Косинус = (a · b) / (‖a‖ ‖b‖). Ближе к 1 — направления более похожи.
         Это не вероятность и не доказательство, что слова — синонимы. Сосед в тексте и ближайший вектор — разные понятия.</p>

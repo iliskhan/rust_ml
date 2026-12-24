@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boundaryBatchIndices, boundaryBatchProgress, boundaryL2, boundaryLossGradient, createBoundaryParameters, type BoundaryConfig, type BoundarySample } from '../src/boundaryNetworkMath.ts';
-import { advanceBoundaryExperiment as advance, boundaryComparisonDifferences, boundaryStepsToEpoch, createBoundaryExperiment as create, decodeBoundaryWorkspace as decode, encodeBoundaryWorkspace as encode, initialBoundarySettings as defaults, readBoundaryStorage, restoreBoundaryRun as restore, saveBoundaryRun as save, writeBoundaryStorage } from '../src/boundaryExperiment.ts';
+import { advanceBoundaryExperiment as advance, BoundaryStorageWriter, boundaryComparisonDifferences, boundaryStepsToEpoch, createBoundaryExperiment as create, decodeBoundaryWorkspace as decode, encodeBoundaryWorkspace as encode, initialBoundarySettings as defaults, readBoundaryStorage, restoreBoundaryRun as restore, saveBoundaryRun as save } from '../src/boundaryExperiment.ts';
 import { optimizerStep, type OptimizerKind } from '../src/math.ts';
 
 const linear: BoundaryConfig = { layers: [] };
@@ -107,7 +107,7 @@ test('v1 JSON/local storage migrates full-batch λ0 and legacy shared seed exact
   for (const key of ['batchSize', 'lambda', 'initSeed', 'batchSeed'] as const) delete legacy.settings[key];
   const json = JSON.stringify({ format: 'rustml-boundary', version: 1, current: legacy, slots: { A: legacy, B: null } });
   const parsed = decode(json); assert.deepEqual(parsed.current, saved); assert.equal(parsed.version, 2);
-  assert.deepEqual(readBoundaryStorage({ getItem() { return json; } }), parsed);
+  assert.deepEqual(readBoundaryStorage({ getItem() { return json; } }).saved, parsed);
   assert.deepEqual(advance(restore(parsed.current), 1), advance(current, 1));
 });
 
@@ -126,11 +126,12 @@ test('equal epoch target gives exactly equal example budget despite different up
   assert.ok(boundaryComparisonDifferences(A, B).includes('разный бюджет train-примеров'));
 });
 
-test('v2 invalid fields and invalid A/B leave old local record and current/slots intact', () => {
+test('v2 invalid fields and invalid A/B leave old local record and current/slots intact', async () => {
   const saved = save(advance(create({ ...defaults, batchSize: 7, lambda: .1 }), 13), .5, [.5, .5]);
   const file = decode(encode(saved, { A: saved, B: saved })), before = structuredClone(file);
   let stored = encode(file.current, file.slots), writes = 0;
-  const storage = { setItem(_key: string, value: string) { writes++; stored = value; } }, old = stored;
+  const storage = { getItem: () => stored, setItem(_key: string, value: string) { writes++; stored = value; } }, old = stored;
+  const writer = new BoundaryStorageWriter(storage, old, async (_name, action) => action());
   for (const change of [
     (x: any) => { x.version = 1; },
     (x: any) => { delete x.current.settings.batchSeed; },
@@ -142,7 +143,7 @@ test('v2 invalid fields and invalid A/B leave old local record and current/slots
     const damaged = structuredClone(file); change(damaged);
     assert.throws(() => decode(JSON.stringify(damaged)));
     // Changing the envelope alone is an import error, not an invalid in-memory run.
-    if (damaged.version === 2) assert.throws(() => writeBoundaryStorage(storage, damaged.current, damaged.slots));
+    if (damaged.version === 2) await assert.rejects(writer.save(damaged.current, damaged.slots));
     assert.equal(stored, old); assert.equal(writes, 0); assert.deepEqual(file, before);
   }
 });

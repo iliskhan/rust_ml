@@ -4,12 +4,12 @@ import { randomUUID } from 'node:crypto'
 const USER = 'rustml'
 const WORKSPACE = '/home/rustml/work'
 const RESULT = `${WORKSPACE}/result.json`
-const RESULT_LIMIT = 65536, LOG_LIMIT = 16384, CLEANUP_MS = 4000
+const RESULT_LIMIT = 65536, LOG_LIMIT = 16384, CLEANUP_MS = 4000, RUN_MS = 10000
 const environment = { PATH:'/usr/local/bin:/usr/bin:/bin', HOME:'/home/rustml', TMPDIR:WORKSPACE, LANG:'C.UTF-8' }
 const commands = {
   javascript: { files:['solution.mjs','input.json','run.mjs'], compile:['node','--check','solution.mjs'], run:['node','run.mjs'] },
   python: { files:['solution.py','input.json','run.py'], run:['python3','-I','run.py'] },
-  rust: { files:['run.rs'], compile:['rustc','--edition=2021','run.rs','-o','solution'], run:['./solution'] },
+  rust: { files:['run.rs'], compile:['rustc','--edition=2021','--error-format=short','-Awarnings','run.rs','-o','solution'], run:['./solution'] },
 }
 const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
 const ownership = scope => JSON.stringify([scope?.attemptId,scope?.jobId,scope?.leaseGeneration])
@@ -102,16 +102,20 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
         const cpuSeconds=runtime.language==='rust'?15:5
         // V8 reserves a large virtual address cage; physical RAM is capped by the 2GB microVM.
         const addressSpace=runtime.language==='javascript'?8589934592:1073741824
+        // SDK contract: the sandbox itself kills a command after timeoutMs. A failed run that used the full RUN_MS hit a learner limit.
+        const wall=Math.min(category==='runtime_error'?RUN_MS:Infinity,remaining,deadline-now()-CLEANUP_MS*2), started=now()
         const child = await user.runCommand({
-          cmd:'/usr/bin/setpriv',args:['--no-new-privs','/usr/bin/prlimit',`--cpu=${cpuSeconds}:${cpuSeconds}`, `--as=${addressSpace}:${addressSpace}`,'--nproc=32:32','--nofile=64:64','--fsize=16777216:16777216','--core=0:0','--','/usr/bin/env','-i',...Object.entries(environment).map(([key,value])=>`${key}=${value}`),...argv],
-          cwd:WORKSPACE,env:{},detached:true,timeoutMs:Math.max(1,Math.floor(Math.min(remaining,deadline-now()-CLEANUP_MS*2))),signal:control,
+          cmd:'/usr/bin/setpriv',args:['--no-new-privs','/usr/bin/prlimit',`--cpu=${cpuSeconds}:${cpuSeconds+1}`, `--as=${addressSpace}:${addressSpace}`,'--nproc=32:32','--nofile=64:64','--fsize=16777216:16777216','--core=0:0','--','/usr/bin/env','-i',...Object.entries(environment).map(([key,value])=>`${key}=${value}`),...argv],
+          cwd:WORKSPACE,env:{},detached:true,timeoutMs:Math.max(1,Math.floor(wall)),signal:control,
         })
         // Consume incremental logs; never call stdout()/stderr()/output() which collect all output.
         const logs = child.logs({signal:control})
         const readLogs = (async()=>{for await(const log of logs){logsSize+=Buffer.byteLength(log.data);if(logsSize>LOG_LIMIT)throw new CaseError('output_limit')}})()
         try {
           const [finished] = await Promise.all([child.wait({signal:control}),readLogs])
-          if(finished.exitCode!==0)throw new CaseError(category)
+          const expired=now()-started>=wall
+          // 152 = 128+SIGXCPU, sent at the soft CPU limit; the hard limit one second later sends SIGKILL.
+          if(finished.exitCode!==0)throw new CaseError(finished.exitCode===152 || expired && wall===RUN_MS?'time_limit':expired?'infrastructure':category)
         } finally { logs.close?.() }
       }
       if(execution.compile)await command(execution.compile,'compile_error')

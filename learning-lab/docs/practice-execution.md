@@ -1,12 +1,18 @@
 # Запуск кода и достоверная проверка практики
 
-Статус: целевой проект runner/API; текущая реализация сохраняет черновики через Auth/PostgREST и SQL RPC, grading отключён. Hosted развёртывание ожидает доступа. Дата проверки внешней документации: 2026-10-12, Europe/Moscow. Исходная спецификация: checkout `C:/Users/lomaster/.codex/worktrees/6209/rust_ml`, ревизия `827b443`. Реализация: `codex/practice-implementation` от `212a6ef`.
+> Исторический документ (целевой проект runner/API от 12 октября 2026). Текущее состояние — [practice-deployment.md](practice-deployment.md):
+> серверная проверка решений работает в production с 2026-10-16. Действующее
+> устройство исполнителя описывает [grader/README.md](../grader/README.md). Где исходный
+> замысел ниже расходится с миграциями SQL006–010, верны миграции. SQL010 есть в
+> репозитории, но не применена в production.
+
+Статус на дату документа: реализация сохраняла черновики через Auth/PostgREST и SQL RPC, grading был отключён, hosted развёртывание ожидало доступа. Дата проверки внешней документации: 2026-10-12, Europe/Moscow. Исходная спецификация: checkout `C:/Users/lomaster/.codex/worktrees/6209/rust_ml`, ревизия `827b443`. Реализация: `codex/practice-implementation` от `212a6ef`.
 
 Внедрённый draft путь не требует Edge gateway: Supabase Auth проверяет JWT,
 PostgREST устанавливает `auth.uid()`, функции проверяют владение и CAS revision.
 Это проверено локально с `auth.uid` stub, ещё не с hosted Auth/JWT. Без runner
 `practice_submit` возвращает `grading_unavailable`; browser quiz не выдаёт серверный pass.
-Описание ниже относится к будущему исполнению кода.
+Описание ниже составлено до внедрения исполнения кода.
 
 Бесплатный production runner для произвольного Python/Rust не подтверждён.
 [Piston README](https://github.com/engineer-man/piston) сообщает, что с 15 февраля 2026
@@ -198,7 +204,7 @@ Content-Type: application/json
 
 Перед отправкой frontend сохраняет актуальный source через draft PATCH с известной CAS revision и получает новую revision. Затем генерирует один idempotency key на нажатие «Отправить» и повторяет неизменный `(session_id, draft_revision, key)` при network retry/обновлении страницы. Уникальность — по `(user_id, key)`; `submit_practice` сопоставляет session и revision, снимок хранит exact UTF-8 source и SHA-256. Тот же key/session/revision возвращает ту же attempt, не тратит новую quota и не создаёт job, даже если draft уже изменён. Тот же key с другой session/revision — `409 idempotency_conflict`. Если при первом submit другая вкладка успела сохранить draft, revision mismatch даёт `409 draft_conflict`; другой source незаметно не отправляется. Новое осознанное нажатие получает новый key. Отмена HTTP-запроса не удаляет уже принятую попытку.
 
-API проверяет JWT, body и owner. Серверный `submit_practice` атомарно проверяет session/draft revision, существующий key и admission counts; берёт язык/версию из variant, source из saved draft, закрепляет runtime/bundle и assistance; создаёт attempt+job. SQL не содержит reservation ledger compute budget. Нельзя сначала вставить attempt, а потом enqueue отдельным запросом. При недоступной БД запрос не подтверждается как принятый. При неопределённом исходе клиент повторяет тот же key.
+API проверяет JWT, body и owner. Серверный `submit_practice` атомарно проверяет session/draft revision, существующий key и admission counts; берёт язык/версию из variant, source из saved draft, закрепляет runtime/bundle и assistance; создаёт attempt+job. Тот же вызов проверяет бюджет, а закрытый журнал резервов SQL007 пополняет claim. Нельзя сначала вставить attempt, а потом enqueue отдельным запросом. При недоступной БД запрос не подтверждается как принятый. При неопределённом исходе клиент повторяет тот же key.
 
 Чтение результата использует polling с backoff и паузой на hidden tab; предложенный старт — 1 s, затем до 5 s. Realtime/SSE не обязательны. `poll_after_ms` — совет API, не обещание времени исполнения. Уход из страницы/выход из аккаунта останавливает polling; после входа попытка находится по owner и id. Local draft сохраняется отдельно, пока logout/account deletion policy не требует его удаления.
 
@@ -225,16 +231,16 @@ API проверяет JWT, body и owner. Серверный `submit_practice` 
 | Function | Доверенный caller | Вход / выход |
 | --- | --- | --- |
 | `private.submit_practice` | `practice_api` | Verified user UUID, session UUID, key UUID, draft revision → attempt UUID |
-| `private.claim_practice_job` | `practice_worker` | Нет аргументов → null либо job/attempt ID, token, generation, lease_until, source/hash, runtime/bundle digest, grading_tests, runner_spec |
+| `private.claim_practice_job` | `practice_worker` | Attempt UUID → null либо job/attempt ID, token, generation, lease_until, source/hash, runtime/bundle digest, grading_tests, runner_spec |
 | `private.renew_practice_job` | `practice_worker` | Job UUID, token UUID, generation integer → boolean |
 | `private.finish_practice_job` | `practice_worker` | Job UUID, token UUID, generation, outcome=`pass|fail|infrastructure`, passed integer/null, error text/null, safe feedback text/null → attempt status |
 
 `claim` возвращает private grading data только trusted supervisor; этот payload никогда не пересылается в guest или browser целиком. Supervisor должен проверить pinned digests и собирать минимальный вход VM самостоятельно.
 
 1. **Submit.** Одна транзакция сериализует admission пользователя через profile lock, проверяет idempotency, создаёт immutable attempt и ровно один durable job. Source/session/release/runtime/bundle/assistance после принятия не изменяются. Прогресс ещё не появляется.
-2. **Claim.** Закрытая функция выбирает eligible job с `FOR UPDATE SKIP LOCKED`, включая `leased` с истёкшей lease. В той же транзакции увеличивает `lease_generation`, создаёт случайный `lease_token`, задаёт `lease_until=DB time+60s` и отмечает attempt `running`. Возвращает payload с закреплёнными digest. Доступ определяется trusted DB role, не полем learner request; отдельной worker identity в текущей таблице нет. Транзакция сразу заканчивается.
+2. **Claim.** Закрытая функция берёт eligible job указанной попытки с `FOR UPDATE SKIP LOCKED`, включая `leased` с истёкшей lease. В той же транзакции увеличивает `lease_generation`, создаёт случайный `lease_token`, задаёт `lease_until=DB time+60s` и отмечает attempt `running`. Возвращает payload с закреплёнными digest. Доступ определяется trusted DB role, не полем learner request; отдельной worker identity в текущей таблице нет. Транзакция сразу заканчивается.
 3. **Run.** Supervisor проверяет bundles, создаёт fresh sandbox, выполняет compile/public/hidden, измеряет ресурсы и периодически вызывает renew. Все control-plane credentials остаются за пределами VM. Для невосполнимой потери lease прекращает собственный запуск и не отправляет оценку.
-4. **Renew.** Только matching `job_id + generation + token`, state leased и **ещё не истёкшая** lease продлевают срок на 60s от времени БД. Проверка и update атомарны; поздний heartbeat не оживляет lease. SQL не ограничивает суммарное число продлений: общий wall limit обязателен в supervisor; DB deadline — дополнительное усиление при реализации.
+4. **Renew.** Только matching `job_id + generation + token`, state leased и **ещё не истёкшая** lease продлевают срок на 60s от времени БД. Проверка и update атомарны; поздний heartbeat не оживляет lease. SQL006 не продлевает lease дальше `claim_deadline_at` (210 секунд от claim); supervisor держит тот же общий wall limit.
 5. **Finish.** Одна транзакция блокирует job и attempt, проверяет token/generation и непросроченную lease, вычисляет hash scalar arguments; записывает terminal result и закрывает job. CHECK constraints проверяют outcome/counts/error. Runtime/bundle совпадение и guest JSON schema проверяет supervisor: RPC их не получает. SQL progress view производит агрегат из committed attempts, поэтому отдельной несогласованной записи прогресса нет. Materialized achievements, если добавляются, должны иметь уникальный ключ и атомарную запись в этой транзакции.
 6. **Receipt replay.** Сохраняются hash scalar arguments и token/generation принятого lease. Повтор идентичного finish после потери ответа возвращает status как no-op, даже когда прежний срок lease уже истёк; другая оценка с тем же token либо старое поколение отвергаются. Это работает и для явного infrastructure результата в `queued` до нового claim. Replay не перезаписывает результат и не создаёт новый progress факт.
 7. **Recovery.** После crash невыполненная job доступна новому claim после expiry/backoff. Поколение растёт; запоздавший finish прежнего worker получает `stale_lease` и не меняет БД. Частичные guest outputs не используются. Необратимого ack до commit нет; для SQL queue terminal flag и результат живут в той же транзакции.
@@ -249,11 +255,11 @@ Server pass хранится как terminal attempt своего variant. Progr
 
 ## Quota и справедливость очереди
 
-Проектный SQL admission ограничивает одного пользователя: максимум две queued/running attempts, 10 submits за rolling minute, 200 за rolling 24 hours (terminal infrastructure исключается из суточного счётчика). Это предложенные значения, не проверенная пропускная способность/тариф. Edge account/IP rate limits, глобальная admission/queue capacity и compute cost budget ещё не реализованы; их нужно задать после benchmark/бюджета. При большой очереди API заранее возвращает `429/503`, а не принимает бесконечно работу с неизвестным сроком.
+SQL admission ограничивает одного пользователя: одна queued/running attempt, 2 submits за rolling minute, 10 за rolling 24 hours (terminal infrastructure исключается из суточного счётчика с SQL010). На весь сайт — 20 незавершённых jobs и бюджет 120 cases за скользящее окно в 31 день; с SQL010 одному аккаунту доступно не больше половины. [Расчёт](../grader/README.md). Отдельного лимита по IP в API нет. При большой очереди API заранее возвращает `429/503`, а не принимает бесконечно работу с неизвестным сроком.
 
-Проверка counts и создание attempt выполняются под одним profile row lock. Три одновременных отправки при лимите двух должны принять ровно две; клиентский disabled button этого не гарантирует. Idempotency replay не создаёт attempt; retries одной job не считаются новыми assessment attempts. Compute accounting и число учебных ошибок разделяются: infrastructure не ухудшает mastery, но реально израсходованный compute контролирует supervisor/оператор. Quota reservation/refund ledger отсутствует в DDL и понадобится только при формальной тарификации; refunds тогда обязаны быть идемпотентными.
+Проверка counts и создание attempt выполняются под одним profile row lock. Две одновременные отправки при лимите в одну должны принять ровно одну; клиентский disabled button этого не гарантирует. Idempotency replay не создаёт attempt; retries одной job не считаются новыми assessment attempts. Compute accounting и число учебных ошибок разделяются: infrastructure не ухудшает mastery, но реально израсходованный compute контролирует supervisor/оператор. Журнал резервов SQL007 только накапливает расход: возвратов нет, запись действует до execution deadline + 31 день.
 
-Supervisor не claim больше задач, чем может одновременно изолировать. SQL сортирует eligible jobs по `available_at,id` и ограничивает активные attempts пользователя; strict fairness по аккаунтам не реализована. MVP использует однородный worker, способный выполнить все опубликованные языки/profiles: claim сейчас не фильтрует возможности worker. Наблюдать нужно queue age, active slots, boot/compile/run wall time, timeout/OOM/output-limit по language/profile, retry count, rejected/stale finish и число infrastructure errors. В публичной метрике нет source, hidden data или идентификаторов других учеников.
+Supervisor не claim больше задач, чем может одновременно изолировать. `practice_due_attempts` отдаёт просроченные и ожидающие попытки, SQL допускает не больше двух активных lease; strict fairness по аккаунтам не реализована. MVP использует однородный worker, способный выполнить все опубликованные языки/profiles: claim сейчас не фильтрует возможности worker. Наблюдать нужно queue age, active slots, boot/compile/run wall time, timeout/OOM/output-limit по language/profile, retry count, rejected/stale finish и число infrastructure errors. В публичной метрике нет source, hidden data или идентификаторов других учеников.
 
 ## Кэш и минимальные зависимости
 

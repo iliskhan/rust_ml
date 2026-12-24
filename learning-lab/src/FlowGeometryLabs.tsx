@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import Scene3D from './Scene3D';
 import { Chart, Exercise, Range, fmt } from './ui';
 import type { SceneLine, ScenePoint, Vec3 } from './scene3dMath';
-import { EGNN_COORDINATES, EGNN_FEATURES, conditionalFlowPoint, createFieldModel, createFlowModel, equivarianceTrace, fieldSamples, flowData, flowNoise, flowSamples, flowShapeError, flowStatistics, integrateFlow, neuralField, referenceField, renderFieldRay, tinyLoss, tinyPredict, trainField, trainFlow, type FlowDistribution, type Vec2 } from './flowGeometryMath';
+import { EGNN_COORDINATES, EGNN_FEATURES, conditionalFlowPoint, createFieldModel, createFlowModel, equivarianceTrace, fieldPixel, fieldSamples, flowData, flowNoise, flowSamples, flowShapeError, flowStatistics, integrateFlow, neuralField, pathPoint, referenceField, renderFieldRay, tinyLoss, tinyPredict, trainField, trainFlow, type FlowDistribution, type Vec2 } from './flowGeometryMath';
 import './flow-geometry.css';
 
 function NumericTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: ReactNode[][] }) {
@@ -43,34 +43,36 @@ function FlowPlane({ model, time, paths, data, noise, selected }: {
   }, []);
   const low = -3.2, high = 3.2, left = 32, top = 18, size = Math.max(1, width - left - 16), right = left + size, bottom = top + size;
   const scale = size / (high - low), x = (value: number) => left + (value - low) * scale, y = (value: number) => bottom - (value - low) * scale;
-  const atTime = (path: Vec2[]) => {
-    const index = time * (path.length - 1), before = Math.floor(index), after = Math.min(path.length - 1, before + 1), fraction = index - before;
-    return [path[before][0] + fraction * (path[after][0] - path[before][0]), path[before][1] + fraction * (path[after][1] - path[before][1])] as Vec2;
-  };
-  const conditional = conditionalFlowPoint(noise[selected], data[selected], time), highlighted = atTime(paths[selected]);
-  const clipped = [...noise, ...data, ...paths.map(atTime)].filter(point => point.some(v => v < low || v > high)).length;
+  const current = paths.map(path => pathPoint(path, time));
+  const conditional = conditionalFlowPoint(noise[selected], data[selected], time), highlighted = current[selected];
+  const clipped = [...noise, ...data, ...current].filter(point => point.some(v => v < low || v > high)).length;
   return <figure className="fg-plane"><figcaption>Плоскость данных · x и y, условные единицы</figcaption>
     <div className="fg-plane-view" ref={viewport}><svg viewBox={`0 0 ${width} ${bottom + 32}`} role="img" aria-label={`Поле скорости при t=${fmt(time, 2)}, шум, данные и ODE-частицы. Выбрана частица ${selected + 1}.`}>
-      <title>Реальное поле MLP и его интегрированные траектории</title><desc>Оранжевые точки — целевые данные, серые — исходный шум, зелёные — текущее положение по ODE. Синий пунктир — отдельная условная прямая обучающей пары. Числа доступны в таблице под графиком.</desc>
+      <title>Реальное поле MLP и его интегрированные траектории</title><desc>Оранжевые квадраты — целевые данные, серые кольца — исходный шум, зелёные круги — текущее положение по ODE. Синий пунктир — отдельная условная прямая обучающей пары. Координаты есть ниже, в таблице «Числа всех 72 ODE-траекторий».</desc>
       <defs><clipPath id={`${id}-clip`}><rect x={left} y={top} width={size} height={size} /></clipPath><marker id={`${id}-arrow`} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0L6,3L0,6Z" fill="#27694e" /></marker></defs>
       {[-2, 0, 2].map(value => <g key={value}><line x1={x(value)} x2={x(value)} y1={top} y2={bottom} className="grid-line" /><line x1={left} x2={right} y1={y(value)} y2={y(value)} className="grid-line" /><text x={x(value)} y={bottom + 18} textAnchor="middle">{value}</text><text x={left - 8} y={y(value)} textAnchor="end" dominantBaseline="middle">{value}</text></g>)}
       <text x={right + 3} y={bottom + 18}>x</text><text x="10" y={top}>y</text>
       <g clipPath={`url(#${id}-clip)`}>
         {Array.from({ length: 81 }, (_, i) => {
           const point: Vec2 = [-2.8 + .7 * (i % 9), -2.8 + .7 * Math.floor(i / 9)], velocity = tinyPredict(model, [...point, time]);
-          return <line key={i} x1={x(point[0])} y1={y(point[1])} x2={x(point[0] + .12 * velocity[0])} y2={y(point[1] + .12 * velocity[1])} stroke="#27694e" strokeOpacity=".45" strokeWidth="1.1" markerEnd={`url(#${id}-arrow)`} />;
+          return <line key={i} x1={x(point[0])} y1={y(point[1])} x2={x(point[0] + .12 * velocity[0])} y2={y(point[1] + .12 * velocity[1])} stroke="#27694e" strokeOpacity=".7" strokeWidth="1.1" markerEnd={`url(#${id}-arrow)`} />;
         })}
-        {paths.filter((_, i) => i < 7 || i === selected).map((path, i) => <path key={i} d={path.map((point, j) => `${j ? 'L' : 'M'}${x(point[0])},${y(point[1])}`).join(' ')} fill="none" stroke="#27694e" strokeOpacity=".4" strokeWidth="1.3" />)}
+        {paths.filter((_, i) => i < 7 || i === selected).map((path, i) => <path key={i} d={path.map((point, j) => `${j ? 'L' : 'M'}${x(point[0])},${y(point[1])}`).join(' ')} fill="none" stroke="#27694e" strokeOpacity=".7" strokeWidth="1.3" />)}
         <line x1={x(noise[selected][0])} y1={y(noise[selected][1])} x2={x(data[selected][0])} y2={y(data[selected][1])} stroke="#2a7293" strokeDasharray="6 4" strokeWidth="2" />
-        {noise.map((point, i) => <circle key={`n${i}`} cx={x(point[0])} cy={y(point[1])} r="2.5" fill="#7a8179" />)}
-        {data.map((point, i) => <circle key={`d${i}`} cx={x(point[0])} cy={y(point[1])} r="3" fill="#b75d24" />)}
-        {paths.map((path, i) => { const p = atTime(path); return <circle key={`p${i}`} cx={x(p[0])} cy={y(p[1])} r={i === selected ? 5 : 3} fill="#27694e" stroke={i === selected ? 'white' : undefined} strokeWidth="1.5" />; })}
+        {noise.map((point, i) => <circle key={`n${i}`} cx={x(point[0])} cy={y(point[1])} r="2.5" fill="none" stroke="#7a8179" strokeWidth="1.5" />)}
+        {data.map((point, i) => <rect key={`d${i}`} x={x(point[0]) - 3} y={y(point[1]) - 3} width="6" height="6" fill="#b75d24" />)}
+        {current.map((point, i) => <circle key={`p${i}`} cx={x(point[0])} cy={y(point[1])} r={i === selected ? 5 : 3} fill="#27694e" stroke={i === selected ? 'white' : undefined} strokeWidth="1.5" />)}
         <circle cx={x(conditional.position[0])} cy={y(conditional.position[1])} r="5" fill="none" stroke="#2a7293" strokeWidth="2" />
       </g>
     </svg></div>
-    <div className="fg-legend"><span><i style={{ background: '#7a8179' }} />Шум x₀</span><span><i style={{ background: '#b75d24' }} />Данные x₁</span><span><i style={{ background: '#27694e' }} />ODE при t</span><span><i style={{ background: '#2a7293' }} />Условная пара</span></div>
-    <p>Стрелка: 0,12 · vθ(x,t), в единицах плоскости. Зелёные линии: первые 7 траекторий и выбранная; точки: все 72 частицы. Диапазон x,y: −3,2…3,2.</p>
-    {clipped > 0 && <p role="status">За рамкой: {clipped} из 216 точек шума, данных и текущего ODE. Их исходные числа есть в таблице.</p>}
+    <div className="fg-legend">
+      <span><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="#7a8179" strokeWidth="1.5" /></svg>Шум x₀</span>
+      <span><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" fill="#b75d24" /></svg>Данные x₁</span>
+      <span><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#27694e" /></svg>ODE при t</span>
+      <span><svg viewBox="0 0 12 12" aria-hidden="true"><line x1="0" x2="12" y1="6" y2="6" stroke="#2a7293" strokeWidth="2" strokeDasharray="4 3" /></svg>Условная пара</span>
+    </div>
+    <p>Стрелка: 0,12 · vθ(x,t), в единицах плоскости. Зелёные линии: первые 7 траекторий и выбранная; зелёные круги: все 72 частицы при t. Диапазон x,y: −3,2…3,2.</p>
+    {clipped > 0 && <p>За рамкой: {clipped} из 216 точек шума, данных и текущего ODE. Их координаты есть ниже, в таблице «Числа всех 72 ODE-траекторий».</p>}
     <p>Выбранная ODE-частица при t: {numbers(highlighted)}. Условная прямая той же шумовой точки к выбранному образцу: {numbers(conditional.position)}.</p>
   </figure>;
 }
@@ -87,11 +89,11 @@ export function FlowMatchingLab() {
   const prediction = tinyPredict(model, [...conditional.position, time]);
   function train(count: number) { const next = trainFlow(model, distribution, count); setModel(next); setHistory(previous => [...(previous.length ? previous : [{ x: 0, y: initialLoss }]), { x: next.steps, y: tinyLoss(next, validation) }]); }
   function reset(next: FlowDistribution = distribution) { setDistribution(next); setModel(createFlowModel()); setHistory([]); }
-  const film = useFrontierFilm('flowmatching', { distribution, model, time, steps, selected, history, dataOpen }, state => { setDistribution(state.distribution); setModel(state.model); setTime(state.time); setSteps(state.steps); setSelected(state.selected); setHistory(state.history); setDataOpen(state.dataOpen); });
+  const film = useFrontierFilm('flowmatching', { distribution, model, time, steps, selected, history }, state => { setDistribution(state.distribution); setModel(state.model); setTime(state.time); setSteps(state.steps); setSelected(state.selected); setHistory(state.history); });
   return <section className="flow-geometry-lab" aria-label="Лаборатория flow matching" {...film.labEvents}>{film.animation}
     <div className="lesson-intro"><span className="eyebrow">Flow matching · обучаем скорость</span><h3>Шум движется по полю, которое ты обучаешь</h3>
       <p>MLP 3 → 24 → 2 со скрытым tanh получает x, y и время t, возвращает две компоненты скорости. Обучение создаёт независимые пары «гауссовский шум N(0,I) → данные» и регрессирует скорость прямого условного пути. Все 146 весов и bias меняются настоящим backprop и Adam в браузере.</p>
-      <p>В начале сеть случайная. ODE использует только vθ(x,t): выбранная оранжевая точка ей не передаётся. Учебные данные двумерные; это не генератор фотографий.</p></div>
+      <p>В начале сеть случайная. ODE использует только vθ(x,t): выбранная точка данных (оранжевый квадрат) ей не передаётся. Учебные данные двумерные; это не генератор фотографий.</p></div>
     <div className="lab-grid"><div className="panel"><h4>1. Обучи поле и измени интегрирование</h4>
       <div className="button-row"><button aria-pressed={distribution === 'blobs'} onClick={() => reset('blobs')}>Два облака</button><button aria-pressed={distribution === 'ring'} onClick={() => reset('ring')}>Кольцо</button></div>
       <p>Смена распределения сбрасывает веса. Облака: центры ±(1,15; 0,5), шум σx=0,22, σy=0,3. Кольцо: радиус 1,4 ± шум σ=0,12.</p>
@@ -113,11 +115,11 @@ export function FlowMatchingLab() {
       ]} />
       <p>Совпадение этих сводных чисел не доказывает совпадение распределений. Сравните также формы облаков на плоскости и сходимость при изменении ODE-шагов.</p>
       <Chart series={[{ name: 'Проверочная CFM MSE', points: history.length ? history : [{ x: 0, y: initialLoss }] }]} xLabel="Фактические обновления Adam" yLabel="MSE двух компонент скорости" />
-      <details onToggle={event => setDataOpen(event.currentTarget.open)}><summary>Числа всех 72 ODE-траекторий: старт и финиш</summary>{dataOpen && <NumericTable caption="Точки до и после ODE; полный путь выбранной частицы ниже" columns={['Частица', 'x₀', 'y₀', 'x(1)', 'y(1)']} rows={noise.map((point, i) => [i + 1, ...point.map(v => fmt(v, 6)), ...generated[i].map(v => fmt(v, 6))])} />}</details>
+      <details onToggle={event => setDataOpen(event.currentTarget.open)}><summary>Числа всех 72 ODE-траекторий: старт, положение при t и финиш; цели условных пар</summary>{dataOpen && <NumericTable caption="Шум, цель условной пары (ODE её не получает) и точки ODE; полный путь выбранной частицы ниже" columns={['Частица', 'шум x₀', 'шум y₀', 'цель x₁', 'цель y₁', `x(t=${fmt(time, 2)})`, `y(t=${fmt(time, 2)})`, 'финиш x(1)', 'финиш y(1)']} rows={noise.map((point, i) => [i + 1, ...[...point, ...data[i], ...pathPoint(paths[i], time), ...generated[i]].map(v => fmt(v, 6))])} />}</details>
       <details><summary>Численная траектория выбранной частицы</summary><NumericTable caption="ODE, метод средней точки" columns={['Шаг', 't', 'x', 'y']} rows={paths[selected].map((point, i) => [i, fmt(i / steps, 6), ...point.map(v => fmt(v, 6))])} /></details>
       <p><a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noreferrer">Flow Matching for Generative Modeling · первичная статья</a></p>
     </div>
-    <Exercise question="Должен ли финиш ODE попасть в выбранную оранжевую точку?" options={['Нет: ODE не получает выбранный x₁', 'Да: каждый шум закреплён за ней', 'Да: если увеличить число шагов']} correct={0} explanation="Обучение использует условные пары. Генерация интегрирует общее поле vθ(x,t), которое приближает маргинальную скорость." />
+    <Exercise question="Должен ли финиш ODE попасть в выбранную точку данных (оранжевый квадрат)?" options={['Нет: ODE не получает выбранный x₁', 'Да: каждый шум закреплён за ней', 'Да: если увеличить число шагов']} correct={0} explanation="Обучение использует условные пары. Генерация интегрирует общее поле vθ(x,t), которое приближает маргинальную скорость." />
   </section>;
 }
 
@@ -152,7 +154,7 @@ export function EquivariantLab() {
     <div className="panel"><h4>3. Проверь две стороны равенства численно</h4>
       <p className="formula">mᵢⱼ = tanh(0,6hᵢ − 0,2hⱼ − 0,4‖xᵢ−xⱼ‖² + 0,1); Δxᵢ = λ/3 · Σⱼ≠ᵢ (xᵢ−xⱼ)tanh(0,8mᵢⱼ−0,15); x′ᵢ = xᵢ + Δxᵢ; h′ᵢ = tanh(0,7hᵢ + 0,5Σⱼmᵢⱼ).</p>
       <p>Для скаляров h′(Rx+a)=h′(x). Для смещений Δx(Rx+a)=RΔx(x): перенос к вектору не прибавляется. Для позиций x′(Rx+a)=Rx′(x)+a. Все ошибки ниже — максимум по четырём узлам; векторные ошибки измеряются евклидовой нормой.</p>
-      <div className="fg-metrics" role="status"><p>Ошибка скаляра h′<strong>{fmt(trace.scalarError, 8)}</strong></p><p>Ошибка вектора Δx, м<strong>{fmt(trace.vectorError, 8)}</strong></p><p>Ошибка позиции x′, м<strong>{fmt(trace.positionError, 8)}</strong></p></div>
+      <div className="fg-metrics"><p>Ошибка скаляра h′<strong>{fmt(trace.scalarError, 8)}</strong></p><p>Ошибка вектора Δx, м<strong>{fmt(trace.vectorError, 8)}</strong></p><p>Ошибка позиции x′, м<strong>{fmt(trace.positionError, 8)}</strong></p></div>
       <p>{broken ? 'Включено абсолютное X: структура блока больше не обеспечивает E(3).' : 'При этой проверке различия остаются на уровне машинного округления. Это численная проверка текущего входа; причина симметрии — инвариантные расстояния и линейное преобразование относительных векторов.'}</p>
       <Range label="Редактируемый узел" value={selected + 1} min={1} max={4} step={1} onChange={value => setSelected(value - 1)} />
       <div className="fg-controls-grid">{['x', 'y', 'z'].map((axis, d) => <Range key={axis} label={`Узел ${selected + 1}: ${axis}, м`} value={coordinates[selected][d]} min={-1.4} max={1.4} step={.1} onChange={value => setCoordinates(coordinates.map((point, i) => i === selected ? point.map((v, j) => j === d ? value : v) as unknown as Vec3 : point))} />)}<Range label={`Узел ${selected + 1}: скаляр h`} value={features[selected]} min={-1} max={1} step={.1} onChange={value => setFeatures(features.map((v, i) => i === selected ? value : v))} /></div>
@@ -169,13 +171,12 @@ export function EquivariantLab() {
 
 const imageSize = 12;
 export function NeuralFieldLab() {
-  const [model, setModel] = useState(createFieldModel), [source, setSource] = useState<'model' | 'reference'>('model'), [yaw, setYaw] = useState(0), [samples, setSamples] = useState(32), [densityScale, setDensityScale] = useState(1), [pixelX, setPixelX] = useState(5), [pixelY, setPixelY] = useState(5), [sampleIndex, setSampleIndex] = useState(12), [history, setHistory] = useState<{ x: number; y: number }[]>([]);
+  const [model, setModel] = useState(createFieldModel), [source, setSource] = useState<'model' | 'reference'>('model'), [yaw, setYaw] = useState(0), [samples, setSamples] = useState(32), [densityScale, setDensityScale] = useState(1), [pixelX, setPixelX] = useState(6), [pixelY, setPixelY] = useState(5), [sampleIndex, setSampleIndex] = useState(12), [history, setHistory] = useState<{ x: number; y: number }[]>([]);
   const validation = useMemo(() => fieldSamples(320, 888), []), initialLoss = useMemo(() => tinyLoss(createFieldModel(), validation), [validation]);
   const loss = useMemo(() => tinyLoss(model, validation), [model, validation]);
   const field = useMemo(() => source === 'reference' ? referenceField : (point: Vec3) => neuralField(model, point), [source, model]);
-  const pixelCoordinates = (column: number, row: number) => [((column + .5) / imageSize * 2 - 1) * 1.15, (1 - (row + .5) / imageSize * 2) * 1.15] as const;
-  const image = useMemo(() => Array.from({ length: imageSize * imageSize }, (_, i) => { const [u, v] = pixelCoordinates(i % imageSize, Math.floor(i / imageSize)); return renderFieldRay(field, yaw, u, v, samples, densityScale).color; }), [field, yaw, samples, densityScale]);
-  const [u, v] = pixelCoordinates(pixelX, pixelY), ray = useMemo(() => renderFieldRay(field, yaw, u, v, samples, densityScale), [field, yaw, u, v, samples, densityScale]);
+  const image = useMemo(() => Array.from({ length: imageSize * imageSize }, (_, i) => { const [u, v] = fieldPixel(i % imageSize, Math.floor(i / imageSize), imageSize); return renderFieldRay(field, yaw, u, v, samples, densityScale).color; }), [field, yaw, samples, densityScale]);
+  const [u, v] = fieldPixel(pixelX, pixelY, imageSize), ray = useMemo(() => renderFieldRay(field, yaw, u, v, samples, densityScale), [field, yaw, u, v, samples, densityScale]);
   const index = Math.min(sampleIndex, samples - 1), selected = ray.trace[index];
   const sourceLabel = source === 'model' ? `MLP после ${model.steps} обновлений` : 'Аналитический эталон (не MLP)';
   const scenePoints = useMemo<ScenePoint[]>(() => Array.from({ length: 125 }, (_, i) => {
@@ -186,7 +187,8 @@ export function NeuralFieldLab() {
   const farPoint = ray.origin.map((value, d) => value + ray.far * ray.direction[d]) as unknown as Vec3;
   const cameraLine: SceneLine = { name: 'Выбранный физический луч', points: [ray.origin, farPoint], color: '#2a7293' };
   function train(count: number) { const next = trainField(model, count); setModel(next); setSource('model'); setHistory(previous => [...(previous.length ? previous : [{ x: 0, y: initialLoss }]), { x: next.steps, y: tinyLoss(next, validation) }]); }
-  const film = useFrontierFilm('neuralfield', { model, source, yaw, samples, densityScale, pixelX, pixelY, sampleIndex, history }, state => { setModel(state.model); setSource(state.source); setYaw(state.yaw); setSamples(state.samples); setDensityScale(state.densityScale); setPixelX(state.pixelX); setPixelY(state.pixelY); setSampleIndex(state.sampleIndex); setHistory(state.history); });
+  // The film numbers the columns from the opposite side, so the same ray keeps the film numbers.
+  const film = useFrontierFilm('neuralfield', { model, source, yaw, samples, densityScale, pixelX: imageSize - 1 - pixelX, pixelY, sampleIndex, history }, state => { setModel(state.model); setSource(state.source); setYaw(state.yaw); setSamples(state.samples); setDensityScale(state.densityScale); setPixelX(imageSize - 1 - state.pixelX); setPixelY(state.pixelY); setSampleIndex(state.sampleIndex); setHistory(state.history); });
   return <section className="flow-geometry-lab" aria-label="Лаборатория neural fields и объёмного рендеринга" {...film.labEvents}>{film.animation}
     <div className="lesson-intro"><span className="eyebrow">Neural field · плотность и цвет по координате</span><h3>MLP становится непрерывным полем, а луч — пикселем</h3>
       <p>Сеть 9 → 24 → 4 со скрытым tanh получает координату (x,y,z) и sin/cos(πx,πy,πz), возвращает σ=6·sigmoid(zσ) и RGB=sigmoid(zRGB). 340 параметров обучаются по синтетическим плотностям и цветам двух мягких объёмных облаков. Поле в начале случайное: нажми обучение и сравни с эталоном.</p>
@@ -200,7 +202,7 @@ export function NeuralFieldLab() {
       <Range label="Положение физической камеры вокруг Z, °" value={yaw} min={-180} max={180} step={5} onChange={setYaw} />
       <Range label="Образцов на луч" value={samples} min={8} max={64} step={8} onChange={setSamples} />
       <Range label="Множитель плотности σ" value={densityScale} min={0} max={2} step={.1} onChange={setDensityScale} />
-      <p>При σ=0 поле прозрачно и виден белый фон. Изменение камеры меняет реальные лучи и объёмный пиксель, а не только поворот картинки.</p>
+      <p>При σ=0 поле прозрачно и виден белый фон. Изменение камеры меняет реальные лучи и объёмный пиксель, а не только поворот картинки. При 0° камера стоит со стороны +y и смотрит в сторону −y, поэтому на картинке +x — слева: красное облако эталона видно справа, синее — слева.</p>
     </div><div className="panel"><h4>2. Получи изображение интегрированием лучей</h4>
       <figure className="fg-volume-image"><figcaption>{sourceLabel} · 12 × 12 пикселей</figcaption><svg viewBox="0 0 240 240" role="img" aria-label={`Объёмное изображение ${sourceLabel}. Выбран пиксель: столбец ${pixelX + 1}, строка ${pixelY + 1}. Выбор доступен ползунками ниже.`}>
         <title>Результат alpha compositing всех 144 лучей</title><desc>Каждый квадрат вычислен по выбранному полю, образцам вдоль луча и белому фону. Выбранный пиксель обведён чёрным и белым.</desc>
@@ -208,7 +210,7 @@ export function NeuralFieldLab() {
         <rect x={pixelX * 20 + 1} y={pixelY * 20 + 1} width="18" height="18" fill="none" stroke="white" strokeWidth="3" /><rect x={pixelX * 20 + 2} y={pixelY * 20 + 2} width="16" height="16" fill="none" stroke="black" strokeWidth="1.5" />
       </svg></figure>
       <Range label="Пиксель: столбец изображения" value={pixelX + 1} min={1} max={imageSize} step={1} onChange={value => setPixelX(value - 1)} /><Range label="Пиксель: строка изображения" value={pixelY + 1} min={1} max={imageSize} step={1} onChange={value => setPixelY(value - 1)} />
-      <p role="status">Выбранный RGB: <strong>{numbers(ray.color, 5)}</strong>. Непрозрачность 1−T: <strong>{fmt(ray.opacity, 5)}</strong>. Остаток белого фона T: {fmt(ray.transmittance, 5)}.</p>
+      <p>Выбранный RGB: <strong>{numbers(ray.color, 5)}</strong>. Непрозрачность 1−T: <strong>{fmt(ray.opacity, 5)}</strong>. Остаток белого фона T: {fmt(ray.transmittance, 5)}.</p>
       <p>RGB — линейные числа поля [0,1]. Квадраты выводятся напрямую как учебные RGB; цветокоррекция и физическая экспозиция не моделируются.</p>
     </div></div>
     <div className="panel"><h4>3. Проследи один физический луч в 3D</h4>
@@ -223,7 +225,7 @@ export function NeuralFieldLab() {
       <p>σ — плотность в 1/ед.; Δ — длина в ед.; σΔ, α, T и w безразмерны. Образцы берутся в серединах равных сегментов и суммируются от камеры к дальнему краю. Больше σ впереди уменьшает вклад дальних образцов.</p>
       <div className="lab-grid"><Chart series={[{ name: 'Плотность σ', points: ray.trace.map((item, i) => ({ x: ray.depths[i], y: item.density })) }]} xLabel="Расстояние от камеры s, ед." yLabel="Плотность σ, 1/ед." /><Chart series={[{ name: 'T до образца', points: ray.trace.map((item, i) => ({ x: ray.depths[i], y: item.transmittance })) }, { name: 'Вклад w=Tα', points: ray.trace.map((item, i) => ({ x: ray.depths[i], y: item.weight })), color: '#b75d24' }]} xLabel="Расстояние от камеры s, ед." yLabel="Прозрачность T и вес w" yDomain={[0, 1]} /></div>
       <Range label="Образец вдоль выбранного луча" value={index + 1} min={1} max={samples} step={1} onChange={value => setSampleIndex(value - 1)} />
-      <p role="status">Образец {index + 1}: σ={fmt(selected.density, 5)}; Δ={fmt(selected.delta, 5)}; α={fmt(selected.alpha, 6)}; T={fmt(selected.transmittance, 6)}; w={fmt(selected.weight, 6)}; RGB={numbers(selected.color, 4)}. Вклад в RGB пикселя: {numbers(selected.color.map(value => value * selected.weight), 6)}.</p>
+      <p>Образец {index + 1}: σ={fmt(selected.density, 5)}; Δ={fmt(selected.delta, 5)}; α={fmt(selected.alpha, 6)}; T={fmt(selected.transmittance, 6)}; w={fmt(selected.weight, 6)}; RGB={numbers(selected.color, 4)}. Вклад в RGB пикселя: {numbers(selected.color.map(value => value * selected.weight), 6)}.</p>
       <p>Сумма весов {fmt(ray.trace.reduce((sum, item) => sum + item.weight, 0), 6)} + вес фона {fmt(ray.transmittance, 6)} = {fmt(ray.trace.reduce((sum, item) => sum + item.weight, ray.transmittance), 8)}.</p>
       <details><summary>Все образцы луча: координаты, плотности и композитинг</summary><NumericTable caption={`Выбранный пиксель (${pixelX + 1}; ${pixelY + 1}), ${sourceLabel}`} columns={['i', 's, ед.', '(x;y;z), ед.', 'σ, 1/ед.', 'Δ, ед.', 'RGB', 'α', 'T до', 'w']} rows={ray.trace.map((item, i) => [i + 1, fmt(ray.depths[i], 6), numbers(ray.points[i], 5), fmt(item.density, 6), fmt(item.delta, 6), numbers(item.color, 5), fmt(item.alpha, 6), fmt(item.transmittance, 6), fmt(item.weight, 6)])} /></details>
       <Chart series={[{ name: 'Проверочная MSE поля', points: history.length ? history : [{ x: 0, y: initialLoss }] }]} xLabel="Фактические обновления Adam" yLabel="MSE четырёх нормированных выходов" />

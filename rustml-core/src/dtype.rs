@@ -28,12 +28,6 @@ pub trait DType:
     /// Type name для debugging
     const NAME: &'static str;
 
-    /// Zero value для данного типа
-    fn zero() -> Self;
-
-    /// One value для данного типа
-    fn one() -> Self;
-
     /// Check if value is finite (для floating point)
     fn is_finite(&self) -> bool;
 
@@ -51,16 +45,7 @@ pub trait DType:
 }
 
 /// Floating point DType trait
-pub trait FloatDType: DType + Float {
-    /// Not-a-Number value
-    fn nan() -> Self;
-
-    /// Positive infinity
-    fn infinity() -> Self;
-
-    /// Negative infinity  
-    fn neg_infinity() -> Self;
-}
+pub trait FloatDType: DType + Float {}
 
 // ========================================
 // Implementation для standard types
@@ -69,16 +54,6 @@ pub trait FloatDType: DType + Float {
 impl DType for f32 {
     const SIZE: usize = 4;
     const NAME: &'static str = "f32";
-
-    #[inline]
-    fn zero() -> Self {
-        0.0
-    }
-
-    #[inline]
-    fn one() -> Self {
-        1.0
-    }
 
     #[inline]
     fn is_finite(&self) -> bool {
@@ -99,36 +74,11 @@ impl DType for f32 {
     }
 }
 
-impl FloatDType for f32 {
-    #[inline]
-    fn nan() -> Self {
-        f32::NAN
-    }
-
-    #[inline]
-    fn infinity() -> Self {
-        f32::INFINITY
-    }
-
-    #[inline]
-    fn neg_infinity() -> Self {
-        f32::NEG_INFINITY
-    }
-}
+impl FloatDType for f32 {}
 
 impl DType for f64 {
     const SIZE: usize = 8;
     const NAME: &'static str = "f64";
-
-    #[inline]
-    fn zero() -> Self {
-        0.0
-    }
-
-    #[inline]
-    fn one() -> Self {
-        1.0
-    }
 
     #[inline]
     fn is_finite(&self) -> bool {
@@ -149,36 +99,11 @@ impl DType for f64 {
     }
 }
 
-impl FloatDType for f64 {
-    #[inline]
-    fn nan() -> Self {
-        f64::NAN
-    }
-
-    #[inline]
-    fn infinity() -> Self {
-        f64::INFINITY
-    }
-
-    #[inline]
-    fn neg_infinity() -> Self {
-        f64::NEG_INFINITY
-    }
-}
+impl FloatDType for f64 {}
 
 impl DType for i32 {
     const SIZE: usize = 4;
     const NAME: &'static str = "i32";
-
-    #[inline]
-    fn zero() -> Self {
-        0
-    }
-
-    #[inline]
-    fn one() -> Self {
-        1
-    }
 
     #[inline]
     fn is_finite(&self) -> bool {
@@ -204,16 +129,6 @@ impl DType for i64 {
     const NAME: &'static str = "i64";
 
     #[inline]
-    fn zero() -> Self {
-        0
-    }
-
-    #[inline]
-    fn one() -> Self {
-        1
-    }
-
-    #[inline]
     fn is_finite(&self) -> bool {
         true
     }
@@ -237,16 +152,6 @@ impl DType for u32 {
     const NAME: &'static str = "u32";
 
     #[inline]
-    fn zero() -> Self {
-        0
-    }
-
-    #[inline]
-    fn one() -> Self {
-        1
-    }
-
-    #[inline]
     fn is_finite(&self) -> bool {
         true
     }
@@ -268,16 +173,6 @@ impl DType for u32 {
 impl DType for u64 {
     const SIZE: usize = 8;
     const NAME: &'static str = "u64";
-
-    #[inline]
-    fn zero() -> Self {
-        0
-    }
-
-    #[inline]
-    fn one() -> Self {
-        1
-    }
 
     #[inline]
     fn is_finite(&self) -> bool {
@@ -350,23 +245,35 @@ mod tests {
         // Test f32
         assert_eq!(f32::SIZE, 4);
         assert_eq!(f32::NAME, "f32");
-        assert_eq!(<f32 as DType>::zero(), 0.0);
-        assert_eq!(<f32 as DType>::one(), 1.0);
-        assert!(<f32 as DType>::zero().is_finite());
+        assert_eq!(f32::zero(), 0.0);
+        assert_eq!(f32::one(), 1.0);
+        assert!(f32::zero().is_finite());
 
         // Test i32
         assert_eq!(i32::SIZE, 4);
         assert_eq!(i32::NAME, "i32");
-        assert_eq!(<i32 as DType>::zero(), 0);
-        assert_eq!(<i32 as DType>::one(), 1);
-        assert!(<i32 as DType>::zero().is_finite());
+        assert_eq!(i32::zero(), 0);
+        assert_eq!(i32::one(), 1);
+        assert!(i32::zero().is_finite());
     }
 
     #[test]
     fn test_float_dtype() {
-        assert!(<f32 as FloatDType>::nan().is_nan());
-        assert!(<f32 as FloatDType>::infinity().is_infinite());
-        assert!(!<f32 as FloatDType>::nan().is_finite());
+        assert!(f32::nan().is_nan());
+        assert!(f32::infinity().is_infinite());
+        assert!(!f32::nan().is_finite());
+    }
+
+    #[test]
+    fn constants_are_unambiguous_in_generic_code() {
+        fn zero_and_one<T: DType>() -> (T, T) {
+            (T::zero(), T::one())
+        }
+        fn nan<T: FloatDType>() -> T {
+            T::nan()
+        }
+        assert_eq!(zero_and_one::<u64>(), (0, 1));
+        assert!(nan::<f64>().is_nan());
     }
 
     #[test]

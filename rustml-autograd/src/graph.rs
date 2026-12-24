@@ -23,6 +23,15 @@ impl<T: FloatDType> Operation<T> {
         }
     }
 
+    pub(crate) fn into_inputs(self) -> Vec<Variable<T>> {
+        match self {
+            Self::Add(inputs) | Self::Mul(inputs) | Self::Sub(inputs) | Self::Matmul(inputs) => {
+                inputs.into()
+            }
+            Self::Mean(inputs, _) | Self::Relu(inputs) => inputs.into(),
+        }
+    }
+
     /// A local vector-Jacobian product, reduced over broadcast dimensions.
     /// Scheduling and accumulation belong to the backward traversal.
     pub(crate) fn input_grad(&self, index: usize, grad: &Tensor<T>) -> Result<Tensor<T>> {
@@ -37,7 +46,7 @@ impl<T: FloatDType> Operation<T> {
                 if index == 0 {
                     Ok(reduced)
                 } else {
-                    &reduced * &Tensor::scalar(-<T as rustml_core::DType>::one())
+                    &reduced * &Tensor::scalar(-T::one())
                 }
             }
             Self::Matmul(_) => {
@@ -57,10 +66,10 @@ impl<T: FloatDType> Operation<T> {
                 for (output, &value) in result.data_mut().iter_mut().zip(inputs[0].data().data()) {
                     let derivative = if value.is_nan() {
                         value
-                    } else if value > <T as rustml_core::DType>::zero() {
-                        <T as rustml_core::DType>::one()
+                    } else if value > T::zero() {
+                        T::one()
                     } else {
-                        <T as rustml_core::DType>::zero()
+                        T::zero()
                     };
                     *output = *output * derivative;
                 }

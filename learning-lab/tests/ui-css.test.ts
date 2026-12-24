@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+
+const src = new URL('../src/', import.meta.url);
+const files = readdirSync(src, { recursive: true }).map(name => String(name).replaceAll('\\', '/'));
+const read = (name: string) => readFileSync(new URL(name, src), 'utf8');
+type Rule = { file: string; selectors: string[]; declarations: [property: string, value: string][] };
+const css = new Map(files.filter(name => name.endsWith('.css')).map(name => [name, read(name).replace(/\/\*[\s\S]*?\*\//g, '')]));
+// The innermost braces are the style rules, also inside @media and @container.
+const rules: Rule[] = [...css].flatMap(([file, text]) => [...text.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(match => ({
+  file, selectors: match[1].split(/,(?![^(]*\))/).map(selector => selector.trim()),
+  declarations: match[2].split(';').filter(part => part.includes(':')).map(part => {
+    const colon = part.indexOf(':');
+    return [part.slice(0, colon).trim(), part.slice(colon + 1).trim()] as [string, string];
+  }),
+})));
+const value = (file: string, selector: string, property: string) => {
+  const found = rules.filter(rule => rule.file === file && rule.selectors.includes(selector)).flatMap(rule => rule.declarations).filter(([name]) => name === property).at(-1);
+  assert.ok(found, `${file}: ${selector} has no ${property}`);
+  return found[1];
+};
+const root = (name: string) => value('styles.css', ':root', name);
+const luminance = (hex: string) => {
+  assert.match(hex, /^#[0-9a-f]{6}$/i);
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (light + .05) / (dark + .05);
+};
+const page = root('background'), paper = root('--paper'), deep = root('--deep');
+
+test('CSS: contrast formula gives the known WCAG values', () => {
+  assert.equal(contrast('#000000', '#ffffff'), 21);
+  assert.ok(Math.abs(contrast('#767676', '#ffffff') - 4.54) < .005);
+});
+
+test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () => {
+  const equation = value('styles.css', '.hero-equation', 'background'), accent = value('transformer-course.css', '.transformer-course', '--tc-accent');
+  const flow = value('vae-gan.css', ':is(.vae-course,.gan-course) .vg-flow > b', 'color'), operator = value('concept-lessons.css', '.concept-flow>b', 'color');
+  const field = root('--field-border'), node = 'network-flow3d.css', canvasEdge = '#eef3e9';
+  assert.ok(value(node, '.network-flow-canvas', 'background').includes(canvasEdge));
+  const pairs: [name: string, foreground: string, background: string, minimum: number][] = [
+    ['lesson number in the menu', value('styles.css', '.nav-number', 'color'), page, 4.5],
+    ['number of the current lesson', value('styles.css', '.sidebar nav a[aria-current=page] .nav-number', 'color'), deep, 4.5],
+    ...['.equation-label', '.equation-arrow', '.equation-caption', '.hero-inputs small'].map(selector => [selector, value('styles.css', selector, 'color'), equation, 4.5] as [string, string, string, number]),
+    ['table header', value('styles.css', '.data-table thead th', 'color'), paper, 4.5],
+    ['operator in a concept flow', operator, paper, 4.5],
+    ['operator in a VAE/GAN flow', flow, paper, 4.5],
+    ['course accent on the selected chapter', accent, value('transformer-course.css', '.transformer-course', '--tc-soft'), 4.5],
+    ['course accent on the page', accent, page, 4.5],
+    ['field border on a panel', field, paper, 3], ['field border on the page', field, page, 3], ['field border on a tinted panel', field, '#e5eddb', 3],
+    ['connection of the network scene', value(node, '.network-flow-wire', 'stroke'), canvasEdge, 3],
+    ['neuron outline', value(node, '.network-flow-node circle', 'stroke'), canvasEdge, 3],
+    ['bias outline', value(node, '.network-flow-bias rect', 'stroke'), canvasEdge, 3],
+    ['probability track', value('inference-frontier.css', '.inference-frontier .if-bar', 'border').split(' ').at(-1)!, paper, 3],
+    ['rejected draft token', root('--orange'), value('transformer-course.css', '.transformer-course', '--tc-soft'), 3],
+    ['focus ring on the page', value('styles.css', ':focus-visible', 'outline').split(' ').at(-1)!, page, 3],
+    ['focus ring on the current lesson', value('styles.css', '.sidebar a[aria-current=page]:focus-visible', 'outline-color'), deep, 3],
+    // Colours of lines drawn in Foundations.tsx and GNNCourse.tsx.
+    ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#6f8375', paper, 3],
+  ];
+  for (const [name, foreground, background, minimum] of pairs) {
+    const actual = contrast(foreground, background);
+    assert.ok(actual >= minimum, `${name}: ${foreground} on ${background} is ${actual.toFixed(2)}:1, needs ${minimum}:1`);
+  }
+});
+
+test('CSS: input, select and textarea never use a border below 3:1', () => {
+  const fields = rules.filter(rule => rule.selectors.some(selector => /(^|[\s>])(input|select|textarea)(\[[^\]]*\])?$/.test(selector)));
+  let checked = 0;
+  for (const { file, selectors, declarations } of fields) for (const [property, declared] of declarations) {
+    if (property !== 'border' || declared === '0') continue;
+    const colour = declared.split(' ').slice(2).join(' ');
+    if (!colour.startsWith('var(--field-border')) assert.ok(colour.startsWith('#') && contrast(colour, paper) >= 3, `${file}: ${selectors} has border ${declared}`);
+    checked++;
+  }
+  assert.ok(checked >= 10, `only ${checked} borders found`);
+});
+
+test('CSS: table headers keep the letter case of formulas', () => {
+  for (const { file, selectors, declarations } of rules)
+    if (selectors.some(selector => /table|\bth\b|\bthead\b|matrix/.test(selector)))
+      assert.ok(!declarations.some(([property]) => property === 'text-transform'), `${file}: ${selectors}`);
+});
+
+test('CSS: the pressed state never hides the focus ring or the button label', () => {
+  for (const { file, selectors, declarations } of rules) {
+    if (declarations.some(([property]) => /^outline/.test(property)))
+      for (const selector of selectors) if (selector.includes('[aria-pressed')) assert.ok(selector.includes(':not(:focus-visible)'), `${file}: ${selector} replaces the focus ring`);
+    // The dark background of a pressed button comes from styles.css, so its light text must win too.
+    if (selectors.includes('.tc-matrix th button')) assert.ok(!declarations.some(([property]) => property === 'color'), `${file}: .tc-matrix th button sets a colour`);
+  }
+});
+
+test('CSS: every variable without a fallback is defined', () => {
+  const components = files.filter(name => name.endsWith('.tsx')).map(name => [name, read(name)] as const);
+  const defined = new Set([...[...css.values()].flatMap(text => [...text.matchAll(/(--[\w-]+)\s*:/g)]), ...components.flatMap(([, text]) => [...text.matchAll(/['"](--[\w-]+)['"]/g)])].map(match => match[1]));
+  for (const [file, text] of [...css, ...components]) for (const [, name] of text.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(name), `${file}: ${name}`);
+});
+
+test('CSS: no text is set below 12 px', () => {
+  for (const { file, selectors, declarations } of rules) for (const [property, declared] of declarations) {
+    if (property !== 'font' && property !== 'font-size') continue;
+    for (const [, size, unit] of declared.matchAll(/(?<![\w./])(\d*\.?\d+)(px|rem)\b/g))
+      assert.ok(Number(size) * (unit === 'rem' ? 16 : 1) >= 12, `${file}: ${selectors} has ${property}: ${declared}`);
+  }
+});

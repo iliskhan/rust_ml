@@ -1,6 +1,6 @@
 import { useFrontierFilm } from './FrontierTopicFilms';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Chart, Range, fmt } from './ui';
+import { Chart, Range, TableScroll, fmt } from './ui';
 import { PredictionExperiment } from './PredictionExperiment';
 import { Scene3D, type SceneAxes, type Vec3 } from './ThreeD';
 import {
@@ -16,7 +16,7 @@ import './representation-frontier.css';
 const vector = (values: readonly number[]) => `[${values.map(v => fmt(v, 5)).join('; ')}]`;
 const colors = ['#27694e', '#b75d24', '#6a52a0', '#2a7293', '#a74867'];
 function Table({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="frontier-table" tabIndex={0} role="region" aria-label={`${label}. Таблица с горизонтальной прокруткой`}>{children}</div>;
+  return <TableScroll className="frontier-table" label={label}>{children}</TableScroll>;
 }
 function Matrix({ values, title, rowLabels, columnLabels }: { values: FrontierMatrix; title: string; rowLabels?: string[]; columnLabels?: string[] }) {
   return <Table label={title}><table className="data-table"><caption>{title}</caption><thead><tr><th scope="col">Строка</th>{values[0].map((_, j) => <th scope="col" key={j}>{columnLabels?.[j] ?? `${j + 1}`}</th>)}</tr></thead>
@@ -40,7 +40,7 @@ export function ClipLab() {
   const parameterChange = frontierParameterDistance([...trained.parameters.image.flat(), ...trained.parameters.text.flat()], [...clipInitial().image.flat(), ...clipInitial().text.flat()]);
   const queryProbabilities = current.imageToText[query], selected = queryProbabilities.indexOf(Math.max(...queryProbabilities));
   function restart(change: () => void) { change(); setSteps(0); }
-  const film = useFrontierFilm('clip', { steps, temperature, eta, query, geometry }, state => { setSteps(state.steps); setTemperature(state.temperature); setEta(state.eta); setQuery(state.query); setGeometry(state.geometry); });
+  const film = useFrontierFilm('clip', { steps, temperature, eta, query }, state => { setSteps(state.steps); setTemperature(state.temperature); setEta(state.eta); setQuery(state.query); });
   return <section className="representation-frontier-lab" aria-label="Лаборатория контрастивных представлений CLIP" {...film.labEvents}>{film.animation}
     <h3>CLIP: сблизить верные пары в общем пространстве</h3>
     <p>Четыре картинки 3×3 и четыре описания проходят через разные обучаемые проекторы: Wᵢ[3×9] и Wₜ[3×4]. Их выходы нормируются до длины 1. Сходство — скалярное произведение настоящих трёхмерных embedding, а не расстояние между номерами классов.</p>
@@ -63,11 +63,11 @@ export function ClipLab() {
       <label>Картинка для поиска<select value={query} onChange={event => setQuery(Number(event.target.value))}>{names.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
       <p role="status">Первое описание: «{names[selected]}». {selected === query ? 'Совпадает с заданной парой.' : 'Пара пока перепутана.'} Softmax по строке: {vector(queryProbabilities)}.</p>
       <p className="note">Softmax показывает конкуренцию четырёх описаний в этом наборе. Это не калиброванная вероятность того, что описание истинно. Температура меняет CE и распределение, но при фиксированных весах не меняет порядок сходств.</p>
-      <div className="button-row"><button type="button" aria-pressed={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D embedding</button></div>
-      {geometry && <Scene3D title="Картинки и описания в R³" description="Каждая ось — реальная компонента обученного embedding. Круги — картинки; треугольники — описания. Отрезок соединяет заданную пару; индекс класса не является координатой. Числа доступны ниже." axes={clipAxes}
+      <div className="button-row"><button type="button" aria-expanded={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D embedding</button></div>
+      {geometry && <Scene3D title="Картинки и описания в R³" description="Каждая ось — реальная компонента текущего embedding. Круги — картинки; треугольники — описания. Отрезок соединяет заданную пару; индекс класса не является координатой. Числа доступны ниже." axes={clipAxes}
         points={names.flatMap((name, i) => [{ name: `Картинка: ${name}`, position: current.imageEmbeddings[i] as unknown as Vec3, color: colors[i] }, { name: `Описание: ${name}`, position: current.textEmbeddings[i] as unknown as Vec3, shape: 'triangle' as const, color: colors[i] }])}
         lines={names.map((name, i) => ({ name: `Пара: ${name}`, points: [current.imageEmbeddings[i] as unknown as Vec3, current.textEmbeddings[i] as unknown as Vec3], color: colors[i] }))} />}
-      <details><summary>Численные координаты и веса</summary><Matrix title="Embedding картинок: z₁, z₂, z₃" values={current.imageEmbeddings} rowLabels={names} /><Matrix title="Embedding описаний: t₁, t₂, t₃" values={current.textEmbeddings} rowLabels={names} /><Matrix title="Обученный Wᵢ" values={trained.parameters.image} /><Matrix title="Обученный Wₜ" values={trained.parameters.text} /></details>
+      <details><summary>Численные координаты и веса</summary><Matrix title="Embedding картинок: z₁, z₂, z₃" values={current.imageEmbeddings} rowLabels={names} /><Matrix title="Embedding описаний: t₁, t₂, t₃" values={current.textEmbeddings} rowLabels={names} /><Matrix title="Текущий Wᵢ" values={trained.parameters.image} /><Matrix title="Текущий Wₜ" values={trained.parameters.text} /></details>
     </section>
     <PredictionExperiment question="При τ=1 фиксированные веса дают менее резкий softmax, чем при τ=0,05. Изменится ли первое найденное описание?" options={['Нет, порядок сходств тот же', 'Да, температура меняет embedding']} run={prediction => {
       const hot = clipObjective(trained.parameters, 1), cold = clipObjective(trained.parameters, .05);
@@ -133,7 +133,8 @@ export function InterpretabilityLab() {
     </section>
     <PredictionExperiment question="При patch одного neuron какие скрытые активации повреждённого прохода изменятся?" options={['Только выбранная', 'Все три']} run={prediction => {
       setOperation('patch');
-      return { correct: prediction === 0, before: `h повреждённого: ${vector(causal.corrupt.hidden)}`, after: `h после patch: ${vector(causal.patched.hidden)}; Δlogit=${fmt(causal.patched.logit - causal.corrupt.logit, 5)}`, explanation: 'Выбранная активация заменена чистой, остальные взяты из повреждённого прохода. Изменение readout вычислено по настоящему вектору после замены.' };
+      const same = causal.clean.hidden[neuron] === causal.corrupt.hidden[neuron];
+      return { correct: prediction === 0, before: `h повреждённого: ${vector(causal.corrupt.hidden)}`, after: `h после patch: ${vector(causal.patched.hidden)}; Δlogit=${fmt(causal.patched.logit - causal.corrupt.logit, 5)}`, explanation: 'Выбранная активация заменена чистой, остальные взяты из повреждённого прохода. Изменение readout вычислено по настоящему вектору после замены.' + (same ? ' При x₁ = 0 чистый и повреждённый входы совпадают, поэтому числа не изменились. Выберите x₁ ≠ 0, чтобы увидеть эффект.' : '') };
     }} />
     <Source url="https://arxiv.org/abs/2209.10652">Elhage et al., Toy Models of Superposition</Source>
     <Source url="https://arxiv.org/abs/2202.05262">Meng et al., Locating and Editing Factual Associations in GPT</Source>
@@ -148,7 +149,7 @@ export function JepaLab() {
   const film = useFrontierFilm('jepa', { steps, mask, ema, eta, collapsed, sample }, state => { setSteps(state.steps); setMask(state.mask); setEma(state.ema); setEta(state.eta); setCollapsed(state.collapsed); setSample(state.sample); });
   return <section className="representation-frontier-lab" aria-label="Лаборатория предсказания скрытых представлений JEPA" {...film.labEvents}>{film.animation}
     <h3>JEPA: предсказать скрытый патч в пространстве представлений</h3>
-    <p>Вместо восстановления пикселей context encoder видит три патча из четырёх. Predictor получает два context latent и one-hot позицию скрытого патча. Его цель — два latent target encoder для скрытого патча; target получает полный образец и не получает градиент loss.</p>
+    <p>Вместо восстановления пикселей context encoder видит три патча из четырёх. Predictor получает два context latent и one-hot позицию скрытого патча. Его цель — два latent target encoder для скрытого патча. Здесь target encoder кодирует только сам скрытый патч и не получает градиент loss; в исходном I-JEPA он видит всё изображение.</p>
     <div className="lab-grid">
       <section className="panel controls"><h3>Маска, SGD и EMA</h3>
         <Range label="Скрытый патч (индекс)" value={mask + 1} min={1} max={4} step={1} onChange={n => restart(() => setMask(n - 1))} />
@@ -168,7 +169,7 @@ export function JepaLab() {
     </div>
     <section className="panel"><h3>Проследить один forward</h3>
       <Range label="Образец (индекс)" value={sample + 1} min={1} max={20} step={1} onChange={n => setSample(n - 1)} />
-      <div className="frontier-patches" aria-label="Четыре патча и выбранная маска">{image.map((features, i) => <div key={i} className={i === mask ? 'masked' : ''}><strong>Патч {i + 1}</strong><span>{i === mask ? 'Маска context' : 'Видим context'}</span><span>Яркость {fmt(features[0], 3)}</span><span>Контраст {fmt(features[1], 3)}</span></div>)}</div>
+      <div className="frontier-patches" role="group" aria-label="Четыре патча и выбранная маска">{image.map((features, i) => <div key={i} className={i === mask ? 'masked' : ''}><strong>Патч {i + 1}</strong><span>{i === mask ? 'Маска context' : 'Видим context'}</span><span>Яркость {fmt(features[0], 3)}</span><span>Контраст {fmt(features[1], 3)}</span></div>)}</div>
       <p>Показанные признаки маски доступны target encoder и таблице для проверки; context их не читает. Context получает только среднее признаков трёх видимых патчей и константу 1: {vector(trace.pooled)}.</p>
       <Table label="Предсказание latent"><table className="data-table"><caption>Настоящие компоненты скрытого представления</caption><thead><tr><th scope="col">Компонента</th><th scope="col">Context latent</th><th scope="col">Predictor</th><th scope="col">Target (stopgrad)</th><th scope="col">Разность</th></tr></thead><tbody>{[0, 1].map(k => <tr key={k}><th scope="row">z{k + 1}</th><td>{fmt(trace.context[k], 5)}</td><td>{fmt(trace.prediction[k], 5)}</td><td>{fmt(trace.target[k], 5)}</td><td>{fmt(trace.prediction[k] - trace.target[k], 5)}</td></tr>)}</tbody></table></Table>
       <p>||θcontext − θcontext,0||F = {fmt(frontierParameterDistance(trained.parameters.context.flat(), initial.context.flat()), 5)}; ||θtarget − θtarget,0||F = {fmt(frontierParameterDistance(trained.parameters.target.flat(), initial.target.flat()), 5)}.</p>
@@ -225,7 +226,7 @@ export function KanLab() {
     </section>
     <section className="panel"><h3>Предсказание, плоский срез и необязательная поверхность</h3>
       <div className="frontier-controls"><Range label="Запрос x" value={x} min={-1} max={1} step={.05} onChange={setX} /><Range label="Запрос y и положение среза" value={y} min={-1} max={1} step={.05} onChange={setY} /></div>
-      <p role="status">Цель {fmt(target, 5)}; KAN {fmt(kan, 5)} (ошибка {fmt(kan - target, 5)}); MLP {fmt(mlp, 5)} (ошибка {fmt(mlp - target, 5)}).</p>
+      <p>Цель {fmt(target, 5)}; KAN {fmt(kan, 5)} (ошибка {fmt(kan - target, 5)}); MLP {fmt(mlp, 5)} (ошибка {fmt(mlp - target, 5)}).</p>
       <Chart xLabel="x при фиксированном y" yLabel={`f(x, y=${fmt(y, 2)})`} xDomain={[-1, 1]} series={[{ name: 'Цель', color: colors[2], points: grid.map(v => ({ x: v, y: regressionTarget(v, y, task) })) }, { name: 'KAN', color: colors[0], points: grid.map(v => ({ x: v, y: kanPredict(trained.kan, [v, y]) })) }, { name: 'MLP', color: colors[1], points: grid.map(v => ({ x: v, y: regressionMlpPredict(trained.mlp, [v, y]).output })) }]} />
       <label>3D поверхность<select value={surface} onChange={e => setSurface(e.target.value as typeof surface)}><option value="none">Скрыта — использовать график и числа</option><option value="target">Истинная функция</option><option value="kan">Выход KAN</option><option value="mlp">Выход MLP</option></select></label>
       {surface !== 'none' && <Scene3D title={`Поверхность ${surface === 'target' ? 'цели' : surface.toUpperCase()}`} description="Оси X и Y — два настоящих входа регрессии; Z — значение f(x,y). Узлы, номер модели и шаг обучения не являются пространственными координатами. Для проверки используйте плоский срез и численные предсказания выше." axes={[{ label: 'Вход x', min: -1, max: 1 }, { label: 'Вход y', min: -1, max: 1 }, { label: 'Выход f(x,y)', min: low - .1, max: high + .1 }]} surfaces={[{ name: surface, rows: surfaceData, color: surface === 'kan' ? colors[0] : surface === 'mlp' ? colors[1] : colors[2], opacity: .65 }]} points={[{ name: 'Текущий запрос', position: [x, y, surface === 'kan' ? kan : surface === 'mlp' ? mlp : target], color: '#263c32' }]} />}

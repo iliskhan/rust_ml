@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import type { BoundaryExperiment } from './boundaryExperiment';
+import { useId, useRef, useState } from 'react';
+import { boundarySettingsDifferences, type BoundaryExperiment } from './boundaryExperiment';
 import { boundaryInputSize } from './boundaryNetworkMath';
 import { boundaryEvaluationId } from './boundaryEvaluation';
 import { fmt, Range } from './ui';
@@ -14,11 +14,12 @@ export function BoundaryFinalEvaluation({ experiment, threshold, receipts, busy,
   const id = useId();
   const [criterion, setCriterion] = useState('');
   const [testSeed, setTestSeed] = useState(experiment.finalResult?.testSeed ?? 314159);
+  const justRevealed = useRef(false);
   const result = experiment.finalResult;
   const seen = receipts.includes(boundaryEvaluationId(experiment.settings.kind, testSeed));
   const different = !!result && (result.model.step !== experiment.optimizer.step || result.model.threshold !== threshold
     || JSON.stringify(result.model.params) !== JSON.stringify(experiment.optimizer.params)
-    || JSON.stringify(result.model.settings) !== JSON.stringify(experiment.settings));
+    || boundarySettingsDifferences(result.model.settings, experiment.settings).length > 0);
   return <section className="boundary-final" id="boundary-final-evaluation" tabIndex={-1} aria-labelledby={`${id}-title`}>
     <span className="eyebrow">После выбора настроек</span>
     <h4 id={`${id}-title`}>Итоговая проверка на новых данных</h4>
@@ -40,9 +41,10 @@ export function BoundaryFinalEvaluation({ experiment, threshold, receipts, busy,
       <p>Основание: {result.model.criterion}</p>
       {different && <p className="note">Текущий опыт уже изменён. Эта проверка относится к сохранённым весам и условиям снимка.</p>}
       {result.reused && <p className="note">Этот набор уже раскрывался. Повторная оценка использует знакомые данные.</p>}
-      {!result.revealed ? <><p>Ответы итогового набора ещё не открыты для этого снимка. Они не участвуют в обучении, картах и кривых выше.</p><button disabled={busy} onClick={onReveal}>Открыть итоговый результат</button></>
-        : result.metrics && <div className="boundary-final-result" role="status">
-          <strong>{result.metrics.correct} / {result.metrics.total} верно · {fmt(result.metrics.accuracy * 100, 1)}%</strong>
+      {!result.revealed ? <><p>Ответы итогового набора ещё не открыты для этого снимка. Они не участвуют в обучении, картах и кривых выше.</p><button disabled={busy} onClick={() => { justRevealed.current = true; onReveal(); }}>Открыть итоговый результат</button></>
+        : result.metrics && <div className="boundary-final-result" role="group" aria-labelledby={`${id}-result`} tabIndex={-1}
+          ref={node => { if (node && justRevealed.current) { justRevealed.current = false; node.focus(); } }}>
+          <strong id={`${id}-result`}>{result.metrics.correct} / {result.metrics.total} верно · {fmt(result.metrics.accuracy * 100, 1)}%</strong>
           <p>BCE итоговой выборки: <strong>{fmt(result.metrics.loss, 6)}</strong></p>
           <p>Результат открыт. Если он повлияет на следующие настройки, этот набор становится материалом для подбора. Повторное открытие и перезагрузка не делают его новым.</p>
         </div>}

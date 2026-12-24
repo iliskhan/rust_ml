@@ -2,7 +2,6 @@
 .attention-geometry-plot { display: block; width: min(100%, 400px); height: auto; margin: .8rem auto; overflow: visible; }
 .attention-geometry-plot text { fill: currentColor; font: 12px system-ui, sans-serif; }
 .attention-geometry-grid line { stroke: currentColor; opacity: .13; }
-.attention-geometry-grid text { font-size: 10px; }
 .attention-geometry-axis { stroke: currentColor; stroke-width: 1; }
 .attention-geometry-axis text { stroke: none; }
 .attention-geometry-key { stroke: #287f80; stroke-width: 1.5; fill: var(--panel, white); }
@@ -20,5 +19,4 @@
 .tc-action-practice p { overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .attention-geometry-plot text { font-size: 16px; }
-  .attention-geometry-grid text { font-size: 16px; }
 }

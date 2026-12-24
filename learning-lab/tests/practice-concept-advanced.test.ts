@@ -86,6 +86,18 @@ for(const language of ['javascript','python','rust'] as const){
   test(`all 189 public fixtures execute trusted author ${language} references`,()=>runReferences(fixtures,language).forEach((out,i)=>close(out,fixtureExpected[i])));
 }
 
+test('self-check: no hint in the explanation, and transfer B asks another question than the guided one',()=>{
+  for(const topic of advancedPracticeTopics){
+    const [guided,,b]=topic.exercises;
+    for(const e of topic.exercises)assert.ok(!e.quiz.explanation.includes(e.hints[0]),e.id);
+    // Finding the correct guided option must not be enough to answer B: there it is one of the two true statements.
+    assert.notEqual(b.quiz.options[b.quiz.correctIndex],guided.quiz.options[guided.quiz.correctIndex],b.id);
+    assert.ok(b.quiz.options.filter(option=>!guided.quiz.options.includes(option)).length>=1,b.id);
+    assert.match(b.quiz.question,/найдите неверное утверждение/,b.id);
+    assert.ok(guided.quiz.options.includes(b.quiz.options[b.quiz.correctIndex]),b.id+' asks for the known misconception');
+  }
+});
+
 test('Gaussian mechanisms: source agreement, density normalization quadrature, standardization Jacobian, KL asymmetry and score finite differences',()=>{
   const gaussian=[1.3,-.4,.8],kl=[.7,1.3,-.2,.8];
   const out=runReferences([at('concept.gaussian',gaussian),at('concept.kl-divergence',kl),at('concept.score-function',gaussian),at('concept.gaussian',[(gaussian[0]-gaussian[1])/gaussian[2],0,1]),at('concept.kl-divergence',[kl[2],kl[3],kl[0],kl[1]])]);

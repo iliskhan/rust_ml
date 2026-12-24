@@ -5,8 +5,9 @@ import {
   initialDenoiser, predictEpsilon, denoiserLossGradient, diffusionExamples, initialTraining, trainDenoiser,
   evaluationLoss, estimateClean, optimalEpsilon, noisyDataDensity, normalDensity, guidedEpsilon,
   diffusionTimeGrid, sampleTrajectory, sampleDistribution, diffusionHistogram, DENOISER_PARAMETERS,
+  applyFilmModel, restoreFilmModel, newDiffusionRun,
 } from '../src/diffusionMath.ts';
-import type { DiffusionSchedule } from '../src/diffusionMath.ts';
+import type { DiffusionModel, DiffusionSchedule, FilmModelState } from '../src/diffusionMath.ts';
 
 const close = (actual: number, expected: number, tolerance = 1e-10) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≉ ${expected}`);
 const twoSteps: DiffusionSchedule = { kind: 'linear', steps: 2, beta: [0, .2, .3], alpha: [1, .8, .7], alphaBar: [1, .8, .56] };
@@ -125,6 +126,58 @@ test('Adam updates real weights, is immutable/reproducible across chunks, and im
   const batch = diffusionExamples(s, 64, 441);
   assert.ok(batch.examples.every(e => e.t >= 1 && e.t <= 64));
   assert.deepEqual(batch, diffusionExamples(s, 64, 441));
+});
+
+test('film settings never lose training that the learner did in another chapter', () => {
+  const film: DiffusionModel = { kind: 'linear', run: 0, training: initialTraining(diffusionSchedule()) };
+  const fresh = (kind: 'linear' | 'cosine'): DiffusionModel => ({ kind, run: newDiffusionRun(), training: initialTraining(diffusionSchedule(kind)) });
+  /** One course: `apply` returns the restore button of this film. */
+  const course = (model: DiffusionModel) => {
+    let state: FilmModelState = { model, saved: null };
+    return {
+      get shown() { return `${state.model.kind} ${state.model.training.updates}`; },
+      get model() { return state.model; },
+      train(count: number) { state = { ...state, model: { ...state.model, training: trainDenoiser(state.model.training, diffusionSchedule(state.model.kind), count) } }; },
+      choose(kind: 'linear' | 'cosine') { state = { ...state, model: fresh(kind) }; },
+      apply(scheduleOnly = false) { const before = structuredClone(state); state = applyFilmModel(state, film, scheduleOnly); return () => { state = restoreFilmModel(state, before, film); }; },
+    };
+  };
+  const trained = () => { const c = course(fresh('linear')); c.train(30); return c; };
+
+  // Apply on an untrained model, train in another chapter, restore: the training stays, a changed schedule returns.
+  let c = course(fresh('linear')), restoreA = c.apply(true);
+  c.train(20); restoreA(); assert.equal(c.shown, 'linear 20');
+  c = course(fresh('linear')); restoreA = c.apply(true);
+  c.choose('cosine'); c.train(5); restoreA(); assert.equal(c.shown, 'linear 0');
+
+  // Apply A, apply B, restore in both orders: never the numbers of film A, and later training stays.
+  c = trained(); const own = c.model; restoreA = c.apply(); assert.equal(c.shown, 'linear 0');
+  let restoreB = c.apply(); restoreB(); assert.equal(c.model, own);
+  c.train(10); restoreA(); assert.equal(c.shown, 'linear 40');
+  c = course(fresh('cosine')); c.train(25); restoreA = c.apply(); restoreB = c.apply();
+  restoreA(); restoreB(); assert.equal(c.shown, 'cosine 25');
+
+  // Training on the film's numbers belongs to the learner as soon as another film replaces it.
+  c = trained(); restoreA = c.apply(); c.train(20); restoreB = c.apply();
+  restoreB(); assert.equal(c.shown, 'linear 20'); restoreA(); assert.equal(c.shown, 'linear 30');
+  c = trained(); restoreA = c.apply(); c.train(20); restoreB = c.apply();
+  restoreA(); assert.equal(c.shown, 'linear 30'); restoreB(); assert.equal(c.shown, 'linear 20');
+  c = trained(); c.apply(); c.train(20); restoreB = c.apply(); c.train(30);
+  restoreB(); assert.equal(c.shown, 'linear 20', 'each application starts its own run');
+  c = trained(); c.apply(); c.train(20); c.apply(); c.apply()();
+  assert.equal(c.shown, 'linear 20', 'the last own model, not the first');
+  c = course(fresh('cosine')); restoreA = c.apply(); c.train(50); restoreB = c.apply();
+  restoreB(); assert.equal(c.shown, 'linear 50');
+
+  // A film that needs only the schedule leaves a linear network alone, but replaces a cosine one.
+  c = trained(); restoreB = c.apply(true); assert.equal(c.shown, 'linear 30');
+  c.train(10); restoreB(); assert.equal(c.shown, 'linear 40');
+  c = course(fresh('cosine')); c.train(5); restoreB = c.apply(true); assert.equal(c.shown, 'linear 0');
+  restoreB(); assert.equal(c.shown, 'cosine 5');
+
+  // Changing the schedule there and back, or a reset, starts another run: the model from before the film returns.
+  c = trained(); restoreB = c.apply(true);
+  c.choose('cosine'); c.choose('linear'); c.train(35); restoreB(); assert.equal(c.shown, 'linear 30');
 });
 
 test('DDPM changes with reverse noise seed; DDIM depends only on fixed xT, weights and time grid', () => {

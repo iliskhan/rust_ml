@@ -66,3 +66,34 @@ fn facade_supports_cpu_broadcasting_and_autograd() -> Result<()> {
     assert_eq!(scale.data().shape().dims(), &[2, 3]);
     Ok(())
 }
+
+#[test]
+fn shape_errors_say_what_was_expected_and_what_was_given() -> Result<()> {
+    fn message<T>(result: Result<T>) -> String {
+        result.err().expect("shape error").to_string()
+    }
+    let matrix = Tensor::<f64>::ones([2, 3]);
+    let other = Tensor::<f64>::ones([2, 4]);
+    assert_eq!(
+        message(&matrix + &other),
+        "Dimension mismatch: expected a shape broadcastable with [2, 3], got [2, 4]"
+    );
+    assert_eq!(
+        message(matrix.matmul(&other)),
+        "Dimension mismatch: expected a right matmul operand with row count 3, got [2, 4]"
+    );
+    assert_eq!(
+        message(Tensor::from_vec(vec![1.0, 2.0, 3.0], [2, 2])),
+        "Dimension mismatch: expected data length 4 for shape [2, 2], got 3"
+    );
+    assert_eq!(
+        message(matrix.reshape([5, 5])),
+        "Invalid shape: [5, 5]: cannot reshape from [2, 3] to [5, 5]"
+    );
+    let (matrix, other) = (Variable::new(matrix, false), Variable::new(other, false));
+    assert_eq!(
+        message(rustml::mse_loss(&matrix, &other)),
+        "Dimension mismatch: expected [2, 3], got [2, 4]"
+    );
+    Ok(())
+}

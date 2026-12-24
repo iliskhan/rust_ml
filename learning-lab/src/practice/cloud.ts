@@ -68,12 +68,14 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
   }
   const acceptSession = (value: CloudAuthSession & { expires_in?: number }) => {
     if (typeof value?.access_token !== 'string' || !value.access_token || typeof value.refresh_token !== 'string' || !value.refresh_token || typeof value.user?.id !== 'string' || !value.user.id) throw new PracticeCloudError('Сервер не вернул сессию.', 'invalid_session')
-    const expiresAt = value.expires_at ?? Math.floor(Date.now() / 1000) + (value.expires_in ?? 3600)
+    // Expiry is compared with this device's clock, so prefer the relative lifetime over the server's absolute time.
+    const now = Math.floor(Date.now() / 1000)
+    const expiresAt = Number.isFinite(value.expires_in) ? now + value.expires_in! : value.expires_at ?? now + 3600
     if (!Number.isFinite(expiresAt)) throw new PracticeCloudError('Сервер не вернул срок сессии.', 'invalid_session')
     return persist({ access_token: value.access_token, refresh_token: value.refresh_token,
       expires_at: expiresAt, user: { id: value.user.id, ...(typeof value.user.email === 'string' ? { email: value.user.email } : {}) } })!
   }
-  async function request<T>(path: string, init: RequestInit = {}, authenticated = false, grader = false): Promise<T> {
+  async function request<T>(path: string, init: RequestInit = {}, authenticated = false, grader = false, renewed = false): Promise<T> {
     if (grader && !graderUrl) throw new PracticeCloudError('Серверная проверка пока недоступна.', 'grading_unavailable')
     const controller = new AbortController()
     let stop!: (reason: PracticeCloudError) => void
@@ -128,9 +130,9 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
             const current = readSession()
             if (generation !== authGeneration || current?.user.id !== refreshing.user.id) throw changedAccount()
             if (value.user?.id !== refreshing.user.id) throw new PracticeCloudError('Сервер вернул другую сессию. Войдите снова.', 'invalid_session')
+            // Another tab may have renewed the same account first; its stored session is as good as this response.
             if (current.refresh_token === refreshing.refresh_token) acceptSession(value)
-            else if (current.refresh_token === value.refresh_token && current.access_token === value.access_token) session = current
-            else throw changedAccount()
+            else session = current
             if (generation !== authGeneration || readSession()?.user.id !== owner) throw changedAccount()
           } finally {
             pending.waiters--
@@ -153,8 +155,8 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
         if (grader) {
           const messages: Record<string, string> = {
             unauthenticated: 'Сессия истекла. Войдите снова.', auth_unavailable: 'Сервис входа временно недоступен.',
-            grading_unavailable: 'Серверная проверка пока недоступна.', grading_budget_exhausted: 'Лимит проверок сервиса исчерпан. Повторите позже.',
-            submission_limit: 'Лимит отправок достигнут. Дождитесь текущей проверки.', grading_capacity: 'Все исполнители заняты. Повторите позже.',
+            grading_unavailable: 'Серверная проверка пока недоступна.', grading_budget_exhausted: 'Лимит проверок сервиса или вашего аккаунта за 31 день исчерпан. Черновик сохранён в аккаунте; повторите позже.',
+            submission_limit: 'Отправка не принята. Возможные причины: ваша предыдущая проверка ещё идёт; за минуту уже было 2 отправки; за 24 часа уже было 10 отправок; в общей очереди уже 20 проверок. Черновик сохранён в аккаунте; повторите позже.', grading_capacity: 'Все исполнители заняты. Повторите позже.',
             draft_conflict: 'Облачный черновик изменился. Откройте его перед отправкой.',
             invalid_submission: 'Отправка не принята. Сохраните черновик и повторите.',
             idempotency_key_reused_with_different_request: 'Параметры отправки изменились. Откройте задание заново.',
@@ -164,7 +166,8 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
         }
         // Only map known server codes. Raw SQL/Auth bodies can contain sensitive context.
         const hint = typeof body?.message === 'string' ? body.message : ''
-        const authCode = path.startsWith('/auth/') ? body?.code ?? body?.error_code : undefined
+        // `code` may be a numeric status next to the named `error_code`.
+        const authCode = path.startsWith('/auth/') ? [body?.error_code, body?.code].find(value => typeof value === 'string') : undefined
         const authMessages: Record<string, string> = {
           invalid_credentials: 'Неверный email или пароль.',
           email_not_confirmed: 'Подтвердите email по ссылке в письме, затем войдите снова.',
@@ -178,11 +181,18 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
           flow_state_expired: 'Ссылка входа истекла. Начните вход заново.',
         }
         if (typeof authCode === 'string' && authMessages[authCode]) throw new PracticeCloudError(authMessages[authCode], authCode, response.status)
-        const expired = response.status < 500 && response.status !== 429 && (response.status === 401 || ['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired', 'bad_jwt'].includes(authCode))
-        if (expired && path === '/auth/v1/user' && generation === authGeneration && readSession()?.access_token === requestToken) persist(null)
+        const expired = response.status < 500 && response.status !== 429 && (response.status === 401 || ['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired', 'bad_jwt', 'user_not_found', 'user_banned'].includes(authCode ?? ''))
+        const stored = expired && !grader && authenticated && generation === authGeneration ? readSession() : null
+        if (stored && stored.access_token === requestToken) {
+          // After a clock correction the stored expiry can lie in the future: renew once before giving the session up.
+          if (!renewed) { persist({ ...stored, expires_at: 0 }); return request<T>(path, init, authenticated, grader, true) }
+          if (path === '/auth/v1/user') persist(null)
+        }
         if (expired && path.startsWith('/auth/')) throw new PracticeCloudError('Сессия истекла. Войдите снова.', 'unauthenticated', response.status)
         if (hint.includes('learning_rate_limit')) throw new PracticeCloudError('Слишком много новых записей. Синхронизация повторится через минуту.', 'learning_rate_limit', 429)
         if (hint.includes('learning_storage_limit')) throw new PracticeCloudError('Достигнут лимит истории аккаунта. Новые записи остаются на устройстве; обратитесь к владельцу учебника.', 'learning_storage_limit', 409)
+        if (hint.includes('invalid_learning_event')) throw new PracticeCloudError('Сервер не принял запись с неверной датой. Проверьте дату и время на устройстве.', 'invalid_learning_event', 400)
+        if (hint.includes('draft_storage_limit')) throw new PracticeCloudError('Облачные черновики аккаунта не могут занимать больше 8 МБ. Код остаётся в редакторе; скачайте файл или сократите другой облачный черновик.', 'draft_storage_limit', 409)
         const code = hint.includes('draft_conflict') ? 'draft_conflict' : hint.includes('grading_unavailable') ? 'grading_unavailable' : response.status === 401 ? 'unauthenticated' : 'cloud_error'
         const message = code === 'draft_conflict' ? 'Облачный черновик уже изменился. Загрузите его перед сохранением.' :
           code === 'grading_unavailable' ? 'Серверная проверка пока недоступна.' : code === 'unauthenticated' ? 'Сессия истекла. Войдите снова.' :
@@ -285,7 +295,6 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
     },
     signUpWithPassword(email: string, password: string, redirectTo: string) { return confirmationRequest(email, password, redirectTo) },
     async resendConfirmation(email: string, redirectTo: string) { await confirmationRequest(email, undefined, redirectTo) },
-    sendEmailCode(email: string) { return request('/auth/v1/otp', { method: 'POST', body: JSON.stringify({ email, create_user: true }) }) },
     async verifyEmailCode(email: string, token: string) {
       const pending = beginSignIn()
       const value = await request<CloudAuthSession>('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ email, token, type: 'email' }) })
@@ -367,7 +376,6 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
       return rpc<unknown>('practice_sync_learning', { p_release: releaseId, p_events: events, p_after: after })
     },
     progress() { return request<CloudProgress[]>('/rest/v1/practice_topic_progress?select=*', {}, true) },
-    chooseLanguage(releaseId: string, language: CloudLanguage) { return rpc<null>('practice_choose_language', { p_release: releaseId, p_language: language }) },
   }
 }
 export type PracticeCloud = ReturnType<typeof createPracticeCloud>

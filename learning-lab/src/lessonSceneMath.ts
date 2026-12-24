@@ -14,6 +14,9 @@ export function functionSurface(xRange: readonly [number, number], yRange: reado
   });
 }
 
+/** The sliders of the neuron lesson have a step of 0.1, so every digit after the tenth is float noise: 1.2 − 0.8 − 0.4 must be 0. Adding 0 turns −0 into 0. */
+export const snapToGrid = (value: number) => Number(value.toFixed(10)) + 0;
+
 export const quadraticHeight = (x: number, y: number) => quadratic([x, y]).loss;
 export const neuronHeight = (x: number, y: number, w1: number, w2: number, bias: number, kind: Activation) => activate(x * w1 + y * w2 + bias, kind);
 export const networkHeight = (x: number, y: number, parameters: number[]) => predictNetwork(parameters, [x, y]);

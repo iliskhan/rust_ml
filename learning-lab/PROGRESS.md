@@ -1,5 +1,7 @@
 # RustML Learning Lab — состояние
 
+**Исторический отчёт на 2026-10-11; текущее состояние — [../PROGRESS.md](../PROGRESS.md).**
+
 Обновлено 2026-10-11 15:55 Europe/Moscow. Учебник находится в основном проекте:
 `C:/Users/lomaster/Desktop/dev/rust_ml/learning-lab`. План интеграции и проверки всего проекта —
 [../PROGRESS.md](../PROGRESS.md); `work/decision-boundary-progress.json` — проекция текущей задачи.

@@ -5,7 +5,7 @@
 //! This crate provides:
 //! - Tensor data structure с type safety
 //! - Basic arithmetic operations
-//! - Indexing и slicing
+//! - Reshape, 2D transpose и 2D matmul
 //! - Broadcasting rules
 
 pub mod ops;

@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process'
 import { buildBundle, buildBundles, exercises, runnerSpec } from '../grader/bundles.mjs'
 import { buildExecution, rustCaseProgram } from '../grader/execution.mjs'
 import { compareCase, finishResult } from '../grader/compare.mjs'
-import { prepareManifests } from '../grader/publication.mjs'
+import { prepareManifests, runtimesByLanguage } from '../grader/publication.mjs'
+import { runtimeKey } from '../grader/supervisor.mjs'
 import { orderedArguments } from '../grader/parameters.mjs'
 
 const message = (testCase, value) => JSON.stringify({ protocol: 1, case_id: testCase.id, value })
@@ -30,6 +31,17 @@ test('deployed API imports without the TypeScript catalog and fails closed witho
     assert.deepEqual(await response.json(), { code: 'grading_unavailable' });
   `], { encoding: 'utf8', timeout: 15000 })
   assert.equal(result.status, 0, result.stderr)
+})
+
+test('every file that the deployed API imports or reads is uploaded', () => {
+  const ignored = readFileSync(new URL('../.vercelignore', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean)
+    .map(line => new RegExp('(?:^|/)' + line.replaceAll('.', '\\.').replaceAll('*', '[^/]*') + '(?:/|$)'))
+  const root = new URL('../', import.meta.url), files = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'vercel.json',
+    'api/practice-grade.js', 'api/practice-reap.js', 'api/practice-recover.js'])
+  for (const file of files) if (/\.m?js$/.test(file)) for (const [, target] of readFileSync(new URL(file, root), 'utf8').matchAll(/(?:^import .*|new URL\()'(\.[^']+)'/gm))
+    files.add(new URL(target, new URL(file, root)).href.slice(root.href.length))
+  assert.ok(files.has('grader/vercel-provider.mjs') && files.has('grader/runtimes.json') && files.has('grader/supabase-ca.crt'))
+  assert.deepEqual([...files].filter(file => ignored.some(pattern => pattern.test(file))), [])
 })
 
 test('runtime identity is pinned in the grading manifest digest', () => {
@@ -58,6 +70,12 @@ test('publication refuses missing or changed published contracts', () => {
     assert.throws(() => prepareManifests([{ ...rows[0], ...change }, ...rows.slice(1)], runtimes), /published_contract_mismatch/)
   }
   assert.throws(() => prepareManifests(rows, {}), /missing_runtime/)
+  // The committed allowlist converts to publication pins that the supervisor finds again.
+  const allowlist = JSON.parse(readFileSync(new URL('../grader/runtimes.json', import.meta.url), 'utf8'))
+  const published = prepareManifests(rows, runtimesByLanguage(allowlist), 2)
+  assert.equal(published.length, 1236)
+  for (const { runner_spec: spec } of published) assert.ok(allowlist[runtimeKey(spec.language, spec.runtime_digest, spec.snapshot_id, spec.toolchain_sha256)])
+  assert.throws(() => runtimesByLanguage({ ...allowlist, other: Object.values(allowlist)[0] }), /ambiguous_runtime/)
 })
 
 test('every authored exercise/language has a supported execution contract and public bundle', () => {
@@ -101,6 +119,27 @@ test('architecture grading accepts the precision promised by its authored contra
     assert.equal(compareCase(message(current, [0.287874074, -0.446370104]), current, bundle.runner_spec).passed, true)
     assert.equal(compareCase(message(current, [0.2878, -0.4464]), current, bundle.runner_spec).passed, false)
   }
+})
+
+test('finite-difference topics are graded with the tolerance that their contract promises', () => {
+  const items = exercises.filter(item => ['concept.slope', 'concept.limit', 'concept.partial-derivative'].includes(item.topicId))
+  assert.equal(items.length, 9)
+  for (const item of items) for (const language of ['python', 'javascript', 'rust']) {
+    const { atol, rtol } = runnerSpec(item, language)
+    assert.deepEqual({ atol, rtol }, { atol: 1e-7, rtol: 1e-6 }, item.id)
+  }
+})
+
+test('a bundle grades published and extra examples, and never more than the supervisor accepts', () => {
+  const extraFixtures = [exercise.fixtures[0]], tooMany = Array(4).fill(exercise.fixtures[0])
+  assert.equal(buildBundle({ ...exercise, extraFixtures }, 'javascript').grading_tests.length, exercise.fixtures.length + 1)
+  assert.throws(() => buildBundle({ ...exercise, extraFixtures: tooMany }, 'javascript'), /grading_case_limit/)
+})
+
+test('Rust inputs of any finite size become valid f64 literals', () => {
+  const spec = { entrypoint: 'f', parameters: [{ name: 'x', type: '&[f64]' }] }
+  const call = rustCaseProgram('', spec, { input: { x: [1e21, -1e21, 1e300, 5, -5, 0.1, 1e-7, -0] } }).expression
+  assert.equal(call, 'solution::f(&[1e+21f64,-1e+21f64,1e+300f64,5.0f64,-5.0f64,0.1f64,1e-7f64,-0.0f64])')
 })
 
 test('trusted comparison rejects wrong values, shape, NaN, fake verdict, duplicate keys and oversized/deep output', () => {
@@ -165,7 +204,7 @@ test('actual JavaScript adapter: authored reference passes, controlled wrong/syn
 })
 
 test('all public fixtures: authored JavaScript references match trusted comparator', () => {
-  const cases = exercises.flatMap(item => item.fixtures.map((_, index) => ({ item, index })))
+  const cases = exercises.flatMap(item => buildBundle(item, 'javascript').grading_tests.map((_, index) => ({ item, index })))
   const program = 'const values=[];\n' + cases.map(({ item, index }) => {
     const bundle = buildBundle(item, 'javascript'), current = bundle.grading_tests[index]
     return `{${item.solution.javascript}\nvalues.push(${bundle.runner_spec.entrypoint}(...${JSON.stringify(orderedArguments(bundle.runner_spec, current.input))}));}`
@@ -196,7 +235,7 @@ test('Python and Rust authored adapters (opt-in local toolchains)', { skip: proc
   const structured = exercises.find(item => item.starter.rust.includes('pub struct GraphResult'))
   assert.ok(structured)
   assert.equal(runPackage(structured, 'rust', structured.solution.rust).passed, true)
-  const cases = exercises.flatMap(item => item.fixtures.map((_, index) => ({ item, index })))
+  const cases = exercises.flatMap(item => buildBundle(item, 'python').grading_tests.map((_, index) => ({ item, index })))
   const dir = mkdtempSync(join(tmpdir(), 'rustml-author-grader-all-'))
   try {
     const py = join(dir, 'references.py')

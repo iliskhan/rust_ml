@@ -31,7 +31,7 @@ advancedConcepts; directed flag и self-loop convention объявлены в pr
 Команда из checkout:
 
 ```powershell
-& 'C:/Users/lomaster/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe' --test learning-lab/tests/practice-concept-advanced.test.ts
+node --test learning-lab/tests/practice-concept-advanced.test.ts
 ```
 
 Результат **11/11 PASS**, ~2 секунды. Все 189 fixtures реально выполнены доверенными
@@ -52,8 +52,8 @@ advancedConcepts; directed flag и self-loop convention объявлены в pr
 
 Фактически проверенные версии: Node `v24.19.0`, bundled Python `3.12.14`, direct
 installed Rust `1.87.0` с `--edition=2021`. Runtime paths можно переопределить
-`PRACTICE_PYTHON` / `PRACTICE_RUSTC`; default Python — bundled dependencies/python,
-Rust — `C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustc.exe`.
+`PRACTICE_PYTHON` / `PRACTICE_RUSTC`; без них тест берёт из PATH `python`
+(вне Windows — `python3`) и `rustc`.
 Если Git ownership check блокируется sandbox user, read-only команды применяют
 per-command `git -c safe.directory=C:/Users/lomaster/Desktop/dev/rust_ml`; global
 Git settings не менялись.

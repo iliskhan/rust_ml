@@ -40,8 +40,8 @@ JSON transport и compiler infrastructure не являются задачей �
 
 ```powershell
 $env:PRACTICE_VERIFY_ALL_LANGUAGES='1'
-$env:PRACTICE_RUSTC='C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustc.exe'
-& 'C:/Users/lomaster/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe' --test tests/practice-catalog.test.ts
+$env:PRACTICE_RUSTC=(rustup which --toolchain 1.87.0 rustc)
+node --test tests/practice-catalog.test.ts
 ```
 
 Обычный rustc shim пытался sync toolchain и упирался в `.rustup/tmp`; прямой установленный

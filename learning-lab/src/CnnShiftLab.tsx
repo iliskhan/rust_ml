@@ -51,7 +51,7 @@ function ShiftLab({ active: _active }: { active: boolean }) {
     </div>
     <p className="note">Каждая кнопка задаёт сдвиг от исходного узора; сейчас Δx={cells}. Освободившиеся ячейки заполнены нулями,
       выходящие справа значения обрезаны. У изображения 7×7 координаты x — столбец, y — строка, с 0.
-      Вход и выходы имеют собственные сетки: одна ячейка выхода соответствует {stride} ячейкам входа.</p>
+      Вход и выходы имеют собственные сетки; шаг сетки выхода во входных ячейках: {stride}.</p>
     <p className="note cnn-shift-scale"><span className="cnn-shift-positive">Зелёный: +</span>; <span className="cnn-shift-negative">оранжевый: −</span>; 0 без заливки.
       Насыщенность пропорциональна модулю: общая шкала двух входов 0…{fmt(inputScale)}, всех выходов и разности −{fmt(outputScale)}…+{fmt(outputScale)}.
       Числа сохраняют точные значения; рамки обозначают выбранные окна или ячейки.</p>
@@ -67,10 +67,10 @@ function ShiftLab({ active: _active }: { active: boolean }) {
       T C(x)={fmt(trace.expected[y][x])}; разность={fmt(trace.difference[y][x])}.<br />
       Окно входа: y={y * stride - padding}…{y * stride - padding + 2}, x={x * stride - padding}…{x * stride - padding + 2}.
       {' '}{trace.interior[y][x] ? 'Ячейка входит во внутреннее сравнение.' : 'Ячейка исключена из внутреннего сравнения: край или недоступное соответствующее окно.'}</p>
-    <p className="result">Внутри ({trace.interiorCount} ячеек): max |разность|={maxText(trace.maxInteriorDifference)}.
+    <p className="result">Внутренних ячеек: {trace.interiorCount}; max |разность|={maxText(trace.maxInteriorDifference)}.
       {' '}На остальных ячейках: max |разность|={maxText(trace.maxEdgeDifference)}.</p>
-    <p>{trace.aligned ? `Δx/stride=${cells / stride} — целый сдвиг карты. Совпадение проверяем на окнах, которые целиком помещаются в исходном и перенесённом изображении.`
-      : `Δx/stride=${cells / stride} — дробный сдвиг карты: точного переноса на целую ячейку нет. Для сравнения взят floor(Δx/stride)=${trace.outputShift}; ненулевая разность показывает смену фазы выборки.`}</p>
+    <p>{trace.aligned ? `Δx/stride=${fmt(cells / stride)} — целый сдвиг карты. Совпадение проверяем на окнах, которые целиком помещаются в исходном и перенесённом изображении.`
+      : `Δx/stride=${fmt(cells / stride)} — дробный сдвиг карты: точного переноса на целую ячейку нет. Для сравнения взят floor(Δx/stride)=${trace.outputShift}; ненулевая разность показывает смену фазы выборки.`}</p>
     <p className="note">На краях padding и обрезка нарушают сравнение даже при stride=1. Нули в таблице разности на отдельном узоре
       не доказывают общее свойство: нулевой вход совпадёт при любом stride. Контроль Δx=2 при stride=2 снова выравнивает сетки.</p>
     <details><summary>Фильтр и правило внутреннего сравнения</summary>
@@ -86,8 +86,8 @@ function ShiftLab({ active: _active }: { active: boolean }) {
         const equal = after.maxInteriorDifference !== null && after.maxInteriorDifference < 1e-10;
         setCells(1);
         return { correct: prediction === (equal ? 0 : 1),
-          before: `Δx=0, stride=${stride}, padding=${padding}; внутри ${before.interiorCount} ячеек, max |разность|=${maxText(before.maxInteriorDifference)}`,
-          after: `Δx=1, stride=${stride}, padding=${padding}; внутри ${after.interiorCount} ячеек, max |разность|=${maxText(after.maxInteriorDifference)}`,
+          before: `Δx=0, stride=${stride}, padding=${padding}; внутренних ячеек: ${before.interiorCount}, max |разность|=${maxText(before.maxInteriorDifference)}`,
+          after: `Δx=1, stride=${stride}, padding=${padding}; внутренних ячеек: ${after.interiorCount}, max |разность|=${maxText(after.maxInteriorDifference)}`,
           explanation: stride === 1 ? 'Окна сдвигаются на одну ячейку карты и внутри совпадают. Краевые значения проверяются отдельно. Таблицы теперь показывают вход после сдвига.'
             : `Сдвиг в одну ячейку меняет фазу stride=2; перенос карты на 0,5 ячейки нельзя выполнить на этой дискретной сетке.${equal ? ' Здесь совпадение случайно для выбранного узора и не означает общую эквивариантность.' : ' Численная разность показывает, что целого переноса карты недостаточно.'} Проверьте выравнивающий сдвиг на 2 ячейки.` };
       }} />

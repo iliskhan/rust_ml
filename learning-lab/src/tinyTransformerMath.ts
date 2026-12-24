@@ -1,6 +1,6 @@
 // ponytail: scalar reverse-mode tape is deliberately tiny; use tensor kernels for larger models.
 export const TINY_VOCAB = ['А', 'Б', 'В', 'Г'];
-export const TINY_DIM = 4, TINY_FFN = 8, TINY_CONTEXT = 4;
+export const TINY_DIM = 4, TINY_CONTEXT = 4;
 export const TINY_TRAIN = [[0, 1, 2, 3, 0], [1, 2, 3, 0, 1]];
 export const TINY_VALIDATION = [[2, 3, 0, 1, 2], [3, 0, 1, 2, 3]];
 

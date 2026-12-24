@@ -9,8 +9,8 @@ import { createSupervisor, runtimeKey } from '../../grader/supervisor.mjs'
 import { buildExecution } from '../../grader/execution.mjs'
 import { recoverQueue } from '../../grader/recovery.mjs'
 
-// Same explicit PGlite loader as the other SQL smoke scripts; no hosted DB access.
-const { PGlite } = await import(pathToFileURL(resolve(process.argv[2])).href)
+// Same PGlite loader as the other SQL smoke scripts; no hosted DB access.
+const { PGlite } = await import(process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : '@electric-sql/pglite')
 const db = new PGlite()
 await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create table auth.users(id uuid primary key);
@@ -18,7 +18,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth,public to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`)
 for (const file of ['202610120001_practice.sql','202610120002_practice_rpc.sql','202610120003_anchor_content.sql',
   '202610130004_progress_sync.sql','202610130005_learning_language.sql','202610130006_grading_manifests.sql',
-  '202610160007_continuous_grading.sql','202610230008_review_grading.sql']) {
+  '202610160007_continuous_grading.sql','202610230008_review_grading.sql','202610230009_review_learning.sql','202612240010_grading_admission.sql']) {
   await db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'))
 }
 const q = async (sql, values = []) => (await db.query(sql, values)).rows[0]
@@ -97,7 +97,7 @@ await role('practice_worker')
 const runExactAttempt = createSupervisor({ db, runtimes: {}, provider: {
   executeCase: () => assert.fail('exhausted job must not launch'), stopAttempt: async () => {},
 } })
-assert.equal((await recoverQueue({ db,runExactAttempt,deadline:Date.now()+1000 })).attempted, 1)
+assert.equal((await recoverQueue({ db,runExactAttempt,deadline:Date.now()+120000 })).attempted, 1)
 await role()
 assert.equal((await q('select status from public.practice_attempts where id=$1', [abandoned])).status, 'error')
 assert.deepEqual(await q('select reserved_creations,reserved_cpu_ms from private.practice_grading_settings'), before)

@@ -1,7 +1,7 @@
 //! Tensor values with shared identity and automatic differentiation.
 
 use crate::graph::Operation;
-use rustml_core::{DType, DeviceKind, FloatDType, Result, RustMLError};
+use rustml_core::{DeviceKind, FloatDType, Result, RustMLError};
 use rustml_tensor::{shape::IntoShape, Tensor};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -28,6 +28,21 @@ struct VariableInner<T: FloatDType> {
     grad: RwLock<Option<Tensor<T>>>,
     requires_grad: bool,
     operation: Option<Operation<T>>,
+}
+
+/// Free uniquely owned ancestors iteratively: nested `Arc` drops would recurse
+/// once per operation and overflow the stack on long graphs.
+impl<T: FloatDType> Drop for VariableInner<T> {
+    fn drop(&mut self) {
+        let mut pending = Vec::from_iter(self.operation.take());
+        while let Some(operation) = pending.pop() {
+            for input in operation.into_inputs() {
+                if let Some(mut inner) = Arc::into_inner(input.inner) {
+                    pending.extend(inner.operation.take());
+                }
+            }
+        }
+    }
 }
 
 impl<T: FloatDType> fmt::Debug for Variable<T> {
@@ -157,7 +172,7 @@ impl<T: FloatDType> Variable<T> {
     /// Equivalent to calling [`Self::backward_with_grad`] with all ones.
     pub fn backward(&self) -> Result<()> {
         let mut seed = self.data().clone();
-        seed.data_mut().fill(<T as DType>::one());
+        seed.data_mut().fill(T::one());
         self.backward_with_grad(seed)
     }
 
@@ -238,6 +253,29 @@ impl<T: FloatDType> Variable<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_graph_is_released_without_recursion() {
+        let x = Variable::scalar(1.0_f64, true);
+        let mut value = x.clone();
+        let mut middle = x.clone();
+        for step in 0..100_000 {
+            value = (&value + 0.0).unwrap();
+            if step == 50_000 {
+                middle = value.clone();
+            }
+        }
+        value.backward().unwrap();
+        drop(value);
+        assert_eq!(x.grad().unwrap().item().unwrap(), 1.0);
+
+        // A node with another owner keeps its gradient and its own ancestors.
+        assert_eq!(middle.grad().unwrap().item().unwrap(), 1.0);
+        middle.backward().unwrap();
+        assert_eq!(x.grad().unwrap().item().unwrap(), 2.0);
+        drop(middle);
+        assert_eq!(Arc::strong_count(&x.inner), 1);
+    }
 
     #[test]
     fn shared_dag_visits_each_value_once() {

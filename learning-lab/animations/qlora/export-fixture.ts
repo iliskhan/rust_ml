@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
 import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const weights=I.quantizationWeights(4),quant=I.quantizeWeights(weights,4,'tensor',4,'symmetric'),trained=I.trainQuantAdapter(I.initialQuantAdapter(),weights,quant.restored,200),a=I.quantAdapterTrace(I.initialQuantAdapter(),weights,quant.restored),b=I.quantAdapterTrace(trained.parameters,weights,quant.restored);
 const state={bits:4,scope:'tensor',scheme:'symmetric',outlier:4,clip:4,parameters:trained.parameters,history:[a.loss,...trained.losses]};
 const before=[weights.flat().map((w,i)=>[w,quant.restored.flat()[i]])],after=[weights.flat().map((w,i)=>[w,b.matrix.flat()[i]])],data={weights,quant,a,b};

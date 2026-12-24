@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertAxes, buildSceneGeometry, clipPolygon, clipSegment, inCube, normalizePoint, projectPoint, rotatePoint, sortByDepth, type SceneAxes, type ScenePrimitive, type Vec3 } from '../src/scene3dMath.ts';
+import { assertAxes, buildSceneGeometry, clipPolygon, clipSegment, dragAngles, inCube, normalizePoint, projectPoint, rotatePoint, sortByDepth, type SceneAxes, type ScenePrimitive, type Vec3 } from '../src/scene3dMath.ts';
 
 const axes: SceneAxes = [{ label: 'x', min: -2, max: 2 }, { label: 'y', min: 10, max: 30 }, { label: 'z', min: 0, max: 100 }];
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
@@ -17,10 +17,31 @@ test('3D: independent scales map true data endpoints and midpoints into the cube
 });
 
 test('3D: orthographic camera has known front, yaw and top results', () => {
-  vectorClose(rotatePoint([1, 2, 3], 0, 0), [1, 3, 2]);
-  vectorClose(rotatePoint([1, 2, 3], 90, 0), [-2, 3, 1]);
-  vectorClose(rotatePoint([1, 2, 3], 0, 90), [1, -2, 3]);
-  assert.ok(rotatePoint([0, 1, 0], 0, 0)[2] > rotatePoint([0, -1, 0], 0, 0)[2]);
+  vectorClose(rotatePoint([1, 2, 3], 0, 0), [1, 3, -2]);
+  vectorClose(rotatePoint([1, 2, 3], 90, 0), [-2, 3, -1]);
+  vectorClose(rotatePoint([1, 2, 3], 0, 90), [1, 2, 3]);
+  assert.ok(rotatePoint([0, -1, 0], 0, 0)[2] > rotatePoint([0, 1, 0], 0, 0)[2]);
+});
+
+test('3D: the camera frame is right-handed, so no view is a mirror image', () => {
+  for (const [yaw, pitch] of [[0, 0], [35, 25], [0, 90], [-120, 40]]) {
+    const [a, b, c] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as Vec3[]).map(axis => rotatePoint(axis, yaw, pitch));
+    close(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]), 1);
+  }
+});
+
+test('3D: a drag moves the near side with the pointer and gives whole degrees', () => {
+  const start = { yaw: 35, pitch: 25, touch: false };
+  // The point of the unit sphere that faces the viewer at the start angles.
+  const near = (() => { const a = 35 * Math.PI / 180, b = 25 * Math.PI / 180; return [-Math.sin(a) * Math.cos(b), -Math.cos(a) * Math.cos(b), Math.sin(b)] as Vec3; })();
+  vectorClose(rotatePoint(near, 35, 25), [0, 0, 1]);
+  const at = (dx: number, dy: number) => { const { yaw, pitch } = dragAngles(start, dx, dy); return projectPoint(near, yaw, pitch, 480, 378); };
+  assert.ok(at(50, 0).x > at(0, 0).x && at(-50, 0).x < at(0, 0).x);
+  assert.ok(at(0, 50).y > at(0, 0).y && at(0, -50).y < at(0, 0).y);
+  assert.deepEqual(dragAngles(start, 7, 3), { yaw: 39, pitch: 26 });
+  assert.deepEqual(dragAngles({ ...start, touch: true }, 7, 300), { yaw: 39, pitch: 25 });
+  assert.deepEqual(dragAngles(start, 300, 300), { yaw: -145, pitch: 90 });
+  for (let dx = -900; dx <= 900; dx++) { const { yaw } = dragAngles(start, dx, 0); assert.ok(Number.isInteger(yaw) && yaw >= -180 && yaw <= 180); }
 });
 
 test('3D: camera preserves normalized-space norm and dot product at arbitrary angles', () => {
@@ -65,10 +86,10 @@ test('3D: surface clipping preserves its boundary intersection', () => {
 
 test('3D: all geometry types share depth ordering, with rear points behind surfaces', () => {
   const primitives: ScenePrimitive[] = [
-    { kind: 'point', name: 'front', color: '', vertices: [[0, .8, 0]] },
+    { kind: 'point', name: 'front', color: '', vertices: [[0, -.8, 0]] },
     { kind: 'surface', name: 'surface', color: '', vertices: [[-1, 0, -1], [1, 0, -1], [0, 0, 1]] },
-    { kind: 'point', name: 'rear', color: '', vertices: [[0, -.8, 0]] },
-    { kind: 'line', name: 'line', color: '', vertices: [[-1, -.4, 0], [1, -.4, 0]] },
+    { kind: 'point', name: 'rear', color: '', vertices: [[0, .8, 0]] },
+    { kind: 'line', name: 'line', color: '', vertices: [[-1, .4, 0], [1, .4, 0]] },
   ];
   assert.deepEqual(sortByDepth(primitives, 0, 0).map(p => p.name), ['rear', 'line', 'surface', 'front']);
   assert.deepEqual(sortByDepth(primitives, 180, 0).map(p => p.name), ['front', 'surface', 'line', 'rear']);

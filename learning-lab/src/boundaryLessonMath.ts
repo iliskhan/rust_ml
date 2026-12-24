@@ -1,4 +1,4 @@
-import type { BoundarySettings } from './boundaryExperiment.ts';
+import { boundarySettingsDifferences, type BoundarySettings } from './boundaryExperiment.ts';
 
 export type BoundaryLessonForm = 'hidden' | 'threshold';
 export type BoundaryLessonMode = 'free' | BoundaryLessonForm;
@@ -60,15 +60,12 @@ export function hiddenComparisonMismatches(a: LessonObservation, b: LessonObserv
   if ((a.settings.initSeed ?? a.settings.seed) !== (b.settings.initSeed ?? b.settings.seed)) reasons.push('seed начальных весов различается (сама архитектура всё равно меняет число весов)');
   if ((a.settings.batchSeed ?? a.settings.seed) !== (b.settings.batchSeed ?? b.settings.seed)) reasons.push('seed порядка batch различается');
   if (a.threshold !== b.threshold) reasons.push('пороги решений различаются');
-  const dataA = (a.settings as BoundarySettings & { data?: unknown }).data;
-  const dataB = (b.settings as BoundarySettings & { data?: unknown }).data;
-  if (JSON.stringify(dataA) !== JSON.stringify(dataB)) reasons.push('версии генератора или настройки данных различаются');
   return [...new Set(reasons)];
 }
 
 export function thresholdObservationMismatches(previous: LessonObservation, next: LessonObservation, action: 'threshold' | 'input' | 'training') {
   const reasons = [];
-  if (JSON.stringify(previous.settings) !== JSON.stringify(next.settings)) reasons.push('настройки сети/данных изменились');
+  if (boundarySettingsDifferences(previous.settings, next.settings).length) reasons.push('настройки сети/данных изменились');
   if (action !== 'training' && JSON.stringify(previous.params) !== JSON.stringify(next.params)) reasons.push('параметры изменились');
   if (next.step !== previous.step + (action === 'training' ? 1 : 0)) reasons.push(action === 'training' ? 'нужен ровно один шаг обучения' : 'шаг обучения изменился');
   if (action === 'threshold' ? previous.threshold === next.threshold : previous.threshold !== next.threshold) reasons.push(action === 'threshold' ? 'порог ещё не изменён' : 'порог тоже изменился');

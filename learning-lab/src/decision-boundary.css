@@ -36,8 +36,8 @@
 .decision-boundary-table-wrap{margin-top:22px;max-width:100%;overflow-x:auto}
 .decision-boundary-table-wrap table{table-layout:fixed}
 .decision-boundary-table-wrap th,.decision-boundary-table-wrap td{overflow-wrap:anywhere}
-.decision-boundary-match{font-size:11px;white-space:nowrap}
+.decision-boundary-match{font-size:12px;white-space:nowrap}
 .decision-boundary .decision-boundary-3d>summary{font-weight:600}
 .decision-boundary .formula{margin-top:16px}
 @media(max-width:1050px){.decision-boundary-layout{grid-template-columns:1fr;gap:24px}}
-@media(max-width:560px){.decision-boundary-layout{margin-top:19px}.decision-boundary-probe-card{padding:15px 12px}.decision-boundary-table-wrap th,.decision-boundary-table-wrap td{padding:9px 3px;font-size:11px}.decision-boundary-table-wrap thead th{font-size:11px}.decision-boundary-match{display:block;font-size:11px}.decision-boundary-controls>.range-control>span{font-size:14px}.decision-boundary .decision-boundary-check{font-size:12px}}
+@media(max-width:560px){.decision-boundary-layout{margin-top:19px}.decision-boundary-probe-card{padding:15px 12px}.decision-boundary-table-wrap th,.decision-boundary-table-wrap td{padding:9px 3px}.decision-boundary-match{display:block}.decision-boundary-controls>.range-control>span{font-size:14px}.decision-boundary .decision-boundary-check{font-size:12px}}

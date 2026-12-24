@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
 import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const trained=I.trainDpo([...I.DPO_REFERENCE],0,.5,50),a=I.dpoTrace([...I.DPO_REFERENCE]),b=I.dpoTrace(trained.parameters);
 const state={parameters:trained.parameters,preferred:0,beta:.5,history:[a.loss,...trained.losses]};
 const before=[a.p.map((p,i)=>[i,p]),a.ref.map((p,i)=>[i,p])],after=[b.p.map((p,i)=>[i,p]),b.ref.map((p,i)=>[i,p])],data={a,b};

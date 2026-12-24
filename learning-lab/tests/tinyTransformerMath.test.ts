@@ -67,6 +67,18 @@ test('real SGD changes every parameter group and improves separate held-out cont
   assert.deepEqual(initial, initialTinyParameters());
 });
 
+test('at the default rate the run overfits: validation rises after step 80 while train keeps falling', () => {
+  const lossesAfter = (steps: number, rate: number) => {
+    let p = initialTinyParameters();
+    for (let step = 0; step < steps; step++) p = tinySgdStep(p, TINY_TRAIN[step % TINY_TRAIN.length], rate);
+    return { train: tinyEvaluate(p, TINY_TRAIN).loss, validation: tinyEvaluate(p, TINY_VALIDATION).loss };
+  };
+  const best = lossesAfter(80, .08), last = lossesAfter(400, .08);
+  assert.ok(best.validation < last.validation / 2 && last.train < best.train);
+  // The lesson suggests this comparison, so a slightly larger rate must not overfit.
+  assert.ok(lossesAfter(400, .1).validation < best.validation / 2);
+});
+
 test('stable CE stays finite for a very unlikely target; invalid shapes and controls fail clearly', () => {
   const p = initialTinyParameters(), bias = TINY_GROUPS.find(g => g.name === 'bu')!;
   p[bias.offset] = 10000;

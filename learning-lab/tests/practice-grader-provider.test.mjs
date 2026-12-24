@@ -10,10 +10,11 @@ const scope={attemptId:'10000000-0000-4000-8000-000000000001',jobId:'20000000-00
 const execution=buildExecution('function solve(x){return x}',{language:'javascript',protocol:1,adapter:'rustml-public-values-v1',entrypoint:'solve',parameters:[{name:'x'}]},{id:'case1',input:{x:2}})
 const raw='{"protocol":1,"case_id":"case1","value":2}'
 function fixture(options={}) {
-  const state={creates:[],commands:[],stops:0,deletes:0,deleteOptions:[],reads:0,writes:[],stats:0,failCleanup:false}
+  const state={clock:0,creates:[],commands:[],stops:0,deletes:0,deleteOptions:[],reads:0,writes:[],stats:0,failCleanup:false}
   const user={async mkDir(path){assert.equal(path,'/home/rustml/work')},async writeFiles(files){state.writes=files},async runCommand(command){
     state.commands.push(command)
     const index=state.commands.length-1
+    state.clock+=options.took?.[index]??0
     const logs=()=>Object.assign((async function*(){for(const data of options.logs??[])yield {stream:'stdout',data}})(),{close(){}})
     return {logs,async wait({signal}){
       if(options.abort){await new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('secret SDK context')),{once:true}))}
@@ -29,7 +30,7 @@ function fixture(options={}) {
     readFile,
     async stop(){state.stops++;if(state.failCleanup)throw Error('stop failed')},async delete(params){state.deletes++;state.deleteOptions.push(params);if(state.failCleanup)throw Error('delete failed')},
   }
-  const provider=createVercelProvider({createSandbox:async params=>{state.creates.push(params);if(options.createDelay)await new Promise(resolve=>setTimeout(resolve,10));if(options.createError)throw Error('secret provision error');return sandbox},getSandbox:async()=>{if(options.recoverCreate)return sandbox;throw Error('not found')}})
+  const provider=createVercelProvider({createSandbox:async params=>{state.creates.push(params);if(options.createDelay)await new Promise(resolve=>setTimeout(resolve,10));if(options.createError)throw Error('secret provision error');return sandbox},getSandbox:async()=>{if(options.recoverCreate)return sandbox;throw Error('not found')},...(options.took?{now:()=>state.clock}:{})})
   const run=(changes={})=>provider.executeCase({execution,runtime,scope,deadline:Date.now()+45000,...changes})
   return {state,provider,run,sandbox}
 }
@@ -54,6 +55,21 @@ test('unsafe image tags, client file paths/commands and exhausted deadlines fail
 })
 test('compile/run nonzero results use safe learner categories and always clean the VM',async()=>{
   for(const [exit,error] of [[[1,0],'compile_error'],[[0,1],'runtime_error']]){const f=fixture({exit});assert.deepEqual(await f.run(),{error});assert.equal(f.state.stops,1);assert.equal(f.state.deletes,1)}
+})
+test('proven learner limits are time_limit; a shorter allowance and a quick kill are not',async()=>{
+  // [exit codes, duration of each command, deadline, expected result]; the clock starts at 0.
+  for(const [exit,took,deadline,error] of [[[0,137],[500,10000],45000,'time_limit'],[[0,152],[500,5000],45000,'time_limit'],[[152,0],[5000,0],45000,'time_limit'],
+    [[0,137],[500,4500],13000,'infrastructure'],[[137,0],[37000,0],45000,'infrastructure'],[[0,137],[500,900],45000,'runtime_error'],[[0,1],[500,100],45000,'runtime_error']]){
+    const f=fixture({exit,took});assert.deepEqual(await f.run({deadline}),{error},JSON.stringify([exit,took,deadline]));assert.equal(f.state.stops,1)
+  }
+  const f=fixture({took:[500,9000]});assert.deepEqual(await f.run({deadline:45000}),{raw})
+  assert.equal(f.state.commands[1].timeoutMs,10000);assert.ok(f.state.commands[0].timeoutMs>10000)
+  assert.ok(f.state.commands.every(command=>command.args.includes('--cpu=5:6')))
+})
+test('Rust compiler warnings and long reports stay outside the 16 KB log limit in both pinned command lists',async()=>{
+  const rust=buildExecution('pub fn solve(x:f64)->Result<f64,String>{Ok(x)}',{language:'rust',protocol:1,adapter:'rustml-public-values-v1',entrypoint:'solve',parameters:[{name:'x',type:'f64'}]},{id:'case1',input:{x:2}})
+  const f=fixture();assert.deepEqual(await f.run({execution:rust,runtime:{...runtime,language:'rust'}}),{raw})
+  assert.ok(['--error-format=short','-Awarnings'].every(flag=>f.state.commands[0].args.includes(flag)))
 })
 test('incremental combined stdout/stderr overflow stops without reading a result',async()=>{
   const f=fixture({logs:['a'.repeat(8192),'b'.repeat(8193)]})

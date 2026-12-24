@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { ActionExercise } from './ActionExercise';
 import { ConceptLink } from './learning-context';
 import { Chart, Range, fmt } from './ui';
-import { bptt, trainBptt } from './bpttMath';
+import { bptt, bpttPreset, sgdOutcome, trainBptt } from './bpttMath';
 import './bptt-lab.css';
 
 const RnnGradientGeometry = lazy(() => import('./RnnGradientGeometry').then(module => ({ default: module.RnnGradientGeometry })));
@@ -40,6 +40,7 @@ export function BpttLab() {
     if (count === lab.input.length) setCompletedBackward(true);
   }
   function train(count: number) {
+    if (!complete) return;
     try {
       const result = trainBptt(lab.input, lab.weights, lab.target, lab.h0, eta, count);
       setReceipt({ ...result, oldWeights: { ...lab.weights }, count, eta });
@@ -52,16 +53,12 @@ export function BpttLab() {
       setError(cause instanceof Error ? cause.message : 'Расчёт не выполнен.');
     }
   }
-  function preset(kind: 'vanish' | 'grow' | 'saturate') {
-    change({ input: Array(12).fill(0), h0: 0, target: 0.5,
-      weights: { wx: 0.8, wh: kind === 'vanish' ? 0.5 : 1.6, b: kind === 'saturate' ? 2 : 0 } });
-  }
-  return <CoreTopicFilm slug="bptt" current={{ lab, processed, eta, receipt, lossHistory, completedBackward, firstWeights, usedRequiredEta, error, geometryOpen, geometryVisited }} example={{ lab: initial(), processed: 1, eta: .05, receipt: null, lossHistory: [], completedBackward: false, firstWeights: null, usedRequiredEta: true, error: '', geometryOpen: geometryOpen, geometryVisited: geometryVisited }} restore={value => { setLab(value.lab);setProcessed(value.processed);setEta(value.eta);setReceipt(value.receipt);setLossHistory(value.lossHistory);setCompletedBackward(value.completedBackward);setFirstWeights(value.firstWeights);setUsedRequiredEta(value.usedRequiredEta);setError(value.error);setGeometryOpen(value.geometryOpen);setGeometryVisited(value.geometryVisited); }}><section className="bptt-lab" aria-label="Обучение RNN: обратный проход по времени">
+  return <CoreTopicFilm slug="bptt" current={{ lab, processed, eta, receipt, lossHistory, completedBackward, firstWeights, usedRequiredEta, error }} example={{ lab: initial(), processed: 1, eta: .05, receipt: null, lossHistory: [], completedBackward: false, firstWeights: null, usedRequiredEta: true, error: '' }} restore={value => { setLab(value.lab);setProcessed(value.processed);setEta(value.eta);setReceipt(value.receipt);setLossHistory(value.lossHistory);setCompletedBackward(value.completedBackward);setFirstWeights(value.firstWeights);setUsedRequiredEta(value.usedRequiredEta);setError(value.error); }}><section className="bptt-lab" aria-label="Обучение RNN: обратный проход по времени">
     <h3>BPTT: как ошибка последнего состояния учит общие веса</h3>
     <p>Одна скалярная tanh-ячейка проходит всю последовательность. Ошибка есть только в конце:
-      L = ½(hᵀ − y)². BPTT (Backpropagation Through Time) — <ConceptLink concept="backpropagation">обратный проход</ConceptLink> по
+      L = ½(h<sub>T</sub> − y)². BPTT (Backpropagation Through Time) — <ConceptLink concept="backpropagation">обратный проход</ConceptLink> по
       развёрнутой цепочке, от t=T до t=1. На каждом времени копия ячейки использует те же Wx, Wh и b.</p>
-    <p className="note">Это отдельный опыт от RNN выше. Здесь нет выходного слоя или промежуточных потерь;
+    <p className="note">Это отдельный опыт от RNN в режиме «Прямой проход». Здесь нет выходного слоя или промежуточных потерь;
       h₀ и входы фиксированы во время SGD. Время t — индекс последовательности, все величины безразмерны.</p>
     <div className="lab-grid">
       <section className="panel controls"><h3>Последовательность и общая ячейка</h3>
@@ -72,7 +69,7 @@ export function BpttLab() {
             value={lab.weights[key]} min={-bound} max={bound} step={0.001} onChange={value => change({ ...lab, weights: { ...lab.weights, [key]: value } })} />;
         })}
         <Range label="Начальное состояние h₀" value={lab.h0} min={-1} max={1} step={0.001} onChange={h0 => change({ ...lab, h0 })} />
-        <Range label="Цель y для hᵀ" value={lab.target} min={-1} max={1} step={0.001} onChange={target => change({ ...lab, target })} />
+        <Range label="Цель y для h при t=T" value={lab.target} min={-1} max={1} step={0.001} onChange={target => change({ ...lab, target })} />
         <details><summary>Изменить каждый вход xₜ</summary><div className="controls">
           {lab.input.map((value, i) => <Range key={i} label={`Вход x${i + 1}`} value={value} min={-2} max={2} step={0.001}
             onChange={x => change({ ...lab, input: lab.input.map((old, j) => j === i ? x : old) })} />)}
@@ -82,25 +79,25 @@ export function BpttLab() {
       </section>
       <section className="panel"><h3>Forward: состояния и конечная ошибка</h3>
         <p className="formula">zₜ = Wx xₜ + Wh hₜ₋₁ + b; hₜ = tanh(zₜ)<br />
-          hᵀ = {fmt(trace.prediction, 6)}; y = {fmt(lab.target)}<br />
+          h<sub>T</sub> = {fmt(trace.prediction, 6)}; y = {fmt(lab.target)}<br />
           L = ½({fmt(trace.prediction, 6)} − ({fmt(lab.target)}))² = {fmt(trace.loss, 6)}</p>
         <Chart xLabel="Время t (индекс)" yLabel="Скрытое состояние hₜ" xDomain={[0, lab.input.length]} yDomain={[-1, 1]} series={[
           { name: 'hₜ', points: [{ x: 0, y: lab.h0 }, ...trace.steps.map(s => ({ x: s.t, y: s.h }))] },
           { name: 'Цель только при t=T', points: [{ x: lab.input.length, y: lab.target }], dashed: true },
         ]} />
-        <p>Начало backward: gᵀ = ∂L/∂hᵀ = hᵀ − y = {fmt(trace.prediction - lab.target, 6)}.</p>
+        <p>Начало backward: g<sub>T</sub> = ∂L/∂h<sub>T</sub> = h<sub>T</sub> − y = {fmt(trace.prediction - lab.target, 6)}.</p>
       </section>
     </div>
     <section className="panel"><h3>Backward: текущий шаг t={row.t}</h3>
       <p>Раскрыто {processed} из {lab.input.length} шагов, начиная с конца. gₜ = ∂L/∂hₜ,
         δₜ = ∂L/∂zₜ. На каждом шаге используем <ConceptLink concept="chain-rule">правило цепочки</ConceptLink>.</p>
       <div className="button-row">
-        <button type="button" disabled={complete} onClick={() => reveal(processed + 1)}>Следующий backward: t={Math.max(1, row.t - 1)}</button>
-        <button type="button" disabled={complete} onClick={() => reveal(lab.input.length)}>Раскрыть весь backward</button>
+        <button type="button" aria-disabled={complete} onClick={() => { if (!complete) reveal(processed + 1); }}>Следующий backward: t={Math.max(1, row.t - 1)}</button>
+        <button type="button" aria-disabled={complete} onClick={() => reveal(lab.input.length)}>Раскрыть весь backward</button>
         <button type="button" onClick={() => setProcessed(1)}>Снова от t=T</button>
       </div>
       <Range label="Время t для численного разбора" value={row.t} min={1} max={lab.input.length} step={1} onChange={t => reveal(lab.input.length - t + 1)} />
-      <p className="formula">z{row.t} = {fmt(lab.weights.wx, 6)} × ({fmt(row.x)}) + {fmt(lab.weights.wh, 6)} × ({fmt(row.previous, 6)}) + ({fmt(lab.weights.b, 6)}) = {fmt(row.z, 6)}<br />
+      <p className="formula">z{row.t} = {fmt(lab.weights.wx, 6)} × ({fmt(row.x)}) + ({fmt(lab.weights.wh, 6)}) × ({fmt(row.previous, 6)}) + ({fmt(lab.weights.b, 6)}) = {fmt(row.z, 6)}<br />
         h{row.t} = tanh({fmt(row.z, 6)}) = {fmt(row.h, 6)}<br />
         g{row.t} = {row.t === lab.input.length ? `h${row.t} − y` : `Wh × δ${row.t + 1}`} = {fmt(row.dh, 6)}<br />
         tanh′(z{row.t}) = 1 − h{row.t}² = {fmt(row.tanhDerivative, 6)}<br />
@@ -127,15 +124,15 @@ export function BpttLab() {
         tanh′ лежит в [0, 1]: насыщение около ±1 подавляет градиент. Большой |Wh| может усиливать его,
         пока состояния не вошли в насыщение; одного |Wh| &gt; 1 для роста недостаточно.</p>
       <div className="button-row">
-        <button type="button" onClick={() => preset('vanish')}>Опыт: затухание, Wh=0,5</button>
-        <button type="button" onClick={() => preset('grow')}>Опыт: рост, Wh=1,6</button>
-        <button type="button" onClick={() => preset('saturate')}>Опыт: насыщение, b=2</button>
+        <button type="button" onClick={() => change(bpttPreset('vanish'))}>Опыт: затухание, Wh=0,5</button>
+        <button type="button" onClick={() => change(bpttPreset('grow'))}>Опыт: рост, Wh=1,6</button>
+        <button type="button" onClick={() => change(bpttPreset('saturate'))}>Опыт: насыщение, b=2</button>
       </div>
-      <p className="note">Кнопки начинают новый опыт: T=12, все xₜ=0, h₀=0, y=0,5, Wx=0,8.
+      <p className="note">Кнопки начинают новый опыт: T=12, все xₜ=0, h₀=0, y=0,3, Wx=0,8.
         В первых двух b=0 и hₜ=0, поэтому tanh′=1: видно действие Wh. В третьем b=2 и tanh насыщается.</p>
       <Chart xLabel="Время t (индекс)" yLabel="log₁₀ |∂L/∂hₜ|" xDomain={[0, lab.input.length]} series={[
         { name: 'Весь вычисленный градиент', points: [{ x: 0, y: trace.dh0 }, ...trace.steps.map(s => ({ x: s.t, y: s.dh }))]
-          .filter(p => p.y !== 0).map(p => ({ x: p.x, y: Math.log10(Math.abs(p.y)) })) },
+          .map(p => ({ x: p.x, y: Math.log10(Math.abs(p.y)) })) },
       ]} />
       <p className="note">Чем ниже точка, тем меньше модуль градиента: −6 означает 10⁻⁶, 0 означает 1.
         Нулевой градиент на логарифмической оси не рисуется; его точное значение есть в таблице после раскрытия.
@@ -150,8 +147,8 @@ export function BpttLab() {
     <section className="panel"><h3>Обновить общие веса настоящим SGD</h3>
       <Range label="Размер шага η" value={eta} min={0.001} max={0.2} step={0.001} onChange={setEta} />
       <div className="button-row">
-        <button type="button" disabled={!complete} onClick={() => train(1)}>Один шаг SGD</button>
-        <button type="button" disabled={!complete} onClick={() => train(10)}>10 шагов SGD</button>
+        <button type="button" aria-disabled={!complete} onClick={() => train(1)}>Один шаг SGD</button>
+        <button type="button" aria-disabled={!complete} onClick={() => train(10)}>10 шагов SGD</button>
         <button type="button" onClick={() => { change(initial()); setEta(0.05); }}>Вернуть начальный опыт</button>
       </div>
       <p className="note">{complete ? 'Полная сумма раскрыта: можно обновить веса.' : 'Сначала раскройте backward до t=1.'}
@@ -159,16 +156,16 @@ export function BpttLab() {
         Большой η может повысить loss; здесь нет скрытого clipping или подбора шага.</p>
       {error && <p role="alert">{error} Текущие веса сохранены.</p>}
       {receipt && <>
-        <p className="result" role="status">Последние {receipt.count} шагов: L {fmt(receipt.before.loss, 6)} → {fmt(receipt.after.loss, 6)}.
-          {receipt.after.loss < receipt.before.loss ? ' Ошибка уменьшилась.' : receipt.after.loss > receipt.before.loss ? ' Ошибка выросла: попробуйте меньший η.' : ' Ошибка не изменилась.'}</p>
+        <p className="result" role="status">Шагов SGD: {receipt.count}. L {fmt(receipt.before.loss, 6)} → {fmt(receipt.after.loss, 6)}.
+          {' '}{sgdOutcome(receipt.before.loss, receipt.after.loss)}</p>
         <div className="bptt-table-scroll" tabIndex={0} role="region" aria-label="Изменения весов после SGD">
           <table className="data-table"><caption>Последнее обновление · η={fmt(receipt.eta)} · h₀ и входы фиксированы</caption>
-            <thead><tr><th scope="col">Параметр</th><th scope="col">До</th><th scope="col">Градиент первого шага</th><th scope="col">После {receipt.count} шагов</th></tr></thead>
+            <thead><tr><th scope="col">Параметр</th><th scope="col">До</th><th scope="col">Градиент первого шага</th><th scope="col">После SGD, шагов: {receipt.count}</th></tr></thead>
             <tbody>{(['wx', 'wh', 'b'] as const).map(key => <tr key={key}><th scope="row">{key}</th><td>{fmt(receipt.oldWeights[key], 6)}</td><td>{fmt(receipt.before.gradients[key], 6)}</td><td>{fmt(receipt.weights[key], 6)}</td></tr>)}</tbody>
           </table>
         </div>
       </>}
-      {lossHistory.length > 1 && <Chart xLabel="Шаг SGD" yLabel="L = ½(hᵀ − y)²" series={[{ name: 'Текущий опыт', points: lossHistory.map((y, x) => ({ x, y })) }]} />}
+      {lossHistory.length > 1 && <Chart xLabel="Шаг SGD" yLabel="L = ½(h − y)², h при t=T" xDomain={[0, lossHistory.length - 1]} series={[{ name: 'Текущий опыт', points: lossHistory.map((y, x) => ({ x, y })) }]} />}
     </section>
     <ActionExercise title="Пройти цепочку и снизить ошибку" goal="Раскройте backward до t=1 и выполните один или несколько шагов SGD при η=0,05. Ошибка должна стать меньше начальной; входы, цель и h₀ сохраняйте."
       startingConditions="T=4, x=[0,8; −0,4; 0,6; 0,1], Wx=0,8, Wh=0,7, b=0,1, h₀=0,1, y=−0,5, η=0,05."

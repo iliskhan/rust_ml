@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bptt, trainBptt } from '../src/bpttMath.ts';
+import { bptt, bpttPreset, sgdOutcome, trainBptt } from '../src/bpttMath.ts';
 import type { RecurrentWeights } from '../src/architectures.ts';
 
 const close = (actual: number, expected: number, tolerance = 1e-8) =>
@@ -75,6 +75,19 @@ test('zero trajectory exposes exact decay and growth from Wh; tanh saturation su
   const saturated = bptt(input, { wx: 0.8, wh: 1.6, b: 2 }, 0.5);
   assert.ok(saturated.steps.every(row => Math.abs(row.recurrentDerivative) < 1));
   assert.ok(Math.abs(saturated.steps[0].dh) < Math.abs(saturated.steps.at(-1)!.dh));
+});
+
+test('growth preset: one exploding step visibly raises the loss and is reported as growth', () => {
+  const { input, weights, target, h0 } = bpttPreset('grow');
+  const result = trainBptt(input, weights, target, h0, 0.05);
+  assert.ok(result.after.loss - result.before.loss > 0.1);
+  assert.match(sgdOutcome(result.before.loss, result.after.loss), /выросла/);
+  assert.match(sgdOutcome(0.045, 0.0288), /уменьшилась/);
+  assert.match(sgdOutcome(0.2439521, 0.2439519), /почти не изменилась/); // both are printed as 0,243952
+  // Target 0.5 is equally far from the states 0 and 1: here the loss cannot show the explosion.
+  const hidden = trainBptt(input, weights, 0.5, h0, 0.05);
+  assert.match(sgdOutcome(hidden.before.loss, hidden.after.loss), /почти не изменилась/);
+  assert.ok(Math.abs(bpttPreset('vanish').weights.wh) < 1 && bpttPreset('saturate').weights.b === 2);
 });
 
 test('exact target gives zero loss and every gradient is zero', () => {

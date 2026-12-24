@@ -9,11 +9,11 @@
 .network-flow-stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));list-style:none;gap:7px;margin:0;padding:0}
 .network-flow-stages li{min-width:0}
 .network-flow-stages button{display:flex;align-items:center;width:100%;gap:7px;padding:10px 9px;min-height:58px;text-align:left;font-size:0.75rem;line-height:1.4;background:#fffefa}
-.network-flow-stages button>span{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:20px;height:20px;border-radius:50%;background:#edf2e8;font-size:0.6875rem}
+.network-flow-stages button>span{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:20px;height:20px;border-radius:50%;background:#edf2e8;font-size:0.75rem}
 .network-flow-stages button[aria-current=step]{background:var(--flow-color);border-color:var(--flow-color);color:white}
 .network-flow-stages button[aria-current=step]>span{background:#ffffff26}
 .network-flow-explanation{margin-top:18px;border-left:4px solid var(--flow-color);padding:15px 19px;background:#f0f4eb;border-radius:0 9px 9px 0;min-height:146px}
-.network-flow-phase{font-size:0.6875rem;letter-spacing:.4px;font-weight:650;color:var(--flow-color)}
+.network-flow-phase{font-size:0.75rem;letter-spacing:.4px;font-weight:650;color:var(--flow-color)}
 .network-flow h4{font-size:1.125rem;font-weight:600;line-height:1.4;margin:5px 0 9px}
 .network-flow-explanation p{font-size:0.9375rem;line-height:1.75;max-width:90ch}
 .network-flow-workspace{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(245px,1fr);gap:18px;margin-top:20px;align-items:start}
@@ -21,35 +21,38 @@
 .network-flow-canvas{border:1px solid #d9e1d2;border-radius:12px;background:radial-gradient(ellipse at 50% 50%,#fffefa,#eef3e9);overflow:hidden}
 .network-flow-canvas>svg{display:block;touch-action:pan-y;user-select:none;cursor:grab;max-width:100%}
 .network-flow-canvas>svg:active{cursor:grabbing}
-.network-flow-canvas-caption{font:0.6875rem "Segoe UI",sans-serif;fill:#54644e;pointer-events:none}
+.network-flow-canvas>svg:focus-visible{outline-offset:-4px}
+.network-flow-canvas-caption{font:0.75rem "Segoe UI",sans-serif;fill:#54644e;pointer-events:none}
 .network-flow-edge{cursor:pointer;outline:none}
 .network-flow-edge-hit{stroke:transparent;stroke-width:15;fill:none}
-.network-flow-wire{stroke:#b9c6b1;stroke-width:1.6;fill:none;opacity:.8}
-.network-flow-edge.is-active .network-flow-wire{stroke:var(--flow-color);stroke-width:2;opacity:.8}
-.network-flow-edge.is-selected .network-flow-wire,.network-flow-edge:focus-visible .network-flow-wire{stroke:#203b2b;stroke-width:4;opacity:1}
+.network-flow-wire{stroke:#7d9072;stroke-width:1.6;fill:none}
+.network-flow-edge.is-active .network-flow-wire{stroke:var(--flow-color);stroke-width:2.4}
+.network-flow-edge.is-selected .network-flow-wire,.network-flow-edge:focus-visible .network-flow-wire{stroke:#203b2b;stroke-width:4}
 .network-flow-edge:focus-visible .network-flow-edge-hit{stroke:#d7a255;stroke-width:9;opacity:.55}
 .network-flow-packet{stroke:var(--flow-color);stroke-width:5;stroke-linecap:round;fill:none;stroke-dasharray:3 97;stroke-dashoffset:-45;pointer-events:none}
 .network-flow-canvas[data-moving=true] .network-flow-packet{animation:network-flow-travel 2.2s linear infinite}
 @keyframes network-flow-travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
 .network-flow-node{cursor:pointer;outline:none}
-.network-flow-node circle{fill:#fffefa;stroke:#8eaa80;stroke-width:1.7}
+.network-flow-node circle{fill:#fffefa;stroke:#7d9072;stroke-width:1.7}
 .network-flow-node text{font:600 0.8125rem "Segoe UI",sans-serif;fill:#2b4430;pointer-events:none}
 .network-flow-node.is-active circle{fill:var(--flow-color);stroke:var(--flow-color)}
 .network-flow-node.is-active text{fill:#fffefa}
 .network-flow-node.is-selected circle{stroke:#c78933;stroke-width:4}
 .network-flow-node:focus-visible circle{stroke:#9f4a19;stroke-width:5}
 .network-flow-bias{cursor:pointer;outline:none}
-.network-flow-bias rect{fill:#fffefa;stroke:#879e7b;stroke-width:1}
-.network-flow-bias text{font:600 0.625rem "Segoe UI",sans-serif;fill:#536d43;pointer-events:none}
-.network-flow-bias.is-selected rect,.network-flow-bias:focus-visible rect{fill:#fff0ce;stroke:#9f4a19;stroke-width:2}
+.network-flow-bias rect{fill:#fffefa;stroke:#7d9072;stroke-width:1}
+.network-flow-bias text{font:600 0.75rem "Segoe UI",sans-serif;fill:#536d43;pointer-events:none}
+.network-flow-bias.is-selected rect{fill:#fff0ce;stroke:#9f4a19;stroke-width:2}
+.network-flow-bias:focus-visible{outline:3px solid #9f4a19;outline-offset:2px}
+.network-flow-bias:focus-visible rect{stroke:#9f4a19;stroke-width:3}
 .network-flow-layer-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
 .network-flow-layer-values button{padding:7px 5px;min-width:0;text-align:center}
-.network-flow-layer-values span{display:block;font-size:0.6875rem;opacity:.8}
+.network-flow-layer-values span{display:block;font-size:0.75rem;opacity:.8}
 .network-flow-layer-values strong{display:block;font-size:0.75rem;font-variant-numeric:tabular-nums}
 .network-flow .network-flow-note{font-size:0.75rem;line-height:1.65;color:#586b4e;margin-top:9px}
 .network-flow-camera{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .network-flow-camera .range-control>span{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:0.75rem}
-.network-flow-camera .range-control output{font-size:0.6875rem}
+.network-flow-camera .range-control output{font-size:0.75rem}
 .network-flow-camera-buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
 .network-flow-camera-buttons button{font-size:0.75rem;padding:8px 10px}
 .network-flow-inspector{min-width:0;padding:18px;border:1px solid #d9e1d2;border-radius:12px;background:#fffefa}
@@ -70,7 +73,7 @@
 .network-flow-batch-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:15px}
 .network-flow-batch-cards>div{padding:12px 9px;border:1px solid #ded5ed;border-radius:7px;background:#fffefa;text-align:center;min-width:0}
 .network-flow-batch-cards>div[data-selected=true]{border-color:#856ba8;box-shadow:inset 0 0 0 1px #856ba8}
-.network-flow-batch-cards span,.network-flow-batch-cards small{display:block;font-size:0.6875rem;color:#5e506f}
+.network-flow-batch-cards span,.network-flow-batch-cards small{display:block;font-size:0.75rem;color:#5e506f}
 .network-flow-batch-cards strong{display:block;font-size:0.875rem;margin:5px 0;font-variant-numeric:tabular-nums}
 .network-flow-average{margin-top:14px}
 .network-flow-update{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:18px;border:1px solid #d8cee6;background:#f5f1fa;border-radius:11px;padding:20px}
@@ -85,11 +88,11 @@
 .network-flow-table caption{text-align:left;font-size:0.75rem;margin-bottom:10px;color:#53674b}
 .network-flow-table th,.network-flow-table td{padding:9px 10px;border-bottom:1px solid #dde4d6;text-align:right;font-variant-numeric:tabular-nums}
 .network-flow-table th:first-child{text-align:left}
-.network-flow-table thead th{font-size:0.6875rem;font-weight:550;color:#53674b}
+.network-flow-table thead th{font-weight:550;color:#53674b}
 .network-flow-table td{font-family:Consolas,monospace}
 .network-flow-table th button{font-size:0.75rem;font-family:Consolas,monospace;padding:5px 8px;min-height:34px}
 .network-flow-table tr[data-selected=true]{background:#edf3e6}
-@media(max-width:1050px){.network-flow-workspace{grid-template-columns:1fr}.network-flow-inspector{display:block}.network-flow-values{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}.network-flow-stages button{font-size:0.6875rem;padding:8px 7px;gap:5px}.network-flow-update{align-items:start;flex-direction:column}}
-@media(max-width:600px){.network-flow-heading{display:block}.network-flow-heading h3{font-size:1.25rem}.network-flow-step-badge{display:inline-block;margin-top:10px}.network-flow-top-controls{display:block}.network-flow-top-controls label{width:100%}.network-flow-top-controls p{margin-top:12px}.network-flow-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.network-flow-stages button{font-size:0.75rem;min-height:48px}.network-flow-explanation{padding:13px;min-height:0}.network-flow-explanation p{font-size:0.875rem}.network-flow-workspace{gap:15px;margin-top:15px}.network-flow-inspector{padding:14px}.network-flow-values{display:block}.network-flow-batch{padding:14px}.network-flow-batch-cards{grid-template-columns:1fr 1fr}.network-flow-update{padding:15px}.network-flow-update button{width:100%;font-size:0.8125rem}.network-flow-camera{grid-template-columns:1fr;gap:8px}.network-flow-camera-buttons button{flex:1 1 100px}.network-flow-navigation button{font-size:0.75rem;padding:9px 12px}.network-flow-navigation{gap:7px}.network-flow-equation{font-size:0.75rem;padding:12px}.network-flow-inspector select{font-size:1rem}}
-@media(prefers-reduced-motion:reduce){.network-flow-canvas[data-moving=true] .network-flow-packet{animation:none}}
+@media(max-width:1050px){.network-flow-workspace{grid-template-columns:1fr}.network-flow-inspector{display:block}.network-flow-values{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}.network-flow-stages{grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}.network-flow-stages button{padding:8px 7px;gap:5px}.network-flow-update{align-items:start;flex-direction:column}}
+@media(max-width:600px){.network-flow-heading{display:block}.network-flow-heading h3{font-size:1.25rem}.network-flow-step-badge{display:inline-block;margin-top:10px}.network-flow-top-controls{display:block}.network-flow-top-controls label{width:100%}.network-flow-top-controls p{margin-top:12px}.network-flow-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.network-flow-stages button{min-height:48px}.network-flow-explanation{padding:13px;min-height:0}.network-flow-explanation p{font-size:0.875rem}.network-flow-workspace{gap:15px;margin-top:15px}.network-flow-inspector{padding:14px}.network-flow-values{display:block}.network-flow-batch{padding:14px}.network-flow-batch-cards{grid-template-columns:1fr 1fr}.network-flow-update{padding:15px}.network-flow-update button{width:100%;font-size:0.8125rem}.network-flow-camera{grid-template-columns:1fr;gap:8px}.network-flow-camera-buttons button{flex:1 1 100px}.network-flow-navigation button{font-size:0.75rem;padding:9px 12px}.network-flow-navigation{gap:7px}.network-flow-equation{font-size:0.75rem;padding:12px}.network-flow-inspector select{font-size:1rem}}
+@media(prefers-reduced-motion:reduce){.network-flow-motion-toggle{display:none}}
 @media(max-width:600px){.network-flow-layer-values{grid-template-columns:1fr 1fr}}

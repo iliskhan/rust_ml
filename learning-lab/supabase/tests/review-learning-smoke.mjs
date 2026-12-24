@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-// Local disposable PostgreSQL only. Pass the installed PGlite module path.
-const { PGlite }=await import(pathToFileURL(resolve(process.argv[2])).href);
+// Local disposable PostgreSQL only. Optional argument: another PGlite dist/index.js.
+const { PGlite }=await import(process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:'@electric-sql/pglite');
 const db=new PGlite();
 try{
   await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;

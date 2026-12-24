@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BoundaryStorageWriter, boundaryStorageKey, createBoundaryExperiment, encodeBoundaryWorkspace, initialBoundarySettings, readBoundaryImport, readBoundaryStorage, saveBoundaryRun } from '../src/boundaryExperiment.ts'
+import { advanceBoundaryExperiment, boundaryBeforeFilmKey, BoundaryStorageWriter, boundaryStorageKey, createBoundaryExperiment, encodeBoundaryWorkspace, initialBoundarySettings, readBeforeFilm, readBoundaryImport, readBoundaryStorage, removeBeforeFilm, saveBeforeFilm, saveBoundaryRun } from '../src/boundaryExperiment.ts'
 import { LocalPracticeStore, primaryLanguageKey, type PracticeLock } from '../src/practice/local-progress.ts'
 import { readLanguagePreference, type LearningEvent } from '../src/practice/progress-sync.ts'
 
@@ -12,7 +12,7 @@ function memory() {
     writes.push(key)
     if (key === rejectKey) throw new Error('quota')
     values.set(key, value)
-  } }
+  }, removeItem: (key: string) => { values.delete(key) } }
   return { values, writes, storage, reject: (key: string | null) => { rejectKey = key } }
 }
 function serialLock(): PracticeLock {
@@ -34,8 +34,8 @@ test('Boundary stale tabs cannot erase A/B, current state or foreign keys, inclu
   await assert.rejects(b.save({ ...current, threshold: .6 }, slots), /другой вкладке/)
   await assert.rejects(b.save({ ...current, threshold: .6 }, slots), /другой вкладке/)
   assert.equal(m.values.get(boundaryStorageKey), saved)
-  assert.equal(readBoundaryStorage(m.storage)!.slots.A!.threshold, .5)
-  assert.equal(readBoundaryStorage(m.storage)!.slots.B!.threshold, .7)
+  assert.equal(readBoundaryStorage(m.storage).saved!.slots.A!.threshold, .5)
+  assert.equal(readBoundaryStorage(m.storage).saved!.slots.B!.threshold, .7)
   assert.equal(m.values.get('foreign'), 'keep')
 })
 
@@ -51,9 +51,9 @@ test('Boundary lock serializes simultaneous writers; own queued saves and quota 
   assert.equal(m.values.get(boundaryStorageKey), saved)
   m.reject(null)
   await a.save(current, slots)
-  assert.equal(readBoundaryStorage(m.storage)!.current.threshold, .5)
+  assert.equal(readBoundaryStorage(m.storage).saved!.current.threshold, .5)
   assert.equal(await a.save({ ...current, threshold: .9 }, slots, () => false), false)
-  assert.equal(readBoundaryStorage(m.storage)!.current.threshold, .5)
+  assert.equal(readBoundaryStorage(m.storage).saved!.current.threshold, .5)
 })
 
 test('Boundary preserves exact legacy/corrupt storage bytes and refuses persistence without a lock', async () => {
@@ -70,6 +70,54 @@ test('Boundary preserves exact legacy/corrupt storage bytes and refuses persiste
     else Reflect.deleteProperty(globalThis, 'navigator')
   }
   assert.equal(m.values.get(boundaryStorageKey), '{broken')
+})
+
+test('Boundary damaged record: save reports the real cause, only an explicit replacement restores saving', async () => {
+  const m = memory(), current = run(), slots = { A: null, B: null }, lock = serialLock()
+  m.values.set(boundaryStorageKey, '{broken')
+  const initial = readBoundaryStorage(m.storage)
+  assert.equal(initial.raw, '{broken')
+  const writer = new BoundaryStorageWriter(m.storage, initial.raw, lock), other = new BoundaryStorageWriter(m.storage, initial.raw, lock)
+  await assert.rejects(writer.save(current, slots), /JSON/)
+  assert.equal(m.values.get(boundaryStorageKey), '{broken')
+  m.reject(boundaryStorageKey)
+  await assert.rejects(writer.replaceDamaged(current, slots), /quota/)
+  assert.equal(m.values.get(boundaryStorageKey), '{broken')
+  m.reject(null)
+  await assert.rejects(writer.replaceDamaged({ ...current, threshold: 2 }, slots), /порог/)
+  assert.equal(m.values.get(boundaryStorageKey), '{broken')
+  await writer.replaceDamaged(current, { A: current, B: null }, ['boundary-final-v1:moons:7'])
+  assert.deepEqual(readBoundaryStorage(m.storage).saved!.slots.A, current)
+  assert.deepEqual(readBoundaryStorage(m.storage).saved!.evaluationReceipts, ['boundary-final-v1:moons:7'])
+  await assert.rejects(other.replaceDamaged({ ...current, threshold: .9 }, slots), /другой вкладке/)
+  assert.equal(await writer.save({ ...current, threshold: .6 }, slots), true)
+  assert.equal(readBoundaryStorage(m.storage).saved!.current.threshold, .6)
+})
+
+test('Boundary film numbers replace the autosaved run, but a stored copy returns the exact earlier run', async () => {
+  const m = memory(), slots = { A: null, B: null }, writer = new BoundaryStorageWriter(m.storage, null, serialLock())
+  const own = saveBoundaryRun(advanceBoundaryExperiment(createBoundaryExperiment({ ...initialBoundarySettings, lr: .01 }), 15), .7, [.2, .8])
+  await writer.save(own, slots)
+  assert.equal(readBeforeFilm(m.storage), null)
+  const text = saveBeforeFilm(m.storage, own)
+  assert.ok(text)
+  await writer.save(run(), slots)
+  assert.equal(readBoundaryStorage(m.storage).saved!.current.optimizer.step, 0)
+  assert.deepEqual(readBeforeFilm(m.storage), { run: own, text })
+  // Another tab has replaced the copy: restoring here must leave that copy in place.
+  const other = saveBeforeFilm(m.storage, { ...own, threshold: .6 })!
+  removeBeforeFilm(m.storage, text)
+  assert.equal(readBeforeFilm(m.storage)!.run.threshold, .6)
+  removeBeforeFilm(m.storage, other)
+  assert.equal(m.values.has(boundaryBeforeFilmKey), false)
+  assert.ok(m.values.has(boundaryStorageKey))
+  m.reject(boundaryBeforeFilmKey)
+  assert.equal(saveBeforeFilm(m.storage, own), null)
+  m.values.set(boundaryBeforeFilmKey, '{broken')
+  assert.equal(readBeforeFilm(m.storage), null)
+  const denied = () => { throw new Error('SecurityError') }
+  assert.equal(readBeforeFilm({ getItem: denied }), null)
+  removeBeforeFilm({ getItem: denied, removeItem: denied }, text)
 })
 
 test('delayed Boundary import cannot apply after newer settings, reset, training, threshold, probe, slots or unmount', async () => {

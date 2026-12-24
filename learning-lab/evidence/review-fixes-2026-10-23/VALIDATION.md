@@ -58,6 +58,16 @@ SQL008/009 применены в Supabase `phnjcmahugetofwvnbto` в **14:44:22 U
 Worker-only helper существует; view сохраняет `security_invoker=true`;
 **47 repeat keys / 47 published topics / 0 invalid independent rows**.
 [JSON-квитанция](server-sql008-009.json), [снимок результата](server-sql008-009.png).
+Поле `data_policy_settings_fingerprints_preserved` в квитанции — константа `true`
+(строка 304 запроса на снимке), напечатанная после сверки внутри транзакции. Сама сверка описана
+выше; на снимке её кода не видно.
+
+SHA-256 файлов миграций в репозитории записаны позже, 2026-12-24, по коммиту `92f7b3f`:
+
+- `202610230008_review_grading.sql` — `c6d9783444f10dad8e9f6011f1d645f9d12981c23036c90743c78edbcc230cd4`;
+- `202610230009_review_learning.sql` — `c605cae886a7a007a6bd1edfff15f4d4db0e1572b14dbad7c8f1dd02adf06204`.
+
+Они описывают файлы репозитория и сами по себе не доказывают, какие байты применены в production.
 
 Wrapper заранее прошёл PGlite 001–007 → 008/009; отрицательная проверка изменила
 тестовый draft, получила отказ проверки и откатила обе миграции вместе с изменением.

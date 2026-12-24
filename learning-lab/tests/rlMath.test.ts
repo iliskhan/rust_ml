@@ -61,3 +61,9 @@ test('sampling boundaries, gamma/slip/alpha validation and exact policy gradient
   const h=1e-5,theta=.7;
   close(policyGradientBandit(theta,[-.4,1],.1).gradient,(policyGradientBandit(theta+h,[-.4,1],.1).expected-policyGradientBandit(theta-h,[-.4,1],.1).expected)/(2*h),1e-8);
 });
+test('the residual bounds the value error through 1/(1-gamma), it is not the error itself', () => {
+  const mdp={...DEFAULT_MDP,slip:0,stepReward:.1,gamma:.99}, solution=valueIteration(mdp);
+  const error=Math.abs(Math.max(...solution.values)-10); // walking forever pays .1/(1-.99)=10
+  assert.equal(solution.converged,false); assert.ok(error>50*solution.residual);
+  assert.ok(error<=1.01*solution.residual/(1-mdp.gamma),`${error} > ${solution.residual/(1-mdp.gamma)}`);
+});

@@ -13,8 +13,8 @@ const token = '50000000-0000-4000-8000-000000000001'
 const jobId = '60000000-0000-4000-8000-000000000001'
 const digest = 'sha256:' + 'a'.repeat(64)
 const image = 'trusted/runtime@' + digest
-const item = exercises[0]
-function job() {
+const item = exercises[0], fourCases = exercises.find(exercise => exercise.fixtures.length === 4)
+function job(item) {
   const bundle = buildBundle(item, 'javascript')
   bundle.runner_spec = { ...bundle.runner_spec, runtime_digest: digest }
   bundle.bundle_sha256 = sha256(canonical({ grading_tests: bundle.grading_tests, runner_spec: bundle.runner_spec }))
@@ -23,14 +23,17 @@ function job() {
     limits: { vcpus: 1, memory_mb: 2048, case_timeout_ms: 45000, stdout_bytes: 16384, result_bytes: 65536 } }
 }
 function harness(options = {}) {
-  const calls = [], active = job(), executions = [], stopped = []
+  const calls = [], active = job(options.item ?? item), executions = [], stopped = []
   const db = { async query(sql, values) {
     calls.push({ sql, values: [...values] })
     if (sql.includes('claim_practice_job')) return { rows: [{ job: options.claim === undefined ? active : options.claim }] }
     if (sql.includes('practice_execution_contract')) return { rows: [{ contract: options.badContract ? null : {
       language: active.language, entrypoint: active.runner_spec.entrypoint, input_language: 'python', input_starter: item.starter.python,
     } }] }
-    if (sql.includes('renew_practice_job')) return { rows: [{ renewed: options.renew ?? true }] }
+    if (sql.includes('renew_practice_job')) {
+      if (options.renewFailures?.(calls.filter(call => call.sql.includes('renew_practice_job')).length)) throw Error('dropped connection')
+      return { rows: [{ renewed: options.renew ?? true }] }
+    }
     if (sql.includes('finish_practice_job')) {
       if (options.lostFinish && calls.filter(call => call.sql.includes('finish_practice_job')).length === 1) throw Error('network lost after commit secret-source')
       return { rows: [{ status: values[3] === 'infrastructure' ? 'queued' : 'graded' }] }
@@ -80,7 +83,7 @@ test('supervisor rejects source/manifest/runtime pin before execution, reports s
     assert.equal(state.calls.at(-1).values[3], 'infrastructure')
     assert.equal(state.stopped.length, 1)
   }
-  const bad = harness({ claim: { ...job(), attempt_id: owner } })
+  const bad = harness({ claim: { ...job(item), attempt_id: owner } })
   assert.equal((await bad.run(attemptId)).code, 'invalid_claim')
   assert.equal(bad.calls.length, 1)
 })
@@ -129,6 +132,38 @@ test('lease loss aborts provider and never publishes stale verdict; deadline abo
   assert.deepEqual(await deadline.run(attemptId), { status: 'queued' })
   assert.equal(deadline.stopped.length, 1)
   assert.equal(deadline.calls.at(-1).values[3], 'infrastructure')
+})
+
+test('failed renewals lose the lease only on the third in a row', async () => {
+  const renewals = state => state.calls.filter(call => call.sql.includes('renew_practice_job')).length
+  // Renewals 1, 2, 4 and 5 fail; the case ends only after the sixth.
+  const flaky = harness({ renewFailures: n => n % 3 !== 0, execute: async ({ signal }) => {
+    while (renewals(flaky) < 6 && !signal.aborted) await new Promise(resolve => setTimeout(resolve, 5))
+    return { raw: '{}' }
+  } })
+  assert.deepEqual(await flaky.run(attemptId), { status: 'graded' })
+  const broken = harness({ renewFailures: () => true, execute: ({ signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve({ error: 'time_limit' }), { once: true })) })
+  assert.deepEqual(await broken.run(attemptId), { status: 'aborted', code: 'lease_lost' })
+  assert.equal(renewals(broken), 3)
+  assert.equal(broken.calls.some(call => call.sql.includes('finish_practice_job')), false)
+})
+
+test('a decided verdict starts no further VM and still counts every expected test', async () => {
+  for (const [error, outcome, passed] of [['infrastructure', 'infrastructure', null], ['compile_error', 'fail', 0]]) {
+    const state = harness({ item: fourCases, execute: async () => ({ error }) })
+    await state.run(attemptId)
+    assert.equal(state.active.expected_tests, 4); assert.equal(state.executions.length, 1)
+    assert.deepEqual(state.calls.at(-1).values.slice(3, 6), [outcome, passed, error])
+  }
+  const running = harness({ item: fourCases, execute: async () => ({ error: 'runtime_error' }) })
+  await running.run(attemptId); assert.equal(running.executions.length, 4)
+})
+
+test('an invocation without time for one job claims nothing', async () => {
+  const state = harness()
+  assert.deepEqual(await state.run(attemptId, { deadline: Date.now() + 7000 }), { status: 'idle' })
+  assert.equal(state.calls.length, 0)
+  assert.deepEqual(await state.run(attemptId, { deadline: Date.now() + 280000 }), { status: 'graded' })
 })
 
 test('wrong guest values fail; provider throw/cleanup failure do not expose raw context', async () => {

@@ -12,6 +12,19 @@ Read-only проверка прежнего trusted snapshot
 `snap_It6mVj2cPSWSKzj0OCukNncSEHDK` в 15:17:10 UTC вернула
 `expiresAt=null`: у него нет даты истечения. [Приёмка непрерывного режима](../evidence/grading/continuous-2026-10-16/README.md).
 
+**Реальный предел — 120 cases на весь сайт за скользящее окно в 31 день.** Один case
+резервирует `case_timeout_ms` = 30000 CPU-ms из `cpu_ms_limit` = 3600000, поэтому
+CPU-бюджет заканчивается раньше, чем 1000 созданий. Упражнение edition 1 содержит
+в среднем 1,84 case (758 на 412): это около 65 отправок. С дополнительными примерами
+edition 2 — в среднем 2,39 case (984 на 412), около 50 отправок. Повтор после сбоя
+инфраструктуры резервирует те же cases ещё раз. SQL010 (ещё не применена в production)
+отклоняет отправку, если активные резервы аккаунта вместе с ней превысят половину
+CPU-бюджета, то есть 60 cases.
+
+`case_timeout_ms` в `private.practice_grading_settings` не должен быть меньше
+`caseTimeoutMs` в `runtimes.json` (сейчас оба 30000): иначе supervisor завершает
+каждую job как `infrastructure` уже после резервирования. Меняйте оба значения вместе.
+
 `execution.mjs` создаёт файлы/argv, `vercel-provider.mjs` запускает их в отдельной
 Vercel Sandbox и завершает созданную среду. Код ученика на хосте не исполняется.
 Авторские тесты
@@ -41,9 +54,12 @@ Vercel Sandbox и завершает созданную среду. Код уч�
    fixed argv (SDK использует фиксированную sudo/bash-обёртку), ограничивает
    resources/время/вывод и читает только фиксированный result.json. После
    остановки процессов learner-пользователя проверяются symlink/type/size.
-   Nonzero compile -> `compile_error`, nonzero run -> `runtime_error`;
-   Доказанное превышение вывода -> `output_limit`; неоднозначные timeout/OOM
-   остаются инфраструктурной ошибкой. Ошибка provision,
+   Nonzero compile -> `compile_error`, nonzero run -> `runtime_error`.
+   Доказанное превышение вывода -> `output_limit`. Доказанный предел времени ->
+   `time_limit`: код выхода 152 (SIGXCPU, исчерпан CPU-лимит команды) или ненулевой
+   код после полных 10 секунд, отведённых на запуск решения. Обрыв по более короткому
+   остатку времени, общий deadline и неоднозначный OOM остаются
+   инфраструктурной ошибкой. Ошибка provision,
    provider/DB/lease -> `infrastructure`. Guest не выбирает transport category.
 6. `finishResult(bundle, caseResults)` вне learner sandbox проверяет digest,
    количество cases и bounded values/protocol/ID/shape/numeric tolerance.
@@ -77,8 +93,8 @@ Vercel `waitUntil`. Результат читается клиентом чер�
 
 Миграция `202610130006_grading_manifests.sql` добавляет immutable editions для
 существующих variant IDs, lease fencing и резервирование ограниченной квоты.
-Миграции 001–005 уже применены; повторно запускать их нельзя. Новая миграция
-сама не включает приём отправок. `prepareManifests` сверяет все опубликованные
+Миграции 001–009 уже применены в production; повторно запускать их нельзя. Сама
+SQL006 не включает приём отправок. `prepareManifests` сверяет все опубликованные
 условия, starter code и открытые примеры перед публикацией 1236 manifests.
 
 `runtimes.json` содержит allowlist по JSON-ключу
@@ -95,7 +111,7 @@ Allowlist содержит три проверенных runtime на одном
 SQL006 применена в Supabase 2026-10-13; повторно её не выполнять.
 Опубликованы 1236 immutable manifests; созданы минимальные DB logins
 `rustml_api`/`rustml_worker`, их TLS-подключения и запреты проверены.
-Production-env и hosted-приёмка завершены2026-10-16; admission включён.
+Production-env и hosted-приёмка завершены 2026-10-16; admission включён.
 Реальные Python/JavaScript/Rust, wrong values, persistence, SQL fencing,
 isolation и production cron проверены; [текущий evidence](../evidence/grading/production-2026-10-16/README.md). Пароли этих
 logins передаются только серверному окружению; owner/service-role ключи там
@@ -107,7 +123,7 @@ logins передаются только серверному окружению
 snapshots. Защищена отдельным `CRON_SECRET` (не менее 32 символов); без него
 возвращает 503. Hobby cron работает раз в день, поэтому немедленную остановку
 обеспечивают TTL и обычный finally cleanup. Обычный cleanup проверен на семи VM;
-production cron прошёл hosted-приёмку2026-10-16: eligible1/deleted1/failed0, snapshot сохранён.
+production cron прошёл hosted-приёмку 2026-10-16: eligible 1 / deleted 1 / failed 0, snapshot сохранён.
 Оба пути очистки сохраняют snapshots (`deleteOrphanSnapshots: false`): среды
 отдельных cases непостоянны и собственных snapshots не создают.
 
@@ -125,13 +141,16 @@ SQL008/009 применены в production 2026-10-23 в 14:44:22 UTC одно�
 Проверка полных fingerprints 17 таблиц, policies, RLS и настроек квот подтвердила
 их сохранность; worker-only helper и security-invoker view действуют.
 [Квитанция](../evidence/review-fixes-2026-10-23/server-sql008-009.json).
-Повторно запускать SQL008 нельзя. API/cron и 851 изменённый manifest edition 2
+Повторно запускать SQL008 нельзя. API/cron и manifests edition 2
 ещё не опубликованы; требуется завершить шаг входа Vercel с решением владельца
-по предложению включить 2FA. Остальные 385 manifest не меняются.
+по предложению включить 2FA. Подготовленный 23 октября набор из 851 manifest устарел:
+с дополнительными примерами и допусками декабря от edition 1 отличаются 1062 из 1236
+manifests, остальные 174 не меняются. Набор нужно собрать заново перед публикацией.
 
 Новые manifests содержат упорядоченные имена аргументов всех языков и структурированные
 авторские numeric tolerances. Их следует опубликовать новой `edition` (например, 2)
-через `prepareManifests` после проверки immutable каталога. Старые manifests,
+через `prepareManifests(rows, runtimesByLanguage(allowlist), 2)` после проверки immutable
+каталога; `runtimesByLanguage` в `publication.mjs` переводит `runtimes.json` в вид по языкам. Старые manifests,
 attempt hashes и история не переписываются. SQL008 добавляет только закрытый
 worker helper: старые JS/Python editions получают порядок из immutable опубликованного
 Python starter того же exercise/release; learner source никогда не задаёт сигнатуру.
@@ -154,8 +173,8 @@ Workers вызывают исходный supervisor без повторного
 с тем же защищённым endpoint; платный план этим изменением не подключается.
 Новый API, manifests и cron production пока не развёрнуты; hosted-приёмка ожидает их.
 
-Адресная SQL-проверка использует тот же explicit PGlite loader, что остальные smoke scripts:
-`node learning-lab/supabase/tests/review-grading-smoke.mjs /absolute/path/to/@electric-sql/pglite/dist/index.js`.
+Адресная SQL-проверка входит в `pnpm test:sql`; отдельно:
+`node learning-lab/supabase/tests/review-grading-smoke.mjs`.
 Она проверяет настоящий JSONB roundtrip и private SQL claim, legacy/new editions,
 immutable history, helper ACL и terminal recovery; sandbox provider остаётся mock.
 
@@ -166,7 +185,23 @@ Opt-in toolchains задаются `PRACTICE_PYTHON` и `PRACTICE_RUSTC`.
 Файл `.test.ts` входит в существующий `node --test tests/*.test.ts`.
 Он регистрирует ESM suite через небольшой typed import; `.d.mts` описывает
 отсутствие exported API. Strict TypeScript проекта не отключается.
-Проверяются все 412 exercises / 1236 adapters и все author public fixtures,
+Проверяются все 412 exercises / 1236 adapters и все открытые примеры (опубликованные и дополнительные),
 JavaScript/Python/Rust references, controlled syntax/type/wrong/throw cases,
 trusted comparator и категоризация transport ошибок. Эти проверки не
 подтверждают provider isolation или hosted worker deployment.
+
+## Исправления декабря 2026: в репозитории, не развёрнуты
+
+- `202612240010_grading_admission.sql` проверена только локально в PGlite и **не применена
+  в production**; порядок и состав — в [описании миграций](../supabase/README.md). Она
+  совместима и с развёрнутым, и с новым API: оба считают пустой claim состоянием `idle`.
+- Supervisor не делает claim, если до конца вызова осталось меньше 60 секунд: claim
+  резервирует бюджет и расходует одно из трёх поколений.
+- После `infrastructure` или `compile_error` от provider остальные cases не запускаются: итог уже известен.
+- Аренда считается потерянной при ответе `renewed=false` или после трёх неудачных
+  запросов продления подряд. Один сбой соединения больше не прерывает проверку.
+- `time_limit` и правило 10 секунд проверены на mocks. Что настоящая Sandbox возвращает
+  ненулевой код после собственного timeout, должна подтвердить hosted-приёмка нового API.
+- `rustc` вызывается с `--error-format=short -Awarnings`, чтобы предупреждения не занимали
+  лимит вывода 16 KiB. Список аргументов закреплён и в `execution.mjs`, и в `vercel-provider.mjs`:
+  меняйте оба, иначе provider отвергнет каждую Rust-проверку.

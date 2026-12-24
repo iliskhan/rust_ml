@@ -94,6 +94,18 @@ for(const language of ['javascript','python','rust'] as const){
   });
 }
 
+test('self-check: no hint in the explanation, and transfer B asks another question than the guided one',()=>{
+  for(const topic of advancedPracticeTopics){
+    const [guided,,b]=topic.exercises;
+    for(const e of topic.exercises)assert.ok(!e.quiz.explanation.includes(e.hints[0]),e.id);
+    // Finding the correct guided option must not be enough to answer B: there it is one of the two true statements.
+    assert.notEqual(b.quiz.options[b.quiz.correctIndex],guided.quiz.options[guided.quiz.correctIndex],b.id);
+    assert.ok(b.quiz.options.filter(option=>!guided.quiz.options.includes(option)).length>=1,b.id);
+    assert.match(b.quiz.question,/найдите неверное утверждение/,b.id);
+    assert.ok(guided.quiz.options.includes(b.quiz.options[b.quiz.correctIndex]),b.id+' asks for the known misconception');
+  }
+});
+
 test('local backward: independent forward finite differences, including residual paths, stop-gradient and freeze conventions',()=>{
   const probes:[string,number[],(v:number[])=>number,[number,number][]][]=[
     ['unit.advanced.full-transformer',[.7,-.4,.2,1.3,-.2],v=>(v[0]+v[3]*Math.tanh(v[1]*v[0]+v[2])-v[4])**2,[[1,2],[2,3],[3,4],[0,5]]],
@@ -134,16 +146,15 @@ test('existing mechanisms agree: BPE non-overlap, SiLU derivative, ViT order, ad
 
 test('online recurrence: many keys agrees with independently normalized full exponentials and order permutations',()=>{
   const id='unit.advanced.online-attention';
-  for(const pairs of [[[0,2],[Math.log(2),4],[-1,-3]],[[1000,2],[999,4],[998,-3]],[[0,2],[0,4],[0,-3]]]){
-    let state=[0,0,0];
-    for(const [score,value] of pairs){const result=runReferences([at(id,[...state,score,value])])[0];state=result.slice(0,3);}
+  const sequences=[[[0,2],[Math.log(2),4],[-1,-3]],[[1000,2],[999,4],[998,-3]],[[0,2],[0,4],[0,-3]]].flatMap(pairs=>[pairs,[...pairs].reverse()]);
+  let states=sequences.map(()=>[0,0,0]);
+  // One process per step advances all six sequences.
+  for(const step of [0,1,2])states=runReferences(sequences.map((pairs,i)=>at(id,[...states[i],...pairs[step]]))).map(result=>result.slice(0,3));
+  sequences.forEach((pairs,i)=>{
     // Ratio-based oracle never uses the online m/l/u recurrence.
     const expected=pairs.reduce((s,[score,value])=>s+value/pairs.reduce((z,[other])=>z+Math.exp(other-score),0),0);
-    close(state[2]/state[1],expected);
-    let reversed=[0,0,0];
-    for(const [score,value] of [...pairs].reverse())reversed=runReferences([at(id,[...reversed,score,value])])[0].slice(0,3);
-    close(reversed[2]/reversed[1],expected);
-  }
+    close(states[i][2]/states[i][1],expected);
+  });
 });
 
 test('geometry and rendering: xyz rotations/translations/reflections, conserved center and homogeneous split',()=>{

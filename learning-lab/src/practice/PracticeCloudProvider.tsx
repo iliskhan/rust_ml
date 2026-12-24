@@ -3,9 +3,11 @@ import { createPracticeCloud, PracticeCloudError, type CloudAuthSession, type Pr
 import { PracticeAccountPanel, type PracticeAccountPanelProps } from './account/PracticeAccountPanel';
 import type { SaveCloudDraft, LoadCloudDraft, PracticeSelection } from './PracticePanel';
 import type { PracticeScope } from './local-progress';
-import { browserPracticeStore } from './local-progress';
+import { browserPracticeStore, browserStorage } from './local-progress';
 import { useLearningSync } from './useLearningSync';
 import { createGrading, type GradeCode, type GradingSnapshot } from './grading';
+import { createCloudDrafts } from './cloud-drafts';
+import { SectionBoundary } from '../SectionBoundary';
 const PracticePanel = lazy(() => import('./PracticePanel').then(module => ({ default: module.PracticePanel })));
 
 type AccountState = Omit<PracticeAccountPanelProps, 'cloudAvailable'> & { cloud: PracticeCloud | null; saveDraft?: SaveCloudDraft; loadDraft?: LoadCloudDraft; gradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean };
@@ -30,17 +32,19 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(true);
   const ownerRef = useRef<string | null>(null);
-  const cloudDrafts = useRef(new Map<string, { sessionId: string; revision: number; source: string }>());
+  const [cloudDrafts] = useState(() => cloud ? createCloudDrafts({ cloud, store: browserPracticeStore(), storage: browserStorage, topics: () => import('./all-catalog').then(module => module.practiceTopics) }) : null);
   const restore = useRef<Promise<CloudAuthSession | null> | null>(null);
   const authEpoch = useRef(0);
   const redirectTo = () => `${window.location.origin}${window.location.pathname}`;
   function applySession(session: CloudAuthSession | null) {
     const next = session?.user ?? null;
-    if (ownerRef.current !== (next?.id ?? null)) cloudDrafts.current.clear();
+    if (ownerRef.current !== (next?.id ?? null)) cloudDrafts?.clear();
     ownerRef.current = next?.id ?? null;
     setUser(previous => previous?.id === next?.id && previous?.email === next?.email ? previous : next);
   }
   function authError(value: unknown) { setStatus(''); setError(value instanceof Error ? value.message : 'Не удалось подключить аккаунт.'); }
+  // The stored session decides whose drafts are shown: offline it keeps the owner, a rejected one is already removed.
+  function sessionError(value: unknown) { authError(value); applySession(cloud?.session ?? null); }
   useEffect(() => {
     if (!cloud) return;
     let active = true;
@@ -51,7 +55,7 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
       try { changed = (cloud.session?.user.id ?? null) !== ownerRef.current; }
       catch (value) { authError(value); applySession(null); return; }
       const epoch = storageChange ? ++authEpoch.current : authEpoch.current;
-      if (changed) { applySession(null); busyRef.current = true; setBusy(true); }
+      if (changed) { applySession(cloud.session); busyRef.current = true; setBusy(true); }
       syncing++;
       try {
         let session: CloudAuthSession | null;
@@ -67,26 +71,22 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
           if (changed) { setConfirmationEmail(null); setStatus(session ? 'Аккаунт подключён.' : 'Вы вышли из аккаунта. Локальная практика доступна.'); }
         }
       } catch (value) {
-        if (active && epoch === authEpoch.current) {
-          authError(value);
-          if (value instanceof PracticeCloudError && ['unauthenticated', 'account_changed', 'invalid_session'].includes(value.code)) {
-            try {
-              if (value.code !== 'unauthenticated' || !ownerRef.current || cloud.session?.user.id !== ownerRef.current) applySession(null);
-            } catch (sessionError) { authError(sessionError); applySession(null); }
-          }
-        }
+        if (active && epoch === authEpoch.current) sessionError(value);
       } finally {
         syncing--;
         if (active && epoch === authEpoch.current && changed) { busyRef.current = false; setBusy(false); }
       }
     }
     const storageSync = (event: StorageEvent) => {
-      if (event.key === null || event.key === cloud.storageKey) {
-        // A different tab's auth change also cancels any pending local login.
-        busyRef.current = false; setBusy(false);
-        void sync(true);
-      }
+      if (event.key !== null && event.key !== cloud.storageKey) return;
+      // A token renewed for the same account must not cancel a running save.
+      if (!busyRef.current && ownerRef.current && cloud.session?.user.id === ownerRef.current) { void sync(); return; }
+      // A different tab's auth change also cancels any pending local login.
+      busyRef.current = false; setBusy(false);
+      void sync(true);
     };
+    // Back from the GitHub page can restore this page with its login still marked as running.
+    const restored = (event: PageTransitionEvent) => { if (!event.persisted) return; busyRef.current = false; setBusy(false); setStatus(''); void sync(); };
     const foreground = () => { if (document.visibilityState === 'visible') void sync(); };
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
@@ -95,10 +95,13 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
     }, 30_000);
     window.addEventListener('storage', storageSync);
     window.addEventListener('focus', foreground);
+    window.addEventListener('online', foreground);
+    window.addEventListener('pageshow', restored);
     document.addEventListener('visibilitychange', foreground);
     return () => {
       active = false; window.clearInterval(timer);
       window.removeEventListener('storage', storageSync); window.removeEventListener('focus', foreground);
+      window.removeEventListener('online', foreground); window.removeEventListener('pageshow', restored);
       document.removeEventListener('visibilitychange', foreground);
     };
   }, [cloud]);
@@ -110,14 +113,16 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
     const hashParams = new URLSearchParams(window.location.hash.slice(1));
     const code = params.get('code');
     const callbackError = params.has('error') || hashParams.has('error');
-    restore.current ??= code ? cloud.completeOAuth(code) : cloud.restoreSession();
+    // A failed callback, for example a login already finished in another tab, must not hide a stored session.
+    restore.current ??= code ? cloud.completeOAuth(code).catch(value => { if (!cloud.session) throw value; return cloud.restoreSession(); }) : cloud.restoreSession();
     busyRef.current = true; setBusy(true);
+    if (!code) applySession(cloud.session);
     restore.current.then(session => {
       if (!active || epoch !== authEpoch.current) return;
       applySession(session);
       if (callbackError) { setError(emailAuthAvailable ? 'Подтверждение или вход не завершены. Запросите новое письмо или повторите вход.' : 'Вход через GitHub не завершён. Повторите вход.'); return; }
       setStatus(session ? 'Аккаунт подключён. Черновики сохраняются в облако по вашей команде.' : 'Войдите, чтобы сохранять черновики в аккаунте.');
-    }).catch(value => { if (active && epoch === authEpoch.current) authError(value); })
+    }).catch(value => { if (active && epoch === authEpoch.current) sessionError(value); })
       .finally(() => {
         if (!active || epoch !== authEpoch.current) return;
         busyRef.current = false; setBusy(false);
@@ -167,40 +172,20 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
     busyRef.current = true; setBusy(true); setError(''); setStatus('Выходим…'); setConfirmationEmail(null);
     const epoch = ++authEpoch.current;
     applySession(null);
-    try { await cloud.signOut(user?.id); if (epoch === authEpoch.current) setStatus('Вы вышли из аккаунта в этом браузере. Локальная практика доступна.'); }
+    try { await cloud.signOut(user?.id); if (epoch === authEpoch.current) setStatus('Вы вышли из аккаунта в этом браузере. Черновики и история аккаунта остаются на этом устройстве; на общем компьютере очистите данные сайта в браузере.'); }
     catch (value) { if (epoch === authEpoch.current) { setStatus(value instanceof PracticeCloudError && value.code === 'account_changed' ? 'Аккаунт изменился. Обновите страницу, чтобы открыть его черновики.' : 'Локальный выход выполнен; сервер не подтвердил завершение сессии.'); setError(value instanceof Error ? value.message : 'Сервер не подтвердил выход.'); } }
     finally { if (epoch === authEpoch.current) { busyRef.current = false; setBusy(false); } }
   }
-  async function saveSnapshot(scope: PracticeScope, source: string, signal?: AbortSignal): Promise<GradingSnapshot> {
+  const ownerGuard = (scope: PracticeScope, signal?: AbortSignal) => {
     const epoch = authEpoch.current;
-    const assertOwner = () => { if (signal?.aborted) throw new Error('Сохранение остановлено. Код остаётся в редакторе; облачная версия могла измениться.'); if (epoch !== authEpoch.current || !cloud || !user || scope.ownerId !== user.id || cloud.session?.user.id !== user.id) throw new Error('Аккаунт изменился. Откройте его черновик заново; код остаётся в редакторе.'); };
-    assertOwner();
-    if (!cloud || !user) throw new Error('Сначала войдите в аккаунт.');
-    const variants = await cloud.catalog({ releaseKey: scope.releaseId, exerciseKey: scope.exerciseId, language: scope.language }, signal);
-    assertOwner();
-    const variant = variants.find(v => v.language === scope.language && v.practice_exercises.exercise_key === scope.exerciseId && v.practice_releases.release_key === scope.releaseId);
-    if (!variant) throw new Error('Это задание ещё не опубликовано в облачном каталоге. Код остаётся в редакторе; скачайте файл.');
-    const key = `${user.id}/${variant.id}`;
-    let known = cloudDrafts.current.get(key);
-    if (!known) {
-      const remote = await cloud.startSession(variant.id, signal);
-      assertOwner();
-      if (remote.draft.source !== variant.starter_code && remote.draft.source !== source) {
-        throw new Error('В аккаунте уже есть другой черновик. Ваш код остаётся в редакторе; облачная версия не изменена.');
-      }
-      known = { sessionId: remote.id, revision: remote.draft.revision, source: remote.draft.source };
-      cloudDrafts.current.set(key, known);
-    }
-    const store = browserPracticeStore();
-    for (const receipt of store.read(scope).help) {
-      const hint = /^hint-(\d+)$/.exec(receipt.kind);
-      await cloud.openHelp(known.sessionId, hint ? `hint:${Number(hint[1]) + 1}` : receipt.kind, signal);
-      assertOwner();
-    }
-    const revision = await cloud.saveDraft(known.sessionId, known.revision, source, 'editor', signal);
-    assertOwner();
-    cloudDrafts.current.set(key, { ...known, revision, source });
-    return { sessionId: known.sessionId, variantId: variant.id, releaseId: variant.release_id, revision };
+    return () => {
+      if (signal?.aborted) throw new Error('Сохранение остановлено. Код остаётся в редакторе; облачная версия могла измениться.');
+      if (epoch !== authEpoch.current || !cloud || !user || scope.ownerId !== user.id || cloud.session?.user.id !== user.id) throw new Error('Аккаунт изменился. Откройте его черновик заново; код остаётся в редакторе.');
+    };
+  };
+  async function saveSnapshot(scope: PracticeScope, source: string, signal?: AbortSignal): Promise<GradingSnapshot> {
+    if (!cloudDrafts || !user) throw new Error('Сначала войдите в аккаунт.');
+    return cloudDrafts.save(scope, source, ownerGuard(scope, signal), signal);
   }
   async function saveDraft(scope: PracticeScope, source: string): Promise<string> {
     const saved = await saveSnapshot(scope, source);
@@ -211,23 +196,34 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
     return grading.run(scope, source, prepareSignal => saveSnapshot(scope, source, prepareSignal), signal, update);
   };
   async function loadDraft(scope: PracticeScope): Promise<string> {
-    const epoch = authEpoch.current;
-    if (!cloud || !user || scope.ownerId !== user.id || cloud.session?.user.id !== user.id) throw new Error('Сначала войдите в аккаунт и откройте его черновик.');
-    const variants = await cloud.catalog({ releaseKey: scope.releaseId, exerciseKey: scope.exerciseId, language: scope.language });
-    if (epoch !== authEpoch.current || cloud.session?.user.id !== scope.ownerId) throw new Error('Аккаунт изменился; откройте черновик заново.');
-    const variant = variants.find(v => v.language === scope.language && v.practice_exercises.exercise_key === scope.exerciseId && v.practice_releases.release_key === scope.releaseId);
-    if (!variant) throw new Error('Это задание ещё не опубликовано в облачном каталоге.');
-    const remote = await cloud.startSession(variant.id);
-    if (epoch !== authEpoch.current || cloud.session?.user.id !== scope.ownerId) throw new Error('Аккаунт изменился; откройте черновик заново.');
-    cloudDrafts.current.set(`${user.id}/${variant.id}`, { sessionId: remote.id, revision: remote.draft.revision, source: remote.draft.source });
-    return remote.draft.source;
+    if (!cloudDrafts || !user) throw new Error('Сначала войдите в аккаунт и откройте его черновик.');
+    return cloudDrafts.load(scope, ownerGuard(scope));
   }
   return <AccountContext.Provider value={{ cloud, emailAuthAvailable, learningSync, syncLearningNow, user, status, error, confirmationEmail, busy, signIn, signOut, signInWithPassword: (email, password) => passwordAuth(email, password, false), signUpWithPassword: (email, password) => passwordAuth(email, password, true), resendConfirmation, saveDraft: cloud && user ? saveDraft : undefined, loadDraft: cloud && user ? loadDraft : undefined, gradeCode: grading && user ? gradeCode : undefined, hasPendingGrade: grading ? scope => grading.hasPending(scope) : undefined }}>{children}</AccountContext.Provider>;
 }
 
+// After the first request the downloaded catalogue is shared, so later sections open without a placeholder.
+let practiceRequested = false;
+const practiceSpace = { minHeight: '24rem' };
+const focusOnMount = (node: HTMLElement | null) => node?.focus({ preventScroll: true });
+
 export function PracticeSection({ lessonId, topicId, initialSelection }: { lessonId: string; topicId?: string; initialSelection?: PracticeSelection }) {
   const account = useContext(AccountContext);
-  return <Suspense fallback={<p role="status">Загружаем практику…</p>}><PracticePanel key={`${account?.user?.id || 'guest'}/${topicId || lessonId}`} ownerId={account?.user?.id} lessonId={lessonId} topicId={topicId} initialSelection={initialSelection} onSaveCloudDraft={account?.saveDraft} onLoadCloudDraft={account?.loadDraft} onGradeCode={account?.gradeCode} hasPendingGrade={account?.hasPendingGrade} /></Suspense>;
+  const [near, setNear] = useState(() => practiceRequested || Boolean(initialSelection) || typeof IntersectionObserver === 'undefined');
+  const placeholder = useRef<HTMLDivElement>(null);
+  const hadFocus = useRef(false);
+  function open() { hadFocus.current = Boolean(placeholder.current?.contains(document.activeElement)); setNear(true); }
+  useEffect(() => {
+    if (near) { practiceRequested = true; return; }
+    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) open(); }, { rootMargin: '400px' });
+    observer.observe(placeholder.current!);
+    return () => observer.disconnect();
+  }, [near]);
+  if (!near) return <div ref={placeholder} className="panel" style={practiceSpace}><button type="button" onClick={open}>Открыть практику</button></div>;
+  return <SectionBoundary title="Практика"><Suspense fallback={<p role="status" style={practiceSpace}>Загружаем практику…</p>}>
+    {hadFocus.current && <p ref={focusOnMount} tabIndex={-1} className="note">Практика открыта.</p>}
+    <PracticePanel key={`${account?.user?.id || 'guest'}/${topicId || lessonId}`} ownerId={account?.user?.id} lessonId={lessonId} topicId={topicId} initialSelection={initialSelection} onSaveCloudDraft={account?.saveDraft} onLoadCloudDraft={account?.loadDraft} onGradeCode={account?.gradeCode} hasPendingGrade={account?.hasPendingGrade} />
+  </Suspense></SectionBoundary>;
 }
 
 export function PracticeAccount() {

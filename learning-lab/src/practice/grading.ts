@@ -17,11 +17,18 @@ export function validateGradeAttempt(attempt: CloudAttempt, pending: Pending): C
       (attempt.verdict === 'pass' && (attempt.passed_tests !== attempt.expected_tests || attempt.error_kind !== null))))) throw invalid()
   return attempt
 }
+const failures: Record<string, string> = {
+  compile_error: 'Код не скомпилировался: проверьте синтаксис и типы.',
+  runtime_error: 'Код завершился с ошибкой: проверьте синтаксис, имя функции и работу с входными данными.',
+  time_limit: 'Код не уложился в отведённое время.',
+  memory_limit: 'Коду не хватило памяти.',
+  output_limit: 'Код вывел слишком много данных.',
+}
 export function gradeMessage(attempt: CloudAttempt) {
   if (attempt.status === 'queued') return 'Отправлено. Ожидаем серверную проверку.'
   if (attempt.status === 'running') return 'Сервер проверяет открытые примеры.'
-  if (attempt.status === 'error') return 'Проверка временно недоступна. Код сохранён; отправьте его ещё раз.'
-  return `Облачная версия ${attempt.draft_revision}. Открытые примеры: ${attempt.passed_tests}/${attempt.expected_tests}. ${attempt.verdict === 'pass' ? 'Проверка пройдена.' : 'Есть несовпадения или ошибка исполнения.'} ${attempt.assistance === 'none' ? 'Без открытой помощи.' : 'С открытой помощью; самостоятельное подтверждение не выдано.'}`
+  if (attempt.status === 'error') return 'Проверка сейчас недоступна. Код сохранён; отправьте его ещё раз позже.'
+  return `Облачная версия ${attempt.draft_revision}. Открытые примеры: ${attempt.passed_tests}/${attempt.expected_tests}. ${attempt.verdict === 'pass' ? 'Проверка пройдена.' : failures[attempt.error_kind ?? ''] ?? 'Результат не совпал с примерами.'} ${attempt.assistance === 'none' ? 'Без открытой помощи.' : 'С открытой помощью; самостоятельное подтверждение не выдано.'}`
 }
 function pause(milliseconds: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -73,7 +80,9 @@ export function createGrading({ cloud, storage, locks = globalThis.navigator?.lo
       const lock = <T,>(callback: () => T | PromiseLike<T>) => ask(locks.request(`${storageKey(scope)}:prepare`, { signal: runSignal }, async () => { assertCurrent(); return callback() }))
       const pending = await lock(async () => {
         assertCurrent()
-        let current = read(scope)
+        let current: Pending | null = null
+        // A damaged entry cannot be resumed; without removal it would block this exercise forever.
+        try { current = read(scope) } catch { storage.removeItem(storageKey(scope)) }
         if (!current || (current.finished && (current.sourceHash !== hash || current.terminalStatus === 'error'))) {
           const saved = await ask(prepare(runSignal)); assertCurrent()
           current = { ...saved, owner: owner!, key: crypto.randomUUID(), sourceHash: hash }
@@ -92,7 +101,12 @@ export function createGrading({ cloud, storage, locks = globalThis.navigator?.lo
         assertCurrent()
         let attempt = await ask(cloud.gradeAttempt(pending.attemptId ? { id: pending.attemptId } : { key: pending.key }, runSignal))
         assertCurrent()
-        if (!attempt && !pending.attemptId) {
+        if (!attempt && pending.attemptId) {
+          // The accepted attempt no longer exists: report it once, then allow a new submission.
+          await lock(async () => { if (read(scope)?.key === pending.key) storage.removeItem(storageKey(scope)) })
+          throw invalid()
+        }
+        if (!attempt) {
           let response: { attempt_id: string; status: string }
           try { response = await ask(cloud.gradeSubmit(pending.sessionId, pending.key, pending.revision, runSignal)) }
           catch (error) {

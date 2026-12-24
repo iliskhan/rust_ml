@@ -77,8 +77,8 @@ train-only статистики до и после применения к от�
 
 ```powershell
 $env:PRACTICE_VERIFY_ALL_LANGUAGES='1'
-$env:PRACTICE_RUSTC='C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustc.exe'
-& 'C:/Users/lomaster/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe' --test tests/practice-concept-core.test.ts
+$env:PRACTICE_RUSTC=(rustup which --toolchain 1.87.0 rustc)
+node --test tests/practice-concept-core.test.ts
 ```
 
 Без opt-in обычный `node --test` выполняет JS и независимую математику, пропуская отдельный audit Python/Rust.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRAPH_ADJACENCY as A, GRAPH_FEATURES as X, GRAPH_LABELS as Y, GRAPH_TRAIN as TRAIN, normalizedGraph, graphMultiply, gcnForward, gcnLossAndGradient, initialGCN, gcnTrainStep, permutationError, smoothGraph, reachableNodes, graphAttention } from '../src/gnnMath.ts';
+import { GRAPH_ADJACENCY as A, GRAPH_FEATURES as X, GRAPH_LABELS as Y, GRAPH_TRAIN as TRAIN, normalizedGraph, graphMultiply, gcnForward, gcnLossAndGradient, initialGCN, gcnTrainStep, graphLayout, permutationError, smoothGraph, reachableNodes, graphAttention } from '../src/gnnMath.ts';
 const close = (actual: number, expected: number, tolerance = 1e-10) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`);
 test('GCN normalization adds self loops; irregular degrees are symmetric, not row probabilities', () => {
   const result = normalizedGraph([[0,1,0],[1,0,1],[0,1,0]]);
@@ -54,4 +54,15 @@ test('invalid graph inputs are rejected', () => {
   assert.throws(() => graphMultiply([[1,2]],[[1]]),RangeError);
   assert.throws(() => gcnLossAndGradient(A,X,Y,[],initialGCN()),RangeError);
   assert.throws(() => permutationError(A,X,initialGCN(),[0,0,1,2,3,4]),RangeError);
+});
+test('no edge of the drawn graph passes through the circle of a third node', () => {
+  for (const width of [240,320,419,420,575,700]) {
+    const { height, positions } = graphLayout(width);
+    positions.forEach(([x,y]) => assert.ok(x >= 27 && x <= width - 27 && y >= 27 && y + 46 < height, `width ${width}: node or its caption is cut`));
+    for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) for (let k = 0; k < 6; k++) if (k !== i && k !== j) {
+      const [ax,ay] = positions[i], dx = positions[j][0] - ax, dy = positions[j][1] - ay, px = positions[k][0] - ax, py = positions[k][1] - ay;
+      const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy)));
+      assert.ok(Math.hypot(px - t * dx, py - t * dy) > 30, `width ${width}: edge ${i}-${j} touches node ${k}`);
+    }
+  }
 });

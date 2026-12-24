@@ -2,7 +2,7 @@
 .practice-navigation .practice-search{margin:20px 0;padding:18px 0;border-block:1px solid var(--line)}
 .practice-navigation label{display:block;font-size:14px;font-weight:600;margin:8px 0}
 .practice-navigation input,.practice-navigation select{box-sizing:border-box;max-width:100%;width:100%;min-width:0}
-.practice-navigation input{padding:12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--deep);font:inherit}
+.practice-navigation input{padding:12px;border:1px solid var(--field-border);border-radius:7px;background:var(--paper);color:var(--deep);font:inherit}
 .practice-navigation input:focus-visible{outline:3px solid #9f4a19;outline-offset:3px}
 .practice-navigation .practice-resume{margin:16px 0}
 .practice-navigation p{overflow-wrap:anywhere}
@@ -15,7 +15,7 @@
 .practice-selectors select{display:block;max-width:100%;width:100%;margin-top:7px;white-space:normal}
 .practice-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:start;margin:20px 0}
 .practice-workspace>div{min-width:0}
-.practice-panel textarea{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:310px;resize:vertical;overflow:auto;margin-top:8px;padding:12px;border:1px solid #829574;border-radius:7px;background:#fbfcf7;color:#233d30;font:14px/1.6 Consolas,"SFMono-Regular",monospace;tab-size:4;white-space:pre}
+.practice-panel textarea{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:310px;resize:vertical;overflow:auto;margin-top:8px;padding:12px;border:1px solid var(--field-border);border-radius:7px;background:#fbfcf7;color:#233d30;font:14px/1.6 Consolas,"SFMono-Regular",monospace;tab-size:4;white-space:pre}
 .practice-help textarea,.practice-conflict textarea{height:220px}
 .practice-panel textarea:focus-visible{outline:3px solid #9f4a19;outline-offset:3px}
 .practice-panel .data-table{table-layout:fixed}
@@ -23,7 +23,7 @@
 .practice-panel .practice-mode,.practice-panel .practice-save{font-size:13px}
 .practice-save{min-height:44px;overflow-wrap:anywhere}
 .practice-notice,.practice-conflict{background:#fff4e5;border:1px solid #cfa971;border-radius:8px;padding:14px;color:#73400f}
-.practice-panel button:disabled{opacity:.62;cursor:not-allowed}
+.practice-panel button:is(:disabled,[aria-disabled=true]){opacity:.62;cursor:not-allowed}
 .practice-help{border-top:1px solid var(--line);padding-top:20px;margin:22px 0}
 .practice-help>div{margin:10px 0}
 .practice-quiz{min-width:0;padding:18px;border:1px solid var(--line);border-radius:9px;margin:20px 0}

@@ -1,4 +1,5 @@
 import { policyGradientBandit, seededRandom } from './rlMath.ts';
+import { streamSeed } from './streamSeed.ts';
 
 /** One-step bandit: baseline is fixed before sampling and independent of the action. */
 export function policyGradientMoments(theta: number, rewards: [number, number], baseline: number, count: number) {
@@ -12,12 +13,13 @@ export function policyGradientMoments(theta: number, rewards: [number, number], 
     optimalBaseline: p * rewards[0] + (1 - p) * rewards[1] };
 }
 
-export function policyGradientSamples(theta: number, rewards: [number, number], baseline: number, count: number, seed: number, repeats = 80) {
+/** The rlpolicy film stores means drawn with the default seeds. Those streams are correlated; pass `independent` for a real experiment. */
+export function policyGradientSamples(theta: number, rewards: [number, number], baseline: number, count: number, seed: number, repeats = 80, independent = false) {
   const moments = policyGradientMoments(theta, rewards, baseline, count);
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !Number.isInteger(repeats) || repeats < 1 || repeats > 10000) throw new RangeError('Неверный seed или число повторов');
   // A stream per repetition gives the same first n actions when sample count grows.
   const means = Array.from({ length: repeats }, (_, i) => {
-    const random = seededRandom((seed + Math.imul(i, 0x9e3779b9)) >>> 0);
+    const random = seededRandom(independent ? streamSeed(seed, i + 1) : (seed + Math.imul(i, 0x9e3779b9)) >>> 0);
     let sum = 0;
     for (let k = 0; k < count; k++) sum += random() < moments.p ? moments.rightEstimate : moments.leftEstimate;
     return sum / count;

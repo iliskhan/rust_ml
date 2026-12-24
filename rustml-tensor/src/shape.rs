@@ -9,6 +9,12 @@ pub struct Shape {
     dims: Vec<usize>,
 }
 
+impl std::fmt::Display for Shape {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self.dims)
+    }
+}
+
 impl Shape {
     /// Создать новый shape
     pub fn new(dims: Vec<usize>) -> Self {
@@ -90,8 +96,8 @@ impl Shape {
     pub fn broadcast_with(&self, other: &Shape) -> Result<Shape> {
         if !self.can_broadcast_with(other) {
             return Err(RustMLError::dimension_mismatch(
-                format!("shapes {:?} and {:?}", self.dims, other.dims),
-                "cannot be broadcast together".to_string(),
+                format!("a shape broadcastable with {self}"),
+                other,
             ));
         }
 

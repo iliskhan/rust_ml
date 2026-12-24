@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { LessonAnimation, type AnimationQuestion } from './LessonAnimation'
+import { fmt } from './ui'
 import type { AnimationExampleControls } from './useAnimationExample'
 
 export type TopicFilm = {
@@ -17,6 +18,8 @@ export type TopicFilm = {
   note: string
 }
 
+const cell = (value: string | number) => typeof value === 'number' ? fmt(value, 6) : value
+
 export function TopicAnimation({ film, videoRef, example, onPlayback }: {
   film: TopicFilm
   videoRef: RefObject<HTMLVideoElement | null>
@@ -28,7 +31,7 @@ export function TopicAnimation({ film, videoRef, example, onPlayback }: {
     <table className="data-table"><caption>{film.table.caption}</caption>
       <thead><tr>{film.table.headers.map((label, index) => <th key={index} scope="col">{label}</th>)}</tr></thead>
       <tbody>{film.table.rows.map((row, index) => <tr key={index}>{row.map((value, column) => column === 0
-        ? <th key={column} scope="row">{value}</th> : <td key={column}>{value}</td>)}</tr>)}</tbody>
+        ? <th key={column} scope="row">{cell(value)}</th> : <td key={column}>{cell(value)}</td>)}</tr>)}</tbody>
     </table>
     <p>{film.note}</p>
   </LessonAnimation>

@@ -263,3 +263,78 @@ test('cloud language metadata never returns in uploads after reload or from an e
   assert.equal(server.rows.length, 1)
   assert.equal(a.store.getPrimaryLanguage(practiceRelease, scope.ownerId), 'rust')
 })
+
+test('receipts with a date the server refuses are held back and do not block the others', async () => {
+  const a = setup(), server = fakeCloud()
+  const lower = Date.UTC(2000, 0), upper = Date.now() + 86_400_000
+  const strict = { async syncLearning(release: string, events: readonly LearningEvent[], after: number) {
+    if (events.some(event => Date.parse(event.occurred_at) < lower || Date.parse(event.occurred_at) > upper)) throw new Error('invalid_learning_event')
+    return server.cloud.syncLearning(release, events, after)
+  } }
+  const quiz = (date: number) => ({ answer: 0, correct: true, at: new Date(date).toISOString(), draftRevision: 0, syncId: crypto.randomUUID() })
+  const valid = quiz(Date.parse(at))
+  a.values.set(practiceStorageKey(scope), JSON.stringify({ version: 1, draft: null, help: [], history: [quiz(0), valid, quiz(Date.now() + 30 * 86_400_000)] }))
+  assert.deepEqual(await syncLearningProgress(syncOptions(a, strict)), { received: 1, skipped: 2 })
+  assert.deepEqual(server.rows.map(row => row.event_id), [valid.syncId])
+  assert.equal(a.store.read(scope).history.length, 3)
+})
+
+test('one damaged record does not stop upload or download of the other exercises', async () => {
+  const two = [{ ...practiceTopics[0], exercises: practiceTopics[0].exercises.slice(0, 2) }]
+  const other = { ...scope, exerciseId: two[0].exercises[1].id }
+  const a = setup(), b = setup(), server = fakeCloud()
+  await b.store.recordHelp(scope, 'solution'); await b.store.recordHelp(other, 'hint-0')
+  await syncLearningProgress({ ...syncOptions(b, server.cloud), topics: two })
+  a.values.set(practiceStorageKey(scope), '{broken')
+  await a.store.recordQuiz(other, 1, true)
+  assert.deepEqual(await syncLearningProgress({ ...syncOptions(a, server.cloud), topics: two }), { received: 3, skipped: 1 })
+  assert.equal(server.rows.filter(row => row.kind === 'quiz').length, 1)
+  assert.deepEqual(a.store.read(other).help.map(receipt => receipt.kind), ['hint-0'])
+  assert.equal(a.values.get(practiceStorageKey(scope)), '{broken')
+})
+
+test('a new language choice wins over an older one from a device whose clock is ahead', async () => {
+  const now = Date.now(), iso = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
+  const fast = setup(), exact = setup(), fresh = setup(), server = fakeCloud()
+  recordLanguagePreference(fast.storage, practiceRelease, scope.ownerId, 'python', iso(6))
+  await syncLearningProgress(syncOptions(fast, server.cloud))
+  await syncLearningProgress(syncOptions(exact, server.cloud))
+  recordLanguagePreference(exact.storage, practiceRelease, scope.ownerId, 'rust', iso(0))
+  for (const device of [exact, fast, fresh]) await syncLearningProgress(syncOptions(device, server.cloud))
+  for (const device of [exact, fast, fresh]) assert.equal(device.store.getPrimaryLanguage(practiceRelease, scope.ownerId), 'rust')
+
+  // A date a month ahead never reached the server; following it would hold back the new choice too.
+  const wrong = setup(), empty = fakeCloud()
+  recordLanguagePreference(wrong.storage, practiceRelease, scope.ownerId, 'python', iso(30 * 24))
+  assert.deepEqual(await syncLearningProgress(syncOptions(wrong, empty.cloud)), { received: 0, skipped: 1 })
+  const chosen = recordLanguagePreference(wrong.storage, practiceRelease, scope.ownerId, 'rust', iso(0))
+  assert.equal(chosen.occurred_at, iso(0))
+  assert.deepEqual(await syncLearningProgress(syncOptions(wrong, empty.cloud)), { received: 1 })
+})
+
+test('pushOnly stays offline without new receipts, and a page without a newer language changes nothing', async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const target = new EventTarget()
+  let changes = 0
+  target.addEventListener('rustml-practice-change', () => changes++)
+  Object.defineProperty(globalThis, 'window', { value: target, configurable: true })
+  try {
+    const a = setup(), server = fakeCloud(), uploaded = new Set<string>(), sent: number[] = []
+    const cloud = { async syncLearning(release: string, events: readonly LearningEvent[], after: number) { sent.push(events.length); return server.cloud.syncLearning(release, events, after) } }
+    const options = { ...syncOptions(a, cloud), uploaded, pushOnly: true }
+    await a.store.setPrimaryLanguage(practiceRelease, 'rust', scope.ownerId)
+    await syncLearningProgress(options)
+    sent.length = 0; changes = 0
+    assert.deepEqual(await syncLearningProgress(options), { received: 0, idle: true })
+    assert.deepEqual(sent, [])
+    await syncLearningProgress({ ...options, pushOnly: false })
+    assert.deepEqual(sent, [0]); assert.equal(changes, 0)
+    await a.store.recordQuiz(scope, 0, true)
+    sent.length = 0
+    assert.deepEqual(await syncLearningProgress(options), { received: 1 })
+    assert.deepEqual(sent, [1, 0])
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'window', original)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})

@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
 import * as F from '../../src/flowGeometryMath.ts';
-import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const initial=F.createFlowModel(),model=F.trainFlow(initial,'blobs',100),noise=F.flowNoise(4),a=noise.map(p=>F.integrateFlow(initial,p,32)),b=noise.map(p=>F.integrateFlow(model,p,32));
 const state={distribution:'blobs',model,time:.5,steps:32,selected:0,history:[],dataOpen:false},before=a,after=b,data={initial,noise,a,b};
 const headers=['Путь','x0','y0','x1','y1'],rows=noise.map((p,i)=>[i,...p,...b[i].at(-1)!]);

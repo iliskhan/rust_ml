@@ -12,7 +12,7 @@ pub enum RustMLError {
     DimensionMismatch { expected: String, actual: String },
 
     /// Invalid shape for tensor operation
-    #[error("Invalid shape: {shape:?} for operation {operation}")]
+    #[error("Invalid shape: {shape:?}: {operation}")]
     InvalidShape {
         shape: Vec<usize>,
         operation: String,
@@ -59,10 +59,13 @@ pub type Result<T> = std::result::Result<T, RustMLError>;
 
 impl RustMLError {
     /// Create dimension mismatch error с удобным API
-    pub fn dimension_mismatch<T: std::fmt::Debug>(expected: T, actual: T) -> Self {
+    pub fn dimension_mismatch(
+        expected: impl std::fmt::Display,
+        actual: impl std::fmt::Display,
+    ) -> Self {
         Self::DimensionMismatch {
-            expected: format!("{:?}", expected),
-            actual: format!("{:?}", actual),
+            expected: expected.to_string(),
+            actual: actual.to_string(),
         }
     }
 

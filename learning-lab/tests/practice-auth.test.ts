@@ -224,3 +224,70 @@ test('malformed signup response is rejected and leaves no pending verifier', asy
   assert.equal(storage.getItem(key), null)
   assert.equal(storage.getItem(`${key}:pkce`), null)
 })
+
+test('a numeric code next to error_code keeps its meaning: dead sessions are cleared, wrong passwords are named', async () => {
+  for (const [name, status] of [['refresh_token_not_found', 400], ['bad_jwt', 403], ['user_banned', 403], ['user_not_found', 403]] as const) {
+    const storage = memoryStorage()
+    storage.setItem(key, JSON.stringify(name === 'bad_jwt' ? auth : { ...auth, expires_at: 1 }))
+    const client = createPracticeCloud(config, { storage, fetch: async () => Response.json({ code: status, error_code: name, msg: 'PRIVATE' }, { status }) })
+    await assert.rejects(client.restoreSession(), (error: unknown) => error instanceof PracticeCloudError && error.code === 'unauthenticated')
+    assert.equal(storage.getItem(key), null)
+  }
+  const client = createPracticeCloud(config, { storage: memoryStorage(), fetch: async () => Response.json({ code: 400, error_code: 'invalid_credentials', msg: 'PRIVATE' }, { status: 400 }) })
+  await assert.rejects(client.signInWithPassword('a@example.com', 'password'), (error: unknown) => error instanceof PracticeCloudError && error.code === 'invalid_credentials')
+})
+
+test('a session kept from a wrong clock is renewed once instead of being deleted', async () => {
+  const storage = memoryStorage()
+  // Signed in with the clock three days ahead; now the clock is right and the access token has expired.
+  storage.setItem(key, JSON.stringify({ ...auth, expires_at: Date.now() / 1000 + 3 * 86400 }))
+  const calls: string[] = []
+  let renewable = true
+  const client = createPracticeCloud(config, { storage, fetch: async (input, init) => {
+    const path = new URL(String(input)).pathname, token = new Headers(init?.headers).get('Authorization')
+    calls.push(path)
+    if (path === '/auth/v1/token') return renewable ? Response.json({ ...auth, access_token: 'access-new', refresh_token: 'refresh-new', expires_in: 3600 }) : Response.json({ error_code: 'refresh_token_not_found' }, { status: 400 })
+    return token === 'Bearer access-new' ? Response.json(auth.user) : Response.json({ code: 403, error_code: 'bad_jwt' }, { status: 403 })
+  } })
+  assert.equal((await client.restoreSession())?.access_token, 'access-new')
+  assert.deepEqual(calls, ['/auth/v1/user', '/auth/v1/token', '/auth/v1/user'])
+  storage.setItem(key, JSON.stringify({ ...auth, expires_at: Date.now() / 1000 + 3 * 86400 }))
+  renewable = false
+  await assert.rejects(client.restoreSession(), (error: unknown) => error instanceof PracticeCloudError && error.code === 'unauthenticated')
+  assert.equal(storage.getItem(key), null)
+})
+
+test('session lifetime follows this device clock, not the absolute server time', async () => {
+  // Server clocks one hour behind and one day ahead of this device.
+  for (const skew of [-3600, 86400]) {
+    const storage = memoryStorage()
+    storage.setItem(key, JSON.stringify({ ...auth, expires_at: 1 }))
+    let refreshes = 0
+    const client = createPracticeCloud(config, { storage, fetch: async url => {
+      if (!String(url).includes('grant_type=refresh_token')) return Response.json([])
+      refreshes++
+      return Response.json({ ...auth, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600 + skew })
+    } })
+    await client.progress(); await client.progress()
+    assert.equal(refreshes, 1)
+    assert.ok(Math.abs(client.session!.expires_at - (Date.now() / 1000 + 3600)) < 5)
+  }
+})
+
+test('two tabs renewing one expired token both continue when Auth reuses the refresh token', async () => {
+  const storage = memoryStorage()
+  storage.setItem(key, JSON.stringify({ ...auth, expires_at: 1 }))
+  const responses = [deferred<Response>(), deferred<Response>()]
+  let started = 0
+  const bothStarted = deferred<void>()
+  const tab = (index: number) => createPracticeCloud(config, { storage, fetch: async url => {
+    if (!String(url).includes('grant_type=refresh_token')) return Response.json([])
+    if (++started === 2) bothStarted.resolve()
+    return responses[index].promise
+  } })
+  const pending = [tab(0).progress(), tab(1).progress()]
+  await bothStarted.promise
+  responses.forEach((response, index) => response.resolve(Response.json({ ...auth, access_token: `renewed-${index}`, refresh_token: 'shared-refresh' })))
+  assert.deepEqual(await Promise.all(pending), [[], []])
+  assert.equal(JSON.parse(storage.getItem(key)!).refresh_token, 'shared-refresh')
+})

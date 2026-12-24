@@ -1,16 +1,22 @@
 import { useId, useMemo, useState } from 'react';
-import { boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, makeBoundaryDataset, predictBoundary } from './boundaryNetworkMath';
+import { boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, boundaryPredictor, makeBoundaryDataset } from './boundaryNetworkMath';
 import { boundaryComparisonDifferences, boundaryTrainingSettings, type BoundarySlots, type SavedBoundaryRun } from './boundaryExperiment';
+import { seriesDashes } from './chartScale';
 import { probabilityGrid } from './decisionBoundaryMath';
 import { Chart, fmt } from './ui';
 
 const kindNames = { moons: 'Полумесяцы', circles: 'Круги', spiral: 'Спираль' };
 const runNames = ['A', 'B'] as const;
 const colors = { A: '#27669a', B: '#923f69' };
+// Keys are the patterns that seriesDashes gives to series without `dashed`.
+const lineNames: Record<string, string> = { solid: 'сплошная линия', '2 4': 'линия из точек', '12 4 2 4': 'штрих с точкой', '16 5': 'длинный штрих' };
 
 function ComparisonMap({ name, run }: { name: string; run: SavedBoundaryRun }) {
   const id = useId(), segments = 24;
-  const grid = useMemo(() => probabilityGrid((x, y) => predictBoundary(run.optimizer.params, run.settings.config, [x, y]), run.threshold, segments), [run]);
+  const grid = useMemo(() => {
+    const predict = boundaryPredictor(run.optimizer.params, run.settings.config);
+    return probabilityGrid((x, y) => predict([x, y]), run.threshold, segments);
+  }, [run]);
   const x = (value: number) => 30 + value * 210, y = (value: number) => 228 - value * 210;
   return <figure className="boundary-comparison-map"><figcaption>{name} · шаг {run.optimizer.step} · τ = {fmt(run.threshold, 2)}</figcaption>
     <svg viewBox="0 0 260 275" role="img" aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}>
@@ -56,6 +62,9 @@ export function BoundaryComparison({ slots }: { slots: BoundarySlots }) {
     ['Верно · train', ({ train }) => `${train.correct} / ${train.total} · ${fmt(train.accuracy * 100, 1)}%`],
     ['Верно · validation', ({ validation }) => `${validation.correct} / ${validation.total} · ${fmt(validation.accuracy * 100, 1)}%`],
   ];
+  const series = saved.flatMap(({ name, run, training, trainSize }) => (['train', 'validation'] as const).map(split => ({ name: `${name} · ${split}`, color: colors[name],
+    points: run.history.map(point => ({ x: axis === 'step' ? point.step : boundaryBatchProgress(point.step, training.batchSize, trainSize).examples, y: point[split] })) })));
+  const dashes = seriesDashes(series);
   return <div className="boundary-comparison">
     {slots.A && slots.B && <p className="note boundary-comparison-warning">{differences.length ? `Условия различаются: ${differences.join('; ')}. Для изучения одной настройки оставьте остальные условия одинаковыми; учитывайте бюджет примеров.` : 'Настройки, бюджет примеров, число обновлений и порог совпадают.'}</p>}
     <p className="note">Seed данных, весов и порядка пакетов независимы. Одинаковый seed весов воспроизводит старт выбранной архитектуры; разные архитектуры и признаки не имеют одинаковых весов. Равные обновления при разных batch не равны бюджету примеров. Эпоха — один проход по своей train-выборке; при разных размерах train равные эпохи тоже означают разное число примеров. Это не равное время вычислений.</p>
@@ -63,10 +72,10 @@ export function BoundaryComparison({ slots }: { slots: BoundarySlots }) {
     <div className="boundary-comparison-maps">{saved.map(({ name, run }) => <ComparisonMap key={name} name={name} run={run} />)}</div>
     <p className="note">Оси обеих карт одинаковы: [0, 1] × [0, 1]. Фон: синий — решение 0, зелёный — 1; коричневая линия — p = τ. Используется порог каждого опыта; карты приближённые.</p>
     <label>Бюджет на оси графика<select value={axis} onChange={event => setAxis(event.target.value as typeof axis)}><option value="examples">Обработанные train-примеры</option><option value="step">Обновления весов</option></select></label>
-    <Chart series={saved.flatMap(({ name, run, training, trainSize }) => [{ name: `${name} · train`, points: run.history.map(point => ({ x: axis === 'step' ? point.step : boundaryBatchProgress(point.step, training.batchSize, trainSize).examples, y: point.train })), color: colors[name] },
-      { name: `${name} · validation`, points: run.history.map(point => ({ x: axis === 'step' ? point.step : boundaryBatchProgress(point.step, training.batchSize, trainSize).examples, y: point.validation })), color: colors[name], dashed: true }])}
+    <Chart series={series}
       xLabel={axis === 'step' ? 'Обновления весов' : 'Обработанные train-примеры'} yLabel="Средняя потеря BCE" xDomain={[0, Math.max(1, ...saved.map(({ run, budget }) => axis === 'step' ? run.optimizer.step : budget.examples))]}
       yDomain={[0, Math.max(.1, ...saved.flatMap(({ run }) => run.history.flatMap(point => [point.train, point.validation]))) * 1.1]} />
+    <p className="note">Рисунок линий: {series.map((item, i) => `${item.name} — ${item.points.length === 1 ? 'одна точка' : lineNames[dashes[i] ?? 'solid']}`).join('; ')}.</p>
     <p className="note">Кривые используют сохранённые точки истории. Validation не участвует в градиенте; выбор лучшей настройки по ней не заменяет независимую итоговую проверку.</p>
   </div>;
 }

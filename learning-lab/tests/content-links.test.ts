@@ -25,11 +25,14 @@ test('authored lesson hash links have a registered destination', () => {
   const registry = app.match(/const lessons = \[([\s\S]*?)\n\];/)?.[1];
   assert.ok(registry, 'Could not inspect the lesson registry');
   const routes = new Set([...registry.matchAll(/\bid: '([^']+)'/g)].map(match => match[1]));
-  for (const file of readdirSync(source).filter(name => name.endsWith('.tsx'))) {
+  let checked = 0;
+  for (const file of readdirSync(source, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.tsx'))) {
     const content = readFileSync(new URL(file, source), 'utf8');
-    for (const match of content.matchAll(/href=["']#([a-z-]+)["']/g)) {
+    for (const match of content.matchAll(/href=["']#([a-z0-9-]+)(?:\/[^"']*)?["']/g)) {
       if (match[1] === 'content') continue; // The skip link targets the main element.
       assert.ok(routes.has(match[1]), `${file}: missing lesson #${match[1]}`);
+      checked++;
     }
   }
+  assert.ok(checked >= 20, `Only ${checked} lesson links were found`);
 });

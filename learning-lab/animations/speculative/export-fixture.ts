@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
 import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const p=I.SPEC_TARGET[0],q=I.specDraft(0,.4),kernel=I.speculativeKernel(p,q),block=I.speculativeBlock(0,4,.4,17);
 const state={previous:0,fidelity:.4,length:4,seed:17,histogram:null};
 const before=[q.map((v,i)=>[i,v]),kernel.acceptedMass.map((v,i)=>[i,v])],after=[kernel.exact.map((v,i)=>[i,v]),kernel.acceptedMass.map((v,i)=>[i,v])],data={p,q,kernel,block};

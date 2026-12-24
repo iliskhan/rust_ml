@@ -19,6 +19,14 @@ test('search matches all query words across topic, exercise and course, with no 
   assert.deepEqual(findPracticeTopics(practiceTopics, 'softmax неттакогослова', practiceLessonLabels), [])
 })
 
+test('search treats е and ё as one letter, in the query and in the titles', () => {
+  const ids = (query: string) => findPracticeTopics(practiceTopics, query, practiceLessonLabels).map(row => row.topic.id)
+  for (const [plain, dotted] of [['пересчет', 'пересчёт'], ['мертвая', 'мёртвая']]) {
+    assert.ok(ids(plain).length > 0, plain)
+    assert.deepEqual(ids(plain), ids(dotted))
+  }
+})
+
 test('continuation returns newest work across languages, scoped to owner and release, without writing', async () => {
   const values = new Map<string, string>()
   let clock = 0

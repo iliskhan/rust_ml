@@ -133,16 +133,22 @@ export function adaptationStep(state: AdaptationState, data: readonly Adaptation
   const update = (values: Matrix, grad: Matrix) => values.map((row, i) => row.map((v, j) => v - eta * grad[i][j]));
   return { w: update(state.w, gradient.w), a: update(state.a, gradient.a), b: update(state.b, gradient.b) };
 }
+type AdaptationEpoch = { epoch: number; fullTrain: number; fullHeldout: number; loraTrain: number; loraHeldout: number };
+let adaptationRun: { key: string; full: AdaptationState; lora: AdaptationState; history: AdaptationEpoch[] } | undefined;
+/** Keeps the last run: more epochs of the same task continue from its weights, not from epoch 0. */
 export function trainAdaptation(rank: number, taskRank: 1 | 3, noise: number, eta: number, epochs: number) {
   if (!Number.isInteger(epochs) || epochs < 0 || epochs > 1000) throw new RangeError('Число эпох должно быть от 0 до 1000.');
   if (!Number.isFinite(eta) || eta <= 0 || eta > 1) throw new RangeError('Шаг SGD должен быть в (0, 1].');
   const data = adaptationData(taskRank, noise);
-  let full = adaptationInitial(rank), lora = adaptationInitial(rank);
-  const history: { epoch: number; fullTrain: number; fullHeldout: number; loraTrain: number; loraHeldout: number }[] = [];
-  for (let epoch = 0; epoch <= epochs; epoch++) {
+  const key = `${rank}/${taskRank}/${noise}/${eta}`, resumed = adaptationRun?.key === key && adaptationRun.history.length <= epochs + 1 ? adaptationRun : undefined;
+  let full = resumed?.full ?? adaptationInitial(rank), lora = resumed?.lora ?? adaptationInitial(rank);
+  // The weights of the last stored epoch have a loss but no step yet, so the loop starts at that epoch again.
+  const history = resumed?.history.slice(0, -1) ?? [];
+  for (let epoch = history.length; epoch <= epochs; epoch++) {
     history.push({ epoch, fullTrain: adaptationLoss(full, data.train, 'full'), fullHeldout: adaptationLoss(full, data.heldout, 'full'),
       loraTrain: adaptationLoss(lora, data.train, 'lora'), loraHeldout: adaptationLoss(lora, data.heldout, 'lora') });
     if (epoch < epochs) { full = adaptationStep(full, data.train, 'full', eta); lora = adaptationStep(lora, data.train, 'lora', eta); }
   }
+  adaptationRun = { key, full, lora, history };
   return { full, lora, history, data };
 }

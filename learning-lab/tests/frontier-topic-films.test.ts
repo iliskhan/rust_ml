@@ -31,9 +31,19 @@ for (const slug of slugs) test(slug + ': timing, accessible alternative and geom
   for (const p of [...f.geometry.before.flat(), ...f.geometry.after.flat()] as number[][]) assert.ok(p.length === 2 && p.every(Number.isFinite));
   assert.notDeepEqual(f.geometry.before, f.geometry.after);
   const vtt = readFileSync(new URL('../public/animations/' + slug + '/captions.ru.vtt', import.meta.url), 'utf8');
+  assert.doesNotMatch(JSON.stringify(f.lesson) + vtt, /fixture/i, 'a data file is not a word for learners');
   const spans = [...vtt.matchAll(/00:(\d\d)\.(\d{3}) --> 00:(\d\d)\.(\d{3})/g)].map(m => [+m[1] + +m[2] / 1000, +m[3] + +m[4] / 1000]);
   assert.equal(spans[0][0], 0); assert.equal(spans.at(-1)![1], 40);
   spans.slice(1).forEach((span, i) => assert.equal(span[0], spans[i][1]));
+});
+
+test('film lists import only the fixture parts that the player shows', () => {
+  for (const name of ['Core', 'Generative', 'Frontier']) {
+    const source = readFileSync(new URL('../src/' + name + 'TopicFilms.tsx', import.meta.url), 'utf8');
+    assert.match(source, /^import \{ lesson as \w+/m);
+    // A default or namespace import keeps the whole trace in the bundle, because the record is indexed by slug.
+    assert.doesNotMatch(source, /^import (?!\{)[^\n]*fixture\.json/m, name);
+  }
 });
 
 test('CLIP: symmetric four-pair loss and unit embeddings replay', () => {
@@ -73,6 +83,15 @@ test('Neural field: ray geometry, density, color and remaining light replay', ()
   close(tr.trace.reduce((sum, row) => sum + row.weight, 0) + tr.transmittance, 1);
   tr.trace.forEach(row => assert.ok(row.after <= row.transmittance));
   assert.ok(tr.transmittance < f.data.a.transmittance);
+  // The table skips samples: it must number them and say so, or T₂ = 1 − α₁ fails on adjacent rows.
+  const { caption, headers, rows } = f.lesson.table;
+  assert.match(caption, /Каждая четвёртая из 32/);
+  assert.equal(headers[0], 'Точка');
+  rows.forEach((row: number[], i: number) => {
+    assert.equal(row[0], i * 4 + 1);
+    close(row[1], tr.depths[row[0] - 1]);
+    if (i) close(row[3], tr.trace.slice(row[0] - 5, row[0] - 1).reduce((t, sample) => t * (1 - sample.alpha), rows[i - 1][3]));
+  });
 });
 test('DPO: reference remains fixed while preferred probability grows', () => {
   const f = fixture('dpo'), s = f.state, tr = I.dpoTrace(s.parameters, I.DPO_REFERENCE, s.preferred, s.beta);

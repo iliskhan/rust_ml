@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalSamples, gaussianKl, vaeTrace, vaeBatchGradient, vaeExpected, vaeTruePosterior, vaeMarginalNll,
-  vaeTrainStep, VAE_INITIAL, VAE_DATA, gradientStep, binaryCrossEntropy, sigmoid,
+  vaeTrainStep, vaeDecode, vaeEncode, VAE_INITIAL, VAE_DATA, VAE_NOISE_SD, gradientStep, binaryCrossEntropy, sigmoid,
   networkTrace, ganDiscriminatorGradient, ganGeneratorGradient, initialGan, ganTrainStep,
-  ganMetrics, empiricalWasserstein, GAN_DATA, EVALUATION_NOISE,
+  ganMetrics, empiricalWasserstein, GAN_DATA, EVALUATION_NOISE, gaussianCurve,
 } from '../src/vaeGanMath.ts';
+import { streamSeed } from '../src/streamSeed.ts';
 
 const close = (a: number, b: number, tolerance = 1e-8) => assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
 function checkGradient(parameters: number[], gradient: number[], objective: (p: number[]) => number) {
@@ -56,6 +57,67 @@ test('seeded noise is deterministic, finite and approximately standard normal', 
   const variance = noise.reduce((sum, x) => sum + (x - mean) ** 2, 0) / noise.length;
   assert.ok(Math.abs(mean) < 0.03 && Math.abs(variance - 1) < 0.04);
   assert.throws(() => normalSamples(-1), RangeError);
+});
+
+const moments = (values: number[]) => {
+  const mean = values.reduce((sum, x) => sum + x, 0) / values.length;
+  const sd = Math.sqrt(values.reduce((sum, x) => sum + (x - mean) ** 2, 0) / values.length);
+  return { mean, sd };
+};
+const correlation = (a: number[], b: number[]) => {
+  const p = moments(a), q = moments(b);
+  return a.reduce((sum, x, i) => sum + (x - p.mean) * (b[i] - q.mean), 0) / a.length / (p.sd * q.sd);
+};
+
+test('every noise slot of a training batch varies like N(0,1) from step to step', () => {
+  for (const base of [1009, 2011, 4001]) {
+    const batches = Array.from({ length: 500 }, (_, step) => normalSamples(16, streamSeed(base, step)));
+    for (let slot = 0; slot < 16; slot++) {
+      const values = batches.map(batch => batch[slot]), { mean, sd } = moments(values);
+      assert.ok(Math.abs(mean) < .15 && sd > .85 && sd < 1.15, `seed ${base}, slot ${slot}: mean ${mean}, sd ${sd}`);
+      const lag = correlation(values.slice(1), values.slice(0, -1));
+      assert.ok(Math.abs(lag) < .2, `seed ${base}, slot ${slot}: lag-1 correlation ${lag}`);
+    }
+  }
+  // The training steps must not go back to neighbouring seeds.
+  const batch = VAE_DATA.slice(48, 64), gan = { ...initialGan(), dSteps: 3, gSteps: 3 };
+  assert.notDeepEqual(vaeTrainStep(VAE_INITIAL, 3, .015, 1).estimate, vaeBatchGradient(VAE_INITIAL, batch, normalSamples(16, 1009 + 3), 1));
+  assert.notEqual(ganTrainStep(gan, 'D', .06).loss, ganDiscriminatorGradient(gan.generator, gan.discriminator, GAN_DATA.slice(48, 64), normalSamples(16, 2011 + 3)).loss);
+  assert.notEqual(ganTrainStep(gan, 'G', .06).loss, ganGeneratorGradient(gan.generator, gan.discriminator, normalSamples(16, 4001 + 3)).loss);
+});
+
+test('prior z and decoder noise of the same generated set are uncorrelated', () => {
+  let sum = 0;
+  for (let set = 0; set < 1000; set++) sum += correlation(normalSamples(64, streamSeed(919, set)), normalSamples(64, streamSeed(1511, set)));
+  assert.ok(Math.abs(sum / 1000) < .03, `mean correlation ${sum / 1000}`);
+});
+
+test('the fixed evaluation noise is skewed to the left exactly as the GAN and VAE lessons say', () => {
+  assert.equal(EVALUATION_NOISE.filter(z => z < 0).length, 38);
+  let parameters = [...VAE_INITIAL];
+  for (let step = 0; step <= 500; step++) {
+    if (step % 100 === 0) {
+      const first = EVALUATION_NOISE.map((z, i) => vaeDecode(parameters, z) + VAE_NOISE_SD * normalSamples(64, 1511)[i]);
+      assert.ok(moments(first).mean < parameters[5], `step ${step}`);
+    }
+    parameters = vaeTrainStep(parameters, step, .015, 1).parameters;
+  }
+});
+
+test('density curves of the encoder and of the posterior keep their mass and peak on the chart', () => {
+  let parameters = [...VAE_INITIAL];
+  for (let step = 0; step <= 500; step++) {
+    if ([0, 100, 500].includes(step)) for (const x of [-2, 1, 3]) {
+      const q = vaeEncode(parameters, x), posterior = vaeTruePosterior(parameters, x);
+      for (const [mean, sd] of [[q.mu, q.sd], [posterior.mu, Math.sqrt(posterior.variance)]]) {
+        const curve = gaussianCurve(mean, sd);
+        const mass = curve.slice(1).reduce((sum, p, i) => sum + (p.x - curve[i].x) * (p.y + curve[i].y) / 2, 0);
+        assert.ok(mass > .999 && mass < 1.001, `step ${step}, x ${x}: mass ${mass}`);
+        close(Math.max(...curve.map(p => p.y)), 1 / (sd * Math.sqrt(2 * Math.PI)), 1e-9);
+      }
+    }
+    parameters = vaeTrainStep(parameters, step, .015, 0).parameters;
+  }
 });
 
 test('VAE SGD really changes parameters and lowers exact expected loss on the fixed dataset', () => {

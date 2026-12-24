@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
-import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const a=R.trainJepa(0,1,.05,.99),b=R.trainJepa(100,1,.05,.99),ta=R.jepaTrace(a.parameters,R.JEPA_IMAGES[12],1),tb=R.jepaTrace(b.parameters,R.JEPA_IMAGES[12],1),collapse=R.trainJepa(50,1,.05,.99,true);
 const state={steps:100,mask:1,ema:.99,eta:.05,collapsed:false,sample:12};
 const before=[[ta.prediction,ta.target]],after=[[tb.prediction,tb.target]],data={a:a.parameters,b:b.parameters,metrics:b.metrics,ta,tb,collapse:{loss:collapse.metrics.loss,variance:collapse.metrics.targetVariance}};

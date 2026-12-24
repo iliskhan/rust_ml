@@ -3,7 +3,7 @@ import { Component, useLayoutEffect, useRef, type ReactNode, type RefObject } fr
 export function SectionLoadError({ title }: { title: string }) {
   return <section className="panel" role="alert">
     <h2>Не удалось открыть раздел «{title}»</h2>
-    <p>Проверьте подключение и обновите страницу, чтобы загрузить раздел заново. Можно также выбрать другой раздел в меню.</p>
+    <p>Раздел не загрузился или в нём произошла ошибка. Проверьте подключение и обновите страницу. Если ошибка повторится, выберите другой раздел в меню.</p>
     <p>Сохранённые черновики и прогресс останутся на устройстве. Настройки опытов в этой вкладке после обновления сбросятся.</p>
     <button type="button" className="primary" onClick={() => window.location.reload()}>Обновить страницу и повторить</button>
   </section>;

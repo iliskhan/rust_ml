@@ -1,4 +1,5 @@
 import { conv2d } from './architectures.ts';
+import { fmt } from './format.ts';
 
 export type CnnParameters = { weights: number[][]; bias: number };
 export const CNN_TRAINING_INPUT = [
@@ -78,6 +79,9 @@ export function checkCnnTrainingPractice(input: number[][], target: number[][], 
   }
   const loss = cnnLossGradient(input, target, parameters).loss;
   const changed = parameters.weights.flat().some(value => value !== 0);
-  const passed = Number.isSafeInteger(steps) && steps > 0 && changed && loss < 0.05 && Number.isFinite(startingLoss) && loss < startingLoss;
-  return { passed, feedback: `Шагов SGD: ${steps}; MSE = ${loss.toFixed(6)}. ${passed ? 'Веса изменились, SGD снизил MSE и MSE < 0,05.' : 'Нужно снизить MSE шагами SGD в текущей истории и получить MSE < 0,05.'}` };
+  // The zero filter starts at 2/3; the computed value differs from it in the last digits.
+  const fromZero = Math.abs(startingLoss - 2 / 3) < 1e-12;
+  if (steps > 0 && !fromZero) return { passed: false, feedback: 'Нажмите «Начать заново»: история SGD должна начинаться с нулевого фильтра и bias = 0.' };
+  const passed = Number.isSafeInteger(steps) && steps > 0 && fromZero && changed && loss < 0.05;
+  return { passed, feedback: `Шагов SGD: ${steps}; MSE = ${fmt(loss, 6)}. ${passed ? 'Веса изменились, SGD снизил MSE и MSE < 0,05.' : 'Нужно снизить MSE шагами SGD в текущей истории и получить MSE < 0,05.'}` };
 }

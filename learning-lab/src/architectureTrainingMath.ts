@@ -1,3 +1,4 @@
+import { gaussian } from './flowGeometryMath.ts';
 import { imagePatches } from './visionRoutingMath.ts';
 
 // ponytail: scalar reverse-mode graphs suit these tiny lessons, not production tensors.
@@ -38,7 +39,7 @@ const specs: Record<TrainingFamily, [string, string, number][]> = {
   vit: [['patch', 'Проекция патча 4→2', 8], ['position', 'Позиции 4×2', 8], ['q', 'Q 2×2', 4], ['k', 'K 2×2', 4], ['v', 'V 2×2', 4], ['ff', 'FFN 2×2 + bias', 6], ['head', 'Голова 2→2 + bias', 6]],
   moe: [['router', 'Router: два affine-logit', 4], ['expert0', 'Эксперт 1: ax+b', 2], ['expert1', 'Эксперт 2: ax+b', 2]],
   ssm: [['a', 'Диагональ A=tanh(a)', 3], ['b', 'Запись B', 3], ['c', 'Чтение C', 3]],
-  unet: [['encoder', 'Свёртка 3×3 + bias + t', 11], ['bottleneck', 'Свёртка 3×3 + bias + t', 11], ['decoder', 'Skip + upsample → 1×1', 3]],
+  unet: [['encoder', 'Encoder 4×4: свёртка 3×3 + bias + t', 11], ['bottleneck', 'Bottleneck 2×2: свёртка 3×3 + bias + t', 11], ['decoder', 'Skip + upsample → 1×1', 3]],
   dit: [['patch', 'Проекция патча 4→4', 16], ['position', 'Позиции 4×4', 16], ['time', 'Модуляция t: scale + shift', 8], ['q', 'Q 4×4', 16], ['k', 'K 4×4', 16], ['v', 'V 4×4', 16], ['ff', 'FFN 4×4 + bias', 20], ['head', 'Патч шума 4→4 + bias', 20]],
 };
 export function trainingGroups(family: TrainingFamily): TrainingGroup[] {
@@ -74,7 +75,7 @@ function attentionBlock(t: Tape, tokens: Scalar[][], g: Record<string, Scalar[]>
   return { hidden, attention };
 }
 function result(t: Tape, p: Scalar[], loss: Scalar, recording: boolean) {
-  if (!Number.isFinite(loss.value)) throw new RangeError('Потеря не конечна: уменьшите шаг и сбросьте опыт.');
+  if (!Number.isFinite(loss.value)) throw new RangeError('Потеря не конечна: уменьшите η и сбросьте веса.');
   if (recording) t.backward(loss);
   return { loss: loss.value, gradients: p.map(x => x.grad) };
 }
@@ -166,7 +167,6 @@ export function denoisingAlpha(time: number) {
   if (!Number.isInteger(time) || time < 0 || time > DENOISING_STEPS) throw new RangeError('Шаг диффузии: 0…8.');
   return Math.exp(Math.log(.01) * time / DENOISING_STEPS);
 }
-function gaussian(random: () => number) { return Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random()); }
 export function denoisingTrainingData(split: 'train' | 'validation'): DenoisingSample[] {
   const random = rng(split === 'train' ? 131 : 197);
   return Array.from({ length: split === 'train' ? 32 : 16 }, (_, i) => {

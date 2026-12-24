@@ -33,7 +33,8 @@ function observation(value: unknown): value is LessonObservation {
 }
 export function decodeLessonRecord(raw: string, scope: string): BoundaryLessonRecord {
   if (raw.length > 4 * 1024 * 1024) throw new Error('Учебная запись превышает 4 МБ. Прежняя запись сохранена без изменений.');
-  const value: unknown = JSON.parse(raw);
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { throw new Error('Учебная запись повреждена: не удалось прочитать JSON. Прежняя запись сохранена без изменений.'); }
   if (!object(value) || value.format !== 'rustml-boundary-lessons' || value.version !== 1 || value.scope !== scope || !Number.isSafeInteger(value.revision) || (value.revision as number) < 0 || !['free', 'hidden', 'threshold'].includes(String(value.mode)) || !Array.isArray(value.attempts) || value.attempts.length < 2 || value.attempts.length > 10001) throw new Error('Учебная запись повреждена, имеет другую версию или scope. Прежняя запись сохранена без изменений.');
   const ids = new Set<string>();
   const counts = { hidden: 0, threshold: 0 };

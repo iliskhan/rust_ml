@@ -1,13 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { answerFeedback } from './animationInteraction.ts';
+import { autoDomain, axisTicks, fitTicks, linePath, seriesDashes, type ChartPoint } from './chartScale.ts';
+import { fmt, plural } from './format.ts';
+import { optionOrder } from './optionOrder.ts';
 import './range-control.css';
 import './chart-data.css';
 
-export function fmt(value: number, digits = 3) {
-  if (!Number.isFinite(value)) return value === Infinity ? '∞' : value === -Infinity ? '−∞' : 'не определено';
-  if (value !== 0 && (Math.abs(value) < 0.001 || Math.abs(value) >= 10000)) return value.toExponential(2);
-  const rounded = Number(value.toFixed(digits));
-  return (Object.is(rounded, -0) ? 0 : rounded).toLocaleString('ru-RU', { maximumFractionDigits: digits });
-}
+export { fmt, fmtVector, percent, plural, trainingStatus } from './format.ts';
 
 export function Range({ label, value, min, max, step = 0.1, onChange }: {
   label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void;
@@ -28,7 +27,7 @@ export function Range({ label, value, min, max, step = 0.1, onChange }: {
     if (next !== value) onChange(next);
   }
   return <div className="range-control">
-    <span className="range-control-heading"><label htmlFor={id}>{label}</label><output htmlFor={id}>{fmt(value, 4)}</output></span>
+    <span className="range-control-heading"><label htmlFor={id}>{label}</label><output htmlFor={id} aria-live="off">{fmt(value, 4)}</output></span>
     <div className="range-control-inputs">
       <input id={id} type="range" value={value} min={min} max={max} step={step} onChange={e => {
         setDraft(null);
@@ -50,7 +49,39 @@ export function Range({ label, value, min, max, step = 0.1, onChange }: {
   </div>;
 }
 
-export type Series = { name: string; points: { x: number; y: number }[]; color?: string; dashed?: boolean };
+/** Number field of a matrix cell. An unfinished text such as «-» stays in the field and does not reach the model. */
+export function NumberCell({ label, value, min, max, step, onChange }: {
+  label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return <input type="number" aria-label={label} value={draft ?? String(value)} min={min} max={max} step={step}
+    onChange={event => {
+      const next = event.target.valueAsNumber;
+      setDraft(event.target.value);
+      if (next >= min && next <= max) onChange(next);
+    }}
+    onBlur={() => setDraft(null)}
+    onKeyDown={event => { if (event.key === 'Escape' && draft !== null) { event.preventDefault(); event.stopPropagation(); setDraft(null); } }} />;
+}
+
+/** Scroll container of a wide table. It is a Tab stop and a named region only while its content really overflows. */
+export function TableScroll({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const container = ref.current;
+    if (!container) return;
+    const measure = () => setOverflows(container.scrollWidth > container.clientWidth || container.scrollHeight > container.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    for (const child of container.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref} className={className} {...(overflows ? { role: 'region', tabIndex: 0, 'aria-label': `${label}. Прокручиваемая таблица` } : {})}>{children}</div>;
+}
+
+export type Series = { name: string; points: ChartPoint[]; color?: string; dashed?: boolean };
 const colors = ['#27694e', '#b75d24', '#6a52a0', '#2a7293'];
 const chartValue = (value: number) => Number.isNaN(value) ? 'Не определено (NaN)' : value === Infinity ? 'Плюс бесконечность' : value === -Infinity ? 'Минус бесконечность' : String(value);
 export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
@@ -63,14 +94,11 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
   const [dataOpen, setDataOpen] = useState(false);
   const id = useId().replace(/:/g, '');
   const points = series.flatMap(s => s.points).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
-  const domain = (values: number[]): [number, number] => {
-    if (!values.length) return [0, 1];
-    const low = Math.min(...values), high = Math.max(...values);
-    const padding = (high - low || Math.abs(high) || 1) * .08;
-    return [low - padding, high + padding];
-  };
-  const [xmin, xmax] = xDomain ?? domain(points.map(p => p.x));
-  const [ymin, ymax] = yDomain ?? domain(points.map(p => p.y));
+  const [xmin, xmax] = xDomain ?? autoDomain(points.map(p => p.x));
+  const [ymin, ymax] = yDomain ?? autoDomain(points.map(p => p.y));
+  const xTicks = axisTicks(xmin, xmax, points.length > 0 && points.every(p => Number.isInteger(p.x)));
+  const yTicks = axisTicks(ymin, ymax, points.length > 0 && points.every(p => Number.isInteger(p.y)));
+  const dashes = seriesDashes(series);
   useLayoutEffect(() => {
     const container = ref.current, xText = xMeasure.current, yText = yMeasure.current;
     if (!container || !xText || !yText) return;
@@ -93,34 +121,38 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
   const plotWidth = right - left;
   const x = (v: number) => left + (v - xmin) / (xmax - xmin || 1) * (right - left);
   const y = (v: number) => bottom - (v - ymin) / (ymax - ymin || 1) * (bottom - top);
-  const ticks = [0, .25, .5, .75, 1];
-  const xTicks = plotWidth >= 4 * (textSize.x * 1.5 + 8) ? ticks : plotWidth >= 2 * (textSize.x * 1.5 + 8) ? [0, .5, 1] : plotWidth >= textSize.x * 2 + 8 ? [0, 1] : [.5];
+  const pointCount = (count: number) => `${count} ${plural(count, 'точка', 'точки', 'точек')}`;
   return <div className="chart" ref={ref}>
     <div className="chart-axis-label">{yLabel}</div>
     <svg viewBox={`0 0 ${width} ${bottom + textSize.height + 16}`} role="img" aria-label={`${yLabel} в зависимости от ${xLabel}`}>
       <title>{yLabel} в зависимости от {xLabel}</title>
-      <desc>{series.map(s => `${s.name}: ${s.points.length} точек`).join('; ')}. Все исходные точки доступны в разделе «Данные графика» под изображением.</desc>
-      <g visibility="hidden" aria-hidden="true"><g ref={xMeasure}>{ticks.map(t => <text key={t}>{fmt(xmin + t * (xmax - xmin), 2)}</text>)}</g><g ref={yMeasure}>{ticks.map(t => <text key={t}>{fmt(ymax - t * (ymax - ymin), 2)}</text>)}</g></g>
-      <defs><clipPath id={id}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath></defs>
-      {ticks.map(t => <g key={t}>
-        <line x1={left} x2={right} y1={top + t * (bottom - top)} y2={top + t * (bottom - top)} className="grid-line" />
-        <text x={left - 8} y={top + t * (bottom - top)} dominantBaseline="middle" textAnchor="end">{fmt(ymax - t * (ymax - ymin), 2)}</text>
+      <desc>{series.map(s => `${s.name}: ${pointCount(s.points.length)}`).join('; ')}. Все исходные точки доступны в разделе «Данные графика» под изображением.</desc>
+      <g visibility="hidden" aria-hidden="true"><g ref={xMeasure}>{xTicks.map((t, i) => <text key={i}>{t.text}</text>)}</g><g ref={yMeasure}>{yTicks.map((t, i) => <text key={i}>{t.text}</text>)}</g></g>
+      <defs><clipPath id={id}>{/* 4 px of air: a point or line exactly on the edge stays whole. */}<rect x={left - 4} y={top - 4} width={plotWidth + 8} height={bottom - top + 8} /></clipPath></defs>
+      {fitTicks(yTicks, (bottom - top) / (ymax - ymin), textSize.height * 1.2).map(t => <g key={t.value}>
+        <line x1={left} x2={right} y1={y(t.value)} y2={y(t.value)} className="grid-line" />
+        <text x={left - 8} y={y(t.value)} dominantBaseline="middle" textAnchor="end">{t.text}</text>
       </g>)}
-      {xTicks.map(t => <text key={t} x={left + t * plotWidth} y={bottom + 8} dominantBaseline="hanging" textAnchor={t === 0 ? 'start' : t === 1 ? 'end' : 'middle'}>{fmt(xmin + t * (xmax - xmin), 2)}</text>)}
+      {fitTicks(xTicks, plotWidth / (xmax - xmin), textSize.x * 1.5 + 8).map(t => <g key={t.value}>
+        <line x1={x(t.value)} x2={x(t.value)} y1={bottom} y2={bottom + 4} className="axis-line" />
+        <text x={Math.max(textSize.x / 2, Math.min(width - textSize.x / 2, x(t.value)))} y={bottom + 8} dominantBaseline="hanging" textAnchor="middle">{t.text}</text>
+      </g>)}
       <line x1={left} x2={right} y1={bottom} y2={bottom} className="axis-line" />
       <line x1={left} x2={left} y1={top} y2={bottom} className="axis-line" />
       <g clipPath={`url(#${id})`}>{children}{series.map((s, i) => {
         const finite = s.points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
         return <g key={s.name} fill="none" stroke={s.color ?? colors[i % colors.length]}>
-          <path d={finite.map((p, j) => `${j ? 'L' : 'M'}${x(p.x)},${y(p.y)}`).join(' ')} strokeWidth="2.5" strokeDasharray={s.dashed ? '6 4' : undefined} />
+          <path d={linePath(s.points, x, y)} strokeWidth="2.5" strokeDasharray={dashes[i]} />
           {finite.length <= 6 && finite.map((p, j) => <circle key={j} cx={x(p.x)} cy={y(p.y)} r="4" fill={s.color ?? colors[i % colors.length]} />)}
         </g>;
       })}</g>
     </svg>
     <div className="chart-axis-label chart-axis-label-x">{xLabel}</div>
-    {series.length > 1 && <div className="chart-legend">{series.map((s, i) => <span key={s.name}><i style={{ background: s.color ?? colors[i % colors.length] }} />{s.name}{s.dashed && ' · пунктир'}</span>)}</div>}
+    {series.length > 1 && <div className="chart-legend">{series.map((s, i) => <span key={s.name}><svg viewBox="0 0 28 10" width="28" height="10" aria-hidden="true">{s.points.length === 1
+      ? <circle cx="14" cy="5" r="4" fill={s.color ?? colors[i % colors.length]} />
+      : <line x1="0" x2="28" y1="5" y2="5" stroke={s.color ?? colors[i % colors.length]} strokeWidth="2.5" strokeDasharray={dashes[i]} />}</svg>{s.name}{s.dashed && s.points.length !== 1 && ' · пунктир'}</span>)}</div>}
     <details className="chart-data" onToggle={event => setDataOpen(event.currentTarget.open)}>
-      <summary>Данные графика · {series.reduce((count, item) => count + item.points.length, 0)} точек</summary>
+      <summary>Данные графика · {pointCount(series.reduce((count, item) => count + item.points.length, 0))}</summary>
       {dataOpen && <>
         <p>Все исходные точки без дополнительного округления. Нечисловые и бесконечные координаты указаны в таблице, но не рисуются на графике.</p>
         <div className="chart-data-scroll" tabIndex={0} role="region" aria-label={`Данные графика: ${yLabel} в зависимости от ${xLabel}. Прокручиваемая таблица`}>
@@ -142,7 +174,7 @@ export function Exercise({ question, options, correct, explanation }: { question
   return <section className="exercise" aria-label="Небольшое упражнение">
     <span className="eyebrow">Предскажи → измени → проверь</span>
     <h3>{question}</h3>
-    <div className="button-row">{options.map((option, i) => <button key={option} aria-pressed={answer === i} onClick={() => setAnswer(i)}>{option}</button>)}</div>
-    {answer !== null && <p role="status" className={answer === correct ? 'feedback-correct' : 'feedback-retry'}>{answer === correct ? 'Верно. ' : 'Попробуйте ещё. '}{explanation}</p>}
+    <div className="button-row">{optionOrder(options).map(i => <button key={options[i]} aria-pressed={answer === i} onClick={() => setAnswer(i)}>{options[i]}</button>)}</div>
+    <div role="status">{answer !== null && <p className={answer === correct ? 'feedback-correct' : 'feedback-retry'}>{answerFeedback({ options, correct, explanation }, answer)}</p>}</div>
   </section>;
 }

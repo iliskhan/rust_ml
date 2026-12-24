@@ -1,3 +1,4 @@
+import { fmt } from './format.ts';
 import { activate, bceLogit } from './math.ts';
 
 function finite(values: number[]) {
@@ -7,6 +8,14 @@ function normalParameters(mu: number, sigma: number) {
   finite([mu, sigma]);
   if (sigma <= 0) throw new Error('Стандартное отклонение должно быть положительным');
 }
+/** Curve for a chart. `at` adds one exact x, for example the peak of a bell that is narrower than the grid step. */
+export function curvePoints(fn: (x: number) => number, min = -5, max = 5, at?: number) {
+  const grid = Array.from({ length: 121 }, (_, i) => min + (max - min) * i / 120);
+  if (at !== undefined && !grid.includes(at)) grid.push(at);
+  return grid.sort((a, b) => a - b).map(x => ({ x, y: fn(x) }));
+}
+/** A number after «+» or «·»: a negative one goes in brackets. */
+export const operand = (value: number) => value < 0 ? `(${fmt(value)})` : fmt(value);
 export function normalLogDensity(x: number, mu = 0, sigma = 1) {
   finite([x]); normalParameters(mu, sigma);
   return -.5 * Math.log(2 * Math.PI) - Math.log(sigma) - .5 * ((x - mu) / sigma) ** 2;

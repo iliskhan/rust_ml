@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
 import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const trained=I.trainContext(.3,6,'alibi',100),a=I.contextTrace(.3,24,18,'alibi',32),b=I.contextTrace(trained.strength,24,18,'alibi',32),closed=I.contextTrace(trained.strength,24,18,'alibi',8);
 const state={method:'alibi',trainLength:6,length:24,distance:18,window:32,strength:trained.strength,history:[I.contextTrainingLoss(.3,6,'alibi').loss,...trained.losses]};
 const before=[a.weights.map((v,i)=>[i,v])],after=[b.weights.map((v,i)=>[i,v])],data={a,b,closed:{...closed,loss:null}};

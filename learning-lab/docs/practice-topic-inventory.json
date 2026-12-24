@@ -4565,8 +4565,7 @@
       "source": "src/concepts.ts",
       "current_route": "ConceptLink('loss') overlay, not hash route",
       "prerequisite_concept_ids": [
-        "function",
-        "expectation"
+        "function"
       ],
       "used_by_unit_ids": [
         "unit.loss.mse",
@@ -4656,7 +4655,7 @@
     {
       "id": "concept.learning-rate",
       "current_id": "learning-rate",
-      "title": "Скорость обучения: как далеко идти по градиенту",
+      "title": "Скорость обучения: какой длины шаг делать против градиента",
       "source": "src/concepts.ts",
       "current_route": "ConceptLink('learning-rate') overlay, not hash route",
       "prerequisite_concept_ids": [

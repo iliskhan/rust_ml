@@ -1,4 +1,4 @@
-/** Открытые авторские фрагменты. Quiz и fixtures формативны; серверный grading отключён. */
+/** Открытые авторские фрагменты. Сервер проверяет код на этих же открытых примерах; quiz и примеры ещё не доказывают освоение темы. */
 import type { PracticeExercise, PracticeTopic } from './catalog.ts';
 
 type Code = Pick<PracticeExercise, 'starter' | 'solution'>;

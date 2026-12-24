@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { optionOrder } from '../src/optionOrder.ts';
 import { generativePracticeTopics as topics } from '../src/practice/generative-catalog.ts';
 import type { PracticeExercise } from '../src/practice/catalog.ts';
 
@@ -65,6 +66,12 @@ test('generative inventory: all 25 units have real scoped guided and transfer A/
     }
   }
 });
+test('display order of the self-check options puts the correct one in every place, not always first',()=>{
+  const quizzes=topics.flatMap(topic=>topic.exercises.map(e=>e.quiz)),places=[0,0,0];
+  for(const {options,correctIndex} of quizzes)places[optionOrder(options).indexOf(correctIndex)]++;
+  assert.ok(places.every(count=>count>quizzes.length/6),places.join('/'));
+});
+
 test('all 75 public author JavaScript fixtures execute without input mutation',()=>{
   authorJs(fixtureCases).forEach((value,i)=>close(value,fixtureExpected[i]));
 });

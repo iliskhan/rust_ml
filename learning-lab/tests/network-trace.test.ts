@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bceLogit, bceProbability, createNetwork, finiteDifference, networkLossGradient, predictNetwork, XOR_DATA } from '../src/math.ts';
-import { networkParameterName, traceNetwork } from '../src/networkTrace.ts';
+import { dragNetworkCamera, networkParameterName, traceNetwork } from '../src/networkTrace.ts';
 
 function close(actual: number, expected: number, tolerance = 1e-10) {
   assert.ok(Number.isFinite(actual), `Не конечное число: ${actual}`);
@@ -124,4 +124,15 @@ test('имена параметров отражают индексы реаль
     'b1[0]', 'b1[1]', 'b1[2]', 'b1[3]', 'W2[0]', 'W2[1]', 'W2[2]', 'W2[3]', 'b2',
   ]);
   for (const index of [-1, 17, 0.5, Infinity, NaN]) assert.throws(() => networkParameterName(index), RangeError);
+});
+
+test('поворот схемы мышью: общая формула, целые градусы и упор без перескока', () => {
+  const start = { yaw: -18, pitch: 12, touch: false };
+  assert.deepEqual(dragNetworkCamera(start, 7, 7), { yaw: -14, pitch: 15 });
+  assert.deepEqual(dragNetworkCamera({ ...start, touch: true }, 7, 7), { yaw: -14, pitch: 12 });
+  for (const dx of [200, 330, 700, 5000]) {
+    assert.equal(dragNetworkCamera({ ...start, yaw: 60 }, dx, 0).yaw, 65);
+    assert.equal(dragNetworkCamera({ ...start, yaw: -65 }, dx === 200 ? 217 : dx, 900).yaw, 65);
+    assert.deepEqual(dragNetworkCamera(start, -dx, -900), { yaw: -65, pitch: -45 });
+  }
 });

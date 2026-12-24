@@ -3,6 +3,7 @@ import { practiceTopics, practiceRelease, type PracticeLanguage, type PracticeTo
 import { browserPracticeStore, type LocalPracticeStore } from '../local-progress'
 import type { PracticeCloud } from '../cloud'
 import { practiceLessonLabels } from '../placement'
+import { plural } from '../../format'
 import { countLearningExercises, progressLanguageLabels, progressLanguages, readAccountProgress, readLearningProgress, type AccountProgressCatalog, type AccountTopicProgress, type ExerciseLearningProgress } from './learning-progress'
 import './practice-progress.css'
 
@@ -34,12 +35,14 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
   const continueWith = current.continueWith
 
   useEffect(() => {
-    const update = () => refreshLocal(n => n + 1)
+    let timer = 0
+    const update = () => { window.clearTimeout(timer); timer = window.setTimeout(() => refreshLocal(n => n + 1), 300) }
     window.addEventListener('storage', update)
     window.addEventListener('rustml-practice-change', update)
     window.addEventListener('rustml-practice-language', update)
     window.addEventListener('focus', update)
     return () => {
+      window.clearTimeout(timer)
       window.removeEventListener('storage', update); window.removeEventListener('rustml-practice-change', update)
       window.removeEventListener('rustml-practice-language', update); window.removeEventListener('focus', update)
     }
@@ -82,7 +85,7 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
       <button type="button" onClick={() => { refreshLocal(n => n + 1); refreshAccount(n => n + 1) }}>Обновить прогресс</button>
     </div>
     <p className="note">Самопроверка — вопрос на понимание. Черновик и верный ответ не подтверждают проверку кода или самостоятельное освоение темы. {cloud?.gradingAvailable ? 'Серверный зачёт учитывает проверенные открытые примеры и историю помощи.' : 'Серверная оценка кода пока отключена.'}</p>
-    <div className="practice-progress-languages" aria-label="Записи по языкам">
+    <div className="practice-progress-languages" role="group" aria-label="Записи по языкам">
       {local.languages.map(row => <p key={row.language}><strong>{progressLanguageLabels[row.language]}{row.language === local.primaryLanguage ? ' · основной' : ''}</strong><br />
         Начата работа: {row.topicsStarted} / {row.topics.length} тем. Черновики: {row.counts.drafts} / {row.counts.exercisesTotal} упражнений. Самопроверки: {row.counts.quizExercises} / {row.counts.exercisesTotal}.{row.counts.unreadable > 0 && ` Непрочитано записей: ${row.counts.unreadable}. Числа неполные.`}</p>)}
     </div>
@@ -90,7 +93,7 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
     <h3>{ownerId && cloud ? 'История аккаунта' : 'На этом устройстве'} · {progressLanguageLabels[language]}</h3>
     {topics.length === 0 ? <p role="status">В этом выпуске нет упражнений.</p> : <>
       <p role="status">Темы: {shownTopics.length}. Упражнения: {counts.exercisesTotal}. Черновики: {counts.drafts}. Помощь открыта: {counts.helped}. Самопроверки: {counts.quizExercises}; последний ответ верен: {counts.latestCorrect}. Сохранено ответов: {counts.quizAttempts}.</p>
-      {counts.unreadable > 0 && <p role="alert">Не удалось прочитать {counts.unreadable} записей. Их данные не изменены; числа могут быть неполными. Повторите чтение кнопкой «Обновить прогресс».</p>}
+      {counts.unreadable > 0 && <p role="alert">Не удалось прочитать записей: {counts.unreadable}. Их данные не изменены; числа могут быть неполными. Повторите чтение кнопкой «Обновить прогресс».</p>}
       {counts.drafts === 0 && counts.helped === 0 && counts.quizExercises === 0 && counts.unreadable === 0 && <p role="status">Пока нет сохранённых записей на этом языке. Выберите упражнение и начните работу.</p>}
       {shownTopics.map(topic => <details key={topic.id} className="practice-progress-topic">
         <summary>{topic.title} — черновики {topic.counts.drafts}/{topic.counts.exercisesTotal}; самопроверки {topic.counts.quizExercises}/{topic.counts.exercisesTotal}</summary>
@@ -108,10 +111,10 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
       !accountState || accountState.status === 'loading' ? <p role="status">Загружаем прогресс текущего аккаунта…</p> :
       accountState.status === 'error' ? <p role="alert">{accountState.message}</p> :
       accountRows.length === 0 ? <p role="status">В аккаунте ещё нет данных прогресса для выбранного выпуска, курса и языка.</p> : <>
-        <p role="status">Серверные требования вне повторного банка: {accountCompleted} / {accountTotal}. Данные есть для {accountRows.length} / {shownTopics.length} тем на {progressLanguageLabels[language]}. Основной язык аккаунта: {accountPrimary ? progressLanguageLabels[accountPrimary] : 'не указан в ответе сервера'}.</p>
+        <p role="status">Серверные требования вне повторного банка: {accountCompleted} / {accountTotal}. Данные есть для {accountRows.length} / {shownTopics.length} {plural(shownTopics.length, 'темы', 'тем', 'тем')} на {progressLanguageLabels[language]}. Основной язык аккаунта: {accountPrimary ? progressLanguageLabels[accountPrimary] : 'не указан в ответе сервера'}.</p>
         <ul>{accountRows.map(row => <li key={row.topicId}>{shownTopics.find(topic => topic.id === row.topicId)?.title}: {repeatTopics.has(row.topicId)
           ? `повторение, проверено ${row.passed} / ${row.total} заданий. Самостоятельное освоение этим банком не подтверждается. История попыток сохранена.`
-          : <>выполнено {row.completed} / {row.total} требований; pass: {row.passed}. {row.total > 0 && row.completed === row.total ? 'Тема подтверждена сервером.' : 'Остались требования, включая самостоятельный перенос, если он обязателен.'}</>}</li>)}</ul>
+          : <>выполнено {row.completed} / {row.total} требований; проверка кода пройдена: {row.passed}, включая решения с помощью. {row.total > 0 && row.completed === row.total ? 'Тема подтверждена сервером.' : 'Остались требования, включая самостоятельный перенос, если он обязателен.'}</>}</li>)}</ul>
       </>}
   </section>
 }

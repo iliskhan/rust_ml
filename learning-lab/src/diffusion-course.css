@@ -29,7 +29,7 @@
 .diffusion-course .dc-numbers > div { padding: .65rem .8rem; border: 1px solid var(--dc-border); border-radius: .5rem; min-width: 0; }
 .diffusion-course .dc-numbers dt { color: #5d5464; font-size: .8rem; line-height: 1.5; }
 .diffusion-course .dc-numbers dd { font-size: 1.3rem; margin: .25rem 0 0; color: var(--dc-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.diffusion-course .dc-numbers small { display: block; font-size: .73rem; line-height: 1.5; margin-top: .3rem; }
+.diffusion-course .dc-numbers small { display: block; font-size: .75rem; line-height: 1.5; margin-top: .3rem; }
 .diffusion-course .dc-answer { margin-block: 1rem; padding: .8rem; background: var(--dc-soft); color: var(--dc-ink); border: 1px solid var(--dc-border); border-radius: .5rem; }
 .diffusion-course .dc-notice { margin-block: 1rem; padding: .8rem 1rem; border-left: 3px solid #a45b27; background: #fcf3e8; color: #73451e; font-size: .9rem; }
 .diffusion-course .dc-endpoint { display: grid; gap: .6rem; place-items: center; text-align: center; min-height: 180px; padding: 1rem; background: var(--dc-soft); border: 1px solid var(--dc-border); border-radius: .65rem; }

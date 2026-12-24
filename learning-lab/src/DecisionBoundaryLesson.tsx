@@ -3,7 +3,7 @@ import { decisionGrid } from './decisionBoundaryMath';
 import { ConceptLink, LearningActivity } from './learning-context';
 import { predictNetwork, XOR_DATA } from './math';
 import { Scene3D, type SceneLine, type Vec3 } from './ThreeD';
-import { fmt, Range } from './ui';
+import { fmt, Range, TableScroll } from './ui';
 import './decision-boundary.css';
 
 const classColors = ['#dce9f1', '#b9d9c5'];
@@ -98,7 +98,7 @@ export function DecisionBoundaryLesson({ parameters, step, onPause, onTrain }: {
               <circle className="decision-boundary-probe" cx={x(probe[0])} cy={y(probe[1])} r="13"><title>Выбранная точка [{probe.map(v => fmt(v, 2)).join('; ')}], p = {fmt(probability, 6)}</title></circle>
             </svg>
           </div>
-          <div className="decision-boundary-legend" aria-label="Легенда карты">
+          <div className="decision-boundary-legend" role="group" aria-label="Легенда карты">
             {probabilityColors ? <span className="decision-boundary-gradient">p = 0 <i /> p = 1</span> : <><span><i style={{ background: classColors[0] }} />Класс 0 · p &lt; τ</span><span><i style={{ background: classColors[1] }} />Класс 1 · p ≥ τ</span></>}
             <span><i className="decision-boundary-line-key" />Граница · p = τ</span>
             <span><i className="decision-boundary-point-key" />Выбранная точка</span>
@@ -128,11 +128,11 @@ export function DecisionBoundaryLesson({ parameters, step, onPause, onTrain }: {
       </div>
     </div>
 
-    <div className="decision-boundary-table-wrap"><table className="data-table">
+    <TableScroll label="Четыре обучающих примера" className="decision-boundary-table-wrap"><table className="data-table">
       <caption>Четыре обучающих примера · точный ответ сети при текущих весах · порог τ = {fmt(threshold, 2)}</caption>
       <thead><tr><th scope="col">Вход x₁; x₂</th><th scope="col">Цель XOR</th><th scope="col">p(класс 1)</th><th scope="col">Класс при τ</th></tr></thead>
       <tbody>{corners.map(({ input, target, probability: p }) => <tr key={input.join(',')}><th scope="row">{input.join('; ')}</th><td>{target}</td><td>{fmt(p, 6)}</td><td>{Number(p >= threshold)} <span className="decision-boundary-match">{Number(p >= threshold) === target ? '· верно' : '· ошибка'}</span></td></tr>)}</tbody>
-    </table></div>
+    </table></TableScroll>
     <p className="note">Рисунок — приближение на сетке {segments} × {segments} ячеек: цвет берётся в её узлах, линия соединяет найденные точки p = τ. Форма линии внутри ячейки приближённая, особенно у пересечений. Малые петли и отдельные касания между узлами могут быть пропущены. Диапазон p в узлах: {fmt(grid.min, 4)}…{fmt(grid.max, 4)}. Выбранная точка и таблица вычисляются самой сетью, без интерполяции.</p>
 
     <details className="decision-boundary-3d" onToggle={event => {

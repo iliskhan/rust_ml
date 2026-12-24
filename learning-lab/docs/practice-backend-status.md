@@ -1,10 +1,10 @@
 # Practice backend — проверенный полный релиз
 
-> Обновление архитектуры, 2026-10-13: ниже сохранён исторический отчёт 12 октября.
-> Auth и синхронизация уже опубликованы; актуальная hosted-приёмка — в PROGRESS.md.
-> SQL006 добавляет grading editions для прежних variant IDs, с выключенным по
-> умолчанию admission. Новый учебный release для первого зачёта тех же открытых
-> примеров не требуется. Реальный sandbox и production grading ещё не проверены.
+> Исторический документ (отчёт от 12 октября 2026). Текущее состояние — [practice-deployment.md](practice-deployment.md):
+> серверная проверка решений работает в production с 2026-10-16. Auth и
+> синхронизация тоже опубликованы. SQL006 добавила grading editions для прежних
+> variant IDs, поэтому новый учебный release для зачёта тех же открытых примеров не
+> понадобился. Действующие миграции и лимиты — в [supabase/README.md](../supabase/README.md).
 
 2026-10-12 17:56 Europe/Moscow. Checkout `C:/Users/lomaster/Desktop/dev/rust_ml`,
 branch `codex/practice-implementation`, base `212a6ef4d3baebb83b41bd20a53a069f4358a2e4`.
@@ -35,7 +35,7 @@ receipt. `explanation` — отдельная помощь, которую не�
 сессии. Private bundles и worker API клиенту недоступны. Для текущих операций
 используется Supabase Auth + PostgREST; custom Edge gateway не нужен.
 
-**Grading отключён в private/public submit.** Runtime digest отсутствует,
+**На 12 октября grading был отключён в private/public submit.** Runtime digest отсутствует,
 expected_tests=0, grading_tests=[], runner_spec.enabled=false. Bundle SHA256
 соответствует реальному JSON авторской помощи, не runner image. Публичные примеры
 и открытые авторские решения не выдаются за hidden grading evidence. Код ученика
@@ -77,9 +77,9 @@ public fixture. Seed использует JSON.stringify, который нор�
 Seed SHA256:
 `e8686b2c2de9313bdae282494d8b5c38ab32cb814e765ee16ca8b8963d85fa83`.
 
-Машиночитаемое доказательство с UTC timestamp, checkout/revision, runtime,
-командой, counts и SHA256 всех миграций:
-`learning-lab/supabase/tests/rls-smoke-result.json`.
+Файл результата этого запуска `rls-smoke-result.json` удалён в декабре 2026: он описывал
+только миграции 001–003 и прежние hashes; он остался в истории Git. Сейчас все миграции
+проверяет `pnpm test:sql` из папки `learning-lab`.
 
 Root отдельно сообщил результаты текущего frozen каталога: полный suite
 **422/422, 0 skipped** (Node 24.19 / Python 3.12.14 / Rust 1.87), cloud tests

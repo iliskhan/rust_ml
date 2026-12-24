@@ -6,8 +6,8 @@
 .scene3d-view>svg:active{cursor:grabbing}
 .scene3d-view>p{padding:18px}
 .scene3d-frame{fill:none;stroke:#b8c7b0;stroke-width:.75;stroke-dasharray:3 4}
-.scene3d-axis text{font:11px "Segoe UI",Arial,sans-serif;fill:#243d2c;paint-order:stroke;stroke:#f7f9f2;stroke-width:3px;stroke-linejoin:round}
-.scene3d-axis .scene3d-axis-name{font-size:12px;font-weight:700}
+.scene3d-axis text{font:12px "Segoe UI",Arial,sans-serif;fill:#243d2c;paint-order:stroke;stroke:#f7f9f2;stroke-width:3px;stroke-linejoin:round}
+.scene3d-axis .scene3d-axis-name{font-weight:700}
 .scene3d-axis-key{list-style:none;display:flex;flex-wrap:wrap;gap:3px 18px;margin:10px 0 0;padding:0;font-size:12px;color:#3d553a}
 .scene3d-axis-key li{overflow-wrap:anywhere}
 .scene3d .scene3d-note{font-size:12px;line-height:1.65;color:#53674b;margin-top:9px}
@@ -28,5 +28,5 @@
 .scene3d-data th,.scene3d-data td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .scene3d-data th{font-weight:550}
 .scene3d-data td{font-variant-numeric:tabular-nums}
-.scene3d .scene3d-render-note{font-size:11px;margin-top:12px}
-@media(max-width:600px){.scene3d-controls{grid-template-columns:1fr;gap:5px}.scene3d .scene3d-heading{font-size:16px}.scene3d .scene3d-description{font-size:13px}.scene3d-buttons button{flex:1 1 125px}.scene3d-axis-key{display:block}.scene3d-axis-key li+li{margin-top:3px}}
+.scene3d .scene3d-render-note{margin-top:12px}
+@media(max-width:600px){.scene3d-controls{grid-template-columns:1fr;gap:5px}.scene3d-buttons button{flex:1 1 125px}.scene3d-axis-key{display:block}.scene3d-axis-key li+li{margin-top:3px}}

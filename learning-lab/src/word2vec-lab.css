@@ -7,7 +7,7 @@
 .word2vec-lab h2 { font-size: 1.25rem; }
 .word2vec-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .word2vec-lab label:has(> select) { display: grid; gap: .4rem; margin-block: .8rem; }
-.word2vec-lab select { max-width: 100%; min-width: 0; padding: .6rem; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+.word2vec-lab select { max-width: 100%; min-width: 0; padding: .6rem; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--field-border); border-radius: 6px; }
 .word2vec-lab .button-row { flex-wrap: wrap; }
 .word2vec-lab .formula { overflow-wrap: anywhere; }
 .word2vec-flow { padding-left: 1.4rem; line-height: 1.8; }
@@ -19,6 +19,17 @@
 .word2vec-table table { width: 100%; }
 .word2vec-table caption { text-align: left; font-weight: 600; line-height: 1.5; padding-bottom: .6rem; }
 .word2vec-table th, .word2vec-table td { white-space: nowrap; }
-.word2vec-lab .chart-legend { flex-wrap: wrap; }
+.word2vec-map { container-type: inline-size; max-width: 440px; margin: 1rem auto; }
+.word2vec-map svg { display: block; width: 100%; height: auto; }
+.word2vec-map text { font: 13px "Segoe UI", sans-serif; fill: #163b46; }
+.word2vec-map-axis { stroke: #6f8375; stroke-width: 1; }
+.word2vec-map-ray { stroke: #a9b9ae; stroke-width: 1; }
+.word2vec-map-leader { stroke: #6f8375; stroke-width: 1; stroke-dasharray: 2 2; }
+.word2vec-map-point { fill: #1f6f70; }
+.word2vec-map .word2vec-map-label { paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.word2vec-map .is-selected .word2vec-map-point { fill: #b75d24; }
+.word2vec-map .is-selected .word2vec-map-ray { stroke: #b75d24; stroke-width: 2; }
+.word2vec-map .is-selected .word2vec-map-label { font-weight: 700; }
+@container (max-width: 408px) { .word2vec-map text { font-size: 20px; } }
 @media (max-width: 900px) { .word2vec-columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .word2vec-lab select { font-size: 16px; } .word2vec-table { font-size: .8rem; } }

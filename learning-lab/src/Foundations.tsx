@@ -4,7 +4,7 @@ import type { Activation } from './math'
 import { Range, Chart, Exercise, fmt } from './ui'
 import { AnalyzeNumbers, ConceptLink } from './learning-context'
 import { Scene3D } from './ThreeD'
-import { functionSurface, neuronHeight, mseHeight } from './lessonSceneMath'
+import { functionSurface, neuronHeight, mseHeight, snapToGrid } from './lessonSceneMath'
 import { LessonOutline, focusLessonSection } from './LessonOutline'
 import { ActionExercise } from './ActionExercise'
 import { PracticeSection } from './practice/PracticeCloudProvider'
@@ -32,16 +32,15 @@ export function NeuronLesson() {
   const filmExample = useAnimationExample({ x1, x2, w1, w2, bias, kind }, value => {
     setX1(value.x1); setX2(value.x2); setW1(value.w1); setW2(value.w2); setBias(value.bias); setKind(value.kind)
   }, { x1: 1, x2: 2, w1: 1, w2: -1, bias: 0, kind: 'relu' })
-  const z = x1 * w1 + x2 * w2 + bias
-  const activationExample = useAnimationExample({x1,x2,w1,w2,bias,kind},value=>{
-    setX1(value.x1);setX2(value.x2);setW1(value.w1);setW2(value.w2);setBias(value.bias);setKind(value.kind)
-  },{...activationFilm.example,kind:'sigmoid'})
+  // Both films change the same six values, so they share one snapshot of the learner's settings.
+  const activationExample = { ...filmExample, onApply: () => filmExample.apply({ ...activationFilm.example, kind: 'sigmoid' }) }
+  const z = snapToGrid(x1 * w1 + x2 * w2 + bias)
   const output = activate(z, kind)
   const derivative = activationDerivative(z, kind)
   const samples = Array.from({ length: 121 }, (_, i) => -6 + i / 10)
   const batch = [[x1, x2], [-1, 0.5]]
   const weights = [[w1, w2], [0.5, -1]]
-  const batchZ = linear(batch, weights, [bias, 0.25])
+  const batchZ = linear(batch, weights, [bias, 0.25]).map(row => row.map(snapToGrid))
 
   return <>
     <p className="lesson-intro">Нейрон объединяет признаки: умножает каждый вход на вес, прибавляет смещение и применяет активацию. Вес задаёт влияние признака; смещение сдвигает границу реакции.</p>
@@ -72,11 +71,11 @@ export function NeuronLesson() {
         <table className="data-table"><caption>Вклад каждого входа до активации</caption><thead><tr><th scope="col">Операция</th><th scope="col">Значение</th></tr></thead><tbody>
           <tr><th scope="row">x₁ · w₁</th><td>{fmt(x1 * w1)}</td></tr>
           <tr><th scope="row">x₂ · w₂</th><td>{fmt(x2 * w2)}</td></tr>
-          <tr><th scope="row">Сумма произведений</th><td>{fmt(x1 * w1 + x2 * w2)}</td></tr>
+          <tr><th scope="row">Сумма произведений</th><td>{fmt(snapToGrid(x1 * w1 + x2 * w2))}</td></tr>
           <tr><th scope="row">Сумма + смещение: z</th><td>{fmt(z)}</td></tr>
         </tbody></table>
         <p className="result">a = {activationNames[kind]}({fmt(z)}) = <strong>{fmt(output)}</strong></p>
-        <AnalyzeNumbers snapshot={{ kind: 'dot-product', origin: 'Нейрон и слои', detail: `Один нейрон: входы → взвешенная сумма → ${activationNames[kind]}`, inputs: [x1, x2], weights: [w1, w2], bias, activation: kind }} />
+        <AnalyzeNumbers snapshot={{ kind: 'dot-product', origin: 'Нейрон и слои', detail: `Один нейрон: входы → взвешенная сумма → ${activationNames[kind]}`, inputs: [x1, x2], weights: [w1, w2], bias, activation: kind, grid: true }} />
         <p className="note">Локальная производная da/dz = {fmt(derivative)}: насколько изменится выход при малом изменении z.</p>
       </section>
     </div>
@@ -98,7 +97,7 @@ export function NeuronLesson() {
       <h3 id="neuron-activation" className="lesson-anchor" tabIndex={-1}>Форма активации и её наклон</h3>
       <Chart series={[
         { name: `${activationNames[kind]}(z)`, points: samples.map(x => ({ x, y: activate(x, kind) })), color: '#0e9b8a' },
-        { name: 'Производная da/dz', points: samples.map(x => ({ x, y: activationDerivative(x, kind) })), color: '#e89337', dashed: true },
+        { name: 'Производная da/dz', points: samples.map(x => ({ x, y: activationDerivative(x, kind) })), color: '#b75d24', dashed: true },
         ...(z >= -6 && z <= 6 ? [{ name: 'Текущий выход', points: [{ x: z, y: output }], color: '#6974ec' }] : []),
       ]} xLabel="Взвешенная сумма z" yLabel="Выход / производная" xDomain={[-6, 6]} />
       {Math.abs(z) > 6 && <p className="note">Текущий z = {fmt(z)} за границами графика; расчёт выше учитывает его полностью.</p>}
@@ -201,17 +200,17 @@ export function LossLesson() {
             : <>L = max(z, 0) − zy + ln(1 + exp(−|z|))<br />L = max({fmt(logit)}, 0) − ({fmt(logit)})·{target} + ln(1 + exp(−{fmt(Math.abs(logit))})) = {fmt(binary.loss, 4)}<br />∂L/∂z = σ(z) − y = {fmt(binary.grad, 6)}</>}
           </div>
           <p className="result">p = {fmt(p, 6)} · BCE = <strong>{fmt(binary.loss, 6)}</strong></p>
-          <p className="note">Класс при пороге 0.5: {p >= 0.5 ? 1 : 0} · {Number(p >= 0.5) === target ? 'предсказан верно' : 'ошибка класса'}. Потеря учитывает уверенность даже при верном классе.</p>
+          <p className="note">Класс при пороге 0,5: {p >= 0.5 ? 1 : 0} · {Number(p >= 0.5) === target ? 'предсказан верно' : 'ошибка класса'}. Потеря учитывает уверенность даже при верном классе.</p>
         </div>
         <div><Chart series={[
           { name: `BCE при y = ${target}`, points: binarySamples.map(x => ({ x, y: mode === 'probability' ? bceProbability(x, target).loss : bceLogit(x, target).loss })), color: '#6974ec' },
-          { name: 'Текущая потеря', points: [{ x: mode === 'probability' ? p : logit, y: binary.loss }], color: '#e89337' },
-        ]} xLabel={mode === 'probability' ? 'Вероятность p' : 'Логит z'} yLabel="Потеря L" /></div>
+          { name: 'Текущая потеря', points: [{ x: mode === 'probability' ? p : logit, y: binary.loss }], color: '#b75d24' },
+        ]} xLabel={mode === 'probability' ? 'Вероятность p' : 'Логит z'} yLabel="Потеря L" xDomain={mode === 'probability' ? [0, 1] : [-20, 20]} /></div>
       </div>
       <details><summary>Область определения, устойчивость и точность</summary>
-        <p>ln — натуральный <ConceptLink concept="logarithm">логарифм</ConceptLink>. Формула через <ConceptLink concept="probability">вероятности</ConceptLink> требует 0 &lt; p &lt; 1: ln(0) не является конечным числом. Поэтому ползунок оставляет 0.01…0.99. Формула через логит не вычисляет логарифм округлённой вероятности: exp(−|z|) не переполняется, а log1p сохраняет точность ln(1 + маленькое число).</p>
+        <p>ln — натуральный <ConceptLink concept="logarithm">логарифм</ConceptLink>. Формула через <ConceptLink concept="probability">вероятности</ConceptLink> требует 0 &lt; p &lt; 1: ln(0) не является конечным числом. Поэтому ползунок оставляет 0,01…0,99. Формула через логит не вычисляет логарифм округлённой вероятности: exp(−|z|) не переполняется, а log1p сохраняет точность ln(1 + маленькое число).</p>
         <p>Не применяйте сигмоиду перед BCE, которая уже принимает логиты. Производная по p отличается от производной по z: правило цепочки даёт ∂L/∂z = (∂L/∂p)·p(1 − p) = p − y.</p>
-        <p>Точность классификации (accuracy) — доля верных классов при выбранном пороге. Для y = 1 вероятности 0.51 и 0.99 обе дают правильный класс, но BCE ≈ 0.673 и 0.010. По одному верному классу нельзя заключить, что сеть уверенно обучилась.</p>
+        <p>Точность классификации (accuracy) — доля верных классов при выбранном пороге. Для y = 1 вероятности 0,51 и 0,99 обе дают правильный класс, но BCE ≈ 0,673 и 0,010. По одному верному классу нельзя заключить, что сеть уверенно обучилась.</p>
       </details>
     </section>
     <PracticeSection lessonId="loss" topicId="unit.loss.bce" />
@@ -297,7 +296,7 @@ export function BackpropLesson() {
           <g fill="currentColor" textAnchor="middle" fontSize="12"><text x={nodes[2].x} y={vertical ? 209 : 104}>{vertical ? 'квадрат' : 'ветвь квадрата'}</text><text x={nodes[3].x} y={vertical ? 209 : 225}>{vertical ? 'тождество' : 'ветвь тождества'}</text></g>
         </svg>
         </div>
-        <p className="note">Оба прямоугольника справа от q используют одно и то же значение. Это ориентированный ациклический граф (DAG): стрелки не образуют цикл.</p>
+        <p className="note">Оба прямоугольника, в которые ведут стрелки из q, используют одно и то же значение. Это ориентированный ациклический граф (DAG): стрелки не образуют цикл.</p>
       </section>
     </div>
     <section className="panel" onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
@@ -329,9 +328,9 @@ export function BackpropLesson() {
       <h3 id="backprop-check" tabIndex={-1}>Проверка конечной разностью</h3>
       <p>Независимо оценим наклон: немного увеличим и уменьшим параметр, каждый раз пересчитаем весь прямой проход. Остальные параметры остаются фиксированными.</p>
       <Range label="Показатель ε в 10ⁿ" value={epsilonPower} min={-6} max={-1} step={1} onChange={setEpsilonPower} />
-      <div className="formula">ε = {epsilon.toExponential(0)}<br />∂L/∂θ ≈ [L(θ + ε) − L(θ − ε)] / (2ε)</div>
+      <div className="formula">ε = {fmt(epsilon)}<br />∂L/∂θ ≈ [L(θ + ε) − L(θ − ε)] / (2ε)</div>
       <table className="data-table"><caption>Аналитический и численный градиенты</caption><thead><tr><th scope="col">Параметр θ</th><th scope="col">Обратный проход</th><th scope="col">Конечная разность</th><th scope="col">Абсолютная разница</th></tr></thead><tbody>
-        {(['x', 'w'] as const).map((key, i) => <tr key={key}><th scope="row">{key}</th><td>{fmt(gradients[key], 6)}</td><td>{fmt(numerical[i], 6)}</td><td>{Math.abs(gradients[key] - numerical[i]).toExponential(2)}</td></tr>)}
+        {(['x', 'w'] as const).map((key, i) => <tr key={key}><th scope="row">{key}</th><td>{fmt(gradients[key], 6)}</td><td>{fmt(numerical[i], 6)}</td><td>{fmt(Math.abs(gradients[key] - numerical[i]))}</td></tr>)}
       </tbody></table>
       <p className="note">Маленькая разница подтверждает градиент в этой точке. Большое ε искажает наклон, слишком маленькое усиливает округление. Нулевой градиент в особой точке сам по себе не проверяет все ветви — сравните несколько x и w.</p>
     </section>

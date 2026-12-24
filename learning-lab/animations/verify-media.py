@@ -71,7 +71,7 @@ def media_info(raw):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('scenes', nargs='*', default=list(NAMES))
-    parser.add_argument('--output', type=Path, default=ROOT / 'learning-lab/evidence/animation-expansion-2026-10-16/media-verification.json')
+    parser.add_argument('--output', type=Path, help='report file; without it the report goes to stdout')
     args = parser.parse_args()
     results = []
     for name in args.scenes:
@@ -107,12 +107,15 @@ def main():
               "python": sys.version.split()[0], "manimgx": version("manimgx"),
               "command": [sys.executable, *sys.argv],
               "results": results}
-    output = args.output
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if args.output is None:
+        print(text, end="")
+        return
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(text, encoding="utf-8")
     for result in results:
         print(f"{result['name']:10} {result['video']['duration_seconds']:5.2f}s silent")
-    print(f"Saved {output}")
+    print(f"Saved {args.output}")
 
 
 if __name__ == "__main__":

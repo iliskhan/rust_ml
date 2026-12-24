@@ -25,14 +25,14 @@ encoder training, batching/routing, reverse sampling и качество мод�
 Команда из checkout:
 
 ```powershell
-& 'C:/Users/lomaster/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe' --test learning-lab/tests/practice-advanced.test.ts
+node --test learning-lab/tests/practice-advanced.test.ts
 ```
 
 Результат **11/11 PASS**, ~3.3 секунды. Harness выполняет только импортированные
 доверенные авторские solutions; learner drafts не принимает и не исполняет.
 Все 234 public fixtures выполнены на каждом из JS/Python/Rust: 702 сравнений.
 Python — bundled `dependencies/python/python.exe`; Rust — прямой установленный
-`C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustc.exe`
+`rustc.exe` из `.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin`
 с `--edition=2021` (pinned rustup shim может пытаться писать в запрещённый tmp).
 Переменные `PRACTICE_PYTHON` / `PRACTICE_RUSTC` переопределяют runtime paths.
 

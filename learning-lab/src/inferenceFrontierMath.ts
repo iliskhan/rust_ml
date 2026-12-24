@@ -45,7 +45,8 @@ export function quantizeWeights(weights: number[][], bits: number, scope: QuantS
     const scale = scheme === 'symmetric' ? Math.max(-lo, hi) / qmax : (hi - lo) / qmax;
     return { scale: scale || 1, zero: scheme === 'symmetric' ? 0 : clamp(Math.round(-lo / (scale || 1)), qmin, qmax) };
   });
-  const integers = weights.map((row, r) => row.map(v => { const m = meta[scope === 'tensor' ? 0 : r]; return clamp(Math.round(clamp(v, -clip, clip) / m.scale) + m.zero, qmin, qmax); }));
+  // Math.round(-0.5) is 0 but Math.round(0.5) is 1: round the magnitude, so +w and −w get opposite levels.
+  const integers = weights.map((row, r) => row.map(v => { const m = meta[scope === 'tensor' ? 0 : r], level = clamp(v, -clip, clip) / m.scale; return clamp(Math.sign(level) * Math.round(Math.abs(level)) + m.zero, qmin, qmax); }));
   const restored = integers.map((row, r) => row.map(v => { const m = meta[scope === 'tensor' ? 0 : r]; return (v - m.zero) * m.scale; }));
   const error = restored.map((row, r) => row.map((v, c) => v - weights[r][c]));
   return { integers, restored, error, meta, qmin, qmax, mse: sum(error.flat().map(v => v * v)) / weights.flat().length,

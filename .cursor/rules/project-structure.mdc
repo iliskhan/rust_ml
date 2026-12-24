@@ -7,7 +7,7 @@ alwaysApply: true
 
 - Workspace содержит core, tensor, autograd, nn и facade rustml.
 - Core — dtype/error/device, tensor — ndarray/формы/операции, autograd — Variable и граф.
-- NN пока не реализован. Не создаём заранее optim/data/vision/nlp/gpu crates ради схемы папок.
+- rustml-nn содержит Linear, mse_loss и Sgd. Не создаём заранее optim/data/vision/nlp/gpu crates ради схемы папок.
 - Зависимости минимальны; новые компоненты появляются под проверяемый пользовательский сценарий.
 - Cargo.toml разделяет dependencies и dev-dependencies; workspace dependencies сами по себе не подключаются.
 - Корневые examples явно зарегистрированы в manifests crates. Проверяем команды из README.

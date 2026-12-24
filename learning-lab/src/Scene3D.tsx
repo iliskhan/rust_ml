@@ -1,13 +1,16 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { fmt, Range } from './ui';
-import { buildSceneGeometry, inCube, normalizePoint, projectPoint, sceneColors, sortByDepth, type Scene3DProps, type Vec3 } from './scene3dMath';
+import { axisTicks, fitTicks } from './chartScale.ts';
+import { fmt, Range, TableScroll } from './ui';
+import { buildSceneGeometry, dragAngles, inCube, normalizePoint, projectPoint, sceneColors, sortByDepth, type Scene3DProps, type Vec3 } from './scene3dMath';
 import './scene3d.css';
 
 const initialCamera = { yaw: 35, pitch: 25, zoom: 1 };
 const axisNames = ['X', 'Y', 'Z'];
 const axisColors = ['#27694e', '#9f4a19', '#6a52a0'];
+// One shared array: a new [] on every render would defeat the geometry memo.
+const EMPTY: never[] = [];
 
-export default function Scene3D({ title, description, axes, surfaces = [], lines = [], points = [], showLegend = true }: Scene3DProps) {
+export default function Scene3D({ title, description, axes, surfaces = EMPTY, lines = EMPTY, points = EMPTY, showLegend = true }: Scene3DProps) {
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; yaw: number; pitch: number; touch: boolean } | null>(null);
@@ -40,11 +43,8 @@ export default function Scene3D({ title, description, axes, surfaces = [], lines
   const updateAngle = (event: PointerEvent<SVGSVGElement>) => {
     const start = drag.current;
     if (!start || start.pointer !== event.pointerId) return;
-    const dx = event.clientX - start.x, dy = event.clientY - start.y;
-    setCamera(current => ({ ...current,
-      yaw: ((start.yaw + dx * .6 + 180) % 360 + 360) % 360 - 180,
-      pitch: start.touch ? start.pitch : Math.max(-85, Math.min(90, start.pitch - dy * .4)),
-    }));
+    const angles = dragAngles(start, event.clientX - start.x, event.clientY - start.y);
+    setCamera(current => ({ ...current, ...angles }));
   };
   const legend = [
     ...surfaces.map((item, i) => ({ ...item, kind: 'surface', color: item.color ?? sceneColors[i % sceneColors.length] })),
@@ -101,13 +101,16 @@ export default function Scene3D({ title, description, axes, surfaces = [], lines
             let ox = -dy / length, oy = dx / length;
             const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
             if (ox * (middle.x - width / 2) + oy * (middle.y - height / 2) < 0) { ox *= -1; oy *= -1; }
+            const span = axis.max - axis.min;
+            // The three minimum ticks share one vertex; show their ranges in the key instead.
+            const allTicks = axisTicks(axis.min, axis.max, axis.integer).filter(tick => tick.value - axis.min > span * .1);
+            const ticks = fitTicks(allTicks, length / span, 7 * Math.max(...allTicks.map(tick => tick.text.length)) + 6);
             return <g key={index} className="scene3d-axis">
               <path d={projectedPath([origin, endpoint])} fill="none" stroke={axisColors[index]} strokeWidth="1.4" />
-              {/* The three minimum ticks share one vertex; show their ranges in the key instead. */}
-              {(length < 50 ? [1] : [.5, 1]).map(t => {
-                const x = start.x + dx * t, y = start.y + dy * t;
-                return <g key={t}><line x1={x} y1={y} x2={x + ox * 4} y2={y + oy * 4} stroke={axisColors[index]} />
-                  <text x={Math.max(17, Math.min(width - 17, x + ox * 15))} y={Math.max(14, Math.min(height - 7, y + oy * 15 + 4))} textAnchor="middle">{fmt(axis.min + (axis.max - axis.min) * t, 2)}</text></g>;
+              {ticks.map(({ value, text }) => {
+                const t = (value - axis.min) / span, x = start.x + dx * t, y = start.y + dy * t;
+                return <g key={value}><line x1={x} y1={y} x2={x + ox * 4} y2={y + oy * 4} stroke={axisColors[index]} />
+                  <text x={Math.max(17, Math.min(width - 17, x + ox * 15))} y={Math.max(14, Math.min(height - 7, y + oy * 15 + 4))} textAnchor="middle">{text}</text></g>;
               })}
               <text x={Math.max(10, Math.min(width - 10, end.x + dx / length * 20))} y={Math.max(14, Math.min(height - 7, end.y + dy / length * 20 + 4))} textAnchor="middle" className="scene3d-axis-name">{axisNames[index]}</text>
             </g>;
@@ -131,15 +134,15 @@ export default function Scene3D({ title, description, axes, surfaces = [], lines
     </div>
     <p className="scene3d-note">Мышь: перетаскивайте сцену. На сенсорном экране: движение вбок вращает, вверх и вниз прокручивает страницу. Все настройки доступны с клавиатуры через ползунки.</p>
     {camera.zoom > 1 && <p className="scene3d-note">При увеличении часть сцены может выйти за рамку. «Сбросить вид» вернёт её целиком.</p>}
-    {(geometry.outside > 0 || geometry.invalid > 0) && <p className="scene3d-note" role="status">За диапазоном осей: {geometry.outside} исходных координат. Линии и поверхности отсечены на границах; внешние точки скрыты.{geometry.invalid > 0 && ` Неконечных координат пропущено: ${geometry.invalid}.`}</p>}
+    {(geometry.outside > 0 || geometry.invalid > 0) && <p className="scene3d-note" role="status">Исходных точек за диапазоном осей: {geometry.outside}. Линии и поверхности отсечены на границах; внешние точки скрыты.{geometry.invalid > 0 && ` Точек с нечисловыми координатами пропущено: ${geometry.invalid}.`}</p>}
     {showLegend && <ul className="scene3d-legend" aria-label="Легенда 3D-сцены">{legend.map((item, i) => <li key={i}>
       <svg viewBox="0 0 24 16" width="24" height="16" aria-hidden="true">{item.kind === 'surface' ? <rect x="4" y="3" width="16" height="10" fill={item.color} fillOpacity=".7" /> : item.kind === 'line' ? <line x1="1" x2="23" y1="8" y2="8" stroke={item.color} strokeWidth="2.5" strokeDasharray={'dashed' in item && item.dashed ? '5 3' : undefined} /> : 'shape' in item && item.shape === 'triangle' ? <path d="M12,2l6,11H6Z" fill={'hollow' in item && item.hollow ? 'var(--paper)' : item.color} stroke={item.color} /> : <circle cx="12" cy="8" r="4" fill={'hollow' in item && item.hollow ? 'var(--paper)' : item.color} stroke={item.color} />}</svg>
       <span>{item.name}{'dashed' in item && item.dashed ? ' · пунктир' : ''}</span></li>)}</ul>}
     {points.length > 0 && !geometry.error && <details className="scene3d-data"><summary>Координаты отмеченных точек ({Math.min(24, points.length)}{points.length > 24 ? ` из ${points.length}` : ''})</summary>
-      <div className="scene3d-table-wrap"><table><caption>Исходные значения до масштабирования осей. {points.length > 24 ? 'Показаны первые 24 точки.' : 'Все отмеченные точки.'}</caption><thead><tr><th scope="col">Точка</th>{axisNames.map(name => <th scope="col" key={name}>{name}</th>)}<th scope="col">В диапазоне</th></tr></thead><tbody>{points.slice(0, 24).map((point, i) => {
+      <TableScroll label="Координаты отмеченных точек" className="scene3d-table-wrap"><table><caption>Исходные значения до масштабирования осей. {points.length > 24 ? 'Показаны первые 24 точки.' : 'Все отмеченные точки.'}</caption><thead><tr><th scope="col">Точка</th>{axisNames.map(name => <th scope="col" key={name}>{name}</th>)}<th scope="col">В диапазоне</th></tr></thead><tbody>{points.slice(0, 24).map((point, i) => {
         const position = normalizePoint(point.position, axes);
         return <tr key={i}><th scope="row">{point.name}</th>{point.position.map((value, j) => <td key={j}>{fmt(value, 4)}</td>)}<td>{!position ? 'Нет: нечисловое значение' : inCube(position) ? 'Да' : 'Нет'}</td></tr>;
-      })}</tbody></table></div></details>}
+      })}</tbody></table></TableScroll></details>}
     {surfaces.length > 0 && <p className="scene3d-note scene3d-render-note">Поверхность состоит из плоских граней между образцами. Перекрытия приближённо упорядочены по глубине; на пересечении граней возможны артефакты.</p>}
   </figure>;
 }

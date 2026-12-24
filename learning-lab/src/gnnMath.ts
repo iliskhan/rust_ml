@@ -8,6 +8,12 @@ export const GRAPH_ADJACENCY = [
   [0, 1, 1, 0, 0, 0], [1, 0, 1, 0, 0, 0], [1, 1, 0, 1, 0, 0],
   [0, 0, 1, 0, 1, 1], [0, 0, 0, 1, 0, 1], [0, 0, 0, 1, 1, 0],
 ];
+/** Node centres of the drawing. No edge may pass through the circle of a third node, or the picture shows a wrong link. */
+export function graphLayout(width: number): { height: number; positions: [number, number][] } {
+  return width < 420
+    ? { height: 370, positions: [[58, 118], [58, 228], [width / 2, 38], [width / 2, 308], [width - 58, 118], [width - 58, 228]] }
+    : { height: 300, positions: [[60, 95], [60, 205], [width * .37, 38], [width * .63, 244], [width - 60, 95], [width - 60, 205]] };
+}
 export function initialGCN(): GCNWeights {
   return { first: [[.25, -.4, .3], [.15, .2, -.35]], second: [[.2, -.15], [-.25, .3], [.1, -.2]] };
 }

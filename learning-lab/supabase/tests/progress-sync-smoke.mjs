@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-// node learning-lab/supabase/tests/progress-sync-smoke.mjs work/backend-smoke/node_modules/@electric-sql/pglite/dist/index.js [result.json]
-const { PGlite } = await import(pathToFileURL(resolve(process.argv[2])).href)
+// node learning-lab/supabase/tests/progress-sync-smoke.mjs [another PGlite dist/index.js [result.json]]
+const { PGlite } = await import(process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : '@electric-sql/pglite')
 const db = new PGlite()
 await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create table auth.users(id uuid primary key);

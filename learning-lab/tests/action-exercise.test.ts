@@ -65,7 +65,21 @@ test('backprop feedback uses both current branch contributions and actual curren
   assert.ok(Math.abs(graph.qContributions.square + graph.qContributions.identity - graph.gradients.q) < 1e-12)
   const checked = checkBackpropPractice(state)
   assert.equal(checked.passed, true)
-  assert.match(checked.feedback, /−?0,048/)
-  assert.match(checked.feedback, /−?0,04/)
-  assert.match(checked.feedback, /−?0,088/)
+  assert.ok(checked.feedback.includes('= −0,048 + (−0,04) = −0,088'), checked.feedback)
+})
+
+test('backprop feedback names the direction of the current gradient step, also after overshooting', () => {
+  for (const [w, direction] of [[0.8, 'уменьшает'], [0.3, 'увеличивает'], [0, 'увеличивает']] as const) {
+    const { feedback } = checkBackpropPractice({ ...BACKPROP_PRACTICE_START, w })
+    assert.match(feedback, new RegExp(`${direction} w`))
+    const next = direction === 'уменьшает' ? w - 0.05 : w + 0.05
+    assert.ok(sharedGraph(1.2, next, 1).values.loss < sharedGraph(1.2, w, 1).values.loss)
+  }
+})
+
+test('neuron feedback uses the names of the interface and puts a negative bias in parentheses', () => {
+  const changed = checkNeuronPractice({ ...NEURON_PRACTICE_START, x1: 2, kind: 'sigmoid' }).feedback
+  assert.match(changed, /Изменено: x₁, активация\./)
+  assert.doesNotMatch(changed, /kind|x1/)
+  assert.ok(checkNeuronPractice({ ...NEURON_PRACTICE_START, bias: -1.5 }).feedback.includes('z = −1 + (−1,5) = −2,5'))
 })

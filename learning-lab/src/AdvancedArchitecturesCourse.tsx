@@ -31,7 +31,7 @@ const chapters = [
 ];
 
 export function AdvancedArchitecturesCourse() {
-  const [chapter, setChapter, heading] = useCourseSection('advanced'), [visited, setVisited] = useState([0]);
+  const [chapter, setChapter, heading] = useCourseSection('advanced'), [visited, setVisited] = useState(() => [chapter]);
   const selectId = useId();
   if (!visited.includes(chapter)) setVisited(current => [...current, chapter]);
   function choose(index: number, move = false) {

@@ -208,6 +208,28 @@ export function trainDenoiser(state: DiffusionTraining, schedule: DiffusionSched
   return next;
 }
 
+let runs = 0;
+export const newDiffusionRun = () => ++runs;
+/** The one model shared by all chapters and at most one saved copy of the learner's own. `run` is new for every start from the initial weights; continued training keeps it. */
+export type DiffusionModel = { kind: NoiseSchedule; run: number; training: DiffusionTraining };
+export type FilmModelState = { model: DiffusionModel; saved: DiffusionModel | null };
+
+const sameNumbers = (a: DiffusionModel, b: DiffusionModel) => a.kind === b.kind && a.training.updates === b.training.updates;
+
+/** A film replaces the model only when its numbers need that: scheduleOnly films do not use the network. `saved` is the last model that was not a film's. */
+export function applyFilmModel({ model, saved }: FilmModelState, film: DiffusionModel, scheduleOnly: boolean): FilmModelState {
+  if (sameNumbers(model, film) || (scheduleOnly && model.kind === film.kind)) return { model, saved };
+  return { model: { ...film, run: newDiffusionRun() }, saved: model };
+}
+
+/** `before` is the state in which this film was applied. Training that continues the model of that state stays. */
+export function restoreFilmModel(state: FilmModelState, before: FilmModelState, film: DiffusionModel): FilmModelState {
+  // The film was applied over the numbers of another film: those are not the learner's own.
+  if (before.saved && sameNumbers(before.model, film)) return state.saved ? { model: state.saved, saved: null } : state;
+  const { model } = state;
+  return model.run === before.model.run && model.training.updates >= before.model.training.updates ? state : { model: before.model, saved: null };
+}
+
 export type EpsilonPredictor = (x: number, t: number) => number;
 export type DiffusionSampler = 'ddpm' | 'ddim';
 

@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { boundaryNeuronParameters, traceBoundary, type BoundaryConfig, type BoundaryDataset, type BoundaryTrace } from './boundaryNetworkMath';
 import { AnalyzeNumbers, LearningActivity } from './learning-context';
 import { Scene3D, type SceneAxes, type Vec3 } from './ThreeD';
-import { fmt } from './ui';
+import { fmt, plural } from './ui';
 import './hidden-representations.css';
 
 type TracedPoint = { id: string; input: [number, number]; target: 0 | 1; validation: boolean; trace: BoundaryTrace };
@@ -92,12 +92,12 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
   return <section className="hidden-representations" aria-labelledby={`${id}-heading`} data-step={step} data-layer={width ? layer + 1 : 'none'}>
     <span className="eyebrow">Что происходит между входом и ответом</span>
     <h4 id={`${id}-heading`}>Как сеть преобразует точки</h4>
-    <p>Слева — исходные x₁ и x₂. Справа — ответы нейронов выбранного скрытого слоя: h = activation(Wa + b). Это те же {dataset.train.length} обучающих и {dataset.validation.length} проверочные точки, пропущенные через текущие веса сети.</p>
+    <p>Слева — исходные x₁ и x₂. Справа — ответы нейронов выбранного скрытого слоя: h = activation(Wa + b). Это те же {dataset.train.length} {plural(dataset.train.length, 'обучающая', 'обучающие', 'обучающих')} и {dataset.validation.length} проверочные точки, пропущенные через текущие веса сети.</p>
     <p className="note hidden-source">{source} · шаг <strong>{step}</strong>. Проба {selectedPoint ? `${selectedPoint.id} (${selectedPoint.validation ? 'проверка' : 'обучение'})` : 'свободная'}: x = {vector(probe)}. Перед первым слоем a⁽⁰⁾ = {config.features === 'radial' ? '[u; v; u²+v²]' : '[u; v]'} = {vector(trace.activations[0])}; u=2x₁−1, v=2x₂−1.</p>
     <div className="hidden-controls">
       <label>Показать скрытый слой<select disabled={!width} value={layer} onChange={event => setChoice({ layer: Number(event.target.value), axes: [0, 1, 2], neuron: 0 })}>
         {!width && <option value={0}>Скрытых слоёв нет</option>}
-        {config.layers.map((item, i) => <option key={i} value={i}>Слой {i + 1} · {item.width} координат · {item.activation}</option>)}
+        {config.layers.map((item, i) => <option key={i} value={i}>Слой {i + 1} · {item.width} {plural(item.width, 'координата', 'координаты', 'координат')} · {item.activation}</option>)}
       </select></label>
       {width > 0 && [0, 1].slice(0, Math.min(2, width)).map(slot => <label key={slot}>Координата {slot === 0 ? 'по горизонтали' : 'по вертикали'}<select value={axes[slot]} onChange={event => changeAxis(slot, Number(event.target.value))}>
         {Array.from({ length: width }, (_, i) => <option key={i} value={i}>{coordinate(i)} · нейрон {i + 1}</option>)}
@@ -108,8 +108,8 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
       {width ? <RepresentationPlot title={`Слой ${layer + 1} · ${width === 1 ? '1D' : '2D'}`} points={points} positions={hidden.map(values => axes.slice(0, 2).map(axis => values[axis]))} probe={axes.slice(0, 2).map(axis => probeHidden[axis])} axes={[domains[0], domains[1]]} onSelect={onProbeChange} />
         : <div className="hidden-empty"><h5>Скрытого представления нет</h5><p>В этой сети p = sigmoid(Wa⁽⁰⁾ + b). Вход сразу поступает в выходной нейрон. Добавьте скрытый слой в настройках сети, чтобы увидеть его координаты.</p><p>Для пробы: логит {fmt(trace.logit, 6)}; p = {fmt(trace.probability, 6)}.</p></div>}
     </div>
-    <div className="boundary-legend" aria-label="Легенда представлений"><span><i className="boundary-key-circle" />Класс 0</span><span><i className="boundary-key-triangle" />Класс 1</span><span><i className="boundary-key-train" />T · обучение</span><span><i className="boundary-key-validation" />V · проверка</span><span><i className="boundary-key-probe" />Общая проба</span></div>
-    {width > 0 && <p className="note">{width === 1 ? 'В слое один нейрон: его ответы лежат на одной оси h1. Вертикального признака нет; точки могут перекрываться.' : width > 2 ? `В слое ${width} координат. Плоская карта показывает только ${coordinate(axes[0])} и ${coordinate(axes[1])}: это выбор координат, не PCA и не всё пространство.` : 'У этого слоя две координаты — обе показаны на плоской карте.'} Совпадение на проекции само по себе не доказывает, что полные векторы совпадают или классы неразделимы. Диапазоны осей подстраиваются под текущие точки и пробу, масштабы независимы; видимые расстояния нельзя сравнивать между картами и шагами.</p>}
+    <div className="boundary-legend" role="group" aria-label="Легенда представлений"><span><i className="boundary-key-circle" />Класс 0</span><span><i className="boundary-key-triangle" />Класс 1</span><span><i className="boundary-key-train" />T · обучение</span><span><i className="boundary-key-validation" />V · проверка</span><span><i className="boundary-key-probe" />Общая проба</span></div>
+    {width > 0 && <p className="note">{width === 1 ? 'В слое один нейрон: его ответы лежат на одной оси h1. Вертикального признака нет; точки могут перекрываться.' : width > 2 ? `В слое ${width} ${plural(width, 'координата', 'координаты', 'координат')}. Плоская карта показывает только ${coordinate(axes[0])} и ${coordinate(axes[1])}: это выбор координат, не PCA и не всё пространство.` : 'У этого слоя две координаты — обе показаны на плоской карте.'} Совпадение на проекции само по себе не доказывает, что полные векторы совпадают или классы неразделимы. Диапазоны осей подстраиваются под текущие точки и пробу, масштабы независимы; видимые расстояния нельзя сравнивать между картами и шагами.</p>}
     <label className="hidden-point-selector">Выбрать точную точку общей пробы<select value={selectedPoint?.id ?? 'manual'} onChange={event => {
       const point = points.find(item => item.id === event.target.value);
       if (point) onProbeChange([...point.input]);
@@ -137,7 +137,7 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
       </details>
     </>}
     <details className="hidden-data"><summary>Все точки и точные координаты · {points.length} точек{width ? ` · слой ${layer + 1}` : ' · входы и выход'}</summary>
-      <div className="hidden-table-wrap" tabIndex={0} role="region" aria-label={`Все ${points.length} точек; таблицу можно прокручивать по горизонтали`}><table><caption>Текущие веса, шаг {step}. T — обучение, V — проверка. Числа округлены до 6 знаков; ID выбирает исходную точку без округления. {width > 0 && 'Векторы приведены целиком, включая не показанные на карте координаты.'}</caption><thead><tr><th scope="col">ID</th><th scope="col">Класс</th><th scope="col">Вход x</th>{width > 0 && <><th scope="col">Вход слоя a</th><th scope="col">Все суммы z</th><th scope="col">Полный вектор h</th></>}<th scope="col">p(класс 1)</th></tr></thead><tbody>{points.map(point => <tr key={point.id} data-sample-id={point.id} aria-selected={selectedPoint?.id === point.id}>
+      <div className="hidden-table-wrap" tabIndex={0} role="region" aria-label={`Все ${points.length} точек; таблицу можно прокручивать по горизонтали`}><table><caption>Текущие веса, шаг {step}. T — обучение, V — проверка. Числа округлены до 6 знаков; ID выбирает исходную точку без округления. {width > 0 && 'Векторы приведены целиком, включая не показанные на карте координаты.'}</caption><thead><tr><th scope="col">ID</th><th scope="col">Класс</th><th scope="col">Вход x</th>{width > 0 && <><th scope="col">Вход слоя a</th><th scope="col">Все суммы z</th><th scope="col">Полный вектор h</th></>}<th scope="col">p(класс 1)</th></tr></thead><tbody>{points.map(point => <tr key={point.id} data-sample-id={point.id} aria-current={selectedPoint?.id === point.id ? 'true' : undefined}>
         <th scope="row"><button type="button" aria-label={`Выбрать ${point.id} как общую пробу`} onClick={() => onProbeChange([...point.input])}>{point.id}</button></th><td>{point.target}</td><td>{vector(point.input)}</td>{width > 0 && <><td>{vector(point.trace.activations[layer])}</td><td>{vector(point.trace.preactivations[layer])}</td><td>{vector(point.trace.activations[layer + 1])}</td></>}<td>{fmt(point.trace.probability, 6)}</td>
       </tr>)}</tbody></table></div>
     </details>

@@ -166,6 +166,36 @@ export function word2vecExampleStep(model: Word2vecModel, example: Pick<Word2vec
   return next;
 }
 
+/** Indices of points closer than `tolerance` to the first point of a group: they share one label on the map. */
+export function groupWordPoints(points: readonly (readonly number[])[], tolerance: number): number[][] {
+  const groups: number[][] = [];
+  points.forEach((point, id) => {
+    const group = groups.find(([first]) => Math.hypot(points[first][0] - point[0], points[first][1] - point[1]) <= tolerance);
+    if (group) group.push(id); else groups.push([id]);
+  });
+  return groups;
+}
+
+/**
+ * Label places on a square map: the first of ten places (two sides, up to two lines higher or lower) that is inside the map and free.
+ * ponytail: text width is estimated for 20-unit text, the largest one in word2vec-lab.css; if no place is free, labels overlap.
+ */
+export function placeWordLabels(labels: readonly { x: number; y: number; lines: readonly string[] }[], size: number, origin: { x: number; y: number }) {
+  const taken = labels.map(({ x, y }) => ({ left: x - 5, right: x + 5, top: y - 5, bottom: y + 5 })); // the dots themselves
+  taken.push({ left: origin.x + 4, right: origin.x + 18, top: origin.y + 2, bottom: origin.y + 24 }); // the «0» of the axes
+  return labels.map(({ x, y, lines }) => {
+    const width = Math.max(...lines.map(line => line.length)) * 11.2, half = lines.length * 11.5, inner = x > size / 2 ? -1 : 1;
+    const places = [0, -24, 24, -48, 48].flatMap(shift => [inner, -inner].map(side => {
+      const start = x + side * 10, middle = y + shift;
+      return { x: start, y: middle, side, shift, left: Math.min(start, start + side * width), right: Math.max(start, start + side * width), top: middle - half, bottom: middle + half };
+    }));
+    const place = places.find(p => p.left >= 0 && p.right <= size && p.top >= 0 && p.bottom <= size
+      && !taken.some(other => p.left < other.right && other.left < p.right && p.top < other.bottom && other.top < p.bottom)) ?? places[0];
+    taken.push(place);
+    return place;
+  });
+}
+
 export function cosineSimilarity(a: readonly number[], b: readonly number[]) {
   if (!a.length || a.length !== b.length || [...a, ...b].some(value => !Number.isFinite(value))) throw new RangeError('Векторы должны иметь одинаковую длину и конечные координаты.');
   const normA = Math.hypot(...a), normB = Math.hypot(...b);

@@ -26,14 +26,19 @@ test('21 dedicated films: continuous captions, delayed reveal, numeric alternati
   assert.equal(f.lesson.media,slug);assert.equal(f.lesson.question.time,9);assert.ok(f.lesson.practice.question.includes('Новый случай'))
   assert.ok(f.lesson.table.rows.length>=5);assert.ok(f.lesson.transcript.length>=5)
   assert.ok(f.lesson.transcript.every((line:unknown)=>typeof line==='string' && line.length>0))
+  const {options,correct,explanation}=f.lesson.question
+  assert.equal(new Set(options).size,3);assert.notEqual(explanation,options[correct],slug+': the explanation repeats the answer')
+  assert.ok(!options.some((option:string)=>option.includes('скорости воспроизведения')),slug+': nonsense distractor')
   const scene=readFileSync(new URL('../animations/'+slug+'/'+slug+'.py',import.meta.url),'utf8')
   assert.ok(!scene.includes('text(undefined'),slug+' has an unresolved question string')
   const captions=readFileSync(new URL('../public/animations/'+slug+'/captions.ru.vtt',import.meta.url),'utf8')
+  for(const line of f.lesson.transcript) assert.ok(captions.includes(line),slug+': captions differ from the transcript: '+line)
   const ranges=[...captions.matchAll(/00:00:(\d{2})\.(\d{3}) --> 00:00:(\d{2})\.(\d{3})/g)].map(m=>[+m[1]+ +m[2]/1000,+m[3]+ +m[4]/1000])
   assert.equal(ranges[0][0],0);assert.equal(ranges.at(-1)![1],40)
   ranges.slice(1).forEach((r,i)=>assert.equal(r[0],ranges[i][1]))
   const audio=JSON.parse(readFileSync(new URL('../animations/'+slug+'/narration.ru.json',import.meta.url),'utf8'))
   assert.ok(audio.segments.every((s:{text?:unknown})=>typeof s.text==='string' && s.text.length>0))
+  for(const i of [0,2,3]) assert.ok(audio.segments.some((s:{text:string})=>s.text===f.lesson.transcript[i]),slug+': narration differs from the transcript')
   same(audio.segments.map((s:{start:number;end:number})=>[s.start,s.end]),[[0,5.7],[6,8.8],[12,18],[18.5,25.7],[26,33.5],[34,39.7]])
  }
 })
@@ -94,11 +99,15 @@ test('residual/norm replay: shift invariance belongs to LayerNorm, not RMSNorm',
  assert.notDeepEqual(normalizationTrace(shifted,'rms').output,n.rms.output)
 })
 test('cross mask replay: future weights zero; rectangular source remains available',()=>{
- const n=load('crossmask').numerical
+ const {numerical:n,lesson}=load('crossmask')
  const calc=(x:number[][],causal:boolean)=>JSON.parse(JSON.stringify(attentionTrace(projectTokens(x,SMALL_PROJECTIONS.q),projectTokens(n.encoder,SMALL_PROJECTIONS.k),projectTokens(n.encoder,SMALL_PROJECTIONS.v),{causal})))
  same(calc(n.encoder,false),n.bidirectional);same(calc(n.encoder,true),n.causal);same(calc(n.decoder,false),n.cross)
  same(n.causal.weights[0],[1,0,0]);assert.equal(n.cross.weights.length,2);assert.equal(n.cross.weights[0].length,3)
  n.cross.weights.forEach((r:number[])=>near(r.reduce((s,v)=>s+v,0),1))
+ assert.equal(n.causal.weights.length,3);assert.match(lesson.description,/3×3/);assert.match(lesson.description,/два запроса decoder/)
+ // The video rounds this row to .2 .2 .5; the table keeps the numbers that add up to one.
+ const row=lesson.table.rows.find((r:string[])=>r[0]==='Cross: decoder 1 читает encoder')
+ same(row[1].split('; ').map(Number),n.cross.weights[1].map((v:number)=>Number(v.toFixed(6))))
 })
 test('sampling replay and shifted teacher targets; changing u does not update model',()=>{
  const n=load('sampling').numerical
@@ -128,9 +137,12 @@ test('tiny full training replay: embeddings and Q receive true loss gradients',(
  assert.ok(n.after.loss<n.trace.loss)
 })
 test('BPE replay preserves text and keeps out-of-alphabet symbol explicit',()=>{
- const n=load('bpe').numerical
+ const {numerical:n,lesson}=load('bpe')
  same(trainBpe(n.corpus,n.mergeCount),n.model);same(applyBpe(n.text,n.model),n.encoded)
  assert.equal(n.encoded.decoded,n.text);assert.ok(n.encoded.unknown.includes('🦊'))
+ // The video cuts the encoded text before the unknown symbol and hides leading spaces.
+ const cells=lesson.table.rows.map((r:string[])=>r[1])
+ assert.ok(cells.includes('🦊'));assert.ok(cells.some((s:string)=>s.includes('␣ни')))
  const rules=JSON.stringify(n.model.steps);applyBpe('новый текст',n.model);assert.equal(JSON.stringify(n.model.steps),rules)
 })
 test('SwiGLU replay: product and local derivative',()=>{
@@ -167,8 +179,11 @@ test('MLA replay: absorbed projection and explicit cache accounting',()=>{
  assert.equal(n.trace.cache.latentScalars,4*(n.position+1));assert.equal(n.trace.cache.expandedScalars,12*(n.position+1))
 })
 test('exact softmax replay: varying tile sizes preserves every output',()=>{
- const n=load('exactsoftmax').numerical,{q,k,v}=n.input
+ const {numerical:n,lesson}=load('exactsoftmax'),{q,k,v}=n.input
  same(tiledAttention(q,k,v,n.block,n.causal,n.row),n.trace);same(fullAttentionReference(q,k,v,n.causal),n.reference)
+ // Only the first tile sets the maximum here, so the text must not promise a later rescale.
+ same(n.trace.trace.map((t:{rescale:number})=>t.rescale),[0,1,1])
+ assert.ok(lesson.transcript[2].includes(`m = ${n.trace.trace[0].max.toFixed(2)}`));assert.match(lesson.transcript[2],/множитель 0.*множитель 1/)
  for(const size of [1,2,3,8]) assert.ok(maxError(tiledAttention(q,k,v,size,n.causal,n.row).output,n.reference.output)<1e-12)
 })
 test('SSM and delta replay: decay before addressed error and exact replacement new case',()=>{

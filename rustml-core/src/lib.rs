@@ -3,7 +3,7 @@
 //! Core types and traits for the RustML machine learning library.
 //!
 //! This crate provides the fundamental building blocks:
-//! - Device abstraction for CPU/GPU computation
+//! - CPU device and reserved device kinds
 //! - Data type system for tensors
 //! - Error handling
 //! - Backend traits

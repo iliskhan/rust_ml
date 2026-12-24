@@ -8,7 +8,7 @@
 .concept-search-header h2 { font-size:24px; }
 .concept-search-dialog p { font-size:14px; margin:16px 0; }
 .concept-search-dialog label { font-size:14px; }
-.concept-search-dialog input { display:block; width:100%; min-height:46px; padding:10px; margin-top:5px; border:1px solid #94a48c; border-radius:6px; background:var(--paper); color:var(--deep); font-size:16px; }
+.concept-search-dialog input { display:block; width:100%; min-height:46px; padding:10px; margin-top:5px; border:1px solid var(--field-border); border-radius:6px; background:var(--paper); color:var(--deep); font-size:16px; }
 .concept-search-results { list-style:none; margin:0; padding:0; }
 .concept-search-results li+li { border-top:1px solid var(--line); }
 .concept-search-results button { display:block; width:100%; text-align:left; padding:13px 8px; border:0; border-radius:0; }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DPO_REFERENCE, dpoTrace, trainDpo, frontierSoftmax, quantizeWeights, quantizationWeights, initialQuantAdapter, quantAdapterTrace, trainQuantAdapter, QUANT_HELDOUT, speculativeKernel, speculativeSample, speculativeHistogram, speculativeBlock, SPEC_TARGET, contextTrace, contextTrainingLoss, trainContext, contextEvaluation, initialMaskedModel, maskedObjective, trainMaskedModel, maskedPrediction, unmaskStep, autoregressiveCycle, MASK_SEQUENCES } from '../src/inferenceFrontierMath.ts';
+import { DPO_REFERENCE, dpoTrace, trainDpo, frontierSoftmax, quantizeWeights, quantizationWeights, initialQuantAdapter, quantAdapterTrace, trainQuantAdapter, QUANT_HELDOUT, speculativeKernel, speculativeSample, speculativeHistogram, speculativeBlock, SPEC_TARGET, specDraft, contextTrace, contextTrainingLoss, trainContext, contextEvaluation, initialMaskedModel, maskedObjective, trainMaskedModel, maskedPrediction, unmaskStep, autoregressiveCycle, MASK_SEQUENCES } from '../src/inferenceFrontierMath.ts';
+import { streamSeed } from '../src/streamSeed.ts';
 const close = (a: number, b: number, tolerance = 1e-7) => assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
 function gradcheck(parameters: number[], gradient: number[], f: (p: number[]) => number) {
   parameters.forEach((_, i) => { const lo = [...parameters], hi = [...parameters]; lo[i] -= 1e-5; hi[i] += 1e-5; close(gradient[i], (f(hi) - f(lo)) / 2e-5, 2e-7); });
@@ -33,6 +34,11 @@ test('quantization has exact grid values, channel isolation, clipping and zero h
   close(quantizeWeights([[4]], 4, 'tensor', 2, 'symmetric').restored[0][0], 2);
   assert.throws(() => quantizeWeights([[NaN]], 4, 'tensor', 2, 'symmetric'));
 });
+test('symmetric quantization gives +w and −w opposite levels when the value is halfway between two levels', () => {
+  const weights = quantizationWeights(4), levels = (sign: number) => quantizeWeights(weights.map(row => row.map(v => sign * v)), 2, 'tensor', .4, 'symmetric').integers.map(row => row.map(v => sign * v + 0));
+  assert.deepEqual(levels(1), [[-1, 1, 1, 1], [0, 0, 0, 1], [1, -1, 1, -1]]); // ±0.2 is half of the scale 0.4
+  assert.deepEqual(levels(-1), levels(1));
+});
 test('frozen quantized weights plus rank-one adapter have independently checked gradients and learn', () => {
   const target = quantizationWeights(4), base = quantizeWeights(target, 3, 'tensor', 4, 'symmetric').restored;
   const p = [.1, -.2, .3, .15, .4, -.5, .2], tr = quantAdapterTrace(p, target, base);
@@ -61,6 +67,19 @@ test('speculative Monte Carlo is reproducible and statistically matches target; 
   for (let seed = 0; seed < 20; seed++) { const b = speculativeBlock(0, 5, 0, seed); assert.ok(b.output.length >= 1 && b.output.length <= 6); const reject = b.rows.findIndex(row => row.status === 'rejected'); if (reject >= 0) assert.ok(b.rows.slice(reject + 1).every(row => row.status === 'discarded')); }
   assert.equal(SPEC_TARGET.length, 4);
 });
+test('repeated «new block» presses draw tokens and rejections with the shown probabilities', () => {
+  for (let previous = 0; previous < 4; previous++) {
+    const presses = 2000, counts = [0, 0, 0, 0], q = specDraft(previous, .4); let rejected = 0;
+    for (let i = 0; i < presses; i++) { const first = speculativeBlock(previous, 4, .4, streamSeed(17, i)).rows[0]; counts[first.token]++; if (first.status === 'rejected') rejected++; }
+    counts.forEach((count, token) => close(count / presses, q[token], .04));
+    close(rejected / presses, speculativeKernel(SPEC_TARGET[previous], q).rejected, .04);
+  }
+});
+test('repeated generations of the masked model start from all four cycles', () => {
+  const parameters = trainMaskedModel(initialMaskedModel(), 100).parameters, counts = new Map<string, number>(); let press = 0;
+  for (let run = 0; run < 400; run++) { let tokens = [-1, -1, -1, -1]; while (tokens.includes(-1)) tokens = unmaskStep(parameters, tokens, 1, streamSeed(17, press++), false).tokens; counts.set(tokens.join(''), (counts.get(tokens.join('')) ?? 0) + 1); }
+  for (const cycle of MASK_SEQUENCES) assert.ok(counts.get(cycle.join(''))! > 50, `${cycle}: ${counts.get(cycle.join(''))}`);
+});
 test('context score derivative matches differences, training works, window cannot retrieve invisible key', () => {
   for (const method of ['none', 'alibi', 'rope'] as const) {
     const initial = contextTrainingLoss(.3, 6, method);
@@ -71,6 +90,8 @@ test('context score derivative matches differences, training works, window canno
   close(contextEvaluation(6, 32, 'none', 8).reachable, .25);
   close(contextEvaluation(6, 32, 'none', 64).accuracy, 1);
   assert.ok(contextEvaluation(6, 32, 'rope', 64).accuracy < 1);
+  // The lab text says: a foreign key at a distance of about 15 beats the needed key at any distance.
+  assert.ok(contextEvaluation(6, 14, 'rope', 64).accuracy > 0); assert.equal(contextEvaluation(6, 15, 'rope', 64).accuracy, 0);
 });
 test('masked-denoiser gradient checks every coefficient without target leakage', () => {
   const parameters = initialMaskedModel(), tr = maskedObjective(parameters);

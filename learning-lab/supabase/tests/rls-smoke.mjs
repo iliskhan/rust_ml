@@ -5,8 +5,8 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { practiceTopics, practiceRelease } from '../../src/practice/all-catalog.ts'
 import { createHash } from 'node:crypto'
-// Usage: node learning-lab/supabase/tests/rls-smoke.mjs /path/to/@electric-sql/pglite/dist/index.js
-const { PGlite } = await import(pathToFileURL(resolve(process.argv[2])).href)
+// Usage: node learning-lab/supabase/tests/rls-smoke.mjs [another PGlite dist/index.js [result.json]]
+const { PGlite } = await import(process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : '@electric-sql/pglite')
 const db = new PGlite()
 let checks = 0
 async function one(sql) { return (await db.query(sql)).rows[0] }
@@ -33,6 +33,8 @@ const seededVariants = (await db.query(`select v.id,v.language,v.starter_code,v.
  where r.release_key=$1 order by e.exercise_key,v.language`, [practiceRelease])).rows
 assert.equal(seededVariants.length, expectedVariants); checks++
 const exerciseById = new Map(catalogExercises.map(e=>[e.id,e]))
+// The catalogue later corrected these two reference solutions; the published bundles are immutable and keep the old text.
+const correctedAfterSeed = new Set(['concept.train-validation-test.guided','concept.train-validation-test.transfer-b'])
 for (const variant of seededVariants) {
   const e=exerciseById.get(variant.exercise_key)
   assert.ok(e, 'Unknown seeded exercise '+variant.exercise_key)
@@ -40,7 +42,7 @@ for (const variant of seededVariants) {
   // Seed JSON serialization normalizes numeric -0 to 0; compare that serialized representation.
   assert.deepEqual(variant.public_tests,JSON.parse(JSON.stringify(e.fixtures.map(f=>({input:JSON.parse(f.input),output:JSON.parse(f.output)}))))); checks++
   assert.deepEqual(variant.hints,e.hints); checks++
-  assert.equal(variant.reference_solution,e.solution[variant.language]); checks++
+  assert.equal(variant.reference_solution===e.solution[variant.language],!correctedAfterSeed.has(e.id),'reference solution '+e.id+' '+variant.language); checks++
   assert.equal(variant.explanation,e.explanation); checks++
   assert.equal(variant.runtime_digest,null); checks++
   assert.equal(variant.expected_tests,0); checks++
@@ -48,7 +50,7 @@ for (const variant of seededVariants) {
   assert.equal(variant.runner_spec.enabled,false); checks++
   // Rebuild the canonical author-help manifest; this digest is not a runner digest.
   const spec={enabled:false,reason:'isolated_runner_not_verified',artifact_kind:'authored_help_only',language:variant.language,entrypoint:variant.runner_spec.entrypoint}
-  const manifest={grading_tests:[],runner_spec:spec,hints:e.hints,reference_solution:e.solution[variant.language],explanation:e.explanation}
+  const manifest={grading_tests:[],runner_spec:spec,hints:e.hints,reference_solution:variant.reference_solution,explanation:e.explanation}
   assert.equal(variant.bundle_sha256,createHash('sha256').update(JSON.stringify(manifest)).digest('hex')); checks++
 }
 const catalogCounts = await one(`select (select count(*)::int from public.practice_topics) as topics,
@@ -145,7 +147,7 @@ const evidence={
   timestamp_utc:new Date().toISOString(), timezone:'Europe/Moscow',
   checkout:process.cwd(), revision:execFileSync('git',['-c',`safe.directory=${process.cwd().replaceAll('\\','/')}`,'rev-parse','HEAD'],{encoding:'utf8'}).trim(), working_tree:true,
   node:process.version, engine:(await one('select version()')).version,
-  command:'node learning-lab/supabase/tests/rls-smoke.mjs work/backend-smoke/node_modules/@electric-sql/pglite/dist/index.js learning-lab/supabase/tests/rls-smoke-result.json',
+  command:'node learning-lab/supabase/tests/rls-smoke.mjs',
   release:practiceRelease,catalog:catalogCounts,
   requirements:{required:requirementRows.filter(r=>r.required).length,independent:requirementRows.filter(r=>r.completion_rule==='independent').length,pass:requirementRows.filter(r=>r.completion_rule==='pass').length},
   public_fixtures:catalogExercises.reduce((n,e)=>n+e.fixtures.length,0),

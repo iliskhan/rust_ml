@@ -1,4 +1,6 @@
 // Small, inspectable models. Every curve in the lessons is computed from these parameters.
+import { streamSeed } from './streamSeed.ts';
+
 export const VAE_PARAMETER_NAMES = ['aμ', 'bμ', 'aℓ', 'bℓ', 'w', 'b'];
 export const VAE_INITIAL = [0.25, -0.15, 0.08, -0.3, 0.35, -0.4];
 export const VAE_NOISE_SD = 0.4;
@@ -101,7 +103,7 @@ export function gradientStep(parameters: number[], gradient: number[], learningR
 
 export function vaeTrainStep(parameters: number[], step: number, learningRate: number, beta: number) {
   const batch = Array.from({ length: 16 }, (_, i) => VAE_DATA[(step * 16 + i) % VAE_DATA.length]);
-  const estimate = vaeBatchGradient(parameters, batch, normalSamples(16, 1009 + step), beta);
+  const estimate = vaeBatchGradient(parameters, batch, normalSamples(16, streamSeed(1009, step)), beta);
   return { ...gradientStep(parameters, estimate.gradient, learningRate), estimate };
 }
 
@@ -180,7 +182,7 @@ export function initialGan(collapsed = false): GanState {
 
 export function ganTrainStep(state: GanState, who: 'D' | 'G', learningRate: number, objective: GeneratorObjective = 'non-saturating') {
   const step = who === 'D' ? state.dSteps : state.gSteps;
-  const noise = normalSamples(16, (who === 'D' ? 2011 : 4001) + step);
+  const noise = normalSamples(16, streamSeed(who === 'D' ? 2011 : 4001, step));
   const real = Array.from({ length: 16 }, (_, i) => GAN_DATA[(step * 16 + i) % GAN_DATA.length]);
   const estimate = who === 'D' ? ganDiscriminatorGradient(state.generator, state.discriminator, real, noise) : ganGeneratorGradient(state.generator, state.discriminator, noise, objective);
   const update = gradientStep(who === 'D' ? state.discriminator : state.generator, estimate.gradient, learningRate);
@@ -212,6 +214,9 @@ export function ganMetrics(state: GanState, objective: GeneratorObjective = 'non
 export function plotPoints(fn: (x: number) => number, min = -3.5, max = 3.5, count = 101) {
   return Array.from({ length: count }, (_, i) => { const x = min + (max - min) * i / (count - 1); return { x, y: fn(x) }; });
 }
+
+/** Density over mean ± 4 deviations, so a shifted or narrow curve never leaves its own points. */
+export const gaussianCurve = (mean: number, sd: number) => plotPoints(z => gaussianDensity(z, mean, sd), mean - 4 * sd, mean + 4 * sd);
 
 export function sampleDensity(samples: number[], bandwidth = 0.18) {
   return plotPoints(x => samples.reduce((sum, value) => sum + gaussianDensity(x, value, bandwidth), 0) / samples.length);

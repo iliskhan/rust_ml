@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceBoundaryExperiment, boundaryComparisonDifferences, boundaryFileLimit, boundaryStepLimit, boundaryStorageKey, createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, readBoundaryStorage, restoreBoundaryRun, saveBoundaryRun, writeBoundaryStorage, type BoundaryWorkspace } from '../src/boundaryExperiment.ts';
+import { advanceBoundaryExperiment, BoundaryStorageWriter, boundaryComparisonDifferences, boundaryFileLimit, boundaryStepLimit, boundaryStorageKey, createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, readBoundaryStorage, restoreBoundaryRun, saveBoundaryRun, type BoundaryWorkspace } from '../src/boundaryExperiment.ts';
+import { freezeBoundaryEvaluation, revealBoundaryEvaluation } from '../src/boundaryEvaluation.ts';
 import { boundaryLossGradient, boundaryMetrics, makeBoundaryDataset, type BoundaryConfig } from '../src/boundaryNetworkMath.ts';
 import { optimizerStep, type OptimizerKind } from '../src/math.ts';
 
@@ -97,18 +98,36 @@ test('saved Boundary: finite values that overflow the input domain cannot enter 
   assert.throws(() => decodeBoundaryWorkspace(encodeBoundaryWorkspace(current, { A: null, B: null })), /численное состояние.*Переполнение/);
 });
 
-test('saved Boundary: local storage reports read denial, corrupt data and quota instead of claiming success', () => {
-  const file = fixture(); let stored: string | null = null;
+test('saved Boundary: a revealed test result tolerates only the last digits of another browser', () => {
+  const experiment = createBoundaryExperiment(initialBoundarySettings);
+  const finalResult = revealBoundaryEvaluation(freezeBoundaryEvaluation(experiment, .5, 'Выбор', 314159));
+  const text = encodeBoundaryWorkspace(saveBoundaryRun({ ...experiment, finalResult }, .5, [.5, .5]), { A: null, B: null });
+  const decode = (change: (metrics: any) => void) => {
+    const file = JSON.parse(text); change(file.current.finalResult.metrics);
+    return decodeBoundaryWorkspace(JSON.stringify(file)).current.finalResult;
+  };
+  assert.notEqual(finalResult.metrics!.loss * (1 + 3e-16), finalResult.metrics!.loss);
+  assert.deepEqual(decode(metrics => { metrics.loss *= 1 + 3e-16; }), finalResult);
+  for (const change of [
+    (metrics: any) => { metrics.correct++; }, (metrics: any) => { metrics.total--; },
+    (metrics: any) => { metrics.loss += 1e-6; }, (metrics: any) => { delete metrics.loss; },
+    (metrics: any) => { metrics.loss = String(metrics.loss); }, (metrics: any) => { metrics.accuracy = null; },
+  ]) assert.throws(() => decode(change), /результат test/);
+});
+
+test('saved Boundary: local storage reports read denial, corrupt data and quota instead of claiming success', async () => {
+  const file = fixture(), lock = async <T>(_name: string, action: () => T) => action(); let stored: string | null = null;
   const storage = { getItem(key: string) { assert.equal(key, boundaryStorageKey); return stored; }, setItem(key: string, value: string) { assert.equal(key, boundaryStorageKey); stored = value; } };
-  assert.equal(readBoundaryStorage(storage), null);
-  writeBoundaryStorage(storage, file.current, file.slots);
-  assert.deepEqual(readBoundaryStorage(storage), file);
+  assert.deepEqual(readBoundaryStorage(storage), { raw: null, saved: null, error: null });
+  await new BoundaryStorageWriter(storage, null, lock).save(file.current, file.slots);
+  assert.deepEqual(readBoundaryStorage(storage), { raw: stored, saved: file, error: null });
   const before = stored;
-  assert.throws(() => readBoundaryStorage({ getItem() { throw new Error('SecurityError'); } }), /SecurityError/);
-  assert.throws(() => writeBoundaryStorage({ setItem() { throw new Error('QuotaExceededError'); } }, file.current, file.slots), /QuotaExceededError/);
+  assert.deepEqual(readBoundaryStorage({ getItem() { throw new Error('SecurityError'); } }), { raw: null, saved: null, error: 'SecurityError' });
+  await assert.rejects(new BoundaryStorageWriter({ ...storage, setItem() { throw new Error('QuotaExceededError'); } }, before, lock).save(file.current, file.slots), /QuotaExceededError/);
   assert.equal(stored, before);
   stored = '{"broken":';
-  assert.throws(() => readBoundaryStorage(storage), /JSON/);
+  const damaged = readBoundaryStorage(storage);
+  assert.equal(damaged.raw, '{"broken":'); assert.equal(damaged.saved, null); assert.match(damaged.error!, /JSON/);
   assert.equal(stored, '{"broken":');
 });
 

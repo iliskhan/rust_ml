@@ -13,10 +13,10 @@
 :is(.vae-course,.gan-course) .vg-columns > * { min-width: 0; }
 :is(.vae-course,.gan-course) .vg-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 21px; }
 :is(.vae-course,.gan-course) .vg-flow > div { display: flex; flex-direction: column; min-width: 105px; background: #edf2e8; border: 1px solid #d2dfc8; padding: 12px; border-radius: 8px; }
-:is(.vae-course,.gan-course) .vg-flow small { font-size: 11px; color: #516747; }
+:is(.vae-course,.gan-course) .vg-flow small { font-size: 12px; color: #516747; }
 :is(.vae-course,.gan-course) .vg-flow strong { font-size: 16px; font-variant-numeric: tabular-nums; }
 :is(.vae-course,.gan-course) .vg-flow span { font-size: 13px; }
-:is(.vae-course,.gan-course) .vg-flow > b { color: #648357; font-size: 18px; }
+:is(.vae-course,.gan-course) .vg-flow > b { color: #527146; font-size: 18px; }
 :is(.vae-course,.gan-course) .vg-observation { background: #f0f4e9; border-radius: 7px; padding: 14px 16px; margin-top: 18px; }
 :is(.vae-course,.gan-course) .vg-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-block: 18px; }
 :is(.vae-course,.gan-course) .vg-stats > div { display: flex; flex-direction: column; border: 1px solid #d9e1d2; border-radius: 8px; padding: 11px 13px; }
@@ -27,9 +27,6 @@
 :is(.vae-course,.gan-course) .vg-chapter-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin: 24px 0; }
 :is(.vae-course,.gan-course) .vg-sources { font-size: 14px; }
 :is(.vae-course,.gan-course) .vg-sources li { margin-block: 9px; }
-:is(.vae-course,.gan-course) .vg-check { flex-direction: row; align-items: start; gap: 9px; margin-block: 15px; }
-:is(.vae-course,.gan-course) .vg-check input { margin-top: 6px; }
-:is(.vae-course,.gan-course) .vg-parameter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 @media (max-width: 900px) {
   :is(.vae-course,.gan-course) .vg-columns { grid-template-columns: 1fr; }
 }
@@ -40,5 +37,4 @@
   :is(.vae-course,.gan-course) .vg-idea { font-size: 16px; }
   :is(.vae-course,.gan-course) .vg-flow > div { min-width: 100px; flex: 1; }
   :is(.vae-course,.gan-course) .vg-stats { gap: 7px; }
-  :is(.vae-course,.gan-course) .vg-parameter-grid { grid-template-columns: 1fr; }
 }

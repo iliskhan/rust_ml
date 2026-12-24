@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalDensity, normalLogDensity, normalScore, normalKL, reparameterize, gaussianVariational,
+import { curvePoints, operand, normalDensity, normalLogDensity, normalScore, normalKL, reparameterize, gaussianVariational,
   adversarialLosses, noiseMarginal, discountedReturn, bellmanExample, twoNodeMessages } from '../src/advancedConceptMath.ts';
 
 const close = (actual: number, expected: number, tolerance = 1e-10) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
@@ -14,6 +14,14 @@ test('Gaussian density is normalized, uses standard deviation, and score matches
   const x = 1.2, h = 1e-5;
   close((normalLogDensity(x + h, -.4, .7) - normalLogDensity(x - h, -.4, .7)) / (2 * h), normalScore(x, -.4, .7), 1e-8);
   assert.throws(() => normalDensity(0, 0, 0));
+});
+test('chart curve contains the exact peak of a narrow bell in sorted order', () => {
+  for (const mu of [-2, -.35, 0, .7, 2]) {
+    const curve = curvePoints(x => normalDensity(x, mu, .1), -5, 5, mu);
+    close(Math.max(...curve.map(p => p.y)), normalDensity(mu, mu, .1));
+    assert.ok(curve.every((p, i) => i === 0 || p.x > curve[i - 1].x));
+  }
+  assert.equal(curvePoints(x => x).length, 121);
 });
 test('Gaussian KL has known values, is directed and vanishes only for matching distributions', () => {
   close(normalKL(0, 1), 0);
@@ -47,6 +55,10 @@ test('forward diffusion marginal respects signal and variance at both endpoints'
   close(middle.signal, 1); close(middle.variance, .75); close(middle.value, 1 - Math.sqrt(.75));
   close(noiseMarginal(2, 1, -9).value, 2); close(noiseMarginal(2, 0, -9).value, -9);
   assert.throws(() => noiseMarginal(2, 1.01, 1));
+});
+test('a negative operand of a written sum or product stands in brackets', () => {
+  assert.equal(discountedReturn([1, 2, -10], .9).terms.map(operand).join(' + '), '1 + 1,8 + (-8,1)');
+  assert.equal(operand(-0), '0');
 });
 test('discounted return and terminal Bellman branch have independently known answers', () => {
   close(discountedReturn([1, 2, 4], .5).value, 3);

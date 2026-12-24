@@ -20,7 +20,8 @@ fe5ccac. Исторические logs сохраняют hashes и окруже
   Vite о main chunk >500 kB; оно не означает ошибку сборки. Каталог вынесен в lazy chunk.
 - Fresh SQL migrations в PostgreSQL 17.5 WASM: **12403 assertions PASS**;
   полный seed 136 тем / 276 групп / 412 упражнений / 1236 вариантов.
-  Переносимый отчёт: `../../supabase/tests/rls-smoke-result.json`.
+  Файл отчёта `rls-smoke-result.json` удалён в декабре 2026 как устаревший и остался в истории
+  Git; текущая проверка всех миграций — `pnpm test:sql`.
 
 Команды из `learning-lab` (Node 24; установленный Python и Rust):
 

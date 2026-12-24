@@ -1,6 +1,6 @@
 import { CoreTopicFilm } from './CoreTopicFilms';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Range, fmt } from './ui';
+import { Range, fmt, fmtVector, plural } from './ui';
 import { TOY_VOCAB } from './transformerMath';
 import { HEAD_SEQUENCE, headSgdStep, headTrainingTrace, initialHeadParameters, transformerHeadBatch } from './transformerHeadMath';
 import './transformer-head-lab.css';
@@ -12,7 +12,6 @@ function HeadTable({ label, children }: { label: string; children: ReactNode }) 
     <table className="data-table"><caption>{label}</caption>{children}</table>
   </div>;
 }
-const vector = (values: number[]) => `[${values.map(value => fmt(value, 5)).join('; ')}]`;
 
 export function TransformerHeadLab() {
   const [batch] = useState(() => transformerHeadBatch());
@@ -29,6 +28,7 @@ export function TransformerHeadLab() {
   const allLoss = headTrainingTrace(batch.hidden, batch.targets, parameters).loss;
   const fixed = transformerHeadBatch().hidden;
   const hiddenDifference = Math.max(...batch.hidden.flatMap((row, t) => row.map((value, d) => Math.abs(value - fixed[t][d]))));
+  const nextPack = Math.min(pack, 500 - steps);
   const passed = steps > 0 && active.every(Boolean) && allLoss <= baseline - .35 && hiddenDifference === 0;
 
   function train(count: number) {
@@ -67,11 +67,11 @@ export function TransformerHeadLab() {
         </fieldset>
         <div className="button-row">
           <button type="button" disabled={steps >= 500} onClick={() => train(1)}>1 шаг SGD</button>
-          <button type="button" disabled={steps >= 500} onClick={() => train(pack)}>{Math.min(pack, 500 - steps)} шагов SGD</button>
+          <button type="button" disabled={steps >= 500} onClick={() => train(pack)}>{nextPack} {plural(nextPack, 'шаг', 'шага', 'шагов')} SGD</button>
           <button type="button" onClick={reset}>Сбросить обучение</button>
         </div>
-        <p role="status">Выполнено {steps} из максимум 500 шагов. Средняя loss по {trace.count} позициям: <strong>{fmt(trace.loss, 6)}</strong> nat.</p>
-        {last && <p>Последний пакет: {last.count} шагов при η={fmt(last.rate)}; средняя loss {fmt(last.before, 6)} → {fmt(last.after, 6)} nat.
+        <p role="status">Выполнено {steps} из максимум 500 шагов. Средняя loss по {trace.count} {plural(trace.count, 'позиции', 'позициям', 'позициям')}: <strong>{fmt(trace.loss, 6)}</strong> nat.</p>
+        {last && <p>Последний пакет: {last.count} {plural(last.count, 'шаг', 'шага', 'шагов')} при η={fmt(last.rate)}; средняя loss {fmt(last.before, 6)} → {fmt(last.after, 6)} nat.
           Значения относятся к маске во время этого пакета.</p>}
         {steps === 500 && <p>Учебный предел достигнут. Сбросьте обучение для нового опыта.</p>}
       </section>
@@ -79,7 +79,7 @@ export function TransformerHeadLab() {
         <h4>Что видит выбранная позиция</h4>
         <p>t={position}, вход «{TOY_VOCAB[batch.inputIds[position]]}», цель — следующий токен «{TOY_VOCAB[target]}».
           Доступный префикс: {batch.inputIds.slice(0, position + 1).map(id => TOY_VOCAB[id]).join(' ')}.</p>
-        <p>Фиксированный h = {vector(batch.hidden[position])}. Будущие токены causal-маска запрещает.</p>
+        <p>Фиксированный h = {fmtVector(batch.hidden[position])}. Будущие токены causal-маска запрещает.</p>
         <p>P(цели) = <strong>{fmt(selected.probabilities[target], 6)}</strong>; loss позиции = <strong>{fmt(selected.loss, 6)}</strong> nat.
           {active[position] ? ' Позиция участвует в обучении.' : ' Позиция исключена: её вклад в средний градиент равен 0.'}</p>
         <HeadTable label={`Logits, softmax и градиент loss позиции t=${position}`}>
@@ -99,7 +99,7 @@ export function TransformerHeadLab() {
       <thead><tr><th scope="col">t</th><th scope="col">Вход → цель</th><th scope="col">h</th><th scope="col">p цели</th><th scope="col">loss, nat</th><th scope="col">В среднем</th></tr></thead>
       <tbody>{trace.positions.map((item, t) => <tr key={t}>
         <th scope="row">{t}{t === position ? ' · выбрана' : ''}</th><td>{TOY_VOCAB[batch.inputIds[t]]} → {TOY_VOCAB[batch.targets[t]]}</td>
-        <td>{vector(batch.hidden[t])}</td><td>{fmt(item.probabilities[batch.targets[t]], 6)}</td>
+        <td>{fmtVector(batch.hidden[t])}</td><td>{fmt(item.probabilities[batch.targets[t]], 6)}</td>
         <td>{fmt(item.loss, 6)}</td><td>{item.active ? 'Да' : 'Нет'}</td>
       </tr>)}</tbody>
     </HeadTable>

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LocalPracticeStore, PracticeStorageError, practiceStorageKey, type PracticeLock, type PracticeScope, type StorageLike } from '../src/practice/local-progress.ts'
+import { practiceTopics } from '../src/practice/all-catalog.ts'
+import { LocalPracticeStore, PracticeStorageError, practiceStorageKey, shouldAdoptDraft, solutionShown, type PracticeLock, type PracticeScope, type StorageLike } from '../src/practice/local-progress.ts'
 
 class MemoryStorage implements StorageLike {
   values = new Map<string, string>()
@@ -162,4 +163,47 @@ test('without cross-tab locks persistent writes are refused rather than pretendi
     if (original) Object.defineProperty(globalThis, 'navigator', original)
     else Reflect.deleteProperty(globalThis, 'navigator')
   }
+})
+
+test('an open editor adopts a newer draft only when no different unsaved text would be lost', () => {
+  const draft = { code: 'newer', revision: 2, updatedAt: at() }, editor = { revision: 1, code: 'older', dirty: false, blocked: false }
+  assert.equal(shouldAdoptDraft(draft, editor), true)
+  assert.equal(shouldAdoptDraft(draft, { ...editor, dirty: true }), false)
+  assert.equal(shouldAdoptDraft(draft, { ...editor, dirty: true, code: 'newer' }), true)
+  assert.equal(shouldAdoptDraft(draft, { ...editor, blocked: true }), false)
+  assert.equal(shouldAdoptDraft(draft, { ...editor, revision: 2 }), false)
+  assert.equal(shouldAdoptDraft(null, editor), false)
+})
+
+test('a second clean editor of the same exercise follows every save and then saves without a conflict', async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const target = new EventTarget()
+  Object.defineProperty(globalThis, 'window', { value: target, configurable: true })
+  try {
+    const { store } = setup(), second = { revision: 0, code: 'starter', dirty: false, blocked: false }
+    target.addEventListener('rustml-practice-change', () => {
+      const { draft } = store.read(scope)
+      if (shouldAdoptDraft(draft, second)) { second.revision = draft.revision; second.code = draft.code }
+    })
+    await store.saveDraft(scope, 'one', 0); await store.saveDraft(scope, 'two', 1)
+    assert.deepEqual(second, { revision: 2, code: 'two', dirty: false, blocked: false })
+    assert.equal((await store.saveDraft(scope, 'three', second.revision)).revision, 3)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'window', original)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
+test('an opened solution counts for every exercise with the same solution, and only for them', async () => {
+  const { store, storage } = setup()
+  const guided = { ...scope, exerciseId: 'unit.loss.mse.guided', ownerId: 'user-a' }
+  const same = { ...guided, exerciseId: 'unit.loss.mse.transfer-a' }, different = { ...guided, exerciseId: 'unit.loss.mse.transfer-b' }
+  await store.recordHelp(guided, 'hint-0')
+  assert.equal(solutionShown(store, practiceTopics, same), false)
+  await store.recordHelp(guided, 'solution')
+  assert.equal(solutionShown(store, practiceTopics, guided), true)
+  assert.equal(solutionShown(store, practiceTopics, same), true)
+  for (const separate of [different, { ...same, language: 'rust' as const }, { ...same, ownerId: 'user-b' }, { ...same, releaseId: 'v2' }, { ...same, exerciseId: 'unknown' }]) assert.equal(solutionShown(store, practiceTopics, separate), false)
+  storage.setItem(practiceStorageKey(guided), '{broken')
+  assert.equal(solutionShown(store, practiceTopics, same), false)
 })

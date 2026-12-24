@@ -19,18 +19,14 @@ seeds 42/43, f64, архитектура 2→8→1) MSE `0.706369 → 1.220e-23`
 
 ## Проверка
 
-Окружение Windows, MSVC stable Rust 1.87. Команды выполнялись из указанного
-checkout с:
+Окружение Windows, MSVC stable Rust 1.87. Повторить из корня checkout
+(`rust-toolchain.toml` выбирает Rust 1.87.0):
 
 ```powershell
-$env:RUSTUP_TOOLCHAIN='stable'
-$env:RUSTC='C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustc.exe'
-$env:RUSTDOC='C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustdoc.exe'
-$env:PATH='C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin;' + $env:PATH
-& C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustfmt.exe --edition 2021 rustml-autograd/src/ops.rs rustml-autograd/src/graph.rs rustml-autograd/tests/activations.rs rustml-nn/src/lib.rs rustml-nn/tests/nonlinear.rs examples/xor_mlp.rs
-& C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/cargo.exe test -p rustml-autograd --test activations -p rustml-nn --test nonlinear
-& C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/cargo.exe run -p rustml-nn --example xor_mlp
-& C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/cargo.exe clippy -p rustml-autograd -p rustml-nn --all-targets -- -D warnings
+rustfmt --edition 2021 rustml-autograd/src/ops.rs rustml-autograd/src/graph.rs rustml-autograd/tests/activations.rs rustml-nn/src/lib.rs rustml-nn/tests/nonlinear.rs examples/xor_mlp.rs
+cargo test -p rustml-autograd --test activations -p rustml-nn --test nonlinear
+cargo run -p rustml-nn --example xor_mlp
+cargo clippy -p rustml-autograd -p rustml-nn --all-targets -- -D warnings
 ```
 
 Scoped rustfmt, 5 activation tests + 3 nonlinear tests, example и strict Clippy

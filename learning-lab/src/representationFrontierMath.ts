@@ -104,15 +104,22 @@ export function superpositionStep(parameters: SuperpositionParameters, data: num
   const { gradient } = superpositionObjective(parameters, data);
   return { weights: update(parameters.weights, gradient.weights, eta), bias: parameters.bias.map((v, i) => v - eta * gradient.bias[i]) };
 }
+// The last run of each trainer. A longer run with the same settings continues from it, so «+1 SGD» costs one step.
+// The returned objects are shared with the next result: callers must not change them.
+let superpositionRun: { key: string; steps: number; parameters: SuperpositionParameters; data: number[][]; history: { step: number; loss: number }[] } | undefined;
 export function trainSuperposition(steps: number, frequency = .15, eta = .3) {
-  const data = sparseFeatures(frequency);
-  let parameters = superpositionInitial();
-  const history = [{ step: 0, loss: superpositionObjective(parameters, data).loss }];
-  for (let step = 1; step <= steps; step++) {
+  const key = `${frequency}/${eta}`, resumed = superpositionRun?.key === key && superpositionRun.steps <= steps ? superpositionRun : undefined;
+  const data = resumed?.data ?? sparseFeatures(frequency);
+  let parameters = resumed?.parameters ?? superpositionInitial();
+  const history = resumed?.history.filter(h => h.step % 10 === 0) ?? [{ step: 0, loss: superpositionObjective(parameters, data).loss }];
+  for (let step = (resumed?.steps ?? 0) + 1; step <= steps; step++) {
     parameters = superpositionStep(parameters, data, eta);
-    if (step % 10 === 0 || step === steps) history.push({ step, loss: superpositionObjective(parameters, data).loss });
+    if (step % 10 === 0) history.push({ step, loss: superpositionObjective(parameters, data).loss });
   }
-  return { parameters, data, history, loss: superpositionObjective(parameters, data).loss };
+  const loss = superpositionObjective(parameters, data).loss;
+  if (steps % 10 !== 0) history.push({ step: steps, loss });
+  superpositionRun = { key, steps, parameters, data, history };
+  return { parameters, data, history, loss };
 }
 export const CAUSAL_WEIGHTS = [[1.4, .4], [-.6, 1.3], [.8, -.9]];
 export const CAUSAL_READOUT = [1.3, -.5, .7];
@@ -244,14 +251,18 @@ export function regressionMlpStep(parameters: MlpParameters, data: RegressionSam
   positive(eta, 'eta'); const { gradient } = regressionMlpObjective(parameters, data);
   return { hidden: update(parameters.hidden, gradient.hidden, eta), hiddenBias: parameters.hiddenBias.map((v, i) => v - eta * gradient.hiddenBias[i]), output: parameters.output.map((v, i) => v - eta * gradient.output[i]), bias: parameters.bias - eta * gradient.bias };
 }
+let kanRun: { key: string; steps: number; kan: KanParameters; mlp: MlpParameters; history: { step: number; kanTrain: number; kanHeldout: number; mlpTrain: number; mlpHeldout: number }[] } | undefined;
 export function trainKanComparison(steps: number, knots = 7, eta = .08, task: RegressionTask = 'additive') {
+  const key = `${knots}/${eta}/${task}`, resumed = kanRun?.key === key && kanRun.steps <= steps ? kanRun : undefined;
   const train = regressionData(false, task), heldout = regressionData(true, task);
-  let kan = kanInitial(knots), mlp = regressionMlpInitial();
+  let kan = resumed?.kan ?? kanInitial(knots), mlp = resumed?.mlp ?? regressionMlpInitial();
   const metrics = () => ({ kanTrain: kanObjective(kan, train).loss, kanHeldout: kanObjective(kan, heldout).loss, mlpTrain: regressionMlpObjective(mlp, train).loss, mlpHeldout: regressionMlpObjective(mlp, heldout).loss });
-  const history = [{ step: 0, ...metrics() }];
-  for (let step = 1; step <= steps; step++) {
+  const history = resumed?.history.filter(h => h.step % 10 === 0) ?? [{ step: 0, ...metrics() }];
+  for (let step = (resumed?.steps ?? 0) + 1; step <= steps; step++) {
     kan = kanStep(kan, train, eta); mlp = regressionMlpStep(mlp, train, eta);
-    if (step % 10 === 0 || step === steps) history.push({ step, ...metrics() });
+    if (step % 10 === 0) history.push({ step, ...metrics() });
   }
+  if (steps % 10 !== 0) history.push({ step: steps, ...metrics() });
+  kanRun = { key, steps, kan, mlp, history };
   return { kan, mlp, train, heldout, history, metrics: metrics() };
 }

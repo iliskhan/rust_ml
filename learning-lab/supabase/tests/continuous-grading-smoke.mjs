@@ -3,15 +3,16 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-// node learning-lab/supabase/tests/continuous-grading-smoke.mjs work/backend-smoke/node_modules/@electric-sql/pglite/dist/index.js
-const { PGlite } = await import(pathToFileURL(resolve(process.argv[2])).href)
+// node learning-lab/supabase/tests/continuous-grading-smoke.mjs [another PGlite dist/index.js]
+const { PGlite } = await import(process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : '@electric-sql/pglite')
 const db = new PGlite()
 await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth,public to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`)
 for (const file of ['202610120001_practice.sql','202610120002_practice_rpc.sql','202610120003_anchor_content.sql',
-  '202610130004_progress_sync.sql','202610130005_learning_language.sql','202610130006_grading_manifests.sql','202610160007_continuous_grading.sql']) {
+  '202610130004_progress_sync.sql','202610130005_learning_language.sql','202610130006_grading_manifests.sql','202610160007_continuous_grading.sql',
+  '202610230008_review_grading.sql','202610230009_review_learning.sql','202612240010_grading_admission.sql']) {
   await db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url),'utf8'))
 }
 let checks = 0
@@ -150,15 +151,21 @@ const c1retry=await claim(others[0])
 eq(c1retry.lease_generation,2)
 eq(await finish(c1retry),'graded')
 eq(await finish(c2),'graded')
-// Budget denial leaves queue/generation unchanged, including infra retry.
+// SQL010: budget denial ends the job, so its owner is not blocked until reservations expire.
+const starved=await submit(4)
 await role()
 await db.exec('update private.practice_grading_settings set creations_limit=reserved_creations')
-await fails(claim(others[2]),/grading_budget_exhausted/)
+eq(await claim(starved),null)
+await role()
+eq(await q('select a.status,a.error_kind,j.status as job,j.lease_generation from public.practice_attempts a join private.practice_jobs j on j.attempt_id=a.id where a.id=$1',[starved]),{status:'error',error_kind:'infrastructure',job:'finished',lease_generation:0})
 await fails(submit(4),/grading_budget_exhausted/)
 await role()
-eq((await q('select lease_generation from private.practice_jobs where attempt_id=$1',[others[2]])).lease_generation,0)
+// The queued two-case job others[2] already counts, so three free creations are not enough.
+await db.exec('update private.practice_grading_settings set creations_limit=reserved_creations+3')
+await fails(submit(4),/grading_budget_exhausted/)
+await role()
 await db.exec('update private.practice_grading_settings set creations_limit=1000,cpu_ms_limit=reserved_cpu_ms')
-await fails(claim(others[2]),/grading_budget_exhausted/)
+await fails(submit(4),/grading_budget_exhausted/)
 await role()
 await db.exec(`update private.practice_grading_settings set cpu_ms_limit=3600000,billing_period_start=now()-interval '30 days',billing_period_end=now()-interval '1 second'`)
 await fails(claim(others[2]),/grading_unavailable/)
@@ -272,5 +279,5 @@ await fails(historic.exec('update private.practice_grading_settings set reserved
 await fails(historic.exec('update private.practice_grading_settings set cpu_ms_limit=3600001'),/check constraint/)
 await fails(historic.exec('update private.practice_grading_settings set creations_limit=1001'),/check constraint/)
 await historic.close()
-console.log(JSON.stringify({status:'PASS',checks,scope:'SQL007 continuous ledger/cutover/fresh-off/expired-admission/lifetime/no-delete-refund plus SQL006 PGlite manifests/roles/RLS/pinning/assistance/progress/idempotence/fencing/leases/budgets; not hosted or concurrent connections',timestamp:new Date().toISOString()}))
+console.log(JSON.stringify({status:'PASS',checks,scope:'SQL010 admission, SQL007 continuous ledger/cutover/fresh-off/expired-admission/lifetime/no-delete-refund plus SQL006 PGlite manifests/roles/RLS/pinning/assistance/progress/idempotence/fencing/leases/budgets; not hosted or concurrent connections',timestamp:new Date().toISOString()}))
 await db.close()

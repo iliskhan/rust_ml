@@ -1,12 +1,14 @@
 import { useCourseSection } from './useCourseSection';
-import { GenerativeTopicFilm, pauseCourseFilms } from './GenerativeTopicFilms';
+import { SharedTopicFilm, pauseCourseFilms } from './GenerativeTopicFilms';
 import { PracticeSection } from './practice/PracticeCloudProvider';
 import { practiceChapter } from './practice/placement';
 import { useId, useState } from 'react';
 import { ConceptLink, useLearningActive } from './learning-context';
-import { Chart, Exercise, Range, fmt } from './ui';
+import { Chart, Exercise, Range, TableScroll, fmt, percent, plural } from './ui';
+import { useAnimationExample } from './useAnimationExample';
+import { streamSeed } from './streamSeed.ts';
 import {
-  GAN_DATA, GAN_PARAMETER_NAMES, TRAINING_LIMIT, binaryCrossEntropy, ganMetrics, ganTrainStep,
+  EVALUATION_NOISE, GAN_DATA, GAN_PARAMETER_NAMES, TRAINING_LIMIT, binaryCrossEntropy, ganMetrics, ganTrainStep,
   initialGan, networkTrace, normalSamples, plotPoints, sampleDensity, sigmoid, softplus,
   type GanState, type GeneratorObjective,
 } from './vaeGanMath';
@@ -23,6 +25,7 @@ function startRun(objective: GeneratorObjective, collapsed = false): GanRun {
   const model = initialGan(collapsed);
   return { model, history: [record(model, objective)], clipped: 0, message: collapsed ? 'Установлены почти постоянные начальные выходы G около −1,2. Это намеренно заданный старт, не результат обучения.' : 'Начальные сети готовы; ни одного обновления пока не было.' };
 }
+const FILM_SETTINGS = { objective: 'non-saturating' as GeneratorObjective, run: startRun('non-saturating'), dRate: .06, gRate: .06, dPerG: 2, z: .5, real: 1.2, probeLogit: -5, sampleSeed: 0, zA: -1.5, zB: 1.5, mix: .5 };
 const SECTIONS = [
   ['Игра', 'Генератор предлагает, дискриминатор различает'],
   ['Градиенты', 'Две цели и два разных обратных прохода'],
@@ -30,7 +33,7 @@ const SECTIONS = [
   ['Разнообразие', 'Почему один удачный пример ещё не победа'],
   ['Варианты', 'Conditional GAN, WGAN и границы модели'],
 ];
-const percent = (x: number) => `${fmt(100 * x, 1)}%`;
+const negativeNoise = EVALUATION_NOISE.filter(value => value < 0).length;
 const largestChange = (a: number[], b: number[]) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
 
 export function GANCourse() {
@@ -41,6 +44,9 @@ export function GANCourse() {
   const [sampleSeed, setSampleSeed] = useState(0), [zA, setZA] = useState(-1.5), [zB, setZB] = useState(1.5), [mix, setMix] = useState(0.5);
   const active = useLearningActive(), selectId = useId();
   const metrics = ganMetrics(run.model, objective), steps = run.model.dSteps + run.model.gSteps;
+  const trainingBlocked = !active || steps >= TRAINING_LIMIT;
+  // The four films use the same two networks, so they share one saved copy of the learner's settings.
+  const filmExample = useAnimationExample({ objective, run, dRate, gRate, dPerG, z, real, probeLogit, sampleSeed, zA, zB, mix }, value => { setObjective(value.objective); setRun(value.run); setDRate(value.dRate); setGRate(value.gRate); setDPerG(value.dPerG); setZ(value.z); setReal(value.real); setProbeLogit(value.probeLogit); setSampleSeed(value.sampleSeed); setZA(value.zA); setZB(value.zB); setMix(value.mix); }, FILM_SETTINGS);
   const generated = networkTrace(run.model.generator, z);
   const fakeJudgment = networkTrace(run.model.discriminator, generated.output);
   const realJudgment = networkTrace(run.model.discriminator, real);
@@ -49,7 +55,7 @@ export function GANCourse() {
   const gExampleLoss = objective === 'non-saturating' ? softplus(-fakeJudgment.output) : -softplus(fakeJudgment.output);
   const gLogitDerivative = objective === 'non-saturating' ? -sigmoid(-fakeJudgment.output) : -sigmoid(fakeJudgment.output);
   const gOutputDerivative = gLogitDerivative * fakeJudgment.inputGradient;
-  const newSamples = normalSamples(64, 919 + sampleSeed).map(noise => networkTrace(run.model.generator, noise).output);
+  const newSamples = normalSamples(64, streamSeed(919, sampleSeed)).map(noise => networkTrace(run.model.generator, noise).output);
   const sampleMean = metrics.generated.reduce((sum, value) => sum + value, 0) / metrics.generated.length;
   const sampleSd = Math.sqrt(metrics.generated.reduce((sum, value) => sum + (value - sampleMean) ** 2, 0) / metrics.generated.length);
   const bridge = metrics.generated.filter(value => Math.abs(value) < 0.6).length / metrics.generated.length;
@@ -64,7 +70,7 @@ export function GANCourse() {
     setRun(previous => ({ ...previous, history: [record(previous.model, value)], message: 'Цель генератора изменена. Веса сохранены; история начинается заново, чтобы не смешивать разные потери.' }));
   }
   function train(action: 'D' | 'G' | 'cycles', count = 1) {
-    if (!active) return;
+    if (trainingBlocked) return;
     setRun(previous => {
       let model = previous.model, clipped = previous.clipped, last = previous.last;
       const history = [...previous.history];
@@ -81,7 +87,7 @@ export function GANCourse() {
           if (count === 1 || i % 5 === 4 || i === count - 1 || model.dSteps + model.gSteps >= TRAINING_LIMIT) history.push(record(model, objective));
         }
         const delta = model.dSteps + model.gSteps - previous.model.dSteps - previous.model.gSteps;
-        return { model, clipped, last, history: history.slice(-240), message: model.dSteps + model.gSteps >= TRAINING_LIMIT ? 'Достигнут предел 2000 обновлений двух сетей суммарно. Сбросьте сети для нового опыта.' : `Сделано ${delta} обновлений. Последним обновлялся ${last?.who ?? '—'}.` };
+        return { model, clipped, last, history: history.slice(-240), message: model.dSteps + model.gSteps >= TRAINING_LIMIT ? 'Достигнут предел 2000 обновлений двух сетей суммарно. Сбросьте сети для нового опыта.' : `Добавлено обновлений: ${delta}; всего ${model.dSteps + model.gSteps} из ${TRAINING_LIMIT}. Последним обновлялся ${last?.who ?? '—'}.` };
       } catch (error) {
         return { model, clipped, last, history, message: error instanceof Error ? error.message : 'Не удалось выполнить обновление.' };
       }
@@ -95,15 +101,15 @@ export function GANCourse() {
     <div className="vg-heading"><span>Раздел {chapter + 1} из {SECTIONS.length}</span><h2 tabIndex={-1} ref={heading}>{SECTIONS[chapter][1]}</h2></div>
 
     <div hidden={chapter !== 0}>
-      <GenerativeTopicFilm slug="ganforward" current={{ objective, run, dRate, gRate, dPerG, z, real, probeLogit, sampleSeed, zA, zB, mix }} update={value => { setObjective(value.objective); setRun(value.run); setDRate(value.dRate); setGRate(value.gRate); setDPerG(value.dPerG); setZ(value.z); setReal(value.real); setProbeLogit(value.probeLogit); setSampleSeed(value.sampleSeed); setZA(value.zA); setZB(value.zB); setMix(value.mix); }} fixed={{ objective:'non-saturating' as GeneratorObjective, run:startRun('non-saturating'), dRate:.06, gRate:.06, dPerG:2, z:.5, real:1.2, probeLogit:-5, sampleSeed:0, zA:-1.5, zB:1.5, mix:.5 }} />
+      <SharedTopicFilm slug="ganforward" example={filmExample} />
       <h3 id="ganforward-lab" tabIndex={-1}>Ваш опыт</h3>
       <p className="vg-idea">Представьте ученика, который делает игрушечные яблоки, и проверяющего, который отличает их от настоящих. Ученик — генератор G. Проверяющий — дискриминатор D. Их <ConceptLink concept="adversarial-game">состязательная игра</ConceptLink> даёт генератору сигнал, какие изменения помогают.</p>
       <p className="vg-prompt"><strong>Предскажите.</strong> Два разных z обязательно дадут очень разные x? Подвигайте z и следите за G(z), а не только за оценкой D.</p>
       <div className="vg-columns"><section className="panel"><h3>Один поддельный и один настоящий пример</h3>
         <Range label="Шум z на входе генератора" value={z} min={-2.5} max={2.5} step={0.05} onChange={setZ} />
         <Range label="Настоящий пример x для разбора" value={real} min={-2} max={2} step={0.05} onChange={setReal} />
-        <div className="vg-flow" aria-label="Путь сгенерированного примера"><div><small>Шум</small><strong>z = {fmt(z)}</strong></div><b>→</b><div><small>Генератор G</small><strong>x_fake = {fmt(generated.output)}</strong></div><b>→</b><div><small>Оценка D(fake)</small><strong>{percent(fakeScore)}</strong></div></div>
-        <div className="vg-flow" aria-label="Путь настоящего примера"><div><small>Данные</small><strong>x_real = {fmt(real)}</strong></div><b>→</b><div><small>Та же сеть D</small><strong>{percent(realScore)}</strong></div></div>
+        <div className="vg-flow" role="group" aria-label="Путь сгенерированного примера"><div><small>Шум</small><strong>z = {fmt(z)}</strong></div><b>→</b><div><small>Генератор G</small><strong>x_fake = {fmt(generated.output)}</strong></div><b>→</b><div><small>Оценка D(fake)</small><strong>{percent(fakeScore)}</strong></div></div>
+        <div className="vg-flow" role="group" aria-label="Путь настоящего примера"><div><small>Данные</small><strong>x_real = {fmt(real)}</strong></div><b>→</b><div><small>Та же сеть D</small><strong>{percent(realScore)}</strong></div></div>
         <p>D выдаёт число между 0 и 1: насколько этот пример похож на класс «из данных» по текущему классификатору. Это не доказательство подлинности или качества. Сейчас D оценил real в {percent(realScore)}, fake в {percent(fakeScore)}.</p>
         <p className="note">Ползунок x_real разбирает один гипотетический пример; тренировочная выборка из 64 чисел от него не меняется. Веса изменяются только кнопками обучения.</p>
         <details><summary>Что внутри обеих сетей</summary><p>Каждая сеть имеет вход из одного числа, 4 скрытых tanh-нейрона и один линейный выход: 13 параметров. У G этот выход — сгенерированное число. У D — logit s, который превращается в вероятность sigmoid(s).</p><p className="formula">hᵢ = tanh(wᵢ·input + bᵢ)<br />output = Σᵢ vᵢhᵢ + b_out<br />D(x) = sigmoid(s(x)) = 1/(1+exp(−s(x)))</p><p>Текущий logit fake={fmt(fakeJudgment.output)}. Скрытые активации G: [{generated.hidden.map(v => fmt(v)).join('; ')}]. Это нелинейные обучаемые сети, а не нарисованная заранее кривая.</p></details>
@@ -117,7 +123,7 @@ export function GANCourse() {
     </div>
 
     <div hidden={chapter !== 1}>
-      <GenerativeTopicFilm slug="ganobjectives" current={{ objective, run, dRate, gRate, dPerG, z, real, probeLogit, sampleSeed, zA, zB, mix }} update={value => { setObjective(value.objective); setRun(value.run); setDRate(value.dRate); setGRate(value.gRate); setDPerG(value.dPerG); setZ(value.z); setReal(value.real); setProbeLogit(value.probeLogit); setSampleSeed(value.sampleSeed); setZA(value.zA); setZB(value.zB); setMix(value.mix); }} fixed={{ objective:'non-saturating' as GeneratorObjective, run:startRun('non-saturating'), dRate:.06, gRate:.06, dPerG:2, z:.5, real:1.2, probeLogit:-5, sampleSeed:0, zA:-1.5, zB:1.5, mix:.5 }} />
+      <SharedTopicFilm slug="ganobjectives" example={filmExample} />
       <h3 id="ganobjectives-lab" tabIndex={-1}>Ваш опыт</h3>
       <p className="vg-idea">Один пример получает две разные роли. Для D подделка имеет метку 0. Для non-saturating-цели G полезно увеличить D(fake). Поэтому у сетей разные потери и разные обновляемые веса.</p>
       <div className="vg-columns"><section className="panel"><h3>Шаг D: правильно различать источники</h3>
@@ -141,7 +147,7 @@ export function GANCourse() {
     </div>
 
     <div hidden={chapter !== 2}>
-      <GenerativeTopicFilm slug="gantraining" current={{ objective, run, dRate, gRate, dPerG, z, real, probeLogit, sampleSeed, zA, zB, mix }} update={value => { setObjective(value.objective); setRun(value.run); setDRate(value.dRate); setGRate(value.gRate); setDPerG(value.dPerG); setZ(value.z); setReal(value.real); setProbeLogit(value.probeLogit); setSampleSeed(value.sampleSeed); setZA(value.zA); setZB(value.zB); setMix(value.mix); }} fixed={{ objective:'non-saturating' as GeneratorObjective, run:startRun('non-saturating'), dRate:.06, gRate:.06, dPerG:2, z:.5, real:1.2, probeLogit:-5, sampleSeed:0, zA:-1.5, zB:1.5, mix:.5 }} />
+      <SharedTopicFilm slug="gantraining" example={filmExample} />
       <h3 id="gantraining-lab" tabIndex={-1}>Ваш опыт</h3>
       <p className="vg-idea">Нажмите отдельно D и G и проверьте, что меняется ровно одна сеть. Затем запустите пакет коротких циклов: несколько шагов D, один шаг G.</p>
       <p className="vg-prompt"><strong>Опыт.</strong> Начните с 50 циклов и смотрите на распределения, а не только на loss. Потом сделайте ещё 50: качество может колебаться, потому что соперник тоже меняется.</p>
@@ -150,15 +156,15 @@ export function GANCourse() {
         <Range label="Шаг генератора ηG" value={gRate} min={0.005} max={0.1} step={0.005} onChange={setGRate} />
         <Range label="Шагов D перед одним шагом G" value={dPerG} min={1} max={5} step={1} onChange={setDPerG} />
         <label>Цель G при обучении<select value={objective} onChange={e => changeObjective(e.target.value as GeneratorObjective)}><option value="non-saturating">Non-saturating</option><option value="minimax">Исходная minimax</option></select></label>
-        <div className="button-row"><button disabled={!active || steps >= TRAINING_LIMIT} onClick={() => train('D')}>Только D: 1 шаг</button><button disabled={!active || steps >= TRAINING_LIMIT} onClick={() => train('G')}>Только G: 1 шаг</button><button className="primary" disabled={!active || steps >= TRAINING_LIMIT} onClick={() => train('cycles', 50)}>50 циклов GAN</button><button onClick={() => setRun(startRun(objective))}>Сбросить обе сети</button></div>
+        <div className="button-row"><button aria-disabled={trainingBlocked || undefined} onClick={() => train('D')}>Только D: 1 шаг</button><button aria-disabled={trainingBlocked || undefined} onClick={() => train('G')}>Только G: 1 шаг</button><button className="primary" aria-disabled={trainingBlocked || undefined} onClick={() => train('cycles', 50)}>50 циклов GAN</button><button onClick={() => setRun(startRun(objective))}>Сбросить обе сети</button></div>
         <div className="vg-stats"><div><span>Обновлений D / G</span><strong>{run.model.dSteps} / {run.model.gSteps}</strong></div><div><span>LD, сумма двух средних</span><strong>{fmt(metrics.dLoss)}</strong></div><div><span>LG, {objective === 'minimax' ? 'minimax' : 'non-sat'}</span><strong>{fmt(metrics.gLoss)}</strong></div><div><span>W₁ двух выборок</span><strong>{fmt(metrics.distance)}</strong></div></div>
         <p role="status" className="vg-observation">{run.message}</p>
         {run.last && <p>Последний шаг: <strong>{run.last.who}</strong>. Максимальное изменение веса G = <strong>{fmt(run.last.deltaG, 6)}</strong>; веса D = <strong>{fmt(run.last.deltaD, 6)}</strong>. Норма градиента до ограничения {fmt(run.last.norm)}{run.last.clipped ? '; уменьшена до 10.' : '; ограничение не понадобилось.'}</p>}
-        <p className="note">Каждый шаг использует 16 real или z; seed зависит от номера шага своей сети. Автоматического обучения нет. Максимум — 2000 обновлений D и G суммарно. Сброс сохраняет настройки, возвращает исходные веса и seed.</p>
-        <details><summary>Смотреть все 26 весов и safeguards</summary><div className="vg-table-scroll"><table className="data-table"><caption>Два независимых набора параметров 1→4→1</caption><thead><tr><th>Параметр</th><th>Генератор G</th><th>Дискриминатор D</th></tr></thead><tbody>{GAN_PARAMETER_NAMES.map((name, i) => <tr key={name}><th scope="row">{name}</th><td>{fmt(run.model.generator[i], 5)}</td><td>{fmt(run.model.discriminator[i], 5)}</td></tr>)}</tbody></table></div><p>Применяется обычный SGD с усреднением minibatch. Норма градиента выше 10 ограничивается до 10 с сохранением направления; сработало {run.clipped} раз. Выход за |параметр|=30 останавливает опыт с сообщением. Clipping нужен для управляемого урока и не меняет определение показанных loss.</p></details>
+        <p className="note">Шаг D использует 16 real и 16 z, шаг G — 16 z; seed зависит от номера шага своей сети. Автоматического обучения нет. Максимум — 2000 обновлений D и G суммарно. Сброс сохраняет настройки, возвращает исходные веса и seed.</p>
+        <details><summary>Смотреть все 26 весов и safeguards</summary><TableScroll label="Два независимых набора параметров 1→4→1" className="vg-table-scroll"><table className="data-table"><caption>Два независимых набора параметров 1→4→1</caption><thead><tr><th scope="col">Параметр</th><th scope="col">Генератор G</th><th scope="col">Дискриминатор D</th></tr></thead><tbody>{GAN_PARAMETER_NAMES.map((name, i) => <tr key={name}><th scope="row">{name}</th><td>{fmt(run.model.generator[i], 5)}</td><td>{fmt(run.model.discriminator[i], 5)}</td></tr>)}</tbody></table></TableScroll><p>Применяется обычный SGD с усреднением minibatch. Норма градиента выше 10 ограничивается до 10 с сохранением направления; сработало {run.clipped} {plural(run.clipped, 'раз', 'раза', 'раз')}. Выход за |параметр|=30 останавливает опыт с сообщением. Clipping нужен для управляемого урока и не меняет определение показанных loss.</p></details>
       </section><section className="panel"><h3>Что стало с распределениями</h3>
         <Chart xLabel="значение x" yLabel="сглаженная плотность" series={[{ name: 'Данные', points: sampleDensity(GAN_DATA) }, { name: 'Текущий G', points: sampleDensity(metrics.generated) }]} />
-        <p>Доля созданных значений слева от нуля: <strong>{percent(metrics.leftFraction)}</strong>; в данных ровно 50%. Это полезная проверка покрытия двух сторон, но одинаковая доля ещё не означает одинаковую форму.</p>
+        <p>Доля созданных значений слева от нуля: <strong>{percent(metrics.leftFraction)}</strong>; в данных ровно 50%. Среди {EVALUATION_NOISE.length} фиксированных z отрицательных {negativeNoise}, поэтому даже идеальный возрастающий G дал бы здесь около {percent(negativeNoise / EVALUATION_NOISE.length)} слева, а W₁ не стало бы нулём. Доля слева — полезная проверка покрытия двух сторон, но одинаковая доля ещё не означает одинаковую форму.</p>
         <p className="note">Кривые плотности показаны только для x от −3,5 до 3,5. При обучении часть выходов G может оказаться за этим диапазоном: их хвосты не видны, но W₁ и доля слева от нуля учитывают все 64 выхода.</p>
         <Chart xLabel="всего обновлений D + G" yLabel="потери, нат" series={[{ name: 'LD', points: run.history.map(p => ({ x: p.step, y: p.dLoss })) }, { name: 'LG', points: run.history.map(p => ({ x: p.step, y: p.gLoss })) }]} />
         <Chart xLabel="всего обновлений D + G" yLabel="W₁ выборок" series={[{ name: 'Расстояние real ↔ generated', points: run.history.map(p => ({ x: p.step, y: p.distance })) }]} />
@@ -169,7 +175,7 @@ export function GANCourse() {
     </div>
 
     <div hidden={chapter !== 3}>
-      <GenerativeTopicFilm slug="gandiversity" current={{ objective, run, dRate, gRate, dPerG, z, real, probeLogit, sampleSeed, zA, zB, mix }} update={value => { setObjective(value.objective); setRun(value.run); setDRate(value.dRate); setGRate(value.gRate); setDPerG(value.dPerG); setZ(value.z); setReal(value.real); setProbeLogit(value.probeLogit); setSampleSeed(value.sampleSeed); setZA(value.zA); setZB(value.zB); setMix(value.mix); }} fixed={{ objective:'non-saturating' as GeneratorObjective, run:startRun('non-saturating'), dRate:.06, gRate:.06, dPerG:2, z:.5, real:1.2, probeLogit:-5, sampleSeed:0, zA:-1.5, zB:1.5, mix:.5 }} />
+      <SharedTopicFilm slug="gandiversity" example={filmExample} />
       <h3 id="gandiversity-lab" tabIndex={-1}>Ваш опыт</h3>
       <p className="vg-idea">Генератор может научиться делать один убедительный образец и почти перестать использовать z. Это называется mode collapse — потеря разнообразия или пропуск частей распределения.</p>
       <div className="vg-columns"><section className="panel"><h3>Сколько шума превращается в разные ответы</h3>
@@ -206,17 +212,17 @@ export function GANCourse() {
         <p><a href="https://proceedings.mlr.press/v70/arjovsky17a.html">WGAN</a> использует critic f(x), выдающий свободное число, и ограничивает скорость изменения f: функция должна быть 1-Lipschitz. Это не вероятность класса real.</p>
         <p className="formula">W₁(pdata,pG) = sup<sub>‖f‖Lip ≤ 1</sub> (E_real f(x) − E_z f(G(z)))<br />Critic: увеличить разность средних<br />Генератор: минимизировать −E_z f(G(z))</p>
         <p>В исходной WGAN ограничивали веса critic. <a href="https://arxiv.org/abs/1704.00028">WGAN-GP</a> добавляет штраф λ·E[(‖∇x̂f(x̂)‖₂−1)²] на точках между real и fake. Этот штраф поддерживает нужное поведение critic на выбранных точках; он не является гарантией глобального свойства для любой сети.</p>
-        <p className="vg-observation">График W₁ выборок в предыдущем разделе — диагностический расчёт сортировкой для 1D. Наши сети по-прежнему обучаются BCE и не используют WGAN-critic, weight clipping или gradient penalty.</p>
+        <p className="vg-observation">График W₁ выборок в разделе 3 «Обучение» — диагностический расчёт сортировкой для 1D. Наши сети по-прежнему обучаются BCE и не используют WGAN-critic, weight clipping или gradient penalty.</p>
         <details><summary>Что значит 1-Lipschitz без страшного слова</summary><p>Если переместить вход на расстояние d, оценка critic не должна измениться более чем на d: |f(x₁)−f(x₂)|≤|x₁−x₂|. Без ограничения можно просто умножить все оценки на большое число и бесконечно увеличить разность средних, не научившись полезному сравнению.</p></details>
       </section>
-      <div className="vg-table-scroll"><table className="data-table"><caption>Что действительно работает в этом уроке</caption><thead><tr><th>Механизм</th><th>Статус</th><th>Ограничение</th></tr></thead><tbody>
+      <TableScroll label="Что действительно работает в этом уроке" className="vg-table-scroll"><table className="data-table"><caption>Что действительно работает в этом уроке</caption><thead><tr><th scope="col">Механизм</th><th scope="col">Статус</th><th scope="col">Ограничение</th></tr></thead><tbody>
         <tr><th scope="row">Нейросети G и D, backprop, SGD</th><td>Реализованы</td><td>Каждая 1→4→1; данные одномерные</td></tr>
         <tr><th scope="row">Minimax и non-saturating</th><td>Обе цели вычисляются и обучают G</td><td>Сходимость не гарантирована; возможны колебания</td></tr>
         <tr><th scope="row">Mode collapse</th><td>Измерение разнообразия и почти постоянный старт</td><td>Не выдаём заданный старт за экспериментальное открытие</td></tr>
         <tr><th scope="row">Conditional GAN, WGAN, WGAN-GP</th><td>Объяснение и формулы</td><td>Дополнительные сети/ограничения не запускаются</td></tr>
         <tr><th scope="row">Генерация изображений</th><td>За пределами лаборатории</td><td>Нет свёрток, больших данных и оценки качества изображений</td></tr>
-      </tbody></table></div>
-      <p className="vg-observation">GAN обычно задаёт генерацию x=G(z), но не даёт удобного явного pG(x) и энкодера x→z. VAE строит вероятностный decoder и учит приближённый posterior. Это разные способы моделировать данные; «лучше» зависит от задачи, а не только от семейства.</p>
+      </tbody></table></TableScroll>
+      <p className="vg-observation">GAN обычно задаёт генерацию x=G(z), но не даёт удобного явного pG(x) и энкодера x→z. VAE строит вероятностный декодер и учит приближённый posterior. Это разные способы моделировать данные; «лучше» зависит от задачи, а не только от семейства.</p>
       <Exercise question="Если рядом с BCE-GAN нарисовать расстояние W₁ между выборками, он станет WGAN?" options={['Да, имя графика определяет модель', 'Нет: нужно изменить цель и ограничения critic', 'Да, если число W₁ уменьшается']} correct={1} explanation="Диагностика только измеряет результат. WGAN определяется способом обучения critic и генератора с Lipschitz-ограничением, которого у нашего BCE-дискриминатора нет." />
     </div>
 

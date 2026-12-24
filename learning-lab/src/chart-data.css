@@ -9,6 +9,10 @@
   text-align: center;
 }
 
+.chart-legend svg {
+  flex-shrink: 0;
+}
+
 .chart-data summary {
   max-width: 100%;
   overflow-wrap: anywhere;

@@ -16,7 +16,7 @@
 .atr-image { margin: 0; width: 136px; max-width: 100%; }
 .atr-image figcaption { font-size: .85rem; min-height: 2.6em; margin-bottom: .4rem; }
 .atr-pixels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; border: 1px solid var(--line, #bbb); padding: 2px; aspect-ratio: 1; }
-.atr-pixels span { display: block; aspect-ratio: 1; }
+.atr-pixels span { display: grid; place-items: center; aspect-ratio: 1; color: #132d22; font-size: 1.2rem; font-weight: 700; line-height: 1; }
 @media (max-width: 420px) {
   .atr-image { width: 108px; }
   .atr-image-row { gap: .6rem; }

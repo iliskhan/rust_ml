@@ -15,6 +15,9 @@ test('dot snapshot separates each product, bias and activation with known result
   assert.deepEqual(analyzeMathSnapshot(dot([2, -3, .25], [.5, 2, 4], .75)), {
     kind: 'dot-product', terms: [1, -6, 1], sum: -4, z: -3.25, output: -3.25,
   });
+  // Slider numbers: 1.5·0.8 + 2·(−0.4) − 0.4 is exactly the ReLU threshold, so the noise 1e-16 must not switch the neuron on.
+  const threshold = analyzeMathSnapshot({ ...source, kind: 'dot-product', inputs: [1.5, 2], weights: [.8, -.4], bias: -.4, activation: 'relu', grid: true });
+  assert.ok(threshold.kind === 'dot-product' && threshold.z === 0 && threshold.output === 0 && threshold.sum === .4);
   const inputs = { ...source, kind: 'dot-product' as const, inputs: [1, 2], weights: [.8, -.4], bias: .5 };
   for (const activation of ['relu', 'sigmoid', 'tanh'] as const) {
     const result = analyzeMathSnapshot({ ...inputs, activation });

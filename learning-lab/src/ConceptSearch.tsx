@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLearning } from './learning-context';
-import { searchConcepts } from './searchConcepts';
+import { isSearchShortcut, searchConcepts } from './searchConcepts';
 import './concept-search.css';
 
 export function ConceptSearch({ open, onOpenChange, lessonId }: {
@@ -26,8 +26,7 @@ export function ConceptSearch({ open, onOpenChange, lessonId }: {
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k'
-        && !document.querySelector('dialog[open]')) {
+      if (isSearchShortcut(event) && !document.querySelector('dialog[open]')) {
         event.preventDefault();
         origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : button.current;
         onOpenChange(true);

@@ -8,7 +8,7 @@ import type { PracticeAccountPanelProps } from '../src/practice/account/Practice
 
 test('GitHub-only deployment renders its primary login, retains guest practice and default email UI', async () => {
   const server = await createServer({
-    root: fileURLToPath(new URL('..', import.meta.url)), configFile: false,
+    root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, watch: null, hmr: false },
     define: {
       'import.meta.env.VITE_PRACTICE_AUTH_PROVIDER': JSON.stringify('github'),
@@ -43,5 +43,12 @@ test('GitHub-only deployment renders its primary login, retains guest practice a
     assert.match(signedIn, /Вы вошли: аккаунт GitHub/)
     assert.match(signedIn, /Выйти из аккаунта/)
     assert.doesNotMatch(signedIn, /Войти через GitHub|type="email"/)
+    assert.match(signedIn, /После выхода черновики и история этого аккаунта остаются на этом устройстве/)
+    // The provider is busy both while a stored session is restored and while signing out, so no button may name an action.
+    const restoring = renderToStaticMarkup(createElement(PracticeAccountPanel, { ...props, busy: true, user: { id: 'github-user' } }))
+    const signingOut = renderToStaticMarkup(createElement(PracticeAccountPanel, { ...props, busy: true }))
+    assert.match(restoring, />Выйти из аккаунта<\/button>/)
+    assert.match(signingOut, />Войти по email<\/button>/)
+    assert.doesNotMatch(restoring + signingOut, /Выходим|Входим|Создаём/)
   } finally { await server.close() }
 })

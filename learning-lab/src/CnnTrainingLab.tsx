@@ -61,7 +61,7 @@ export function CnnTrainingLab() {
     setError('');
   }
   async function train(count: number) {
-    if (!active || busy) return;
+    if (!active || busy || state.steps + count > 1000) return;
     const token = ++run.current;
     setBusy(true); setError('');
     let next = state;
@@ -108,7 +108,7 @@ export function CnnTrainingLab() {
           }} />
         </fieldset>
         <p className="note">Изменение входа, веса или bias начинает новую историю MSE с текущими параметрами. Изменение η сохраняет историю.</p>
-        <div className="button-row">{[1, 10, 100].map(count => <button key={count} type="button" className={count === 1 ? 'primary' : undefined} disabled={busy || state.steps + count > 1000} onClick={() => void train(count)}>{count === 1 ? '1 шаг SGD' : `${count} шагов SGD`}</button>)}</div>
+        <div className="button-row">{[1, 10, 100].map(count => <button key={count} type="button" className={count === 1 ? 'primary' : undefined} aria-disabled={busy || state.steps + count > 1000} onClick={() => void train(count)}>{count === 1 ? '1 шаг SGD' : `${count} шагов SGD`}</button>)}</div>
         <button type="button" onClick={reset}>Сбросить вход, веса и историю</button>
         <p className="note">Предел: 1 000 шагов на опыт. «Сбросить» возвращает исходную матрицу, нулевые веса и bias, η=0,05; прерывает текущую серию.</p>
         <p role="status" aria-live="polite" aria-atomic="true">{busy ? 'Выполняется выбранная серия SGD.' : `Шагов: ${state.steps}. Текущая MSE: ${fmt(trace.loss, 6)}.`}</p>
@@ -126,7 +126,7 @@ export function CnnTrainingLab() {
         <p className="formula">MSE = (1/9) Σ(ŷ[r,c] − t[r,c])² = {fmt(trace.loss, 6)}<br />δ[r,c] = ∂MSE/∂ŷ[r,c] = 2(ŷ[r,c] − t[r,c])/9</p>
         <Range label="Выходное окно для разбора" value={scan + 1} min={1} max={9} step={1} onChange={value => setScan(value - 1)} />
         <p>Выход [{window.row + 1}, {window.column + 1}] берёт строки {window.row + 1}–{window.row + 3} и столбцы {window.column + 1}–{window.column + 3} входа. Окна пересекаются; веса одни и те же.</p>
-        <Chart series={[{ name: 'MSE фиксированной цели', points: state.history }]} xLabel="Выполненные шаги SGD" yLabel="Средняя квадратичная ошибка MSE" />
+        <Chart series={[{ name: 'MSE фиксированной цели', points: state.history }]} xLabel="Выполненные шаги SGD" yLabel="Средняя квадратичная ошибка MSE" xDomain={[0, Math.max(1, state.steps)]} />
         <p className="note">Это обучение на одной матрице, а не проверка обобщения на новых изображениях. Для этой карты подходящий фильтр не единственный; низкая MSE не означает, что выучен определённый канонический детектор.</p>
       </section>
     </div>
@@ -140,7 +140,7 @@ export function CnnTrainingLab() {
       <p className="formula">Для w[{wy + 1},{wx + 1}] выбранное окно даёт {fmt(window.delta, 6)} × {fmt(window.patch[wy][wx], 6)} = {fmt(window.weightContributions[wy][wx], 6)}.<br />Полный ∂MSE/∂w[{wy + 1},{wx + 1}] = Σ по всем окнам (δ × x) = {fmt(trace.weightGradient[wy][wx], 6)}<br />∂MSE/∂b = Σδ = {fmt(trace.biasGradient, 6)}</p>
       <details><summary>Все девять вкладов в выбранный общий вес</summary>
         <div className="cnn-training-scroll" tabIndex={0} role="region" aria-label="Вклады выходных окон. Прокручиваемая таблица">
-          <table className="data-table"><thead><tr><th scope="col">Выход [r,c]</th><th scope="col">Вход x</th><th scope="col">δ</th><th scope="col">δ × x</th></tr></thead><tbody>{trace.windows.map(item => <tr key={`${item.row}-${item.column}`}><th scope="row">[{item.row + 1},{item.column + 1}]</th><td>{fmt(item.patch[wy][wx], 6)}</td><td>{fmt(item.delta, 6)}</td><td>{fmt(item.weightContributions[wy][wx], 6)}</td></tr>)}</tbody><tfoot><tr><th scope="row" colSpan={3}>Сумма для w[{wy + 1},{wx + 1}]</th><td>{fmt(trace.weightGradient[wy][wx], 6)}</td></tr></tfoot></table>
+          <table className="data-table"><caption>Вклады девяти окон в ∂MSE/∂w[{wy + 1},{wx + 1}]</caption><thead><tr><th scope="col">Выход [r,c]</th><th scope="col">Вход x</th><th scope="col">δ</th><th scope="col">δ × x</th></tr></thead><tbody>{trace.windows.map(item => <tr key={`${item.row}-${item.column}`}><th scope="row">[{item.row + 1},{item.column + 1}]</th><td>{fmt(item.patch[wy][wx], 6)}</td><td>{fmt(item.delta, 6)}</td><td>{fmt(item.weightContributions[wy][wx], 6)}</td></tr>)}</tbody><tfoot><tr><th scope="row" colSpan={3}>Сумма для w[{wy + 1},{wx + 1}]</th><td>{fmt(trace.weightGradient[wy][wx], 6)}</td></tr></tfoot></table>
         </div>
       </details>
       <details><summary>Поле восприятия, чувствительность и backward по входу</summary>
@@ -154,14 +154,14 @@ export function CnnTrainingLab() {
         <p>Шаг {state.last.step}, η={fmt(state.last.learningRate, 6)}: MSE до = {fmt(state.last.before.loss, 6)}, после = {fmt(state.last.after.loss, 6)}. Градиенты в таблице вычислены до этого шага.</p>
         <p className="formula">w после = w до − η × ∂MSE/∂w; b после = b до − η × ∂MSE/∂b</p>
         <div className="cnn-training-scroll" tabIndex={0} role="region" aria-label="Все параметры до и после одного SGD. Прокручиваемая таблица">
-          <table className="data-table"><thead><tr><th scope="col">Параметр</th><th scope="col">До</th><th scope="col">Градиент до</th><th scope="col">После</th></tr></thead><tbody>
+          <table className="data-table"><caption>Все 10 параметров до и после шага {state.last.step}</caption><thead><tr><th scope="col">Параметр</th><th scope="col">До</th><th scope="col">Градиент до</th><th scope="col">После</th></tr></thead><tbody>
             {state.last.previousParameters.weights.flat().map((value, index) => <tr key={index}><th scope="row">w[{Math.floor(index / 3) + 1},{index % 3 + 1}]</th><td>{fmt(value, 6)}</td><td>{fmt(state.last!.before.weightGradient[Math.floor(index / 3)][index % 3], 6)}</td><td>{fmt(state.last!.parameters.weights[Math.floor(index / 3)][index % 3], 6)}</td></tr>)}
             <tr><th scope="row">b</th><td>{fmt(state.last.previousParameters.bias, 6)}</td><td>{fmt(state.last.before.biasGradient, 6)}</td><td>{fmt(state.last.parameters.bias, 6)}</td></tr>
           </tbody></table>
         </div>
       </> : <p>Нажмите «1 шаг SGD», чтобы увидеть настоящий снимок параметров до и после. Ручная правка параметров очищает этот снимок.</p>}
     </section>
-    <ActionExercise title="Научите общий фильтр отмечать вертикальный край" goal="Сделайте хотя бы один шаг SGD и уменьшите MSE ниже 0,05. Проверка использует настоящую loss и изменённые веса." startingConditions="исходный вход 5×5, цель [1,1,0] в каждой строке, нулевые веса и bias, η=0,05, история очищена." hint="Сначала выполните один шаг и сравните w до/после. Затем выполните 100 шагов с η=0,05. Для фиксированной матрицы ручные изменения входа не нужны." onStart={reset} check={() => checkCnnTrainingPractice(state.input, CNN_TRAINING_TARGET, state.parameters, state.steps, state.history[0].y)} stateKey={JSON.stringify([state.input, state.parameters, state.steps])} />
+    <ActionExercise title="Научите общий фильтр отмечать вертикальный край" goal="Начните с нулевого фильтра, сделайте хотя бы один шаг SGD и уменьшите MSE ниже 0,05. Проверка использует настоящую loss и изменённые веса." startingConditions="исходный вход 5×5, цель [1,1,0] в каждой строке, нулевые веса и bias, η=0,05, история очищена." hint="Сначала выполните один шаг и сравните w до/после. Затем выполните 100 шагов с η=0,05. Для фиксированной матрицы ручные изменения входа не нужны." onStart={reset} check={() => checkCnnTrainingPractice(state.input, CNN_TRAINING_TARGET, state.parameters, state.steps, state.history[0].y)} stateKey={JSON.stringify([state.input, state.parameters, state.steps])} />
     <p className="note">Числа в таблицах округлены для чтения; расчёт использует полную точность JavaScript Number.</p>
   </section></CoreTopicFilm>;
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPracticeCloud, PracticeCloudError, validateCloudConfig, type CloudAttempt } from '../src/practice/cloud.ts'
-import { createGrading, gradeMessage, validateGradeAttempt } from '../src/practice/grading.ts'
+import { createGrading, gradeMessage } from '../src/practice/grading.ts'
 const locks = { request: async <T,>(_name: string, options: LockOptions | (() => T | PromiseLike<T>), callback?: () => T | PromiseLike<T>) =>
   (typeof options === 'function' ? options : callback!)() } as Pick<LockManager, 'request'>
 const owner = '10000000-0000-4000-8000-000000000001', session = '20000000-0000-4000-8000-000000000001'
@@ -234,4 +234,33 @@ test('catalogue/session/help/draft prepare requests accept the shared cancellati
     await pending
     assert.equal(observed.at(-1)?.signal?.aborted, true)
   }
+})
+
+test('each kind of failure has its own message; a plain mismatch does not mention an execution error', async () => {
+  const { record } = await setup()
+  const message = (error_kind: string | null) => gradeMessage({ ...record, verdict: 'fail', passed_tests: 0, error_kind })
+  const messages = ['compile_error', 'runtime_error', 'time_limit', 'memory_limit', 'output_limit', null].map(message)
+  assert.equal(new Set(messages).size, messages.length)
+  assert.match(message('compile_error'), /не скомпилировался/)
+  assert.match(message(null), /не совпал с примерами/)
+  assert.equal(message('future_kind'), message(null))
+})
+
+test('a damaged saved submission or a missing attempt does not block later checks', async () => {
+  const damaged = await setup(), grading = createGrading({ cloud: damaged.cloud, storage: damaged.storage, locks })
+  await grading.run(scope, 'code', snapshot, new AbortController().signal, () => {})
+  const entry = Array.from({ length: damaged.storage.length }, (_, index) => damaged.storage.key(index)!).find(key => key.includes(':grading:'))!
+  const saved = damaged.storage.getItem(entry)!
+  let prepared = 0
+  const prepare = async () => { prepared++; return snapshot() }
+  damaged.storage.setItem(entry, '{broken')
+  assert.equal((await grading.run(scope, 'code', prepare, new AbortController().signal, () => {})).id, attempt)
+  assert.equal(prepared, 1)
+
+  const missing = await setup(), again = createGrading({ cloud: missing.cloud, storage: missing.storage, locks })
+  missing.storage.setItem(entry, saved)
+  await assert.rejects(again.run(scope, 'code', prepare, new AbortController().signal, () => {}), /не соответствует/)
+  assert.equal(prepared, 1)
+  assert.equal((await again.run(scope, 'code', prepare, new AbortController().signal, () => {})).id, attempt)
+  assert.equal(prepared, 2)
 })

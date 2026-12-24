@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cosineSimilarity, initialWord2vec, WORD2VEC_CORPORA, word2vecData, word2vecLoss,
+import { cosineSimilarity, groupWordPoints, initialWord2vec, placeWordLabels, WORD2VEC_CORPORA, word2vecData, word2vecLoss,
   word2vecStep, word2vecTrace, word2vecExamples, word2vecExampleTrace, word2vecExampleStep, word2vecExampleLoss,
   word2vecNegatives, word2vecNoiseDistribution, type Word2vecModel, type Word2vecObjective } from '../src/word2vecMath.ts';
+import { attentionGeometryDomain } from '../src/attentionGeometryMath.ts';
 
 const near = (actual: number, expected: number, tolerance = 1e-7) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
 
@@ -71,6 +72,37 @@ test('Deterministic SGD lowers mean corpus loss on both toy corpora and windows'
   near(cosineSimilarity([1, 2], [2, 4]), 1);
   near(cosineSimilarity([1, 2], [-1, -2]), -1);
   assert.equal(cosineSimilarity([0, 0], [1, 2]), 0);
+});
+
+test('Word map: every word has one label, close points share it, and the default labels do not touch', () => {
+  const data = word2vecData(WORD2VEC_CORPORA[0].sentences, 1), examples = word2vecExamples(data, 'skipgram');
+  let model = initialWord2vec(data.vocabulary.length);
+  for (let step = 0; step <= 2000; step++) {
+    if (step % 200 === 0) {
+      const { min, max } = attentionGeometryDomain(model.input), at = (value: number) => 30 + (value - min) / (max - min) * 380;
+      const groups = groupWordPoints(model.input, (max - min) * .04);
+      assert.deepEqual(groups.flat().sort((a, b) => a - b), data.vocabulary.map((_, i) => i));
+      if (step === 0) assert.equal(groups.length, 9);
+      if (step === 2000) {
+        const names = groups.map(ids => ids.map(id => data.vocabulary[id]).join(', '));
+        assert.ok(names.includes('кот, птица') && names.includes('пёс, утка'), names.join(' | '));
+      }
+      const places = placeWordLabels(groups.map(ids => ({ x: at(model.input[ids[0]][0]), y: 440 - at(model.input[ids[0]][1]), lines: [ids.map(id => data.vocabulary[id]).join(', ')] })), 440, { x: at(0), y: 440 - at(0) });
+      places.forEach((a, i) => {
+        assert.ok(a.left >= 0 && a.right <= 440 && a.top >= 0 && a.bottom <= 440, `step ${step}`);
+        assert.ok(a.right <= at(0) + 4 || a.left >= at(0) + 18 || a.bottom <= 442 - at(0) || a.top >= 464 - at(0), `step ${step}: a label covers the 0 of the axes`);
+        for (const b of places.slice(0, i)) assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `step ${step}: labels overlap`);
+      });
+    }
+    const example = examples[step % examples.length];
+    model = word2vecExampleStep(model, example, .1, 'softmax');
+  }
+});
+
+test('Some initial vectors look alike before any training, so the lesson shows the cosine before and after', () => {
+  const { input } = initialWord2vec(9);
+  assert.ok(cosineSimilarity(input[0], input[8]) > .999);
+  assert.ok(cosineSimilarity(input[0], input[3]) < .9);
 });
 
 test('CBOW groups all same-window neighbors around each target, including repeated words', () => {

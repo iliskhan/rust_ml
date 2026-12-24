@@ -172,8 +172,10 @@ function readFinalResult(value: unknown, label: string): BoundaryFinalResult {
     revealed: raw.revealed, reused: raw.reused };
   if (result.revealed) {
     const actual = revealBoundaryEvaluation(result);
-    const metrics = object(raw.metrics, `${label}: результаты test`);
-    if (Object.entries(actual.metrics!).some(([key, value]) => metrics[key] !== value)) throw new Error(`${label}: результат test не соответствует выбранной модели.`);
+    const metrics = object(raw.metrics, `${label}: результаты test`), { correct, total, loss, accuracy } = actual.metrics!;
+    // Browsers may differ in the last digits of exp, sin and cos; readRun allows the same for the history point.
+    const near = (value: unknown, expected: number) => typeof value === 'number' && Math.abs(value - expected) <= 1e-12 * Math.max(1, expected);
+    if (metrics.correct !== correct || metrics.total !== total || !near(metrics.loss, loss) || !near(metrics.accuracy, accuracy)) throw new Error(`${label}: результат test не соответствует выбранной модели.`);
     return actual;
   }
   if ('metrics' in raw) throw new Error(`${label}: нераскрытая оценка не должна содержать результаты.`);
@@ -223,7 +225,7 @@ function readRun(value: unknown, label: string, version: 1 | 2 | 3): SavedBounda
 export function decodeBoundaryWorkspace(text: string): BoundaryWorkspace {
   if (text.length > boundaryFileLimit || new TextEncoder().encode(text).length > boundaryFileLimit) throw new Error('Файл слишком большой: максимум 2 МиБ.');
   let value: unknown;
-  try { value = JSON.parse(text); } catch { throw new Error('Не удалось прочитать JSON. Выберите файл экспорта лаборатории.'); }
+  try { value = JSON.parse(text); } catch { throw new Error('Не удалось прочитать JSON: текст повреждён или это не экспорт лаборатории.'); }
   const file = object(value, 'Файл');
   if (file.format !== 'rustml-boundary' || (file.version !== 1 && file.version !== 2 && file.version !== 3)) throw new Error('Неподдерживаемый формат или версия. Нужен экспорт RustML Boundary v1, v2 или v3.');
   const slots = object(file.slots, 'Слоты A/B');
@@ -252,9 +254,31 @@ export function mergeBoundaryEvaluationReceipts(workspace: BoundaryWorkspace, pr
   return copy;
 }
 
-export function readBoundaryStorage(storage: Pick<Storage, 'getItem'>): BoundaryWorkspace | null {
-  const text = storage.getItem(boundaryStorageKey);
-  return text === null ? null : decodeBoundaryWorkspace(text);
+/** `raw` is the stored text even when it cannot be decoded: the writer compares with it and the learner can download it. */
+export function readBoundaryStorage(storage: Pick<Storage, 'getItem'>): { raw: string | null; saved: BoundaryWorkspace | null; error: string | null } {
+  let raw: string | null = null;
+  try {
+    raw = storage.getItem(boundaryStorageKey);
+    return { raw, saved: raw === null ? null : decodeBoundaryWorkspace(raw), error: null };
+  } catch (error) { return { raw, saved: null, error: error instanceof Error ? error.message : 'Хранилище браузера недоступно.' }; }
+}
+
+/** The learner's run before the film numbers; autosave replaces the main record with the film run at once. */
+export const boundaryBeforeFilmKey = `${boundaryStorageKey}:before-film`;
+export type BeforeFilm = { run: SavedBoundaryRun; text: string };
+/** Returns the stored text, or null when the browser refused to store it. */
+export function saveBeforeFilm(storage: Pick<Storage, 'setItem'>, run: SavedBoundaryRun): string | null {
+  try { const text = encodeBoundaryWorkspace(run, { A: null, B: null }); storage.setItem(boundaryBeforeFilmKey, text); return text; } catch { return null; }
+}
+export function readBeforeFilm(storage: Pick<Storage, 'getItem'>): BeforeFilm | null {
+  try {
+    const text = storage.getItem(boundaryBeforeFilmKey);
+    return text === null ? null : { run: decodeBoundaryWorkspace(text).current, text };
+  } catch { return null; }
+}
+/** Removes only the copy with this text: another tab may have stored its own copy since. */
+export function removeBeforeFilm(storage: Pick<Storage, 'getItem' | 'removeItem'>, text: string): void {
+  try { if (storage.getItem(boundaryBeforeFilmKey) === text) storage.removeItem(boundaryBeforeFilmKey); } catch { /* An extra copy does no harm. */ }
 }
 
 type BoundaryLock = <T>(name: string, action: () => T) => Promise<T>;
@@ -272,13 +296,25 @@ export class BoundaryStorageWriter {
   save(current: SavedBoundaryRun, slots: BoundarySlots, isCurrent = () => true, evaluationReceipts: string[] = []): Promise<boolean> {
     return this.lock(boundaryStorageKey, () => {
       if (!isCurrent()) return false;
-      if (this.storage.getItem(boundaryStorageKey) !== this.expected) throw new Error('В другой вкладке сохранён новый опыт или A/B. Экспортируйте текущий JSON и перезагрузите страницу для чтения новой копии.');
-      const workspace = mergeBoundaryEvaluationReceipts(decodeBoundaryWorkspace(encodeBoundaryWorkspace(current, slots, evaluationReceipts)), this.expected === null ? [] : decodeBoundaryWorkspace(this.expected));
-      const text = encodeBoundaryWorkspace(workspace.current, workspace.slots, workspace.evaluationReceipts);
-      this.storage.setItem(boundaryStorageKey, text);
-      this.expected = text;
+      this.checkUnchanged();
+      this.write(mergeBoundaryEvaluationReceipts(decodeBoundaryWorkspace(encodeBoundaryWorkspace(current, slots, evaluationReceipts)), this.expected === null ? [] : decodeBoundaryWorkspace(this.expected)));
       return true;
     });
+  }
+  /** For a stored text that cannot be decoded: save() never overwrites it. The receipts inside that text are lost. */
+  replaceDamaged(current: SavedBoundaryRun, slots: BoundarySlots, evaluationReceipts: string[] = []): Promise<void> {
+    return this.lock(boundaryStorageKey, () => {
+      this.checkUnchanged();
+      this.write(decodeBoundaryWorkspace(encodeBoundaryWorkspace(current, slots, evaluationReceipts)));
+    });
+  }
+  private checkUnchanged() {
+    if (this.storage.getItem(boundaryStorageKey) !== this.expected) throw new Error('В другой вкладке сохранён новый опыт или A/B. Экспортируйте текущий JSON и перезагрузите страницу для чтения новой копии.');
+  }
+  private write(workspace: BoundaryWorkspace) {
+    const text = encodeBoundaryWorkspace(workspace.current, workspace.slots, workspace.evaluationReceipts);
+    this.storage.setItem(boundaryStorageKey, text);
+    this.expected = text;
   }
 }
 
@@ -289,16 +325,9 @@ export async function readBoundaryImport(file: Pick<File, 'size' | 'text'>, isCu
   return decodeBoundaryWorkspace(text);
 }
 
-export function writeBoundaryStorage(storage: Pick<Storage, 'setItem'>, current: SavedBoundaryRun, slots: BoundarySlots): void {
-  const text = encodeBoundaryWorkspace(current, slots);
-  // Validate all slots before writing; invalid input must not replace a previous local record.
-  decodeBoundaryWorkspace(text);
-  storage.setItem(boundaryStorageKey, text);
-}
-
-export function boundaryComparisonDifferences(a: SavedBoundaryRun, b: SavedBoundaryRun): string[] {
-  const A = boundaryTrainingSettings(a.settings), B = boundaryTrainingSettings(b.settings);
-  const budgetA = boundaryBatchProgress(a.optimizer.step, A.batchSize, boundaryTrainSize(A.data)).examples, budgetB = boundaryBatchProgress(b.optimizer.step, B.batchSize, boundaryTrainSize(B.data)).examples;
+/** Compares meaning, not text: key order and omitted default values do not count as a difference. */
+export function boundarySettingsDifferences(a: BoundarySettings, b: BoundarySettings): string[] {
+  const A = boundaryTrainingSettings(a), B = boundaryTrainingSettings(b);
   return [A.kind !== B.kind && 'разные наборы данных', A.seed !== B.seed && 'разные seed данных',
     A.initSeed !== B.initSeed && 'разные seed начальных весов', A.batchSeed !== B.batchSeed && 'разные seed порядка batch',
     JSON.stringify(A.config.layers) !== JSON.stringify(B.config.layers) && 'разные архитектуры или активации',
@@ -306,7 +335,12 @@ export function boundaryComparisonDifferences(a: SavedBoundaryRun, b: SavedBound
     boundaryTrainSize(A.data) !== boundaryTrainSize(B.data) && 'разное количество train-точек',
     (A.data?.labelNoise ?? 0) !== (B.data?.labelNoise ?? 0) && 'разные доли ошибок train-меток',
     A.method !== B.method && 'разные оптимизаторы', A.lr !== B.lr && 'разные скорости обучения',
-    A.batchSize !== B.batchSize && 'разные размеры batch', A.lambda !== B.lambda && 'разные L2 λ',
+    A.batchSize !== B.batchSize && 'разные размеры batch', A.lambda !== B.lambda && 'разные L2 λ'].filter((value): value is string => !!value);
+}
+
+export function boundaryComparisonDifferences(a: SavedBoundaryRun, b: SavedBoundaryRun): string[] {
+  const [budgetA, budgetB] = [a, b].map(({ settings, optimizer }) => boundaryBatchProgress(optimizer.step, boundaryTrainingSettings(settings).batchSize, boundaryTrainSize(settings.data)).examples);
+  return [...boundarySettingsDifferences(a.settings, b.settings),
     a.optimizer.step !== b.optimizer.step && 'разное число обновлений', budgetA !== budgetB && 'разный бюджет train-примеров',
     a.threshold !== b.threshold && 'разные пороги решения'].filter((value): value is string => !!value);
 }

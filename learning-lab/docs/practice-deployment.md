@@ -8,6 +8,8 @@
 1000 созданий и 1 CPU-час учитываются по закрытому журналу резервов до execution
 deadline + 31 день; legacy-резерв действует 31 день + 210 секунд после перехода.
 Это консервативный бюджет приложения, не счётчик биллинга провайдера.
+CPU-бюджет заканчивается первым: 120 cases за окно на весь сайт, это около 65 отправок
+при примерах edition 1 ([расчёт](../grader/README.md)).
 Развёртывание Vercel и runtime не менялись. Read-only запрос существующего
 trusted snapshot `snap_It6mVj2cPSWSKzj0OCukNncSEHDK` в 15:17:10 UTC
 подтвердил `expiresAt=null`, без даты истечения.
@@ -15,6 +17,15 @@ trusted snapshot `snap_It6mVj2cPSWSKzj0OCukNncSEHDK` в 15:17:10 UTC
 Первоначальная [production-приёмка 16 октября](../evidence/grading/production-2026-10-16/README.md)
 подтвердила 3 языка/4 настоящих grades, SQL fencing32/32, restricted logins,
 isolation, cron cleanup и public desktop/mobile.
+2026-10-23 в 14:44:22 UTC в production применены SQL008 и SQL009. Новый API с cron
+восстановления очереди и manifests edition 2 ещё не опубликованы.
+
+**SQL010 (`202612240010_grading_admission.sql`, декабрь 2026) есть только в репозитории и
+не применена в production.** Она проверена локально в PGlite (`pnpm test:sql`). Применяет её
+владелец отдельным шагом: от migration owner, один раз, после 009; до или после нового API —
+неважно. После неё один аккаунт сможет занять не больше половины бюджета, то есть 60 cases.
+[Что она меняет](../supabase/README.md).
+
 Ниже сохранена датированная история первоначального развёртывания 13 октября.
 
 
@@ -83,8 +94,9 @@ Frontend доступен без Supabase: локальные черновики
 auto-review, но последующее прямое разрешение владельца и проверенные миграции
 сняли это прежнее препятствие. Приёмка пользователя и нового frontend пройдена.
 
-1. Миграции `supabase/migrations/*.sql` уже применены целиком в порядке 001→003;
-   повторно их не запускать. Каталог, anon API и hosted RLS с двумя настоящими
+1. Миграции 001–009 из `supabase/migrations/` уже применены по порядку; повторно их
+   не запускать. SQL010 ещё не применена, см. начало документа.
+   Каталог, anon API и hosted RLS с двумя настоящими
    JWT проверены; `private` через Data API недоступна.
 2. [GitHub OAuth provider](https://supabase.com/docs/guides/auth/social-login/auth-github)
    включён; callback приложения —

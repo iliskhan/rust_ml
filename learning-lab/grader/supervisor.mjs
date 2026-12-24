@@ -24,12 +24,14 @@ function deadlineBound(promise, milliseconds) {
 // Only trusted DB/provider dependencies run here. Neither this module nor its tests
 // execute editor source on the host. Provider owns VM isolation and signal cleanup.
 export function createSupervisor({ db, provider, runtimes, now = Date.now,
-  heartbeatMs = 15000, maxJobMs = 210000, operationMs = 5000, cleanupMs = 5000 }) {
+  heartbeatMs = 15000, maxJobMs = 210000, operationMs = 5000, cleanupMs = 5000, minJobMs = 60000 }) {
   if (!db?.query || !provider?.executeCase || !provider?.stopAttempt || !runtimes ||
     heartbeatMs <= 0 || maxJobMs <= 0 || maxJobMs > 210000) throw Error('invalid_supervisor_config')
 
   return async function runAttempt(attemptId, options = {}) {
     if (!isUuid(attemptId)) return { status: 'unavailable', code: 'invalid_attempt' }
+    // A claim reserves budget and uses one of three generations: do not start what cannot finish.
+    if (options.deadline !== undefined && options.deadline - now() < minJobMs) return { status: 'idle' }
     let claim
     try {
       const response = await deadlineBound(db.query('select private.claim_practice_job($1::uuid) as job', [attemptId]), operationMs)
@@ -42,7 +44,7 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
     const scope = Object.freeze({ attemptId, jobId: claim.job_id, leaseGeneration: claim.lease_generation })
     const fence = [claim.job_id, claim.lease_token, claim.lease_generation]
     const control = new AbortController()
-    let leaseLost = false, deadlineReached = false, stopped = false, heartbeatTimer, heartbeatWork
+    let missedRenewals = 0, leaseLost = false, deadlineReached = false, stopped = false, heartbeatTimer, heartbeatWork
     let wallDeadline = Math.min(now() + maxJobMs, options.deadline ?? Infinity)
     if (claim.claim_deadline_at) wallDeadline = Math.min(wallDeadline, Date.parse(claim.claim_deadline_at))
     if (!Number.isFinite(wallDeadline)) wallDeadline = now()
@@ -54,8 +56,9 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
       heartbeatTimer = setTimeout(() => {
         if (stopped || control.signal.aborted) return
         heartbeatWork = deadlineBound(db.query('select private.renew_practice_job($1::uuid,$2::uuid,$3::integer) as renewed', fence), operationMs)
-          .then(response => { if (response.rows[0]?.renewed !== true) { leaseLost = true; control.abort() } })
-          .catch(() => { leaseLost = true; control.abort() })
+          .then(response => { missedRenewals = 0; if (response.rows[0]?.renewed !== true) { leaseLost = true; control.abort() } })
+          // The SQL lease outlives several heartbeats, so one failed query does not lose it.
+          .catch(() => { if (++missedRenewals >= 3) { leaseLost = true; control.abort() } })
           .finally(() => { if (!stopped && !control.signal.aborted) heartbeat() })
       }, heartbeatMs)
     }
@@ -101,6 +104,9 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
           !['infrastructure', 'compile_error', 'runtime_error', 'time_limit', 'memory_limit', 'output_limit'].includes(result.error) :
           typeof result.raw !== 'string')) throw Error('invalid_provider_result')
         results.push(result)
+        // The verdict is already decided: running the other cases in new VMs cannot change it.
+        if (result.error === 'infrastructure') throw Error('infrastructure')
+        if (result.error === 'compile_error') { while (results.length < claim.expected_tests) results.push(result); break }
       }
       if (control.signal.aborted || now() >= wallDeadline) { deadlineReached = !leaseLost; throw abortError() }
       verdict = finishResult(claim, results)

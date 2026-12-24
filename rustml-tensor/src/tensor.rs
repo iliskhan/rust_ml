@@ -40,12 +40,12 @@ impl<T: DType> Tensor<T> {
 
     /// Create zeros, rejecting shape overflow, invalid layouts and allocation failure.
     pub fn try_zeros<S: IntoShape>(shape: S) -> Result<Self> {
-        Self::filled(shape.into_shape(), <T as DType>::zero())
+        Self::filled(shape.into_shape(), T::zero())
     }
 
     /// Create ones, rejecting shape overflow, invalid layouts and allocation failure.
     pub fn try_ones<S: IntoShape>(shape: S) -> Result<Self> {
-        Self::filled(shape.into_shape(), <T as DType>::one())
+        Self::filled(shape.into_shape(), T::one())
     }
 
     fn filled(shape: Shape, value: T) -> Result<Self> {
@@ -67,8 +67,8 @@ impl<T: DType> Tensor<T> {
         let size = shape.checked_layout::<T>()?;
         if data.len() != size {
             return Err(RustMLError::dimension_mismatch(
-                format!("data length {}", data.len()),
-                format!("shape {:?} requires {} elements", shape.dims(), size),
+                format!("data length {size} for shape {shape}"),
+                data.len(),
             ));
         }
 

@@ -41,9 +41,9 @@ Graph self-loop convention: простой бинарный граф, диаго
 
 ```powershell
 $env:PRACTICE_VERIFY_ALL_LANGUAGES='1'
-$env:PRACTICE_PYTHON='C:/Users/lomaster/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe'
-$env:PRACTICE_RUSTC='C:/Users/lomaster/.rustup/toolchains/stable-x86_64-pc-windows-msvc/bin/rustc.exe'
-& 'C:/Users/lomaster/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe' --test learning-lab/tests/practice-generative.test.ts
+$env:PRACTICE_PYTHON='python'
+$env:PRACTICE_RUSTC=(rustup which --toolchain 1.87.0 rustc)
+node --test learning-lab/tests/practice-generative.test.ts
 ```
 
 Runtime: Node v24.19.0, Python 3.12.14, Rust 1.87.0 (установленный direct compiler).

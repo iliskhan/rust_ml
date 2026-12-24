@@ -213,6 +213,13 @@ fn mean_accepts_scalars_and_all_nonempty_ranks_with_scalar_seed() {
 }
 
 #[test]
+fn f32_mean_does_not_drift_on_large_inputs() {
+    let input = Variable::from_vec(vec![0.1_f32; 1_000_000], [1_000_000], false).unwrap();
+    let mean = input.mean().unwrap().item().unwrap();
+    assert!((mean - 0.1).abs() < 1e-6, "mean {mean}");
+}
+
+#[test]
 fn invalid_shapes_ranks_and_empty_means_return_errors_without_gradients() {
     let matrix = Variable::<f64>::ones([2, 3], true);
     for shape in [vec![], vec![3], vec![1, 3, 2]] {

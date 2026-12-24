@@ -8,7 +8,7 @@ export function seededRandom(seed: number) {
   let state = seed >>> 0;
   return () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return (state + .5) / 4294967296; };
 }
-function gaussian(random: () => number) { return Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random()); }
+export function gaussian(random: () => number) { return Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random()); }
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 
 export function createTinyModel(inputs: number, hidden: number, outputs: number, bounded = false, seed = 19): TinyModel {
@@ -113,6 +113,11 @@ export function integrateVelocity(velocity: (point: Vec2, time: number) => Vec2,
   }
   return path;
 }
+/** Position at time 0…1 on an ODE path with equal time steps, linear between two neighbouring steps. */
+export function pathPoint(path: readonly Vec2[], time: number): Vec2 {
+  const index = time * (path.length - 1), before = Math.floor(index), after = Math.min(path.length - 1, before + 1), fraction = index - before;
+  return [path[before][0] + fraction * (path[after][0] - path[before][0]), path[before][1] + fraction * (path[after][1] - path[before][1])];
+}
 export const integrateFlow = (model: TinyModel, initial: Vec2, steps: number) => integrateVelocity((point, t) => tinyPredict(model, [...point, t]) as unknown as Vec2, initial, steps);
 export function flowStatistics(points: readonly Vec2[]) {
   const n = points.length;
@@ -203,6 +208,8 @@ export function cameraRay(yawDegrees: number, u: number, v: number) {
   }
   return { origin, direction, near, far: Math.max(near, far) };
 }
+/** Image-plane point (u, v) of a pixel centre; row 0 is at the top. +u of cameraRay lies to the left of the viewer, so u falls from column to column. */
+export const fieldPixel = (column: number, row: number, size = 12) => [(1 - (column + .5) / size * 2) * 1.15, (1 - (row + .5) / size * 2) * 1.15] as const;
 export function renderFieldRay(field: (point: Vec3) => { density: number; color: Vec3 }, yaw: number, u: number, v: number, count: number, densityScale = 1) {
   if (!Number.isInteger(count) || count < 1 || !Number.isFinite(densityScale) || densityScale < 0) throw new RangeError('Число образцов должно быть положительным, масштаб σ — неотрицательным.');
   const ray = cameraRay(yaw, u, v), delta = (ray.far - ray.near) / count;

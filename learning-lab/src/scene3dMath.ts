@@ -1,5 +1,6 @@
 export type Vec3 = readonly [number, number, number];
-export type SceneAxis = { label: string; min: number; max: number };
+/** `integer` is for an index axis (channel, step): it gets no fractional ticks. */
+export type SceneAxis = { label: string; min: number; max: number; integer?: boolean };
 export type SceneAxes = readonly [SceneAxis, SceneAxis, SceneAxis];
 export type SceneSurface = { name: string; rows: readonly (readonly Vec3[])[]; color?: string; opacity?: number };
 export type SceneLine = { name: string; points: readonly Vec3[]; color?: string; dashed?: boolean };
@@ -32,12 +33,20 @@ export function inCube(point: Vec3) {
   return point.every(value => Number.isFinite(value) && value >= -1 && value <= 1);
 }
 
-/** Orthographic camera: Z is vertical at pitch=0; positive depth faces the viewer. Angles are degrees. */
+/** Orthographic camera of a right-handed frame: Z is vertical and the viewer stands at -Y at yaw=0, pitch=0. Positive depth faces the viewer. Angles are degrees. */
 export function rotatePoint([x, y, z]: Vec3, yaw: number, pitch: number): Vec3 {
   const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180;
   const across = Math.cos(a) * x - Math.sin(a) * y;
-  const groundDepth = Math.sin(a) * x + Math.cos(a) * y;
+  const groundDepth = -(Math.sin(a) * x + Math.cos(a) * y);
   return [across, Math.cos(b) * z - Math.sin(b) * groundDepth, Math.sin(b) * z + Math.cos(b) * groundDepth];
+}
+
+/** Camera angles after a drag of dx, dy pixels: the near side of the scene follows the pointer. A touch only turns, because it also scrolls the page. */
+export function dragAngles(start: { yaw: number; pitch: number; touch: boolean }, dx: number, dy: number) {
+  return {
+    yaw: Math.round(((start.yaw + dx * .6 + 180) % 360 + 360) % 360 - 180),
+    pitch: start.touch ? start.pitch : Math.round(Math.max(-85, Math.min(90, start.pitch + dy * .4))),
+  };
 }
 
 export function projectPoint(point: Vec3, yaw: number, pitch: number, width: number, height: number, zoom = 1) {

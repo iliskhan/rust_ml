@@ -1,9 +1,16 @@
 node_modules
+.pnpm-store
 dist
 work
 evidence
 docs
 tests
 supabase
+src
+animations
+public
+research
+scripts
+*.md
 .env*
 .vercel

@@ -166,3 +166,24 @@ test('current OAuth callback accepts its session and consumes only its verifier'
   assert.equal(storage.getItem(storageKey+':pkce'),null)
   assert.equal(client.session?.user.id,'user-a')
 })
+
+test('refusals name their real limits and never echo server details', async () => {
+  const refuse = async (body: object, status: number, call: (client: ReturnType<typeof createPracticeCloud>) => Promise<unknown>) => {
+    const client = createPracticeCloud({ ...config, graderUrl: 'https://grader.test/api' }, { storage: memoryStorage(), fetch: async url => String(url).includes('/verify') ? Response.json(auth) : Response.json({ ...body, details: 'PRIVATE' }, { status }) })
+    await client.verifyEmailCode('a@example.com', '123456')
+    const error = await call(client).then(() => assert.fail('must be refused'), (reason: unknown) => reason)
+    assert.ok(error instanceof PracticeCloudError && !error.message.includes('PRIVATE'))
+    return error
+  }
+  const submit = (client: ReturnType<typeof createPracticeCloud>) => client.gradeSubmit('session', 'key', 1)
+  const limit = await refuse({ code: 'submission_limit' }, 429, submit)
+  assert.equal(limit.code, 'submission_limit')
+  for (const text of [/за минуту уже было 2/, /за 24 часа уже было 10/, /в общей очереди уже 20/, /предыдущая проверка ещё идёт/]) assert.match(limit.message, text)
+  const budget = await refuse({ code: 'grading_budget_exhausted' }, 429, submit)
+  assert.equal(budget.code, 'grading_budget_exhausted')
+  assert.match(budget.message, /за 31 день/); assert.match(budget.message, /Черновик сохранён/)
+  const storage = await refuse({ message: 'draft_storage_limit' }, 400, client => client.saveDraft('session', 1, 'code'))
+  assert.equal(storage.code, 'draft_storage_limit'); assert.match(storage.message, /8 МБ/)
+  const date = await refuse({ message: 'invalid_learning_event' }, 400, client => client.syncLearning('release', []))
+  assert.equal(date.code, 'invalid_learning_event'); assert.match(date.message, /дату и время/)
+})

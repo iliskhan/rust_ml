@@ -1,4 +1,4 @@
-import type { PracticeLanguage } from './catalog'
+import type { PracticeLanguage, PracticeTopic } from './catalog'
 import { mergeLearningEvents, newestLanguagePreference, readLanguagePreference, recordLanguagePreference, rememberLanguagePreference, type LearningEvent } from './progress-sync.ts'
 
 export type PracticeScope = { releaseId: string; exerciseId: string; language: PracticeLanguage; ownerId?: string }
@@ -77,7 +77,7 @@ export class LocalPracticeStore {
     if (!validCode(code)) throw new PracticeStorageError('too-large', 'Размер кода превышает 64 КиБ. Скачайте файл; сократите фрагмент для сохранения.')
     if (!isRevision(expectedRevision) || expectedRevision === Number.MAX_SAFE_INTEGER) throw new PracticeStorageError('conflict', 'Некорректная версия черновика.')
     const next = await this.write(scope, record => {
-      if ((record.draft?.revision ?? 0) !== expectedRevision) throw new PracticeStorageError('conflict', 'В другой вкладке сохранена новая версия. Ваш код остаётся в редакторе; сравните обе версии.', record.draft ?? undefined)
+      if ((record.draft?.revision ?? 0) !== expectedRevision) throw new PracticeStorageError('conflict', 'В другой вкладке или другом разделе сохранена новая версия. Ваш код остаётся в редакторе; сравните обе версии.', record.draft ?? undefined)
       if (record.draft?.code === code) return record
       return { ...record, draft: { code, revision: expectedRevision + 1, updatedAt: this.now() } }
     })
@@ -108,6 +108,7 @@ export class LocalPracticeStore {
       const local = readLanguagePreference(this.storage, releaseId, ownerId)
       const newest = newestLanguagePreference([...events, ...(local ? [local] : [])])
       if (!newest) return null
+      if (newest.event_id === local?.event_id && newest.language === local.language) return newest.language
       rememberLanguagePreference(this.storage, releaseId, ownerId, newest)
       notifyPracticeChange('cloud')
       return newest.language
@@ -142,7 +143,21 @@ export class LocalPracticeStore {
   }
 }
 
-export function browserPracticeStore(): LocalPracticeStore {
-  // Access may itself throw in privacy mode; defer it until a store operation.
-  return new LocalPracticeStore({ getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value) })
+/** An open editor follows a newer saved draft unless it holds different unsaved text. */
+export const shouldAdoptDraft = (draft: PracticeDraft | null, editor: { revision: number; code: string; dirty: boolean; blocked: boolean }): draft is PracticeDraft =>
+  !!draft && draft.revision > editor.revision && !editor.blocked && (!editor.dirty || draft.code === editor.code)
+
+/** A full solution opened in any exercise with the same reference text was also shown for this one (SQL010 applies the same rule). */
+export function solutionShown(store: Pick<LocalPracticeStore, 'read'>, topics: readonly PracticeTopic[], scope: PracticeScope): boolean {
+  const exercises = topics.flatMap(topic => topic.exercises)
+  const solution = exercises.find(exercise => exercise.id === scope.exerciseId)?.solution[scope.language]
+  return solution !== undefined && exercises.some(exercise => {
+    if (exercise.solution[scope.language] !== solution) return false
+    try { return store.read({ ...scope, exerciseId: exercise.id }).help.some(receipt => receipt.kind === 'solution') }
+    catch { return false } // An unreadable sibling record cannot be used as evidence.
+  })
 }
+
+// Access may itself throw in privacy mode; defer it until a store operation.
+export const browserStorage: StorageLike = { getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value) }
+export function browserPracticeStore(): LocalPracticeStore { return new LocalPracticeStore(browserStorage) }

@@ -29,7 +29,7 @@
 
 use rustml_autograd::Variable;
 use rustml_core::{DType, FloatDType, Result, RustMLError};
-use rustml_tensor::Tensor;
+use rustml_tensor::{Shape, Tensor};
 
 /// Affine transform `input @ weight + bias` with trainable leaf parameters.
 /// Input is `[batch, in_features]`, weight `[in_features, out_features]`, and
@@ -91,8 +91,8 @@ impl<T: FloatDType> Linear<T> {
         }
         if bias.shape().dims() != [shape.dims()[1]] {
             return Err(RustMLError::dimension_mismatch(
-                vec![shape.dims()[1]],
-                bias.shape().dims().to_vec(),
+                Shape::new(vec![shape.dims()[1]]),
+                bias.shape(),
             ));
         }
         for tensor in [&weight, &bias] {
@@ -162,7 +162,7 @@ pub struct Sgd<T: FloatDType> {
 
 impl<T: FloatDType> Sgd<T> {
     pub fn new(learning_rate: T) -> Result<Self> {
-        if !DType::is_finite(&learning_rate) || learning_rate <= <T as DType>::zero() {
+        if !DType::is_finite(&learning_rate) || learning_rate <= T::zero() {
             return Err(RustMLError::NumericalError {
                 message: "SGD requires a finite, positive learning rate".into(),
             });

@@ -73,6 +73,20 @@ test('sparse data is reproducible and learned reconstruction improves with actua
   assert.ok(trained.parameters.weights.flat().every(Number.isFinite));
 });
 
+test('superposition and KAN training continue the last run with exactly the same numbers', () => {
+  const steps = [0, 1, 51, 200, 201, 401, 400, 0, 200];
+  const labs: { train: (n: number) => { history: object[] }; other: () => void }[] = [
+    { train: n => trainSuperposition(n), other: () => trainSuperposition(0, .3) },
+    { train: n => trainKanComparison(n), other: () => trainKanComparison(0, 9) },
+  ];
+  for (const { train, other } of labs) {
+    const cold = steps.map(n => { other(); return structuredClone(train(n)); });
+    other();
+    steps.forEach((n, i) => assert.deepEqual(train(n), cold[i], `${n} steps`));
+    assert.equal(train(201).history[0], train(202).history[0], 'one more step must not replay the whole run');
+  }
+});
+
 test('ablation and activation patching replace only selected activation and have exact readout delta', () => {
   const clean = [.8, -.5], corrupt = [-.8, -.5];
   for (const neuron of [0, 1, 2]) {
@@ -83,6 +97,7 @@ test('ablation and activation patching replace only selected activation and have
     close(result.patched.loss, causalLoss(causalLogit(result.patched.hidden), 1));
   }
   assert.notEqual(causalIntervention(clean, corrupt, 0, 'mean').baselineValue, 0);
+  for (const neuron of [0, 1, 2]) { const same = causalIntervention([0, -.5], [-0, -.5], neuron); assert.deepEqual(same.patched, same.corrupt); assert.equal(same.clean.hidden[neuron], same.corrupt.hidden[neuron]); }
   close(causalLoss(0, 1), Math.LN2); close(causalLoss(-1000, 1), 1000);
 });
 

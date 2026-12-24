@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizationGeometry, headGeometryProbe, residualGradientTrace } from '../src/transformerVisualMath.ts';
+import { normalizationGeometry, headGeometryProbe, headWinnerMap, residualGradientTrace } from '../src/transformerVisualMath.ts';
 import { headTrainingTrace, headSgdStep, initialHeadParameters, transformerHeadBatch } from '../src/transformerHeadMath.ts';
 const near = (actual: number, expected: number, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`);
 
@@ -34,6 +34,22 @@ test('head planes use affine logits and the same live SGD parameters as all six 
   const pairTie = headGeometryProbe([0, 0], { weights: [[0, 0, 0], [0, 0, 0]], bias: [0, 0, 1] });
   assert.equal(pairTie.logits[0], pairTie.logits[1]);
   assert.equal(pairTie.winner, 2); // Pair equality alone is not a multiclass winner boundary.
+});
+
+test('winner map: each region label stands inside the region of its own token', () => {
+  const batch = transformerHeadBatch();
+  let parameters = initialHeadParameters();
+  for (let step = 0; step <= 500; step++) {
+    if (step % 100 === 0) {
+      const { cells, labels } = headWinnerMap(parameters, 3), count = (token: number) => cells.filter(cell => cell.winner === token).length;
+      assert.equal(cells.length, 400);
+      assert.deepEqual([cells[0].hidden, cells[399].hidden].map(point => point.map(value => +value.toFixed(9))), [[-2.85, -2.85], [2.85, 2.85]]);
+      assert.deepEqual(labels.map(label => label.token), parameters.bias.map((_, token) => token).filter(token => count(token) >= 6));
+      assert.ok(labels.length > 1);
+      for (const { token, hidden } of labels) assert.equal(headGeometryProbe(hidden, parameters).winner, token, `step ${step}`);
+    }
+    parameters = headSgdStep(batch.hidden, batch.targets, parameters, .5).parameters;
+  }
 });
 
 test('plain and residual stack derivatives agree with finite differences, including cancellation', () => {

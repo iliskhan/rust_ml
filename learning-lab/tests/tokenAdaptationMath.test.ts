@@ -117,6 +117,18 @@ test('Same-task training reduces clean rank-one loss and keeps LoRA base fixed',
   assert.equal(run.lora.a.flat().length + run.lora.b.flat().length, 11);
 });
 
+test('Continued training equals a cold run and reuses the finished epochs', () => {
+  const epochs = [0, 1, 51, 551, 550, 0, 1000];
+  const run = (count: number) => trainAdaptation(2, 3, .1, .4, count);
+  // Another task replaces the kept run, so the next call starts from epoch 0.
+  const cold = epochs.map(count => { trainAdaptation(1, 1, 0, .4, 0); return run(count); });
+  trainAdaptation(1, 1, 0, .4, 0);
+  epochs.forEach((count, i) => assert.deepEqual(run(count), cold[i], `${count}`));
+  const before = run(1000), after = run(1000);
+  assert.equal(after.history[0], before.history[0]);
+  assert.notEqual(trainAdaptation(2, 3, .1, .45, 1).history[0], before.history[0]);
+});
+
 test('Rank restriction causes observable residual on rank-three task; held-out is separate', () => {
   const run = trainAdaptation(1, 3, 0, .4, 500), last = run.history.at(-1)!;
   assert.ok(last.fullTrain < 1e-10);

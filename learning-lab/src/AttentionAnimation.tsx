@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import fixture from '../animations/attention/fixture.json'
 import { LessonAnimation } from './LessonAnimation'
-import { fmt } from './ui'
+import { fmt, fmtVector } from './ui'
 import type { AnimationExampleControls } from './useAnimationExample'
 
 const chapters = [
@@ -11,7 +11,7 @@ const chapters = [
   { title: 'Softmax: сумма весов 1', start: 26, frame: 33 },
   { title: 'Смесь векторов V', start: 35, frame: 40 },
 ]
-const vec = (values: number[]) => `[${values.map(value => fmt(value, 6)).join('; ')}]`
+const vec = (values: number[]) => fmtVector(values, 6)
 const row = fixture.queryIndex
 const trace = fixture.trace
 

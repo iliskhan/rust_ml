@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { networkLossGradient, optimizerStep, XOR_DATA, type OptimizerKind, type OptimizerState } from './math';
-import { traceNetwork, networkParameterName } from './networkTrace';
+import { dragNetworkCamera, traceNetwork, networkParameterName } from './networkTrace';
 import { ConceptLink, useLearningActive } from './learning-context';
 import { projectPoint, sortByDepth, type ScenePrimitive, type Vec3 } from './scene3dMath';
 import { fmt, Range } from './ui';
@@ -117,10 +117,7 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
   function rotate(event: PointerEvent<SVGSVGElement>) {
     const start = drag.current;
     if (!start || start.pointer !== event.pointerId) return;
-    setCamera({
-      yaw: Math.max(-65, Math.min(65, start.yaw + (event.clientX - start.x) * .4)),
-      pitch: start.touch ? start.pitch : Math.max(-45, Math.min(45, start.pitch - (event.clientY - start.y) * .3)),
-    });
+    setCamera(dragNetworkCamera(start, event.clientX - start.x, event.clientY - start.y));
   }
   function edgeActive(parameter: number) {
     if (stage === 1) return parameter < 8;
@@ -134,10 +131,10 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
   function parameterFormula(index: number) {
     if (index < 8) {
       const h = trace.hidden[Math.floor(index / 2)], inputIndex = index % 2;
-      return <><p>Прямой вклад: x{inputIndex + 1} × вес = {trace.input[inputIndex]} × {n(base.params[index])} = <strong>{n(h.inputContributions[inputIndex])}</strong>.</p><p>Градиент: x{inputIndex + 1} × δ скрытого = {trace.input[inputIndex]} × {n(h.dLossDPreactivation)} = <strong>{n(trace.parameterGradient[index])}</strong>.</p></>;
+      return <><p>Прямой вклад: x{inputIndex + 1} × вес = {trace.input[inputIndex]} × ({n(base.params[index])}) = <strong>{n(h.inputContributions[inputIndex])}</strong>.</p><p>Градиент: x{inputIndex + 1} × δ скрытого = {trace.input[inputIndex]} × ({n(h.dLossDPreactivation)}) = <strong>{n(trace.parameterGradient[index])}</strong>.</p></>;
     }
     if (index < 12) return <><p>Смещение прибавляется к сумме нейрона h{index - 7}: <strong>{n(base.params[index])}</strong>.</p><p>Градиент: 1 × δ скрытого = <strong>{n(trace.parameterGradient[index])}</strong>.</p></>;
-    if (index < 16) return <><p>Прямой вклад: h{index - 11} × вес = {n(trace.hidden[index - 12].activation)} × {n(base.params[index])} = <strong>{n(trace.outputContributions[index - 12])}</strong>.</p><p>Градиент: h{index - 11} × δ выхода = {n(trace.hidden[index - 12].activation)} × {n(trace.dLossDLogit)} = <strong>{n(trace.parameterGradient[index])}</strong>.</p></>;
+    if (index < 16) return <><p>Прямой вклад: h{index - 11} × вес = {n(trace.hidden[index - 12].activation)} × ({n(base.params[index])}) = <strong>{n(trace.outputContributions[index - 12])}</strong>.</p><p>Градиент: h{index - 11} × δ выхода = {n(trace.hidden[index - 12].activation)} × ({n(trace.dLossDLogit)}) = <strong>{n(trace.parameterGradient[index])}</strong>.</p></>;
     return <><p>Смещение выхода прибавляет <strong>{n(base.params[index])}</strong> к четырём взвешенным сигналам.</p><p>Градиент: 1 × δ выхода = <strong>{n(trace.parameterGradient[index])}</strong>.</p></>;
   }
 
@@ -194,10 +191,10 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
             <text x="14" y={height - 15} className="network-flow-canvas-caption">{width < 400 ? 'Схема · выберите элемент' : 'Положение нейронов условное · выберите элемент'}</text>
           </svg>
         </div>
-        {[1, 2, 6].includes(stage) && <div className="network-flow-layer-values" aria-label={stage === 1 ? 'Суммы скрытого слоя' : stage === 2 ? 'Сигналы скрытого слоя' : 'Чувствительности скрытого слоя'}>{trace.hidden.map((neuron, i) => <button key={i} aria-pressed={selection.kind === 'node' && selection.index === i + 2} onClick={() => select({ kind: 'node', index: i + 2 })}><span>{stage === 1 ? 'z' : stage === 2 ? 'h' : 'δ'}{i + 1}</span><strong>{n(stage === 1 ? neuron.z : stage === 2 ? neuron.activation : neuron.dLossDPreactivation)}</strong></button>)}</div>}
+        {[1, 2, 6].includes(stage) && <div className="network-flow-layer-values" role="group" aria-label={stage === 1 ? 'Суммы скрытого слоя' : stage === 2 ? 'Сигналы скрытого слоя' : 'Чувствительности скрытого слоя'}>{trace.hidden.map((neuron, i) => <button key={i} aria-pressed={selection.kind === 'node' && selection.index === i + 2} onClick={() => select({ kind: 'node', index: i + 2 })}><span>{stage === 1 ? 'z' : stage === 2 ? 'h' : 'δ'}{i + 1}</span><strong>{n(stage === 1 ? neuron.z : stage === 2 ? neuron.activation : neuron.dLossDPreactivation)}</strong></button>)}</div>}
         <p className="network-flow-note">Глубина помогает разнести связи. Она не обозначает величину, время или измерение входа. Движущиеся метки показывают направление расчёта, а не его реальную скорость.</p>
         <div className="network-flow-camera"><Range label="Поворот, °" value={camera.yaw} min={-65} max={65} step={1} onChange={yaw => setCamera(value => ({ ...value, yaw }))} /><Range label="Наклон, °" value={camera.pitch} min={-45} max={45} step={1} onChange={pitch => setCamera(value => ({ ...value, pitch }))} /></div>
-        <div className="network-flow-camera-buttons"><button onClick={() => setCamera(initialCamera)}>Сбросить вид</button><button onClick={() => setCamera({ yaw: 0, pitch: 0 })}>Спереди</button><button aria-pressed={motion} onClick={() => setMotion(value => !value)}>{motion ? 'Остановить метки' : 'Двигать метки'}</button></div>
+        <div className="network-flow-camera-buttons"><button onClick={() => setCamera(initialCamera)}>Сбросить вид</button><button onClick={() => setCamera({ yaw: 0, pitch: 0 })}>Спереди</button><button className="network-flow-motion-toggle" aria-pressed={motion} onClick={() => setMotion(value => !value)}>{motion ? 'Остановить метки' : 'Двигать метки'}</button></div>
         <p className="network-flow-note">Вращайте мышью или ползунками. На телефоне движение вбок вращает, вверх и вниз прокручивает страницу.</p>
       </div>
       <aside className="network-flow-inspector" aria-label="Разбор выбранного элемента">
@@ -211,7 +208,7 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
           <p>Значение входа: <strong>{trace.input[selection.index]}</strong>. Целевой ответ для этой пары: {trace.target}.</p><p>Вход отправляется во все четыре скрытых нейрона.</p><p>Чувствительность потери к входу: <strong>{n(trace.inputGradient[selection.index])}</strong>. Это сумма четырёх обратных путей. Сам вход не обучается.</p>
         </> : selection.index < 6 ? <>
           <dl className="network-flow-values"><div><dt>Взвешенная сумма z</dt><dd>{n(hidden.z)}</dd></div><div><dt>Сигнал h = tanh(z)</dt><dd>{n(hidden.activation)}</dd></div><div><dt>Наклон tanh: 1 − h²</dt><dd>{n(hidden.activationSlope)}</dd></div><div><dt>Чувствительность к сигналу ∂ℓ/∂h</dt><dd>{n(hidden.dLossDActivation)}</dd></div><div><dt>Чувствительность к сумме δ</dt><dd>{n(hidden.dLossDPreactivation)}</dd></div></dl>
-          <p>Назад: δ выхода × выходной вес × наклон tanh = {n(trace.dLossDLogit)} × {n(hidden.outputWeight)} × {n(hidden.activationSlope)} = <strong>{n(hidden.dLossDPreactivation)}</strong>.</p>
+          <p>Назад: δ выхода × выходной вес × наклон tanh = {n(trace.dLossDLogit)} × ({n(hidden.outputWeight)}) × {n(hidden.activationSlope)} = <strong>{n(hidden.dLossDPreactivation)}</strong>.</p>
         </> : <>
           <dl className="network-flow-values"><div><dt>Логит z</dt><dd>{n(trace.logit)}</dd></div><div><dt>Вероятность p = σ(z)</dt><dd>{n(trace.probability)}</dd></div><div><dt>Целевой ответ y</dt><dd>{trace.target}</dd></div><div><dt>Потеря ℓ</dt><dd>{n(trace.loss)}</dd></div><div><dt>δ выхода = p − y</dt><dd>{n(trace.dLossDLogit)}</dd></div></dl><p>Положительная δ: уменьшение логита уменьшит потерю этого примера. Отрицательная: поможет увеличение.</p>
         </>}
@@ -219,12 +216,12 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
     </div>
     <details className="network-flow-formula"><summary>Формула текущего этапа с живыми числами</summary><div className="network-flow-equation">
       {stage === 0 && <>x = [{trace.input.join('; ')}], y = {trace.target}</>}
-      {stage === 1 && <>z скрытого h{hiddenIndex + 1} = {n(base.params[2 * hiddenIndex])} × {trace.input[0]} + {n(base.params[2 * hiddenIndex + 1])} × {trace.input[1]} + ({n(base.params[8 + hiddenIndex])}) = {n(hidden.z)}</>}
+      {stage === 1 && <>z скрытого h{hiddenIndex + 1} = {n(base.params[2 * hiddenIndex])} × {trace.input[0]} + ({n(base.params[2 * hiddenIndex + 1])}) × {trace.input[1]} + ({n(base.params[8 + hiddenIndex])}) = {n(hidden.z)}</>}
       {stage === 2 && <>h{hiddenIndex + 1} = tanh({n(hidden.z)}) = {n(hidden.activation)}; локальная производная 1 − ({n(hidden.activation)})² = {n(hidden.activationSlope)}</>}
       {stage === 3 && <>z выхода = {trace.outputContributions.map(value => `(${n(value)})`).join(' + ')} + ({n(base.params[16])}) = {n(trace.logit)}<br />p = σ(z) = {n(trace.probability)}</>}
       {stage === 4 && <>ℓ = −y ln(p) − (1 − y) ln(1 − p) = {n(trace.loss)}<br />Вычисление без потери устойчивости: max(z, 0) − zy + ln(1 + exp(−|z|)), z = {n(trace.logit)}, y = {trace.target}.</>}
       {stage === 5 && <>δ выхода = ∂ℓ/∂z = σ(z) − y = {n(trace.probability)} − {trace.target} = {n(trace.dLossDLogit)}</>}
-      {stage === 6 && <>δ скрытого h{hiddenIndex + 1} = δ выхода × W₂ × (1 − h²) = {n(trace.dLossDLogit)} × {n(hidden.outputWeight)} × {n(hidden.activationSlope)} = {n(hidden.dLossDPreactivation)}</>}
+      {stage === 6 && <>δ скрытого h{hiddenIndex + 1} = δ выхода × W₂ × (1 − h²) = {n(trace.dLossDLogit)} × ({n(hidden.outputWeight)}) × {n(hidden.activationSlope)} = {n(hidden.dLossDPreactivation)}</>}
       {stage === 7 && parameterFormula(selectedParameter)}
       {stage === 8 && <>ḡ({networkParameterName(selectedParameter)}) = ({traces.map(value => `(${n(value.parameterGradient[selectedParameter])})`).join(' + ')}) / 4 = {n(batch.grad[selectedParameter])}</>}
       {stage === 9 && <>{kind === 'sgd' ? `θ′ = θ − ηḡ = ${n(base.params[selectedParameter])} − ${n(lr)} × (${n(batch.grad[selectedParameter])})` : kind === 'momentum' ? `m′ = 0,9m + ḡ = ${n(after.m[selectedParameter])}; θ′ = θ − ηm′` : `m′ = 0,9m + 0,1ḡ = ${n(after.m[selectedParameter])}; v′ = 0,999v + 0,001ḡ² = ${n(after.v[selectedParameter])}; m̂ = m′/(1−0,9ᵗ), v̂ = v′/(1−0,999ᵗ); θ′ = θ − ηm̂/(√v̂ + 10⁻⁸), t = ${after.step}`}<br />{networkParameterName(selectedParameter)}: {n(base.params[selectedParameter])} → {n(after.params[selectedParameter])}</>}

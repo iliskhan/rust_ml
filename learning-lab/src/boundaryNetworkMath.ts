@@ -182,10 +182,17 @@ function forward(params: number[], layers: ReturnType<typeof layout>, input: [nu
   return { activations, preactivations, logit: preactivations[preactivations.length - 1][0] };
 }
 
-export function predictBoundary(params: number[], config: BoundaryConfig, input: [number, number]): number {
+/** Checks the model once for many inputs. Do not keep the returned function after `params` change. */
+export function boundaryPredictor(params: number[], config: BoundaryConfig): (input: [number, number]) => number {
   const layers = checkedModel(params, config);
-  checkInput(input);
-  return activate(forward(params, layers, input).logit, 'sigmoid');
+  return input => {
+    checkInput(input);
+    return activate(forward(params, layers, input).logit, 'sigmoid');
+  };
+}
+
+export function predictBoundary(params: number[], config: BoundaryConfig, input: [number, number]): number {
+  return boundaryPredictor(params, config)(input);
 }
 
 export type BoundaryTrace = {

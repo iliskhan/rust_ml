@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTinyModel, tinyLoss, tinyLossGradient, conditionalFlowPoint, createFlowModel, flowSamples, flowNoise, flowShapeError, integrateFlow, trainFlow, integrateVelocity, EGNN_COORDINATES, EGNN_FEATURES, egnnBlock, orthogonalVector, equivarianceTrace, createFieldModel, fieldSamples, trainField, compositeVolume, cameraRay, renderFieldRay, referenceField } from '../src/flowGeometryMath.ts';
+import { createTinyModel, tinyLoss, tinyLossGradient, conditionalFlowPoint, createFlowModel, flowSamples, flowNoise, flowShapeError, integrateFlow, trainFlow, integrateVelocity, EGNN_COORDINATES, EGNN_FEATURES, egnnBlock, orthogonalVector, equivarianceTrace, createFieldModel, fieldSamples, trainField, compositeVolume, cameraRay, fieldPixel, pathPoint, renderFieldRay, referenceField } from '../src/flowGeometryMath.ts';
 
 test('both output activations have the actual MSE derivative (central finite differences)', () => {
   for (const bounded of [false, true]) {
@@ -88,4 +88,27 @@ test('camera rays have unit physical direction, midpoint samples in cube, and fi
   assert.equal(renderFieldRay(referenceField, 0, 0, 0, 16, 0).transmittance, 1);
   const miss = renderFieldRay(() => { throw new Error('A missing ray must not query the field outside its cube.'); }, 0, 8, 8, 16);
   assert.deepEqual(miss.color, [1, 1, 1]); assert.equal(miss.transmittance, 1);
+});
+test('image columns grow to the right of the camera: the picture is not a mirror image', () => {
+  const direction = (yaw: number, column: number) => cameraRay(yaw, ...fieldPixel(column, 5)).direction;
+  for (const yaw of [-120, -60, 0, 45, 90, 180]) {
+    const forward = cameraRay(yaw, 0, 0).direction, right = [forward[1], -forward[0]]; // forward × (0, 0, 1)
+    const step = direction(yaw, 7).map((v, d) => v - direction(yaw, 4)[d]);
+    assert.ok(step[0] * right[0] + step[1] * right[1] > .1, `yaw ${yaw}`);
+  }
+  assert.ok(fieldPixel(0, 0)[1] > fieldPixel(0, 11)[1]); // row 0 is the top of the picture
+  // The camera of yaw 0 stands at +y, so the red cloud (x=-.45) is on the right and the blue one (x=.45) on the left.
+  const centroid = (weight: (color: readonly number[]) => number) => {
+    let sum = 0, moment = 0;
+    for (let i = 0; i < 144; i++) { const [u, v] = fieldPixel(i % 12, Math.floor(i / 12)), w = Math.max(0, weight(renderFieldRay(referenceField, 0, u, v, 32).color)); sum += w; moment += w * (i % 12); }
+    return moment / sum;
+  };
+  assert.ok(centroid(color => color[0] - color[2]) > 7); assert.ok(centroid(color => color[2] - color[0]) < 4);
+  // The film stores pixel 5 of the opposite numbering; the lab shows the same ray as column 12 - 1 - 5.
+  const film = ((5 + .5) / 12 * 2 - 1) * 1.15;
+  assert.ok(Math.abs(fieldPixel(6, 5)[0] - film) < 1e-12);
+});
+test('position on an ODE path: exact at the stored points, linear between them', () => {
+  const path = [[0, 0], [1, 2], [3, 2]] as const;
+  assert.deepEqual([0, .25, .5, .75, 1].map(time => pathPoint(path, time)), [[0, 0], [.5, 1], [1, 2], [2, 2], [3, 2]]);
 });

@@ -1,4 +1,4 @@
-"""Render narrated 40-second film and poster at 30 seconds."""
+"""Render silent 40-second film and poster at 30 seconds."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

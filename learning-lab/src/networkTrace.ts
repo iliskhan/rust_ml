@@ -1,4 +1,5 @@
 import { activate, bceLogit } from './math.ts';
+import { dragAngles } from './scene3dMath.ts';
 
 export type NetworkTrace = {
   input: [number, number];
@@ -33,6 +34,14 @@ export function networkParameterName(index: number): string {
   if (index < 12) return `b1[${index - 8}]`;
   if (index < 16) return `W2[${index - 12}]`;
   return 'b2';
+}
+
+/** Camera of the network scheme after a drag of dx, dy pixels: the shared formula inside the limits of the angle sliders. */
+export function dragNetworkCamera(start: { yaw: number; pitch: number; touch: boolean }, dx: number, dy: number) {
+  const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
+  // dragAngles wraps yaw at ±180°. Under 300 px from yaw 0 it cannot wrap, so a long drag stops at the limit instead of jumping to the opposite one.
+  const turn = dragAngles({ ...start, yaw: 0 }, clamp(dx, 299), dy);
+  return { yaw: clamp(start.yaw + turn.yaw, 65), pitch: clamp(turn.pitch, 45) };
 }
 
 /** Trace one example. Gradients are not divided by the four-example XOR batch size. */

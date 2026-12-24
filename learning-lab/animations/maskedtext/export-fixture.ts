@@ -1,8 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import * as R from '../../src/representationFrontierMath.ts';
-import * as F from '../../src/flowGeometryMath.ts';
 import * as I from '../../src/inferenceFrontierMath.ts';
-import * as A from '../../src/architectureTrainingMath.ts';
 const trained=I.trainMaskedModel(I.initialMaskedModel(),100),tokens=[-1,-1,2,-1],a=I.maskedPrediction(trained.parameters,[-1,-1,-1,-1]),b=I.maskedPrediction(trained.parameters,tokens),next=I.unmaskStep(trained.parameters,tokens,1,17,true);
 const state={parameters:trained.parameters,tokens,count:1,greedy:true,seed:17,history:[I.maskedObjective(I.initialMaskedModel()).loss,...trained.losses],steps:0};
 const before=[a.probabilities[0].map((v,i)=>[i,v])],after=[b.probabilities[0].map((v,i)=>[i,v])],data={a,b,next};

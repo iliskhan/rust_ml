@@ -4,21 +4,20 @@ import { PracticeSection } from './practice/PracticeCloudProvider';
 import { practiceChapter } from './practice/placement';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ConceptLink, useLearningActive } from './learning-context';
-import { Chart, Exercise, Range, fmt } from './ui';
+import { Chart, Exercise, Range, TableScroll, fmt, trainingStatus } from './ui';
 import { Scene3D } from './ThreeD';
 import { diffusionDensityScene } from './generativeSceneMath';
 import {
   DATA_MEAN, DATA_STD, DENOISER_HIDDEN, DENOISER_PARAMETERS, DIFFUSION_STEPS,
   diffusionSchedule, forwardNoise, forwardTrajectory, noisyDataDensity, normalDensity,
   optimalEpsilon, guidedEpsilon, predictEpsilon, estimateClean, posteriorParameters, ddpmStep, ddimStep,
-  initialTraining, trainDenoiser, sampleTrajectory, sampleDistribution, diffusionHistogram,
+  initialTraining, trainDenoiser, applyFilmModel, restoreFilmModel, newDiffusionRun, sampleTrajectory, sampleDistribution, diffusionHistogram,
 } from './diffusionMath';
-import type { DiffusionSchedule, NoiseSchedule, DiffusionTraining, DiffusionSampler } from './diffusionMath';
+import type { DiffusionModel, DiffusionSchedule, FilmModelState, NoiseSchedule, DiffusionTraining, DiffusionSampler } from './diffusionMath';
 import './diffusion-course.css';
 
-type FilmModel = { kind: NoiseSchedule; training: DiffusionTraining; learningRate: number; remaining: number };
-type FilmModelProps = { filmModel: FilmModel; restoreFilmModel: (value: FilmModel) => void; pauseFilm: () => void };
-const FIXED_DIFFUSION_MODEL: FilmModel = { kind: 'linear', training: initialTraining(diffusionSchedule()), learningRate: .003, remaining: 0 };
+type FilmModelProps = { filmState: FilmModelState | null; setFilmModel: (before: FilmModelState | null, scheduleOnly?: boolean) => void; pauseFilm: () => void };
+const FILM_MODEL: DiffusionModel = { kind: 'linear', run: 0, training: initialTraining(diffusionSchedule()) };
 
 
 const curve = (f: (x: number) => number, min = -4, max = 4, count = 161) => Array.from({ length: count }, (_, i) => {
@@ -43,7 +42,7 @@ function ForwardDensityScene({ schedule, t }: { schedule: DiffusionSchedule; t: 
       axes={[{ label: 'Значение x · одно число', min: -4, max: 4 }, { label: 'Шаг t · время процесса', min: 0, max: schedule.steps }, { label: 'Плотность qₜ(x)', min: 0, max: scene.densityMax }]}
       surfaces={[{ name: 'Плотность qₜ(x)', rows: scene.rows, color: '#427e7a', opacity: .42 }]}
       lines={[{ name: `Текущий срез t = ${t}`, points: scene.slice, color: '#b75b21' }]} />
-    <p className="dc-answer">t=<strong>{t}</strong>; ᾱₜ={fmt(a, 5)}; центры групп ±{fmt(mean)}; σₜ={fmt(sd)}. При x=0 плотность qₜ(0)={fmt(noisyDataDensity(0, t, schedule), 5)}.</p>
+    <p className="dc-answer">t=<strong>{t}</strong>; ᾱₜ={fmt(a, 5)}; центры групп ±{fmt(mean)}; стандартное отклонение группы √vₜ={fmt(sd)}. При x=0 плотность qₜ(0)={fmt(noisyDataDensity(0, t, schedule), 5)}.</p>
     <p className="note">Показано окно x∈[−4;4]; ненулевые хвосты за краями не обрезаются в формуле. Поверхность соединяет срезы t=0,2,…,64 плоскими гранями, а оранжевый срез вычислен точно для выбранного целого t, включая нечётные шаги. Это плотность известной смеси, не прогноз обучаемой сети.</p>
     <details><summary>Плоский срез и точная формула</summary>
       <Chart series={[{ name: `qₜ(x), t=${t}`, points: scene.slice.map(p => ({ x: p[0], y: p[2] })) }]} xLabel="Значение x" yLabel="Плотность qₜ(x)" xDomain={[-4, 4]} yDomain={[0, 1]} />
@@ -53,18 +52,18 @@ function ForwardDensityScene({ schedule, t }: { schedule: DiffusionSchedule; t: 
   </>;
 }
 
-function ForwardLesson({ filmModel, restoreFilmModel, pauseFilm, schedule }: { schedule: DiffusionSchedule } & FilmModelProps) {
+function ForwardLesson({ filmState, setFilmModel, pauseFilm, schedule }: { schedule: DiffusionSchedule } & FilmModelProps) {
   const [t, setT] = useState(24), [x0, setX0] = useState(1.5), [epsilon, setEpsilon] = useState(-0.8), [seed, setSeed] = useState(17);
   const [showDensityScene, setShowDensityScene] = useState(false);
   const bar = schedule.alphaBar[t], signal = Math.sqrt(bar) * x0, noise = Math.sqrt(1 - bar) * epsilon;
   const path = useMemo(() => forwardTrajectory(x0, schedule, seed), [x0, schedule, seed]);
-  return <><GenerativeTopicFilm slug="diffusionforward" current={{ filmModel, t, x0, epsilon, seed, showDensityScene }} update={value => { restoreFilmModel(value.filmModel); setT(value.t); setX0(value.x0); setEpsilon(value.epsilon); setSeed(value.seed); setShowDensityScene(value.showDensityScene); }} fixed={{ filmModel: FIXED_DIFFUSION_MODEL, t:24, x0:1.5, epsilon:-.8, seed:17, showDensityScene:false }} onPlayback={pauseFilm} /><h3 id="diffusionforward-lab" tabIndex={-1}>Ваш опыт</h3>
+  return <><GenerativeTopicFilm slug="diffusionforward" current={{ before: filmState, t, x0, epsilon, seed }} update={value => { setFilmModel(value.before, true); setT(value.t); setX0(value.x0); setEpsilon(value.epsilon); setSeed(value.seed); }} fixed={{ before: null, t:24, x0:1.5, epsilon:-.8, seed:17 }} onPlayback={pauseFilm} /><h3 id="diffusionforward-lab" tabIndex={-1}>Ваш опыт</h3>
     <Lead idea={<>Сначала научимся портить данные предсказуемым способом. Наши данные — одно число: чаще около −1,5 или +1,5. На каждом шаге его немного сжимаем к нулю и добавляем <ConceptLink concept="gaussian">гауссов шум</ConceptLink>. Две группы постепенно смешиваются.</>} experiment={<>Сдвиньте t от 0 до 64 и проследите две вершины плотности. Затем измените ε при неизменном t: степень зашумления останется той же, но конкретное число xₜ изменится.</>} />
     <div className="dc-columns"><section className="panel"><h4>Один пример, одна порция шума</h4>
       <Range label="Шаг t · 0 означает чистые данные" value={t} min={0} max={schedule.steps} step={1} onChange={setT} />
       <Range label="Исходное число x₀" value={x0} min={-2.5} max={2.5} step={.1} onChange={setX0} />
       <Range label="Реализация шума ε" value={epsilon} min={-3} max={3} step={.1} onChange={setEpsilon} />
-      <div className="dc-flow" aria-label="Вклад данных и шума"><span>Сигнал<br /><strong>{fmt(signal)}</strong></span><b>+</b><span>Шум<br /><strong>{fmt(noise)}</strong></span><b>=</b><span>xₜ<br /><strong>{fmt(signal + noise)}</strong></span></div>
+      <div className="dc-flow" role="group" aria-label="Вклад данных и шума"><span>Сигнал<br /><strong>{fmt(signal)}</strong></span><b>+</b><span>Шум<br /><strong>{fmt(noise)}</strong></span><b>=</b><span>xₜ<br /><strong>{fmt(signal + noise)}</strong></span></div>
       <p className="formula">xₜ = √ᾱₜ · x₀ + √(1−ᾱₜ) · ε<br />= {fmt(Math.sqrt(bar))} × {fmt(x0)} + {fmt(Math.sqrt(1 - bar))} × {fmt(epsilon)}</p>
       <p>ε — обычное число из N(0,1); его стандартное отклонение равно 1. Множитель √(1−ᾱₜ) задаёт масштаб добавленного шума. Ползунок выбирает пример ε вручную.</p>
       <Numbers items={[{ label: 'αₜ · один шаг', value: schedule.alpha[t] }, { label: 'ᾱₜ · накопленный сигнал', value: bar }, { label: 'Условная дисперсия', value: 1 - bar }]} />
@@ -86,20 +85,21 @@ function ForwardLesson({ filmModel, restoreFilmModel, pauseFilm, schedule }: { s
   </>;
 }
 
-function TrainingLesson({ schedule, training, remaining, learningRate, setLearningRate, run, pause, reset, filmModel, restoreFilmModel, pauseFilm }: {
+function TrainingLesson({ schedule, training, remaining, learningRate, setLearningRate, run, pause, reset, filmState, setFilmModel, pauseFilm }: {
   schedule: DiffusionSchedule; training: DiffusionTraining; remaining: number; learningRate: number; setLearningRate: (x: number) => void; run: (count: number) => void; pause: () => void; reset: () => void;
 } & FilmModelProps) {
   const [t, setT] = useState(20), [x0, setX0] = useState(1.5), [epsilon, setEpsilon] = useState(-.8);
   const xt = forwardNoise(x0, epsilon, t, schedule), prediction = predictEpsilon(training.model, xt, t, schedule);
+  const blocked = remaining > 0 || training.updates >= 6000;
   const optimal = optimalEpsilon(xt, t, schedule), xhat = estimateClean(xt, prediction, t, schedule);
-  return <><GenerativeTopicFilm slug="diffusiontraining" current={{ filmModel, t, x0, epsilon }} update={value => { restoreFilmModel(value.filmModel); setT(value.t); setX0(value.x0); setEpsilon(value.epsilon); }} fixed={{ filmModel: FIXED_DIFFUSION_MODEL, t:20, x0:1.5, epsilon:-.8 }} onPlayback={pauseFilm} /><h3 id="diffusiontraining-lab" tabIndex={-1}>Ваш опыт</h3>
+  return <><GenerativeTopicFilm slug="diffusiontraining" current={{ before: filmState, learningRate, t, x0, epsilon }} update={value => { setFilmModel(value.before); setLearningRate(value.learningRate); setT(value.t); setX0(value.x0); setEpsilon(value.epsilon); }} fixed={{ before: null, learningRate:.003, t:20, x0:1.5, epsilon:-.8 }} onPlayback={pauseFilm} /><h3 id="diffusiontraining-lab" tabIndex={-1}>Ваш опыт</h3>
     <Lead idea={<>Модель получает только xₜ и номер шага t. Её задача — предсказать добавленный шум ε. Во время обучения мы сами создаём шум, поэтому знаем правильную цель. Кнопка ниже действительно меняет веса маленькой нейросети.</>} experiment={<>Запустите 2 000 обновлений. Сравните кривую нейросети с точным условным средним, затем поменяйте t. Ошибка отдельного примера и ошибка всей проверочной выборки могут двигаться по-разному.</>} />
     <div className="dc-columns"><section className="panel"><h4>Обучение здесь, в браузере</h4>
       <div className="dc-flow"><span>(xₜ, t)</span><b>→</b><span>{DENOISER_HIDDEN} tanh-нейрона</span><b>→</b><span>ε̂θ</span></div>
       <p>{DENOISER_PARAMETERS} обучаемых чисел; каждый batch содержит 64 новых примера. Берём случайные x₀, t∈{'{1,…,64}'} и ε∼N(0,1), вычисляем MSE, <ConceptLink concept="backpropagation">обратное распространение</ConceptLink> и шаг Adam.</p>
       <Range label="Скорость обучения Adam" value={learningRate} min={.001} max={.01} step={.001} onChange={setLearningRate} />
-      <div className="button-row"><button disabled={remaining > 0 || training.updates >= 6000} onClick={() => run(100)}>+100 обновлений</button><button className="primary" disabled={remaining > 0 || training.updates >= 6000} onClick={() => run(2000)}>Обучить ещё 2 000</button>{remaining > 0 && <button onClick={pause}>Пауза</button>}<button onClick={reset}>Сбросить веса</button></div>
-      <p role="status" className="dc-answer">{remaining > 0 ? `В работе: ${training.updates} обновлений; осталось ${remaining}.` : `Выполнено ${training.updates} обновлений.`} {training.updates >= 6000 && 'Учебный предел — 6 000. Можно сбросить веса.'}</p>
+      <div className="button-row"><button aria-disabled={blocked || undefined} onClick={() => { if (!blocked) run(100); }}>+100 обновлений</button><button className="primary" aria-disabled={blocked || undefined} onClick={() => { if (!blocked) run(2000); }}>Обучить ещё 2 000</button><button aria-disabled={remaining === 0 || undefined} onClick={pause}>Пауза</button><button onClick={reset}>Сбросить веса</button></div>
+      <p className="dc-answer"><span role="status">{trainingStatus(remaining, `Выполнено ${training.updates} обновлений.`)} {training.updates >= 6000 && 'Учебный предел — 6 000. Можно сбросить веса.'}</span>{remaining > 0 && `Обновлений: ${training.updates}; осталось: ${remaining}.`}</p>
       <p className="note">Обучение идёт короткими порциями и останавливается при уходе из раздела. Веса сохраняются до сброса или смены расписания. Модель не загружается с сервера.</p>
       <Chart series={[{ name: 'MSE на 512 фиксированных проверочных примерах', points: training.history }]} xLabel="Обновления весов" yLabel="Проверочная MSE" xDomain={[0, Math.max(100, training.updates)]} yDomain={[0, Math.max(1, ...training.history.map(p => p.y)) * 1.08]} />
       <p>Последняя проверка: {fmt(training.history.at(-1)!.y)} на шаге {training.history.at(-1)!.x}. {training.batchLoss !== null && `MSE последнего учебного batch до его обновления: ${fmt(training.batchLoss)}.`}</p>
@@ -127,12 +127,12 @@ function TrainingLesson({ schedule, training, remaining, learningRate, setLearni
   </>;
 }
 
-function ReverseStepLesson({ filmModel, restoreFilmModel, pauseFilm, schedule, training }: { schedule: DiffusionSchedule; training: DiffusionTraining } & FilmModelProps) {
+function ReverseStepLesson({ filmState, setFilmModel, pauseFilm, schedule, training }: { schedule: DiffusionSchedule; training: DiffusionTraining } & FilmModelProps) {
   const [t, setT] = useState(24), [x0, setX0] = useState(1.5), [epsilon, setEpsilon] = useState(-.8), [z, setZ] = useState(.7), [known, setKnown] = useState(false);
   const xt = forwardNoise(x0, epsilon, t, schedule), predicted = predictEpsilon(training.model, xt, t, schedule);
   const used = known ? epsilon : predicted, step = ddpmStep(xt, used, t, schedule, z), truePosterior = posteriorParameters(xt, x0, t, schedule);
   const sd = Math.sqrt(step.variance), min = Math.min(step.mean, truePosterior.mean) - Math.max(.25, 3.5 * sd), max = Math.max(step.mean, truePosterior.mean) + Math.max(.25, 3.5 * sd);
-  return <><GenerativeTopicFilm slug="diffusionreverse" current={{ filmModel, t, x0, epsilon, z, known }} update={value => { restoreFilmModel(value.filmModel); setT(value.t); setX0(value.x0); setEpsilon(value.epsilon); setZ(value.z); setKnown(value.known); }} fixed={{ filmModel: FIXED_DIFFUSION_MODEL, t:24, x0:1.5, epsilon:-.8, z:.7, known:false }} onPlayback={pauseFilm} /><h3 id="diffusionreverse-lab" tabIndex={-1}>Ваш опыт</h3>
+  return <><GenerativeTopicFilm slug="diffusionreverse" current={{ before: filmState, t, x0, epsilon, z, known }} update={value => { setFilmModel(value.before); setT(value.t); setX0(value.x0); setEpsilon(value.epsilon); setZ(value.z); setKnown(value.known); }} fixed={{ before: null, t:24, x0:1.5, epsilon:-.8, z:.7, known:false }} onPlayback={pauseFilm} /><h3 id="diffusionreverse-lab" tabIndex={-1}>Ваш опыт</h3>
     <Lead idea={<>Убрать шум — не значит просто вычесть предсказанное ε. Обратный шаг DDPM сначала вычисляет среднее μθ, затем, кроме последнего шага, добавляет новый независимый шум. Так получается случайный xₜ₋₁.</>} experiment={<>Сначала меняйте z: среднее останется на месте, а выбранный xₜ₋₁ сдвинется. Затем поставьте t=1 — дополнительный шум исчезнет. Режим «знаем исходный пример» показывает, что доступно только во время разбора.</>} />
     <div className="dc-columns"><section className="panel"><h4>Разобрать переход t → t−1</h4>
       <Range label="Исходный шаг t" value={t} min={1} max={schedule.steps} step={1} onChange={setT} /><Range label="Чистое x₀ для учебного примера" value={x0} min={-2.5} max={2.5} step={.1} onChange={setX0} /><Range label="ε, которым испорчен пример" value={epsilon} min={-3} max={3} step={.1} onChange={setEpsilon} />
@@ -156,39 +156,41 @@ function ReverseStepLesson({ filmModel, restoreFilmModel, pauseFilm, schedule, t
   </>;
 }
 
-function SamplingLesson({ filmModel, restoreFilmModel, pauseFilm, schedule, training, active }: { schedule: DiffusionSchedule; training: DiffusionTraining; active: boolean } & FilmModelProps) {
+function SamplingLesson({ filmState, setFilmModel, pauseFilm, schedule, training, active }: { schedule: DiffusionSchedule; training: DiffusionTraining; active: boolean } & FilmModelProps) {
   const [sampler, setSampler] = useState<DiffusionSampler>('ddpm'), [evaluations, setEvaluations] = useState(16), [initial, setInitial] = useState(.6), [noiseSeed, setNoiseSeed] = useState(31), [sampleSeed, setSampleSeed] = useState(120), [reference, setReference] = useState(false), [preview, setPreview] = useState(32);
-  const result = useMemo(() => {
+  const predictAt = useMemo(() => (x: number, t: number) => reference ? optimalEpsilon(x, t, schedule) : predictEpsilon(training.model, x, t, schedule), [reference, schedule, training.model]);
+  const paths = useMemo(() => active ? {
+    first: sampleTrajectory(predictAt, schedule, sampler, initial, noiseSeed, evaluations),
+    second: sampleTrajectory(predictAt, schedule, sampler, initial, noiseSeed + 1, evaluations),
+  } : null, [active, predictAt, schedule, sampler, initial, noiseSeed, evaluations]);
+  // The 256 samples cost about a hundred times more than the two paths and do not depend on their start or noise seed.
+  const distribution = useMemo(() => {
     if (!active) return null;
-    const predict = (x: number, t: number) => reference ? optimalEpsilon(x, t, schedule) : predictEpsilon(training.model, x, t, schedule);
-    const first = sampleTrajectory(predict, schedule, sampler, initial, noiseSeed, evaluations);
-    const second = sampleTrajectory(predict, schedule, sampler, initial, noiseSeed + 1, evaluations);
-    const samples = sampleDistribution(predict, schedule, sampler, 256, sampleSeed, evaluations);
-    return { first, second, samples, histogram: diffusionHistogram(samples) };
-  }, [active, schedule, training.model, reference, sampler, initial, noiseSeed, sampleSeed, evaluations]);
+    const samples = sampleDistribution(predictAt, schedule, sampler, 256, sampleSeed, evaluations);
+    return { samples, histogram: diffusionHistogram(samples) };
+  }, [active, predictAt, schedule, sampler, sampleSeed, evaluations]);
   const count = sampler === 'ddpm' ? schedule.steps : evaluations, index = Math.round(preview / schedule.steps * count);
-  const checkpoint = result?.first[index];
-  const predictAt = (x: number, t: number) => reference ? optimalEpsilon(x, t, schedule) : predictEpsilon(training.model, x, t, schedule);
+  const checkpoint = paths?.first[index];
   const demonstrationT = 32, demonstrationEpsilon = predictAt(.6, demonstrationT);
   const withoutNoise = ddpmStep(.6, demonstrationEpsilon, demonstrationT, schedule).next;
   const deterministic = ddimStep(.6, demonstrationEpsilon, demonstrationT, demonstrationT - 1, schedule).next;
-  return <><GenerativeTopicFilm slug="diffusionsampling" current={{ filmModel, sampler, evaluations, initial, noiseSeed, sampleSeed, reference, preview }} update={value => { restoreFilmModel(value.filmModel); setSampler(value.sampler); setEvaluations(value.evaluations); setInitial(value.initial); setNoiseSeed(value.noiseSeed); setSampleSeed(value.sampleSeed); setReference(value.reference); setPreview(value.preview); }} fixed={{ filmModel: FIXED_DIFFUSION_MODEL, sampler:'ddpm' as DiffusionSampler, evaluations:16, initial:.6, noiseSeed:31, sampleSeed:120, reference:false, preview:32 }} onPlayback={pauseFilm} /><h3 id="diffusionsampling-lab" tabIndex={-1}>Ваш опыт</h3>
+  return <><GenerativeTopicFilm slug="diffusionsampling" current={{ before: filmState, sampler, evaluations, initial, noiseSeed, sampleSeed, reference, preview }} update={value => { setFilmModel(value.before); setSampler(value.sampler); setEvaluations(value.evaluations); setInitial(value.initial); setNoiseSeed(value.noiseSeed); setSampleSeed(value.sampleSeed); setReference(value.reference); setPreview(value.preview); }} fixed={{ before: null, sampler:'ddpm' as DiffusionSampler, evaluations:16, initial:.6, noiseSeed:31, sampleSeed:120, reference:false, preview:32 }} onPlayback={pauseFilm} /><h3 id="diffusionsampling-lab" tabIndex={-1}>Ваш опыт</h3>
     <Lead idea={<>Генерация начинает с нового xₜ∼N(0,1) на последнем шаге T и последовательно строит x₀. Исходного чистого примера здесь нет. DDPM делает случайные переходы; DDIM с η=0 задаёт детерминированный путь при фиксированном начальном шуме.</>} experiment={<>Сначала обучите сеть в разделе 2. Здесь сравните распределение её новых чисел с данными. Затем выберите DDIM и измените seed обратного шума: две траектории совпадут. Изменение xₜ при t=T по-прежнему меняет результат.</>} />
     <div className="dc-columns"><section className="panel"><h4>Один старт — два обратных пути</h4>
-      <label>Алгоритм sampling<select value={sampler} onChange={e => setSampler(e.target.value as DiffusionSampler)}><option value="ddpm">DDPM · 64 случайных шага</option><option value="ddim">DDIM · η=0, без нового шума</option></select></label>
+      <label>Алгоритм sampling<select value={sampler} onChange={e => setSampler(e.target.value as DiffusionSampler)}><option value="ddpm">DDPM · 64 шага, новый шум на всех, кроме последнего</option><option value="ddim">DDIM · η=0, без нового шума</option></select></label>
       <label>Источник предсказания ε<select value={reference ? 'reference' : 'learned'} onChange={e => setReference(e.target.value === 'reference')}><option value="learned">Наша обучаемая сеть · {training.updates} обновлений</option><option value="reference">Аналитическое E[ε|xₜ,t] · ориентир</option></select></label>
       {sampler === 'ddim' && <Range label="Число вычислений DDIM" value={evaluations} min={4} max={64} step={4} onChange={setEvaluations} />}
       <Range label="Начальный шум xₜ при t=T · для двух путей" value={initial} min={-3} max={3} step={.05} onChange={setInitial} />
       <button onClick={() => setNoiseSeed(noiseSeed + 2)}>Новый seed обратного шума · {noiseSeed}</button>
-      {result && <Chart series={[{ name: `Путь · seed ${noiseSeed}`, points: result.first.map(p => ({ x: schedule.steps - p.t, y: p.x })) }, { name: `Путь · seed ${noiseSeed + 1}`, points: result.second.map(p => ({ x: schedule.steps - p.t, y: p.x })), color: '#a45b27', dashed: true }]} xLabel="Пройдено по шкале t: от T к 0" yLabel="Значение x" xDomain={[0, schedule.steps]} />}
+      {paths && <Chart series={[{ name: `Путь · seed ${noiseSeed}`, points: paths.first.map(p => ({ x: schedule.steps - p.t, y: p.x })) }, { name: `Путь · seed ${noiseSeed + 1}`, points: paths.second.map(p => ({ x: schedule.steps - p.t, y: p.x })), color: '#a45b27', dashed: true }]} xLabel="Пройдено по шкале t: от T к 0" yLabel="Значение x" xDomain={[0, schedule.steps]} />}
       <Range label="Посмотреть промежуточный шаг" value={preview} min={0} max={schedule.steps} step={1} onChange={setPreview} />
-      {checkpoint && <p className="dc-answer">Вычисление {index} из {count}: t={checkpoint.t}, x={fmt(checkpoint.x)}. Конечные x₀: {fmt(result!.first.at(-1)!.x)} и {fmt(result!.second.at(-1)!.x)}.</p>}
+      {checkpoint && <p className="dc-answer">Вычисление {index} из {count}: t={checkpoint.t}, x={fmt(checkpoint.x)}. Конечные x₀: {fmt(paths!.first.at(-1)!.x)} и {fmt(paths!.second.at(-1)!.x)}.</p>}
       <p>{sampler === 'ddpm' ? 'Одинаковое xₜ при t=T, разные последующие z: два возможных результата. Seed делает случайную последовательность воспроизводимой.' : 'Здесь η=0. Смена только обратного seed не меняет путь, потому что новый шум не используется. Разные начальные xₜ при t=T по-прежнему дают разные результаты.'}</p>
     </section><section className="panel"><h4>Новые числа должны образовать распределение</h4>
       {!reference && training.updates === 0 && <p className="dc-notice">Сеть ещё не обучалась. Эта выборка показывает её начальное поведение. Обучение доступно в разделе 2.</p>}
       {reference && <p className="dc-notice">Включён аналитический ориентир, а не наша сеть. Он точно знает плотность учебной смеси, но конечный sampler всё ещё приближённый.</p>}
-      {result && <><Chart series={[{ name: 'Плотность исходных данных', points: curve(x => noisyDataDensity(x, 0, schedule)), color: '#a45b27', dashed: true }, { name: `${sampler.toUpperCase()}: гистограмма 256 новых чисел`, points: result.histogram.points }]} xLabel="Сгенерированное x₀" yLabel="Плотность / гистограмма" xDomain={[-4, 4]} yDomain={[0, Math.max(.8, ...result.histogram.density) * 1.1]} />
-      <Numbers items={[{ label: 'Чисел левее нуля', value: result.samples.filter(x => x < 0).length, note: 'из 256; в данных ожидается половина' }, { label: 'Вне окна [−4;4]', value: result.histogram.outside, note: 'учтены в общем числе; не скрыты перенормировкой' }]} /></>}
+      {distribution && <><Chart series={[{ name: 'Плотность исходных данных', points: curve(x => noisyDataDensity(x, 0, schedule)), color: '#a45b27', dashed: true }, { name: `${sampler.toUpperCase()}: гистограмма 256 новых чисел`, points: distribution.histogram.points }]} xLabel="Сгенерированное x₀" yLabel="Плотность / гистограмма" xDomain={[-4, 4]} yDomain={[0, Math.max(.8, ...distribution.histogram.density) * 1.1]} />
+      <Numbers items={[{ label: 'Чисел левее нуля', value: distribution.samples.filter(x => x < 0).length, note: 'из 256; в данных ожидается половина' }, { label: 'Вне окна [−4;4]', value: distribution.histogram.outside, note: 'учтены в общем числе; не скрыты перенормировкой' }]} /></>}
       <button onClick={() => setSampleSeed(sampleSeed + 1)}>Новая выборка 256 чисел · seed {sampleSeed}</button>
       <p>У каждого числа собственный случайный старт из N(0,1). Ползунок начального шума слева управляет только двумя отдельными путями и не подменяет эти 256 стартов.</p>
       <p className="note">Ступени — настоящая гистограмма с шириной интервала 0,25. Ошибка модели, 64 крупных шага, приближение начального распределения и конечная выборка мешают точному совпадению. Здесь не генерируются изображения.</p>
@@ -203,18 +205,18 @@ function SamplingLesson({ filmModel, restoreFilmModel, pauseFilm, schedule, trai
   </>;
 }
 
-function GuidanceLesson({ filmModel, restoreFilmModel, pauseFilm, schedule, active }: { schedule: DiffusionSchedule; active: boolean } & FilmModelProps) {
+function GuidanceLesson({ filmState, setFilmModel, pauseFilm, schedule, active }: { schedule: DiffusionSchedule; active: boolean } & FilmModelProps) {
   const [condition, setCondition] = useState<-1 | 1>(1), [scale, setScale] = useState(1), [t, setT] = useState(24), [xt, setXt] = useState(-.2);
   const current = guidedEpsilon(xt, t, schedule, condition, scale), sigma = Math.sqrt(1 - schedule.alphaBar[t]);
   const samples = useMemo(() => active ? sampleDistribution((x, step) => guidedEpsilon(x, step, schedule, condition, scale).guided, schedule, 'ddpm', 256, 407) : [], [active, schedule, condition, scale]);
   const histogram = diffusionHistogram(samples), selected = samples.filter(x => condition * x > 0).length;
-  return <><GenerativeTopicFilm slug="diffusionguidance" current={{ filmModel, condition, scale, t, xt }} update={value => { restoreFilmModel(value.filmModel); setCondition(value.condition); setScale(value.scale); setT(value.t); setXt(value.xt); }} fixed={{ filmModel: FIXED_DIFFUSION_MODEL, condition:1 as -1 | 1, scale:1, t:24, xt:-.2 }} onPlayback={pauseFilm} /><h3 id="diffusionguidance-lab" tabIndex={-1}>Ваш опыт</h3>
+  return <><GenerativeTopicFilm slug="diffusionguidance" current={{ before: filmState, condition, scale, t, xt }} update={value => { setFilmModel(value.before, true); setCondition(value.condition); setScale(value.scale); setT(value.t); setXt(value.xt); }} fixed={{ before: null, condition:1 as -1 | 1, scale:1, t:24, xt:-.2 }} onPlayback={pauseFilm} /><h3 id="diffusionguidance-lab" tabIndex={-1}>Ваш опыт</h3>
     <Lead idea={<>Условие направляет генерацию: например, «число из правой группы». Classifier-free guidance смешивает прогноз без условия и прогноз с условием. Усиление увеличивает влияние условия, но не является универсальным регулятором качества.</>} experiment={<>Выберите правую или левую группу. Сравните s=0, s=1 и s=3 по распределению результатов. Затем посмотрите в одной точке, как два прогноза складываются в управляемое направление.</>} />
     <p className="dc-notice">Здесь отдельный аналитический эксперимент: условный и безусловный прогнозы вычисляются точно из известной смеси. Маленькая сеть из раздела 2 обучена без условий и в этой демонстрации не используется. Настоящее условное обучение не запускается.</p>
     <div className="dc-columns"><section className="panel"><h4>Из двух прогнозов — одно направление</h4>
       <label>Условие c<select value={condition} onChange={e => setCondition(Number(e.target.value) as -1 | 1)}><option value={1}>Правая группа · среднее +1,5</option><option value={-1}>Левая группа · среднее −1,5</option></select></label>
       <Range label="Сила условия s" value={scale} min={0} max={5} step={.25} onChange={setScale} /><Range label="Шаг шума t для разбора" value={t} min={1} max={64} step={1} onChange={setT} /><Range label="Точка xₜ для разбора" value={xt} min={-3} max={3} step={.1} onChange={setXt} />
-      <Numbers items={[{ label: 'Без условия εu', value: current.unconditional }, { label: 'С условием εc', value: current.conditional }, { label: 'Смешанный εg', value: current.guided }, { label: 'Score = −εg/σₜ', value: -current.guided / sigma }]} />
+      <Numbers items={[{ label: 'Без условия εu', value: current.unconditional }, { label: 'С условием εc', value: current.conditional }, { label: 'Смешанный εg', value: current.guided }, { label: 'Score = −εg/√(1−ᾱₜ)', value: -current.guided / sigma }]} />
       <p className="formula">εg = εu + s(εc−εu)<br />= {fmt(current.unconditional)} + {fmt(scale)} × ({fmt(current.conditional)}−{fmt(current.unconditional)})</p>
       <p>s=0 игнорирует условие. s=1 использует условный прогноз. s&gt;1 продолжает направление дальше условного прогноза; результат не обязан оставаться между двумя числами.</p>
       <p>В исходной статье обозначено (1+w)εc−wεu. Наш ползунок использует s=1+w, поэтому «без усиления условия» соответствует s=1.</p>
@@ -230,12 +232,12 @@ function GuidanceLesson({ filmModel, restoreFilmModel, pauseFilm, schedule, acti
       <p>Первое равенство точное для описанного гауссова зашумления и условного среднего. Второе — приближение обученной сетью. В t=0 нельзя просто делить на √(1−ᾱ₀)=0. Непрерывные score-модели связывают подобные направления с обратными SDE и probability-flow ODE; эти решатели здесь не реализованы.</p>
     </details>
     <section className="panel dc-variants"><h4>Как та же идея становится генератором изображений</h4>
-      <div className="dc-table-scroll"><table className="data-table"><caption>Механизм, масштаб и границы этой главы</caption><thead><tr><th scope="col">Выбор</th><th scope="col">Что меняется</th><th scope="col">Что выполнено здесь</th></tr></thead><tbody>
+      <TableScroll label="Механизм, масштаб и границы этой главы" className="dc-table-scroll"><table className="data-table"><caption>Механизм, масштаб и границы этой главы</caption><thead><tr><th scope="col">Выбор</th><th scope="col">Что меняется</th><th scope="col">Что выполнено здесь</th></tr></thead><tbody>
         <tr><th scope="row">Предсказатель шума</th><td>Вместо MLP могут работать U-Net или Transformer, например DiT. Диффузия задаёт задачу обучения и процесс; архитектура задаёт функцию εθ.</td><td>Здесь обучаемая 1D MLP. Малые исполняемые U-Net и DiT с ручными весами — в <a href="#advanced">«Новых архитектурах»</a>.</td></tr>
         <tr><th scope="row">Условие</th><td>Модель получает класс, текст или другой сигнал. Для CFG при обучении часть условий заменяют пустым, чтобы научиться обоим прогнозам.</td><td>Точная смесь с меткой левой/правой группы. Условная сеть не обучается.</td></tr>
         <tr><th scope="row">Latent diffusion</th><td>Кодировщик переводит изображение в компактное z₀; диффузия работает в этом пространстве; декодировщик возвращает изображение.</td><td>Только схема. Кодировщика, декодировщика и скрытого пространства изображений здесь нет.</td></tr>
-      </tbody></table></div>
-      <div className="dc-flow" aria-label="Схема latent diffusion, только объяснение"><span>Изображение</span><b>→</b><span>Encoder → z₀</span><b>→</b><span>Диффузия в z</span><b>→</b><span>Decoder</span><b>→</b><span>Изображение</span></div>
+      </tbody></table></TableScroll>
+      <div className="dc-flow" role="group" aria-label="Схема latent diffusion, только объяснение"><span>Изображение</span><b>→</b><span>Encoder → z₀</span><b>→</b><span>Диффузия в z</span><b>→</b><span>Decoder</span><b>→</b><span>Изображение</span></div>
       <p>При генерации latent diffusion начинает с шума в пространстве z, а не с исходной картинки. Сжатие уменьшает объём вычислений, но свойства кодировщика и декодировщика ограничивают результат. «Диффузия», «Transformer», «условная» и «latent» описывают разные стороны системы и могут сочетаться.</p>
     </section>
     <Exercise question="Чем является Transformer внутри diffusion-модели вроде DiT?" options={['Альтернативой прямому зашумлению, которая его отменяет', 'Архитектурой предсказателя внутри диффузионного процесса', 'Правилом случайного выбора токена из текста']} correct={1} explanation="Диффузионная задача и sampler остаются диффузионными. Transformer может вычислять нужный прогноз по зашумлённым данным, времени и условию." />
@@ -253,7 +255,7 @@ const CHAPTERS = [
 export function DiffusionCourse() {
   const active = useLearningActive(), [chapter, setChapter, heading] = useCourseSection('diffusion'), [kind, setKind] = useState<NoiseSchedule>('linear');
   const schedule = useMemo(() => diffusionSchedule(kind), [kind]);
-  const [training, setTraining] = useState(() => initialTraining(schedule)), [remaining, setRemaining] = useState(0), [learningRate, setLearningRate] = useState(.003);
+  const [training, setTraining] = useState(() => initialTraining(schedule)), [run, setRun] = useState(newDiffusionRun), [remaining, setRemaining] = useState(0), [learningRate, setLearningRate] = useState(.003);
   const mobileId = useId();
   useEffect(() => {
     if (!active || chapter !== 1) { if (remaining) setRemaining(0); return; }
@@ -263,16 +265,22 @@ export function DiffusionCourse() {
     return () => window.clearTimeout(timer);
   }, [active, chapter, remaining, schedule, learningRate]);
   function changeSchedule(next: NoiseSchedule) {
-    setRemaining(0); setKind(next); setTraining(initialTraining(diffusionSchedule(next)));
+    setRemaining(0); setKind(next); setRun(newDiffusionRun()); setTraining(initialTraining(diffusionSchedule(next)));
   }
-  function reset() { setRemaining(0); setTraining(initialTraining(schedule)); }
+  function reset() { setRemaining(0); setRun(newDiffusionRun()); setTraining(initialTraining(schedule)); }
   function moveChapter(index: number) {
     setChapter(index);
     requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); heading.current?.scrollIntoView({ block: 'start' }); });
   }
-  const filmModel = { kind, training, learningRate, remaining };
-  const restoreFilmModel = (value: FilmModel) => { setRemaining(0); setKind(value.kind); setTraining(value.training); setLearningRate(value.learningRate); };
-  const filmProps = { filmModel, restoreFilmModel, pauseFilm: () => setRemaining(0) };
+  // One saved copy for the five films. Applying a film passes null; restoring passes the state that this film saw before.
+  const savedModel = useRef<DiffusionModel | null>(null);
+  const filmState: FilmModelState = { model: { kind, run, training }, saved: savedModel.current };
+  function setFilmModel(before: FilmModelState | null, scheduleOnly = false) {
+    const { model, saved } = before ? restoreFilmModel(filmState, before, FILM_MODEL) : applyFilmModel(filmState, FILM_MODEL, scheduleOnly);
+    savedModel.current = saved;
+    setRemaining(0); setKind(model.kind); setRun(model.run); setTraining(model.training);
+  }
+  const filmProps = { filmState, setFilmModel, pauseFilm: () => setRemaining(0) };
   return <section onClickCapture={pauseCourseFilms} onChangeCapture={pauseCourseFilms} className="diffusion-course" aria-label="Интерактивный курс диффузионных моделей">
     <p className="dc-intro">От испорченного числа до генерации новых данных. Пять связанных экспериментов: обучение действительно меняет веса, а обратные шаги используют их предсказания. Математические ссылки открывают разбор с возвратом сюда.</p>
     <nav className="dc-chapters" aria-label="Разделы курса диффузии">{CHAPTERS.map((item, i) => <button key={item.title} aria-current={chapter === i ? 'step' : undefined} aria-pressed={chapter === i} aria-label={`${i + 1}. ${item.title}: ${item.subtitle}`} onClick={() => setChapter(i)}><span>{i + 1}</span><strong>{item.title}</strong></button>)}</nav>

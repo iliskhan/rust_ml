@@ -42,6 +42,7 @@ export function TinyTransformerLab() {
   const nextParameter = run.parameters[parameter] - rate * trace.gradients[parameter];
 
   function trainSteps(count: number) {
+    setChecked(false);
     const limit = Math.min(count, 400 - run.steps);
     let parameters = run.parameters;
     const history = [...run.history];
@@ -57,7 +58,7 @@ export function TinyTransformerLab() {
     <h3>Обучите Transformer целиком: от CE до embeddings</h3>
     <p>Здесь SGD меняет все {TINY_PARAMETER_COUNT} параметров: E, позиции P, Q/K/V/O, оба LayerNorm, FFN и выходную голову.
       Одна causal-голова, d=4, FFN 4→8→4 с tanh, контекст до четырёх токенов. Backward вычисляется аналитически через скалярный граф операций.</p>
-    <div className="tiny-flow" aria-label="Прямой проход одного pre-LN Transformer блока">
+    <div className="tiny-flow" role="group" aria-label="Прямой проход одного pre-LN Transformer блока">
       <span>E[token] + P[t]</span><span>LayerNorm → Q/K/V → causal softmax → O</span><span>+ residual</span>
       <span>LayerNorm → FFN</span><span>+ residual → h → logits → CE</span>
     </div>
@@ -94,7 +95,8 @@ export function TinyTransformerLab() {
         ]} />
         <p className="note">Это отдельные тексты с другими начальными токенами, но тем же знакомым циклом и теми же переходами.
           Улучшение validation показывает перенос на эти восемь целей, а не понимание языка или качество на произвольных текстах.
-          Большая η может ухудшить результат; снижение каждой точки не гарантировано.</p>
+          Если train продолжает падать, а validation растёт, модель переобучается на двух учебных текстах.
+          При η=0,08 лучшая validation получается около 80-го шага. Сбросьте модель и сравните с η=0,1: здесь результат зависит от η не монотонно.</p>
       </section>
     </div>
 
@@ -130,7 +132,7 @@ export function TinyTransformerLab() {
             <thead><tr><th scope="col">{stageIndex === 6 || stageIndex === 7 ? 'Позиция ключа j' : 'Координата'}</th><th scope="col">Значение</th><th scope="col">∂L/∂значение</th></tr></thead>
             <tbody>{stage.values[position].map((value, j) => <tr key={j}><th scope="row">{j}</th><td>{fmt(value, 6)}</td><td>{fmt(stage.gradients[position][j], 6)}</td></tr>)}</tbody>
           </TinyTable>
-          <p>Все нормы слева объединяют все позиции и координаты. Таблица справа показывает одну позицию.
+          <p>Таблица «Нормы реальных градиентов по стадиям» объединяет все позиции и координаты. Таблица выбранной стадии показывает одну позицию.
             Для attention столбец j означает позицию ключа в тексте.</p>
         </section>
       </div>
@@ -188,8 +190,8 @@ export function TinyTransformerLab() {
         сравните кривые и найдите ненулевой градиент Wq, W1 и E. Затем проверьте результат.</p>
       <button type="button" onClick={() => setChecked(true)}>Проверить полное обучение</button>
       {checked && <p role="status" className={passed ? 'feedback-correct' : 'feedback-retry'}>{passed
-        ? 'Достигнуто: все группы изменились, validation CE ниже 0,7. Это проверка только на данном маленьком цикле.'
-        : 'Пока условие не выполнено: нужны изменения всех групп и validation CE ниже 0,7. Попробуйте η=0,08 и 120 шагов после сброса.'}</p>}
+        ? 'Достигнуто: все группы изменились, validation CE ниже 0,7. Train и validation снижаются не одинаково: train CE падает ниже, а validation CE после минимума может расти. Это проверка только на данном маленьком цикле.'
+        : 'Пока условие не выполнено: нужны изменения всех групп и validation CE ниже 0,7. Попробуйте η=0,08 и 120 шагов после сброса. Train и validation снижаются не одинаково: train CE падает ниже, а validation CE после минимума может расти.'}</p>}
     </section>
     <p className="note">Границы модели: одна голова и один блок; без dropout, RoPE, padding, minibatch, KV-cache и выборки текста.
       Позиции P обучаются. Два pre-LayerNorm используют ε=10⁻⁵ и обучаемые γ/β; FFN использует гладкую tanh.

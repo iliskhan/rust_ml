@@ -36,14 +36,14 @@ const chapters = [
   { title: 'I-JEPA', subtitle: 'Предсказывать скрытые представления', component: Jepa },
   { title: 'Диффузионный текст', subtitle: 'Восстановить токены с двух сторон', component: Masked },
   { title: 'KAN', subtitle: 'Обучить функции на связях', component: Kan },
-  { title: 'Обучение ViT', subtitle: 'Научить внимание различать узоры', component: Vit },
+  { title: 'Обучение ViT', subtitle: 'Научить малый ViT различать узоры', component: Vit },
   { title: 'Обучение MoE', subtitle: 'Обучить экспертов и маршрутизатор', component: Moe },
   { title: 'Обучение SSM', subtitle: 'Выучить память последовательности', component: Ssm },
   { title: 'Обучение U-Net / DiT', subtitle: 'Обучить предсказание шума и запустить генерацию', component: Denoisers },
 ];
 
 export function FrontierCourse() {
-  const [chapter, setChapter, heading] = useCourseSection('frontiers'), [visited, setVisited] = useState([0]);
+  const [chapter, setChapter, heading] = useCourseSection('frontiers'), [visited, setVisited] = useState(() => [chapter]);
   const selectId = useId();
   if (!visited.includes(chapter)) setVisited(current => [...current, chapter]);
   function choose(index: number, move = false) {

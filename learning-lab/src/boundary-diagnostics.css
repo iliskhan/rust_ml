@@ -12,6 +12,6 @@
 .boundary-diagnostic-table th, .boundary-diagnostic-table td { padding: .55rem; border: 1px solid #cad5ce; text-align: left; }
 .boundary-diagnostic-table caption { text-align: left; padding-block: .5rem; }
 .boundary-diagnostic-table button { white-space: nowrap; }
-.boundary-diagnostic-table button[aria-pressed=true] { outline: 3px solid #527c65; outline-offset: 1px; }
+.boundary-diagnostic-table button[aria-pressed=true]:not(:focus-visible) { outline: 3px solid #527c65; outline-offset: 1px; }
 .boundary-point-readout { overflow-wrap: anywhere; }
 @media (max-width: 650px) { .boundary-diagnostic-grid { grid-template-columns: minmax(0, 1fr); } }

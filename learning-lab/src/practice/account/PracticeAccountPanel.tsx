@@ -47,7 +47,8 @@ export function PracticeAccountPanel({ cloudAvailable, emailAuthAvailable = true
       <div className="practice-account-auth" aria-busy={busy}>
         {user ? <>
           <p>Вы вошли: {user.email || 'аккаунт GitHub'}</p>
-          <div className="button-row"><button type="button" disabled={busy} onClick={() => void signOut()}>{busy ? 'Выходим…' : 'Выйти из аккаунта'}</button></div>
+          <div className="button-row"><button type="button" disabled={busy} onClick={() => void signOut()}>Выйти из аккаунта</button></div>
+          <p className="note">После выхода черновики и история этого аккаунта остаются на этом устройстве. На общем компьютере сначала сохраните нужный код в аккаунте, затем выйдите и очистите данные этого сайта в браузере.</p>
         </> : emailAuthAvailable && confirmationEmail && showConfirmation ? <div className="practice-account-confirmation">
           <h3>Подтвердите email</h3>
           <p>Если регистрация для {confirmationEmail} требует подтверждения, откройте ссылку из письма, затем войдите. Проверьте также папку «Спам».</p>
@@ -71,7 +72,7 @@ export function PracticeAccountPanel({ cloudAvailable, emailAuthAvailable = true
               <label htmlFor={`${id}-password`}>Пароль</label>
               <input key={mode} id={`${id}-password`} name="password" type="password" autoComplete={signingUp ? 'new-password' : 'current-password'} required minLength={signingUp ? 6 : undefined} aria-describedby={signingUp ? `${id}-password-hint` : undefined} />
               {signingUp && <p id={`${id}-password-hint`} className="note">Не менее 6 символов. Для входа может потребоваться подтверждение email.</p>}
-              <button className="primary" type="submit" disabled={busy}>{busy ? signingUp ? 'Создаём…' : 'Входим…' : signingUp ? 'Создать аккаунт по email' : 'Войти по email'}</button>
+              <button className="primary" type="submit" disabled={busy}>{signingUp ? 'Создать аккаунт по email' : 'Войти по email'}</button>
             </fieldset>
           </form>
           <p className="practice-account-alternative">Или используйте GitHub:</p>
