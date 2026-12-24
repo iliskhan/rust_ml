@@ -1,4 +1,4 @@
-"""Verify silent MP4 dimensions, duration and track inventory without external tools."""
+"""Verify silent MP4 format, dimensions, duration and track inventory; needs git and the ManimGX environment for the report."""
 
 import hashlib
 import argparse
@@ -73,6 +73,10 @@ def main():
     parser.add_argument('scenes', nargs='*', default=list(NAMES))
     parser.add_argument('--output', type=Path, help='report file; without it the report goes to stdout')
     args = parser.parse_args()
+    revision = subprocess.check_output(
+        ["git", "-c", f"safe.directory={ROOT.as_posix()}", "rev-parse", "HEAD"],
+        cwd=ROOT, text=True).strip()
+    manimgx_version = version("manimgx")
     results = []
     for name in args.scenes:
         if not name.isascii() or not name.isalpha() or not name.islower():
@@ -82,6 +86,16 @@ def main():
         tracks = media_info(raw)
         if 'soun' in tracks:
             raise ValueError(f"Unexpected audio track in silent lesson: {name}")
+        order = [bytes(kind) for kind, _ in boxes(memoryview(raw))]
+        if order.index(b"moov") > order.index(b"mdat"):
+            raise ValueError(f"moov after mdat, the film starts only after a full download: {name}: {order}")
+        # Baseline, Main and High are the H.264 profiles limited to 8-bit 4:2:0.
+        moov = bytes(box(memoryview(raw), b"moov"))
+        avcc = moov.find(b"avcC")
+        if avcc < 0 or moov[avcc + 5] not in (66, 77, 100):
+            raise ValueError(f"Expected H.264 Baseline, Main or High: {name}")
+        if not path.with_name("poster.png").is_file():
+            raise ValueError(f"Missing poster.png: {name}")
         manifest = json.loads((ROOT / 'learning-lab/animations' / name / 'narration.ru.json').read_text(encoding='utf-8'))
         expected = manifest['duration']
         video = tracks["vide"]
@@ -99,12 +113,9 @@ def main():
             "duration_delta_seconds": video["duration_seconds"] - expected,
             "duration_tolerance_seconds": duration_tolerance,
         })
-    revision = subprocess.check_output(
-        ["git", "-c", f"safe.directory={ROOT.as_posix()}", "rev-parse", "HEAD"],
-        cwd=ROOT, text=True).strip()
     report = {"checked_at_utc": datetime.now(timezone.utc).isoformat(),
               "checkout": str(ROOT), "revision": revision,
-              "python": sys.version.split()[0], "manimgx": version("manimgx"),
+              "python": sys.version.split()[0], "manimgx": manimgx_version,
               "command": [sys.executable, *sys.argv],
               "results": results}
     text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"

@@ -26,7 +26,7 @@ python learning-lab/animations/verify-media.py dense --output work/backprop-pilo
 
 После `inspect` просмотреть actual PNG и последующие листы (`-2.png`), сопоставить подписи, оси и состояния с fixture. Прохождение layout-проверки само по себе не подтверждает численную или педагогическую корректность. После изменения Python повторить затронутый inspect/render; старые кадры не доказывают новую версию. GPU inspect/render запускать последовательно при совместной работе.
 
-`render-assets.py` вызывает текущий `render_support.render_scene`: native render 1280×720, 30fps; matching `poster.png` берётся из того же потока кадров, MP4 сохраняется в `public/animations/<slug>/<slug>.mp4`. Render проверяет отсутствие soundtrack. `verify-media.py` проверяет видеотрек, отсутствие `soun`, разрешение, длительность и сохраняет SHA256/окружение/ревизию. Названия классов прежних восьми отличаются от `TopicScene` — использовать класс из COVERAGE. Длительности старых сцен также отличаются от 40 s; проверяющий скрипт читает duration из существующего `narration.ru.json` как метаданные.
+`render-assets.py` вызывает текущий `render_support.render_scene`: native render 1280×720, 30fps; matching `poster.png` берётся из того же потока кадров, MP4 сохраняется в `public/animations/<slug>/<slug>.mp4`. Render проверяет отсутствие soundtrack. `verify-media.py` проверяет видеотрек, отсутствие `soun`, разрешение, длительность, профиль H.264 (8 бит, 4:2:0), `moov` перед `mdat` и наличие `poster.png`; отчёт содержит SHA256/окружение/ревизию, поэтому нужны git и установленный ManimGX. Названия классов прежних восьми отличаются от `TopicScene` — использовать класс из COVERAGE. Длительности старых сцен также отличаются от 40 s; проверяющий скрипт читает duration из существующего `narration.ru.json` как метаданные.
 
 Проверка 71 уже отрендеренного файла одним запуском (без нового рендера):
 
@@ -39,7 +39,7 @@ python learning-lab/animations/verify-media.py @sceneNames --output learning-lab
 
 ## Озвучка и субтитры
 
-Озвучки нет. Скрипты прежнего режима `synthesize-narration.ps1` и `assemble-narration.py` удалены и остаются в истории Git. Файлы `narration.ru.json` сохраняются: их читают тесты и `verify-media.py`; они не означают наличие аудио в MP4. После правки текста урока меняйте вместе `fixture.json` (через экспорт), `narration.ru.json` и `captions.ru.vtt`.
+Озвучки нет. Скрипты прежнего режима `synthesize-narration.ps1` и `assemble-narration.py` удалены и остаются в истории Git. Файлы `narration.ru.json` — исторические: из них используется только `duration` (`verify-media.py` и тесты), реплики могут расходиться с субтитрами и не означают наличие аудио в MP4. После правки текста урока меняйте только `fixture.json` (через экспорт) и `captions.ru.vtt`.
 
 VTT остаётся доступным по выбору. В `LessonAnimation.tsx` track не имеет атрибута `default`: приложение не включает субтитры по умолчанию, браузер может учитывать собственные пользовательские настройки. Субтитры восьми прежних сцен (backprop, neuron, attention, descent, xor, rope, heads, generation) сверены 2026-10-16 с текущими Python-таймлайнами и fixtures: сохранены длительности и паузы для прогноза, убраны утверждения об отсутствующих состояниях. Это проверка согласованности текста с источником; наличие субтитров не означает озвучку. Наличие VTT не заменяет постоянные подписи величин в кадре.
 
