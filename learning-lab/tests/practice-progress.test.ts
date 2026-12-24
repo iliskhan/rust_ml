@@ -84,6 +84,19 @@ test('malformed or incompatible records are reported and never overwritten by au
   }
 })
 
+test('an unreadable record is replaced only on request, a readable one never', async () => {
+  const { storage, store } = setup()
+  storage.setItem(practiceStorageKey(scope), '{broken')
+  storage.quota = true
+  await assert.rejects(store.replaceDamaged(scope), (error: unknown) => error instanceof PracticeStorageError && error.kind === 'unavailable')
+  assert.equal(storage.getItem(practiceStorageKey(scope)), '{broken')
+  storage.quota = false
+  await store.replaceDamaged(scope)
+  assert.equal((await store.saveDraft(scope, 'new', 0)).revision, 1)
+  await store.replaceDamaged(scope)
+  assert.equal(store.read(scope).draft?.code, 'new')
+})
+
 test('quota failure preserves previously saved code and history', async () => {
   const { storage, store } = setup()
   await store.saveDraft(scope, 'saved', 0)

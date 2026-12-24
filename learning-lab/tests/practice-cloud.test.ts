@@ -186,4 +186,6 @@ test('refusals name their real limits and never echo server details', async () =
   assert.equal(storage.code, 'draft_storage_limit'); assert.match(storage.message, /8 МБ/)
   const date = await refuse({ message: 'invalid_learning_event' }, 400, client => client.syncLearning('release', []))
   assert.equal(date.code, 'invalid_learning_event'); assert.match(date.message, /дату и время/)
+  const broken = await refuse({ message: 'PRIVATE' }, 500, client => client.progress())
+  assert.equal(broken.code, 'cloud_error'); assert.match(broken.message, /остаются на устройстве/); assert.doesNotMatch(broken.message, /Supabase/)
 })

@@ -196,7 +196,7 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
         const code = hint.includes('draft_conflict') ? 'draft_conflict' : hint.includes('grading_unavailable') ? 'grading_unavailable' : response.status === 401 ? 'unauthenticated' : 'cloud_error'
         const message = code === 'draft_conflict' ? 'Облачный черновик уже изменился. Загрузите его перед сохранением.' :
           code === 'grading_unavailable' ? 'Серверная проверка пока недоступна.' : code === 'unauthenticated' ? 'Сессия истекла. Войдите снова.' :
-          response.status === 429 ? 'Слишком много запросов. Повторите позже.' : 'Облачный запрос не выполнен. Проверьте настройки Supabase и повторите.'
+          response.status === 429 ? 'Слишком много запросов. Повторите позже.' : 'Сервис аккаунта не выполнил запрос. Код и прогресс остаются на устройстве; повторите позже.'
         throw new PracticeCloudError(message, code, code === 'draft_conflict' ? 409 : response.status)
       }
       return body as T
@@ -228,7 +228,7 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
   async function confirmationRequest(email: string, password: string | undefined, redirectTo: string) {
     const credentials = password === undefined ? { email: email.trim(), type: 'signup' } : passwordCredentials(email, password)
     if (!credentials.email || !credentials.email.includes('@')) throw new PracticeCloudError('Укажите email.', 'invalid_credentials')
-    const pending = beginSignIn()
+    const pending = beginSignIn(), previous = pending.verifier
     const { redirect, challenge } = await preparePKCE(pending, redirectTo)
     try {
       const value = await request<CloudAuthSession | CloudAuthSession['user']>(`/auth/v1/${password === undefined ? 'resend' : 'signup'}?${new URLSearchParams({ redirect_to: redirect })}`, {
@@ -244,7 +244,11 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
       if (!value || typeof value.id !== 'string' || !value.id) throw new PracticeCloudError('Сервер не вернул результат регистрации.', 'invalid_session')
       return null
     } catch (error) {
-      if (pending.generation === authGeneration && pending.verifier === storage.getItem(`${storageKey}:pkce`)) storage.removeItem(`${storageKey}:pkce`)
+      if (pending.generation === authGeneration && pending.verifier === storage.getItem(`${storageKey}:pkce`)) {
+        // The link of an earlier e-mail still needs its own verifier.
+        if (previous) storage.setItem(`${storageKey}:pkce`, previous)
+        else storage.removeItem(`${storageKey}:pkce`)
+      }
       throw error
     }
   }
@@ -324,7 +328,13 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
       if ((expectedOwner ?? session?.user.id) !== current?.user.id) { session = current; throw changedAccount() }
       storage.removeItem(`${storageKey}:pkce`)
       persist(null)
-      if (current) await request('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: `Bearer ${current.access_token}` } })
+      if (!current) return
+      const logout = (token: string) => request('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+      const rejected = (error: unknown) => { if (error instanceof PracticeCloudError && error.code === 'unauthenticated') return null; throw error }
+      if (await logout(current.access_token).then(() => true, rejected)) return
+      // The server refused an expired access token: end the session with a renewed one, which is never stored.
+      const renewed = await request<CloudAuthSession>('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: current.refresh_token }) }).catch(rejected)
+      if (renewed?.access_token) await logout(renewed.access_token)
     },
     async catalog(filter?: { releaseKey: string; exerciseKey: string; language: CloudLanguage }, signal?: AbortSignal) {
       const query = new URLSearchParams({

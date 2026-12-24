@@ -94,7 +94,7 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
     {topics.length === 0 ? <p role="status">В этом выпуске нет упражнений.</p> : <>
       <p role="status">Темы: {shownTopics.length}. Упражнения: {counts.exercisesTotal}. Черновики: {counts.drafts}. Помощь открыта: {counts.helped}. Самопроверки: {counts.quizExercises}; последний ответ верен: {counts.latestCorrect}. Сохранено ответов: {counts.quizAttempts}.</p>
       {counts.unreadable > 0 && <p role="alert">Не удалось прочитать записей: {counts.unreadable}. Их данные не изменены; числа могут быть неполными. Повторите чтение кнопкой «Обновить прогресс».</p>}
-      {counts.drafts === 0 && counts.helped === 0 && counts.quizExercises === 0 && counts.unreadable === 0 && <p role="status">Пока нет сохранённых записей на этом языке. Выберите упражнение и начните работу.</p>}
+      {counts.drafts === 0 && counts.helped === 0 && counts.quizExercises === 0 && counts.unreadable === 0 && <p role="status">Пока нет сохранённых записей на этом языке{selectedLesson ? ' в выбранном курсе' : ''}. Выберите упражнение и начните работу.</p>}
       {shownTopics.map(topic => <details key={topic.id} className="practice-progress-topic">
         <summary>{topic.title} — черновики {topic.counts.drafts}/{topic.counts.exercisesTotal}; самопроверки {topic.counts.quizExercises}/{topic.counts.exercisesTotal}</summary>
         <ul>{topic.exercises.map(exercise => <li key={exercise.scope.exerciseId}>

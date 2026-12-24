@@ -57,8 +57,12 @@ test('lost POST response persists key/revision, retries without saving newer edi
   const prepare = async () => { prepared++; return snapshot() }
   await assert.rejects(controller.run(scope, 'code', prepare, new AbortController().signal, () => {}), /Сеть недоступна/)
   const recovered = createGrading({ cloud: state.cloud, storage: state.storage, locks })
-  const result = await recovered.run(scope, 'new editor code', prepare, new AbortController().signal, () => {})
+  let message = ''
+  const result = await recovered.run(scope, 'new editor code', prepare, new AbortController().signal, text => { message = text })
   assert.equal(result.id, attempt); assert.equal(prepared, 1)
+  assert.match(message, /прежняя отправка/, 'the learner knows that the verdict is not about the text in the editor')
+  await recovered.run(scope, 'code', prepare, new AbortController().signal, text => { message = text })
+  assert.equal(message, gradeMessage(result))
   assert.deepEqual(state.posts[0], state.posts[1])
   assert.match(gradeMessage(result), /открытой помощью/)
 })
@@ -89,6 +93,19 @@ test('pending attempt polling/resume is bounded and abort preserves recovery', a
   const control = new AbortController(); control.abort()
   await assert.rejects(grading.run(scope, 'code', snapshot, control.signal, () => {}), /продолжается/)
   assert.equal(grading.hasPending(scope), true)
+})
+test('grading works in a browser without AbortSignal.any', async () => {
+  const original = Object.getOwnPropertyDescriptor(AbortSignal, 'any')!
+  Reflect.deleteProperty(AbortSignal, 'any')
+  try {
+    const state = await setup(), grading = createGrading({ cloud: state.cloud, storage: state.storage, locks })
+    assert.equal((await grading.run(scope, 'code', snapshot, new AbortController().signal, () => {})).status, 'graded')
+    const control = new AbortController(), other = await setup()
+    await assert.rejects(createGrading({ cloud: other.cloud, storage: other.storage, locks }).run(scope, 'code', async prepareSignal => {
+      control.abort(); assert.equal(prepareSignal.aborted, true, 'leaving the exercise stops the work at once'); return snapshot()
+    }, control.signal, () => {}), /Проверка продолжается/)
+    assert.equal(other.posts.length, 0)
+  } finally { Object.defineProperty(AbortSignal, 'any', original) }
 })
 test('owner change after awaited Auth/REST request cannot display another account result', async () => {
   const state = await setup()
@@ -244,6 +261,7 @@ test('each kind of failure has its own message; a plain mismatch does not mentio
   assert.match(message('compile_error'), /не скомпилировался/)
   assert.match(message(null), /не совпал с примерами/)
   assert.equal(message('future_kind'), message(null))
+  assert.match(gradeMessage({ ...record, assistance: 'none' }), /Без открытой помощи в этом задании на этом языке\./, 'help is counted per exercise and language')
 })
 
 test('a damaged saved submission or a missing attempt does not block later checks', async () => {

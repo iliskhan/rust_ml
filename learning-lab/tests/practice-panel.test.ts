@@ -1,17 +1,18 @@
-import test, { after, before, beforeEach } from 'node:test'
+import test, { after, before, beforeEach, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { resolveObjectURL } from 'node:buffer'
 import { fileURLToPath } from 'node:url'
 import { createServer, type ViteDevServer } from 'vite'
 import { gradedFixtures, originalExercise, practiceRelease, practiceTopics, type PracticeExercise } from '../src/practice/all-catalog.ts'
 import { optionOrder } from '../src/optionOrder.ts'
-import { LocalPracticeStore, type PracticeScope } from '../src/practice/local-progress.ts'
+import { LocalPracticeStore, practiceStorageKey, type PracticeScope } from '../src/practice/local-progress.ts'
 
 // The project has no DOM library, so this file drives the real component with the few hooks it uses.
 const hooks = `
 let instance, index
 const cell = init => { const cells = instance.cells; if (index === cells.length) cells.push(init()); return cells[index++] }
 const changed = (a, b) => !a || !b || a.some((value, i) => !Object.is(value, b[i]))
-export const createContext = value => ({ value })
+export const createContext = value => { const context = { value, Provider: props => { context.value = props.value; return props.children } }; return context }
 export const useContext = context => context.value
 export const useId = () => cell(() => 'id' + Math.random())
 export const useRef = value => cell(() => ({ current: value }))
@@ -25,6 +26,8 @@ export const useEffect = (run, deps) => { const effect = cell(() => ({ effect: t
 export const useLayoutEffect = useEffect
 export const useReducer = (reducer, value) => [value, () => {}]
 export class Component {}
+export const lazy = () => 'lazy'
+export const Suspense = 'suspense'
 export const Fragment = 'fragment'
 export const jsxDEV = (type, props, key) => ({ type, props, key })
 export function mount(element) {
@@ -53,29 +56,48 @@ export function mount(element) {
 `
 type Node = { type: string; props: Record<string, any> }
 type Root = { first: unknown; tree: unknown; render(): void; unmount(): void }
-let server: ViteDevServer, mount: (element: unknown) => Root, Panel: { name: string }
-let values: Map<string, string>, full = false, lock = Promise.resolve()
+type Component = { name: string }
+let server: ViteDevServer, mount: (element: unknown) => Root, Panel: Component, Progress: Component, Provider: Component, Account: Component
+let values: Map<string, string>, full = false, lock = Promise.resolve(), tick = () => {}, requests: string[] = [], links: { href: string; download: string }[] = [], address = ''
 const page = globalThis as unknown as Record<string, unknown>, originals = new Map<string, PropertyDescriptor | undefined>()
 const define = (name: string, value: unknown) => { originals.set(name, Object.getOwnPropertyDescriptor(page, name)); Object.defineProperty(page, name, { value, configurable: true, writable: true }) }
-const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { if (full) throw new Error('quota'); values.set(key, value) } }
+const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { if (full) throw new Error('quota'); values.set(key, value) }, removeItem: (key: string) => { values.delete(key) } }
+const network = { onLine: true, locks: { request: async (_name: string, action: () => unknown) => { await lock; return action() } } }
+const focused = { code: 0 }, body = {}
+const document = Object.assign(new EventTarget(), { visibilityState: 'visible', body, activeElement: body as object, getElementById: () => ({ focus: () => { focused.code++ } }), createElement: () => { const link = { href: '', download: '', click: () => { links.push(link) } }; return link } })
+const user = { id: 'user-a', email: 'a@example.com' }, auth = { access_token: 'access-a', refresh_token: 'refresh-a', expires_at: Date.now() / 1000 + 3600, user }
+const cloudUrl = 'https://practice.supabase.co', sessionKey = `rustml-auth:${cloudUrl}`
 const store = () => new LocalPracticeStore(storage, async (_name, action) => action())
 
 before(async () => {
-  define('window', Object.assign(new EventTarget(), { localStorage: storage, location: { hash: '' } }))
-  define('navigator', { locks: { request: async (_name: string, action: () => unknown) => { await lock; return action() } } })
+  define('window', Object.assign(new EventTarget(), {
+    localStorage: storage, location: { hash: '', search: '', pathname: '/learning/', origin: 'https://rustml.example' }, history: { replaceState: (_state: unknown, _title: string, url: string) => { address = url } },
+    setTimeout, clearTimeout, setInterval: (run: () => void) => { tick = run; return 0 }, clearInterval: () => {},
+  }))
+  define('document', document); define('localStorage', storage); define('navigator', network); define('HashChangeEvent', class extends Event {})
+  // Only Auth requests count here; the learning sync also asks for its catalogue.
+  define('fetch', async (input: string) => {
+    const { pathname, search } = new URL(input)
+    if (!pathname.startsWith('/auth/')) return Response.json([])
+    requests.push(pathname.slice('/auth/v1/'.length) + search)
+    return Response.json(pathname.endsWith('/user') ? user : pathname.endsWith('/token') ? auth : {})
+  })
   server = await createServer({
     root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false },
     ssr: { noExternal: ['react'] },
+    define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(cloudUrl), 'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('sb_publishable_test') },
     plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? hooks : undefined }],
   })
   mount = (await server.ssrLoadModule('react')).mount
   Panel = (await server.ssrLoadModule('/src/practice/PracticePanel.tsx')).PracticePanel
+  Progress = (await server.ssrLoadModule('/src/practice/progress/PracticeProgress.tsx')).PracticeProgress;
+  ({ PracticeCloudProvider: Provider, PracticeAccount: Account } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx'))
 })
 after(async () => { await server.close(); for (const [name, descriptor] of originals) descriptor ? Object.defineProperty(page, name, descriptor) : delete page[name] })
 
 const affine = practiceTopics.find(topic => topic.id === 'unit.neuron.affine')!
 let exerciseIndex = 0
-beforeEach(() => { values = new Map(); full = false; lock = Promise.resolve() })
+beforeEach(() => { values = new Map(); full = false; lock = Promise.resolve(); requests = []; links = []; address = ''; network.onLine = true; document.activeElement = body })
 /** Each test takes another exercise, because unsaved text lives as long as the loaded module. */
 const nextScope = (): PracticeScope => {
   const index = exerciseIndex++, count = affine.exercises.length
@@ -83,6 +105,8 @@ const nextScope = (): PracticeScope => {
 }
 const settle = async (...roots: Root[]) => { for (let i = 0; i < 5; i++) { await new Promise(resolve => setImmediate(resolve)); for (const root of roots) root.render() } }
 function open(props: object) { return mount({ type: Panel, key: null, props }) }
+/** The learning sync polls while it is mounted, so a failed test must unmount it too. */
+const openAccount = (context: TestContext) => { const root = mount({ type: Provider, key: null, props: { children: { type: Account, key: null, props: {} } } }); context.after(root.unmount); return root }
 const openScope = (scope: PracticeScope, props: object = {}) => open({ lessonId: 'neuron', topicId: affine.id, initialSelection: { topicId: affine.id, scope }, ...props })
 function all(root: Root, match: (node: Node) => boolean): Node[] {
   const found: Node[] = []
@@ -180,6 +204,28 @@ test('text counts as saved only when the last queued save stored exactly this te
   reopened.unmount()
 })
 
+test('a damaged record can be downloaded and replaced; the text in the editor is then saved', async () => {
+  const scope = nextScope(), key = practiceStorageKey(scope), name = 'Скачать повреждённую запись и начать заново'
+  values.set(key, '{broken')
+  const root = openScope(scope)
+  type(root, 'typed meanwhile'); await settle(root)
+  assert.equal(values.get(key), '{broken', 'typing never replaces it')
+  full = true
+  button(root, name).props.onClick(); await settle(root)
+  assert.equal(values.get(key), '{broken'); assert.match(status(root), /хранилище недоступно или заполнено/)
+  full = false; focused.code = 0
+  const twice = button(root, name)
+  twice.props.onClick(); twice.props.onClick(); type(root, 'typed meanwhile, continued'); await settle(root)
+  assert.deepEqual([store().read(scope).draft!.code, store().read(scope).draft!.revision], ['typed meanwhile, continued', 1])
+  assert.equal(status(root), 'Код сохранён на этом устройстве.')
+  assert.ok(!button(root, name)); assert.equal(focused.code, 1, 'the pressed button is gone, so the editor takes the focus')
+  assert.equal(links[0].download, `${scope.exerciseId}-damaged.txt`)
+  assert.equal(await resolveObjectURL(links[0].href)!.text(), '{broken')
+  type(root, 'next'); await settle(root)
+  assert.equal(store().read(scope).draft!.revision, 2)
+  root.unmount()
+})
+
 test('a message about the account never hides that the text is not saved here', async () => {
   let finish!: (message: string) => void
   const root = openScope(nextScope(), { onSaveCloudDraft: () => new Promise(resolve => { finish = resolve }) })
@@ -267,6 +313,7 @@ test('one checked answer is one record, and opened help keeps its button in the 
   root.unmount()
   const transfer = open({ lessonId: 'neuron', topicId: 'unit.neuron.dense', initialSelection: { topicId: 'unit.neuron.dense', scope: { ...scope, exerciseId: 'unit.neuron.dense.transfer-a' } } })
   assert.match(text(transfer.tree), /Такое же решение уже открывали в другом задании/)
+  assert.doesNotMatch(text(transfer.tree), /ещё не открывалась/)
   assert.ok(!button(transfer, 'Открыть полное решение').props['aria-disabled'], 'only its own record opens the solution here')
   transfer.unmount()
 })
@@ -290,6 +337,79 @@ test('the statement shows every graded example, the original contract and only h
 
   const repeated = show(exercise => exercise.hints.includes(exercise.formula))
   assert.equal(all(repeated.root, node => node.type === 'button' && text(node).startsWith('Подсказка')).length, repeated.exercise.hints.length - 1)
+})
+
+test('the panel shows short numbers, one word for a transfer and no outdated note about the server check', async () => {
+  const show = (exerciseId: string) => {
+    const topic = practiceTopics.find(topic => topic.exercises.some(exercise => exercise.id === exerciseId))!
+    return open({ lessonId: topic.lessonId, topicId: topic.id, initialSelection: { topicId: topic.id, scope: { releaseId: practiceRelease, exerciseId, language: 'python' } } })
+  }
+  for (const id of ['unit.advanced.ssm.guided', 'concept.gaussian.guided']) {
+    const root = show(id), explanation = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!.explanation
+    button(root, 'Открыть разбор').props.onClick(); await settle(root)
+    assert.ok(text(root.tree).includes(explanation.slice(0, 40)))
+    assert.doesNotMatch(text(root.tree), /server pass|серверным зачётом/)
+    root.unmount()
+  }
+  const outputs = (root: Root) => all(root, node => node.type === 'code').map(text)
+  const ssm = show('unit.advanced.ssm.guided')
+  assert.ok(outputs(ssm).includes('[0.48,0.33,1.14]')); assert.ok(!text(ssm.tree).includes('0.33000000000000007'))
+  ssm.unmount()
+  const dense = show('unit.architecture.dense.guided')
+  const options = all(dense, node => node.type === 'option').map(text)
+  assert.ok(options.some(option => option.startsWith('Перенос A · '))); assert.ok(!options.some(option => option.startsWith('Перенос · Перенос')))
+  dense.unmount()
+})
+
+test('an empty course does not hide that other courses have records in this language', async () => {
+  await store().saveDraft({ releaseId: practiceRelease, exerciseId: affine.exercises[0].id, language: 'python' }, 'code', 0)
+  const root = mount({ type: Progress, key: null, props: {} })
+  const choose = (lesson: string) => { all(root, node => node.type === 'select')[1].props.onChange({ target: { value: lesson } }); root.render() }
+  assert.doesNotMatch(text(root.tree), /Пока нет сохранённых записей/)
+  choose('gan')
+  assert.match(text(root.tree), /Пока нет сохранённых записей на этом языке в выбранном курсе\./)
+  root.unmount()
+})
+
+test('signing out ends as a guest and keeps the keyboard focus in the account panel', async context => {
+  for (const moved of [false, true]) {
+    values.set(sessionKey, JSON.stringify(auth)); requests = []
+    const root = openAccount(context)
+    let headings = 0
+    all(root, node => node.type === 'h2')[0].props.ref.current = { focus: () => { headings++ } }
+    await settle(root)
+    assert.deepEqual(requests, ['user']); assert.equal(headings, 0, 'restoring a session on load moves no focus')
+    document.activeElement = moved ? {} : body
+    button(root, 'Выйти из аккаунта').props.onClick(); root.render(); await settle(root)
+    assert.deepEqual(requests, ['user', 'logout?scope=local'])
+    assert.ok(!values.has(sessionKey)); assert.match(text(root.tree), /Вы вышли из аккаунта в этом браузере/)
+    assert.equal(headings, moved ? 0 : 1)
+    root.unmount()
+  }
+})
+
+test('returning to the page offline is silent, and the session is checked when the network is back', async context => {
+  values.set(sessionKey, JSON.stringify(auth))
+  const root = openAccount(context), alerts = () => all(root, node => node.props.role === 'alert' && node.props.className === 'practice-account-error').length
+  await settle(root)
+  requests = []; network.onLine = false
+  values.set(sessionKey, JSON.stringify({ ...auth, expires_at: 1 }))
+  window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); tick(); await settle(root)
+  assert.deepEqual(requests, []); assert.equal(alerts(), 0)
+  network.onLine = true
+  window.dispatchEvent(new Event('online')); await settle(root)
+  assert.deepEqual(requests, ['token?grant_type=refresh_token', 'user']); assert.equal(alerts(), 0)
+})
+
+test('a login callback is exchanged once and its code leaves the address', async context => {
+  values.set(`${sessionKey}:pkce`, 'verifier')
+  window.location.search = '?code=code-a'
+  try {
+    const root = openAccount(context); await settle(root)
+    assert.deepEqual(requests, ['token?grant_type=pkce'])
+    assert.equal(address, '/learning/#practice')
+    assert.match(text(root.tree), /Вы вошли: a@example\.com/)
+  } finally { window.location.search = '' }
 })
 
 test('a concept dialog has no link to itself, while the practice page keeps the link', () => {

@@ -4,7 +4,7 @@ import { ConceptLink } from '../learning-context'
 import { explanationHref, openExplanation } from '../lesson-routing'
 import { optionOrder } from '../optionOrder'
 import { gradedFixtures, originalExercise, practiceRelease, practiceTopics, type PracticeExercise, type PracticeLanguage } from './all-catalog'
-import { browserPracticeStore, primaryLanguageKey, PracticeStorageError, shouldAdoptDraft, solutionShown, type LocalPracticeStore, type LocalPracticeRecord, type PracticeScope } from './local-progress'
+import { browserPracticeStore, browserStorage, practiceStorageKey, primaryLanguageKey, PracticeStorageError, shouldAdoptDraft, solutionShown, type LocalPracticeStore, type LocalPracticeRecord, type PracticeScope } from './local-progress'
 import './practice.css'
 import type { GradeCode } from './grading'
 import { languagePreferenceKey } from './progress-sync'
@@ -24,6 +24,10 @@ type OpenEdit = { code: string; revision: number; dirty: boolean; blocked: boole
 const openEdits = new Map<string, OpenEdit>()
 const releaseEdit = (key: string, edit: OpenEdit) => { if (!edit.views.size && !edit.saves && !edit.dirty) openEdits.delete(key) }
 const scopeKey = (scope: PracticeScope) => JSON.stringify(scope)
+// The published explanations are frozen; this last sentence of some of them predates the server check of the same examples.
+const outdatedNote = / (?:Публичные примеры и quiz служат самопроверкой, не серверным зачётом|Это открытая formative самопроверка; quiz\/fixture не создают server pass)\.$/
+// Twelve digits hide floating-point noise such as 0.33000000000000007 from the reader; grading compares the exact value.
+const shownOutput = (json: string) => JSON.stringify(JSON.parse(json, (_key, value) => typeof value === 'number' ? Number(value.toPrecision(12)) : value))
 const blankRecord = (): LocalPracticeRecord => ({ version: 1, draft: null, help: [], history: [] })
 const prerequisiteTitle = (key: string) => practiceTopics.find(topic => topic.id === key)?.title ?? getConcept(key.replace(/^concept\./, ''))?.title ?? ({ 'concept.chain-rule': 'Правило цепочки', 'concept.partial-derivative': 'Частная производная' } as Record<string, string>)[key] ?? 'Основание из объяснения темы'
 
@@ -66,7 +70,7 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
     {!topic || !exercise ? <p className="note">Для этого урока в текущем выпуске ещё нет практики. Чтение урока доступно без ограничений.</p> : <>
       <div className="practice-selectors">
         <label htmlFor={`${id}-topic`}>Тема<select id={`${id}-topic`} value={topic.id} disabled={saving} onChange={event => { setTopicId(event.target.value); setExerciseId('') }}>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
-        <label htmlFor={`${id}-exercise`}>Задание<select id={`${id}-exercise`} value={exercise.id} disabled={saving} onChange={event => setExerciseId(event.target.value)}>{topic.exercises.map(e => <option key={e.id} value={e.id}>{e.evidenceScope === 'repeat' ? 'Повторение · ' : e.mode === 'transfer' ? 'Перенос · ' : ''}{e.title}</option>)}</select></label>
+        <label htmlFor={`${id}-exercise`}>Задание<select id={`${id}-exercise`} value={exercise.id} disabled={saving} onChange={event => setExerciseId(event.target.value)}>{topic.exercises.map(e => <option key={e.id} value={e.id}>{e.evidenceScope === 'repeat' ? 'Повторение · ' : e.mode === 'transfer' && !e.title.startsWith('Перенос') ? 'Перенос · ' : ''}{e.title}</option>)}</select></label>
         <label htmlFor={`${id}-language`}>Язык черновика<select id={`${id}-language`} value={language} disabled={saving} onChange={event => setLanguage(event.target.value as PracticeLanguage)}>{Object.entries(languageLabels).map(([key, title]) => <option value={key} key={key}>{title}{key === primary ? ' · основной' : ''}</option>)}</select></label>
       </div>
       <div className="button-row"><button type="button" disabled={language === primary || saving} onClick={async () => {
@@ -188,11 +192,21 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
     })
   }
 
-  function download(source = code, suffix = '') {
+  function download(source = code, suffix = '', extension = extensions[scope.language]) {
     const url = URL.createObjectURL(new Blob([source], { type: 'text/plain;charset=utf-8' }))
     const link = document.createElement('a')
-    link.href = url; link.download = `${exercise.id}${suffix}.${extensions[scope.language]}`; link.click()
+    link.href = url; link.download = `${exercise.id}${suffix}.${extension}`; link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  async function replaceDamaged() {
+    try {
+      download(browserStorage.getItem(practiceStorageKey(scope)) ?? '', '-damaged', 'txt')
+      await store.replaceDamaged(scope)
+      if (!edit.blocked || edit.conflict) return // A second press or another editor of this exercise has already started the new record.
+      edit.revision = 0; edit.blocked = false; persist(edit.code, 'Код сохранён на этом устройстве.')
+      document.getElementById(`${id}-code`)?.focus() // The pressed button disappears with its block.
+    } catch (error) { setStatus(errorMessage(error)) }
   }
 
   async function openHelp(kind: string, title: string) {
@@ -212,7 +226,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
       <div className="practice-statement">
         <p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div>
         {original && <details><summary>Исходное условие этой функции</summary><p>{original.prompt}</p>{original.contractNote && <p className="note">{original.contractNote}</p>}<div className="formula">{original.formula}</div></details>}
-        <table className="data-table"><caption>Открытые примеры для ручного разбора; код здесь не запускается</caption><thead><tr><th scope="col">Вход</th><th scope="col">Ожидаемый результат</th></tr></thead><tbody>{gradedFixtures(exercise).map((f, i) => <tr key={i}><td><code>{f.input}</code>{i >= exercise.fixtures.length && <div>дополнительный пример</div>}</td><td><code>{f.output}</code></td></tr>)}</tbody></table>
+        <table className="data-table"><caption>Открытые примеры для ручного разбора; код здесь не запускается</caption><thead><tr><th scope="col">Вход</th><th scope="col">Ожидаемый результат</th></tr></thead><tbody>{gradedFixtures(exercise).map((f, i) => <tr key={i}><td><code>{f.input}</code>{i >= exercise.fixtures.length && <div>дополнительный пример</div>}</td><td><code>{shownOutput(f.output)}</code></td></tr>)}</tbody></table>
       </div>
       <div className="practice-code">
         <label htmlFor={`${id}-code`}>Ваш код · {languageLabels[scope.language]}</label>
@@ -247,6 +261,10 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
           <p>Перед заменой скачайте свой локальный код. Можно скопировать нужные строки облачной версии и объединить их в основном редакторе.</p>
           <div className="button-row"><button type="button" onClick={() => download()}>Скачать мой локальный код</button><button type="button" onClick={() => download(cloudCode, '-cloud')}>Скачать облачный код</button><button type="button" disabled={busy || Boolean(conflict)} onClick={() => { edit.blocked = false; persist(cloudCode, 'Облачный код сохранён на этом устройстве.') }}>Заменить локальный код облачным и сохранить</button><button type="button" onClick={() => setCloudCode(null)}>Закрыть сравнение</button></div>
         </div>}
+        {edit.blocked && !conflict && <div className="practice-conflict">
+          <p>Запись этого задания на этом языке не читается, поэтому код, помощь и ответы не сохраняются. Кнопка скачает её файлом и начнёт новую запись с кодом из редактора. Прежний черновик, открытая помощь и ответы останутся только в этом файле.</p>
+          <button type="button" onClick={() => void replaceDamaged()}>Скачать повреждённую запись и начать заново</button>
+        </div>}
         {conflict && <div className="practice-conflict" role="alert">
           <p>Конфликт версий. Ваш код сохранён в редакторе, а другая версия показана ниже. Скачайте обе или объедините их вручную.</p>
           <label htmlFor={`${id}-conflict`}>Другая сохранённая версия · {conflict.current?.revision ?? 0}</label>
@@ -265,10 +283,10 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
       <p id={`${id}-solution-note`} className="note">Открытое полное решение учитывается как помощь во всех заданиях на этом языке с таким же решением: они уже не подтвердят самостоятельную работу.</p>
       <div className="button-row"><button type="button" aria-disabled={gradingBusy || helpBusy || visibleHelp.includes('explanation')} onClick={() => void openHelp('explanation', 'Разбор')}>Открыть разбор</button><button type="button" aria-disabled={gradingBusy || helpBusy || visibleHelp.includes('solution')} aria-describedby={`${id}-solution-note`} onClick={() => void openHelp('solution', 'Полное решение')}>Открыть полное решение</button></div>
       <p role="status" aria-live="polite">{helpStatus}</p>
-      {visibleHelp.includes('explanation') && <p>{exercise.explanation}</p>}
+      {visibleHelp.includes('explanation') && <p>{exercise.explanation.replace(outdatedNote, '')}</p>}
       {visibleHelp.includes('solution') && <><label htmlFor={`${id}-solution`}>Эталон для разбора · {languageLabels[scope.language]}</label><textarea id={`${id}-solution`} readOnly value={exercise.solution[scope.language]} rows={10} wrap="off" /></>}
       {solutionKnown && !visibleHelp.includes('solution') && <p className="note">Такое же решение уже открывали в другом задании, поэтому проверка учтёт помощь и здесь.</p>}
-      <p className="note">Помощь: {visibleHelp.length ? 'открыта в этом варианте' : initial.error ? 'историю не удалось прочитать' : 'ещё не открывалась в этой сессии'}. Локальная запись не подтверждает самостоятельное освоение.</p>
+      <p className="note">Помощь: {visibleHelp.length ? 'открыта в этом варианте' : initial.error ? 'историю не удалось прочитать' : solutionKnown ? 'учтено решение, открытое в другом задании' : 'в этом задании на этом языке ещё не открывалась'}. Локальная запись не подтверждает самостоятельное освоение.</p>
     </section>
     <fieldset className="practice-quiz"><legend>Самопроверка понимания</legend><p>{exercise.quiz.question}</p>{optionOrder(exercise.quiz.options).map(index => <label key={index}><input type="radio" name={`${id}-quiz`} checked={answer === index} onChange={() => { setAnswer(index); setFeedback(''); setChecked(false) }} />{exercise.quiz.options[index]}</label>)}
       <button type="button" disabled={answer === null} aria-disabled={checked} onClick={async () => {

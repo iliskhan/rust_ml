@@ -141,11 +141,9 @@ test('CSS: every variable without a fallback is defined', () => {
 });
 
 test('CSS: text follows the font size of the browser, except SVG text in a fixed viewBox', () => {
-  // This stylesheet still uses px. Delete the exception together with its px sizes.
-  const pending = new Set(['practice/practice.css']);
   const svgText = /(?:text|\.gr-node-name|\.gr-node-value|\.boundary-confusion-map)$/;
   for (const { file, selectors, declarations } of rules) {
-    if (pending.has(file) || selectors.every(selector => svgText.test(selector))) continue;
+    if (selectors.every(selector => svgText.test(selector))) continue;
     for (const [property, declared] of declarations)
       if (property === 'font' || property === 'font-size') assert.doesNotMatch(declared, /\dpx/, `${file}: ${selectors} has ${property}: ${declared}`);
   }
