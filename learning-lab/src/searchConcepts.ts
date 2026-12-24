@@ -46,7 +46,7 @@ export function searchEntries<T>(query: string, entries: readonly SearchEntry<T>
 const aliases: Record<string, string> = {
   loss: 'mse bce функция потерь лосс насколько ошиблась сеть',
   'cross-entropy': 'кросс-энтропия перекрестная энтропия crossentropy',
-  backpropagation: 'обратное распространение ошибки backprop бэкпроп',
+  backpropagation: 'обратный ход обратное распространение ошибки backprop бэкпроп',
   'learning-rate': 'градиентный спуск sgd lr шаг обучения как менять настройки',
   evaluation: 'accuracy precision recall f1 точность полнота метрика',
   regularization: 'dropout дропаут l2 weight decay',
@@ -58,6 +58,10 @@ const aliases: Record<string, string> = {
   logarithm: 'ln log',
   variance: 'стандартное отклонение',
   'train-validation-test': 'валидация тест',
+  tensor: 'shape размерность',
+  reparameterization: 'трюк репараметризации',
+  'markov-chain': 'цепь маркова',
+  'discounted-return': 'дисконтирование',
 };
 
 const index = concepts.map(concept => searchEntry(concept, [

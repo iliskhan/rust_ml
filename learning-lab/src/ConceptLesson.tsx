@@ -108,7 +108,8 @@ function GradientDemo() {
         {norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(x + grad[0] / norm * .65)} y2={py(y + grad[1] / norm * .65)} stroke="#b75d24" strokeWidth="2.5" markerEnd={`url(#${key}-arrow)`} />}
         <line x1={px(x)} y1={py(y)} x2={px(x + direction[0] * .7)} y2={py(y + direction[1] * .7)} stroke="#6a52a0" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#${key}-arrow)`} />
         <circle cx={px(x)} cy={py(y)} r="5" fill="#203e31" /><circle cx={px(next[0])} cy={py(next[1])} r="5" fill="white" stroke="#27694e" strokeWidth="2" />
-        <text x="176" y="178">минимум</text>
+        {/* The step from a point on the right ends on the right, so the name goes to the other side. */}
+        <text x={x < 0 ? 176 : 164} y="178" textAnchor={x < 0 ? 'start' : 'end'}>минимум</text>
         {norm > 0 && <text {...planeLabel(px(x + grad[0] / norm * .65) + beyond[0], py(y + grad[1] / norm * .65) + beyond[1])} style={{ fill: '#9f4a19' }}>∇L</text>}
         {eta * norm * 45 >= 8 && <text {...planeLabel(px(next[0]) - beyond[0], py(next[1]) - beyond[1])} style={{ fill: '#27694e' }}>шаг</text>}
         <text {...planeLabel(px(x + direction[0] * .7) - direction[1] * aside, py(y + direction[1] * .7) - direction[0] * aside)} style={{ fill: '#6a52a0' }}>u</text>
