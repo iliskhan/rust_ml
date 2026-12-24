@@ -55,7 +55,7 @@ export function VisionTransformerLab() {
     <div className="panel"><h4>3. Реальные Q, K, V и attention</h4>
       <p className="formula">Q = X Wq; K = X Wk; V = X Wv; A = softmax(QKᵀ / √2); Y = X + AV.</p>
       <div className="vr-grids"><NumericGrid values={trace.attention.q} label="Q: 4 × 2" /><NumericGrid values={trace.attention.k} label="K: 4 × 2" /><NumericGrid values={trace.attention.v} label="V: 4 × 2" /><NumericGrid values={trace.attention.scaledScores} label="QKᵀ / √2: 4 × 4" /><NumericGrid values={trace.attention.weights} label="A: query-патч → key-патч" marked={r => r === patch} /><NumericGrid values={trace.output} label="Y = X + AV: 4 × 2" /></div>
-      <p>Патч {patch + 1} читает патчи 1…4 с весами [{trace.attention.weights[patch].map(value => fmt(value, 4)).join('; ')}]. Сумма = {fmt(trace.attention.weights[patch].reduce((a, b) => a + b, 0), 6)}. Средний выход двух признаков: [{trace.pooled.map(value => fmt(value)).join('; ')}].</p>
+      <p>Патч {patch + 1} читает патчи 1…4 с весами [{trace.attention.weights[patch].map(value => fmt(value, 4)).join('; ')}]. Сумма = {fmt(trace.attention.weights[patch].reduce((a, b) => a + b, 0), 6)}. Среднее Y по четырём патчам, по каждому из двух признаков: [{trace.pooled.map(value => fmt(value)).join('; ')}].</p>
       <p>Вес внимания описывает этот расчёт смешивания. Он сам по себе не доказывает причинную важность пикселей. Чтобы проверить изменение выхода, измените вход и сравните числа Y.</p>
       <details><summary>Фиксированные матрицы головы</summary><div className="vr-grids"><NumericGrid values={VISION_Q} label="Wq" /><NumericGrid values={VISION_K} label="Wk" /><NumericGrid values={VISION_V} label="Wv" /></div></details>
     </div>

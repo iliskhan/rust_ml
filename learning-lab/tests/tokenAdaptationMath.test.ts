@@ -36,6 +36,11 @@ test('BPE deterministic frequency ties and merge order do not retrain on inferen
   assert.throws(() => trainBpe('x', 1.5), RangeError);
 });
 
+test('a longer corpus still has pairs to merge after the 20 rules that the lab allows', () => {
+  const model = trainBpe('the quick brown fox jumps over the lazy dog while the other dog watches the quick fox run away', 20);
+  assert.equal(model.steps.length, 20); assert.ok(bpePairs(model.tokens).length > 0);
+});
+
 test('GELU approximation and SiLU analytic derivatives match central differences throughout range', () => {
   for (const kind of ['gelu', 'swiglu'] as FfnKind[]) for (const x of [-7, -3, -1, -.3, 0, .3, 1, 3, 7]) {
     near(activationDerivative(x, kind), fd(v => activation(v, kind), x));

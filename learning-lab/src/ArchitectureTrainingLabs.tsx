@@ -78,7 +78,7 @@ function Weights({ family, parameters, gradients, rate }: { family: TrainingFami
   const groups = trainingGroups(family), initial = initialArchitectureParameters(family), group = groups[groupIndex], index = group.offset + coordinate;
   return <details className="atr-backward"><summary>Backward: градиенты и изменение каждой группы весов</summary>
     <p>Аналитический reverse-mode: каждое сложение, умножение, tanh и softmax сохраняет локальную производную. Обратный проход суммирует все пути к общему параметру; конечные разности нужны только в тестах. Показан градиент следующего train-батча.</p>
-    <Table title="Обучается вся маленькая модель" columns={['Группа', 'Параметров', '‖θ−θ₀‖₂', '‖∂L/∂θ‖₂']} rows={groups.map(g => [g.label, g.size,
+    <Table title="Градиент и изменение каждой группы весов" columns={['Группа', 'Параметров', '‖θ−θ₀‖₂', '‖∂L/∂θ‖₂']} rows={groups.map(g => [g.label, g.size,
       fmt(Math.hypot(...parameters.slice(g.offset, g.offset + g.size).map((x, i) => x - initial[g.offset + i])), 5), fmt(Math.hypot(...gradients.slice(g.offset, g.offset + g.size)), 5)])} />
     <label>Группа параметров<select value={groupIndex} onChange={e => { setGroupIndex(Number(e.target.value)); setCoordinate(0); }}>{groups.map((g, i) => <option key={g.name} value={i}>{g.label}</option>)}</select></label>
     <Range label={`Координата веса ${familyNames[family]}`} value={coordinate} min={0} max={group.size - 1} step={1} onChange={setCoordinate} />
@@ -87,7 +87,7 @@ function Weights({ family, parameters, gradients, rate }: { family: TrainingFami
 }
 function ImageGrid({ pixels, title }: { pixels: number[]; title: string }) {
   return <figure className="atr-image"><figcaption>{title}</figcaption><div className="atr-pixels" role="img" aria-label={`${title}: четыре строки и четыре столбца; точные числа доступны в таблице`}>
-    {pixels.map((x, i) => <span key={i} title={`[${Math.floor(i / 4)}, ${i % 4}] = ${x}`} style={{ background: `hsl(${x >= 0 ? 150 : 30} 35% ${96 - Math.min(1, Math.abs(x)) * 54}%)` }}>{x > .05 ? '+' : x < -.05 ? '−' : ''}</span>)}
+    {pixels.map((x, i) => <span key={i} title={`[${Math.floor(i / 4)}, ${i % 4}] = ${fmt(x, 4)}`} style={{ background: `hsl(${x >= 0 ? 150 : 30} 35% ${96 - Math.min(1, Math.abs(x)) * 54}%)` }}>{x > .05 ? '+' : x < -.05 ? '−' : ''}</span>)}
   </div></figure>;
 }
 
@@ -98,19 +98,19 @@ export function VitTrainingLab() {
   const train = evaluateVit(run.parameters, visionTrain), validation = evaluateVit(run.parameters, visionValidation);
   const film = useFrontierFilm('vittraining', { rate, example, run: { parameters: run.parameters, steps: run.steps, history: run.history }, error: run.error }, state => { setRate(state.rate); setExample(state.example); run.replace(state.run, state.error); }, run.stop);
   return <section className="panel architecture-training" aria-label="Обучение ViT" {...film.labEvents}>{film.animation}<h3>ViT: обучите патчи, FFN и классификатор</h3>
-    <p>16 картинок 4×4: горизонтальные и вертикальные полосы с шумом, разной яркостью и инверсией контраста. Восемь отдельных картинок validation получают другой шум и не участвуют в SGD. Каждый шаг использует всю обучающую выборку.</p>
+    <p>16 картинок 4×4: горизонтальные и вертикальные полосы с шумом, разной яркостью и инверсией контраста. Восемь отдельных картинок validation получают другой шум и не участвуют в SGD. Каждый шаг использует всю обучающую выборку, поэтому случайности в шагах нет: это SGD с полным батчем, то есть обычный градиентный спуск.</p>
     <p className="formula">4 патча 2×2 → E + P (d=2) → softmax(QKᵀ/√2)V + residual → tanh-FFN + residual → mean(h²) → 2 logits → CE.</p>
-    <p>Все 40 параметров обучаются. Это маленький учебный вариант ViT: одна голова, FFN 2→2, без LayerNorm и CLS. Усредняются квадраты признаков, чтобы читать ориентацию при смене контраста. Начните с «80 шагов SGD».</p>
+    <p>Градиент получают все 40 параметров, но на этих данных Q и K почти не меняются. Это маленький учебный вариант ViT: одна голова, FFN 2→2, без LayerNorm и CLS. Усредняются квадраты признаков, чтобы читать ориентацию при смене контраста. Начните с «80 шагов SGD».</p>
     <Controls run={run} rate={rate} setRate={setRate} count={80} label="ViT" />
     <p>Точность train: {fmt(train.accuracy * 100, 1)}%; validation: <strong>{fmt(validation.accuracy * 100, 1)}%</strong>. Это проверка на новых вариантах двух знакомых узоров, а не на естественных фотографиях.</p>
     <Range label="Картинка validation ViT" value={example} min={0} max={7} step={1} onChange={setExample} />
-    <div className="atr-image-row"><ImageGrid pixels={sample.image.flat()} title={`Цель: ${sample.label === 0 ? 'вертикальные' : 'горизонтальные'} полосы`} /><div><p>P(вертикальные) = {fmt(trace.probabilities[0], 4)}</p><p>P(горизонтальные) = {fmt(trace.probabilities[1], 4)}</p><p>Положительные пиксели зелёные, отрицательные оранжевые; знак указан в клетке. Насыщенность ограничена |x|=1.</p></div></div>
+    <div className="atr-image-row"><ImageGrid pixels={sample.image.flat()} title={`Цель: ${sample.label === 0 ? 'вертикальные' : 'горизонтальные'} полосы`} /><div><p>P(вертикальные) = {fmt(trace.probabilities[0], 4)}</p><p>P(горизонтальные) = {fmt(trace.probabilities[1], 4)}</p><p>Положительные пиксели зелёные, отрицательные оранжевые; знак указан в клетке. Чем больше |x|, тем темнее клетка; шкала ограничена |x|=1.</p></div></div>
     <Table title="Пиксели выбранной validation-картинки" columns={['Строка', 'c0', 'c1', 'c2', 'c3']} rows={sample.image.map((row, i) => [i, ...row.map(x => fmt(x, 4))])} />
     <Table title="Внимание между патчами, сумма строки = 1" columns={['Запрос', 'Ключ 0', 'Ключ 1', 'Ключ 2', 'Ключ 3']} rows={trace.attention.map((row, i) => [i, ...row.map(x => fmt(x, 4))])} />
     <p>У полосатой картинки все четыре патча почти одинаковы, поэтому веса внимания остаются около 0,25, а Q и K почти не меняются. Узор здесь различают patch-проекция, V, FFN и голова.</p>
     <Weights family="vit" parameters={run.parameters} gradients={gradients} rate={rate} />
     <Exercise question="Если заморозить patch-проекцию и Q/K/V, что покажет таблица весов?" options={['Изменятся только незамороженные группы: позиции, FFN и голова', 'Все группы обязаны измениться']} correct={0} explanation="Замороженные patch-проекция и Q/K/V получили бы нулевое изменение. В этом опыте заморозки нет: таблица показывает изменение каждой группы." />
-    <p><a href="https://arxiv.org/abs/2010.11929">ViT: исходная архитектура</a></p>
+    <p><a target="_blank" rel="noreferrer" href="https://arxiv.org/abs/2010.11929">ViT: исходная архитектура</a></p>
   </section>;
 }
 
@@ -122,7 +122,7 @@ export function MoeTrainingLab() {
   const winners = [0, 1].map(j => trace.rows.filter(row => row.winner === j).length);
   const film = useFrontierFilm('moetraining', { rate, balance, run: { parameters: run.parameters, steps: run.steps, history: run.history }, error: run.error }, state => { setRate(state.rate); setBalance(state.balance); run.replace(state.run, state.error); }, run.stop);
   return <section className="panel architecture-training" aria-label="Обучение MoE" {...film.labEvents}>{film.animation}<h3>MoE: router и эксперты учатся вместе</h3>
-    <p>Два линейных эксперта учатся приближать y=|x|. Router выдаёт softmax от двух affine-logit. На каждом train-примере вычисляются оба эксперта: гладкая смесь позволяет передавать градиент через router. Каждый шаг использует всю обучающую выборку. «200 шагов SGD» показывает специализацию по знаку x.</p>
+    <p>Два линейных эксперта учатся приближать y=|x|. Router выдаёт softmax от двух affine-logit. На каждом train-примере вычисляются оба эксперта: гладкая смесь позволяет передавать градиент через router. Каждый шаг использует всю обучающую выборку, поэтому случайности в шагах нет: это SGD с полным батчем, то есть обычный градиентный спуск. «200 шагов SGD» показывает специализацию по знаку x.</p>
     <p className="formula">ŷ = p₁(x)·E₁(x) + p₂(x)·E₂(x)<br />L = MSE + λ·(2Σₑ mean_batch(pₑ)² − 1).</p>
     <Range label="Вес балансировки λ" value={balance} min={0} max={1} step={.05} onChange={setBalance} />
     <Controls run={run} rate={rate} setRate={setRate} count={200} label="MoE" />
@@ -133,7 +133,7 @@ export function MoeTrainingLab() {
     <p>Validation MSE жёсткого top-1: <strong>{fmt(hardMse, 5)}</strong>; мягкой смеси: {fmt(heldout.mse, 5)}. При top-1 остаётся только выбранный эксперт с весом 1. Эта замена может ухудшить результат: обучали мягкую смесь. Оба эксперта считались на train, поэтому здесь нет экономии sparse-вычислений.</p>
     <Weights family="moe" parameters={run.parameters} gradients={trace.gradients} rate={rate} />
     <Exercise question="Доказывает ли одинаковая средняя нагрузка, что эксперты хорошо решают задачу?" options={['Да, балансировка заменяет MSE', 'Нет, нужны MSE и отдельная validation']} correct={1} explanation="Равномерный router может смешивать два плохих эксперта. Сравнивайте баланс, функции экспертов и ошибку на новых x." />
-    <p className="note">Здесь importance penalty по средним вероятностям; это не hard-load auxiliary loss Switch Transformer. Нет capacity/drop и нелинейных FFN экспертов.</p><p><a href="https://arxiv.org/abs/2101.03961">Switch Transformers: промышленная sparse-маршрутизация</a></p>
+    <p className="note">Здесь importance penalty по средним вероятностям; это не hard-load auxiliary loss Switch Transformer. Нет capacity/drop и нелинейных FFN экспертов.</p><p><a target="_blank" rel="noreferrer" href="https://arxiv.org/abs/2101.03961">Switch Transformers: промышленная sparse-маршрутизация</a></p>
   </section>;
 }
 
@@ -143,7 +143,7 @@ export function SsmTrainingLab() {
   const gradients = useMemo(() => trainingGradient('ssm', run.parameters, run.steps, 0), [run.parameters, run.steps]);
   const film = useFrontierFilm('ssmtraining', { rate, example, run: { parameters: run.parameters, steps: run.steps, history: run.history }, error: run.error }, state => { setRate(state.rate); setExample(state.example); run.replace(state.run, state.error); }, run.stop);
   return <section className="panel architecture-training" aria-label="Обучение SSM" {...film.labEvents}>{film.animation}<h3>SSM: научитесь удерживать первый сигнал</h3>
-    <p>В x₀ записан сигнал; за ним идут пять небольших независимых помех. Только последний выход должен восстановить x₀. Train содержит 12 последовательностей, validation — 8 новых амплитуд и помех. Каждый шаг использует всю обучающую выборку. Нажмите «100 шагов SGD».</p>
+    <p>В x₀ записан сигнал; за ним идут пять небольших независимых помех. Только последний выход должен восстановить x₀. Train содержит 12 последовательностей, validation — 8 новых амплитуд и помех. Каждый шаг использует всю обучающую выборку, поэтому случайности в шагах нет: это SGD с полным батчем, то есть обычный градиентный спуск. Нажмите «100 шагов SGD».</p>
     <p className="formula">Aⱼ = tanh(aⱼ); hₜⱼ = Aⱼhₜ₋₁ⱼ + Bⱼxₜ; yₜ = Σⱼ Cⱼhₜⱼ; L = (y₅ − x₀)².</p>
     <p>Обучаются все девять a/B/C. Градиент последнего выхода проходит через все шесть обновлений h; обрыва BPTT нет. Ограничение |Aⱼ|&lt;1 задаёт устойчивое затухание. Это дискретная диагональная SSM без селективности Mamba.</p>
     <Controls run={run} rate={rate} setRate={setRate} count={100} label="SSM" />
@@ -181,9 +181,9 @@ function DenoiserBody({ kind, setKind }: { kind: DenoiserKind; setKind: (kind: D
     <p>При скорости обучения 0,06 после 160 шагов обе сети ещё дают шум вместо узора. U-Net с 25 параметрами не приходит к чистым узорам и за 1000 шагов. DiT со скоростью 0,2 после 320 шагов чаще приближается к узору, но не при каждом seed.</p>
     <p className="formula">x̂₀ = (xₜ − √(1−ᾱₜ)·ε̂θ(xₜ,t))/√ᾱₜ<br />xₜ₋₁ = √ᾱₜ₋₁·x̂₀ + √(1−ᾱₜ₋₁)·ε̂θ(xₜ,t).</p>
     <div className="atr-controls"><Range label="Seed начального шума" value={seed} min={1} max={999} step={1} onChange={setSeed} /><Range label="Кадр обратного процесса t" value={frame} min={0} max={8} step={1} onChange={setFrame} /></div>
-    <div className="button-row"><button disabled={frame === 8} onClick={() => setFrame(frame + 1)}>← К более шумному кадру</button><button disabled={frame === 0} onClick={() => setFrame(frame - 1)}>Шаг к x₀ →</button></div>
+    <div className="button-row"><button aria-disabled={frame === 8} onClick={() => setFrame(Math.min(8, frame + 1))}>← К более шумному кадру</button><button aria-disabled={frame === 0} onClick={() => setFrame(Math.max(0, frame - 1))}>Шаг к x₀ →</button></div>
     <div className="atr-image-row"><ImageGrid pixels={trajectory[0].pixels} title="Начальный шум x₈" /><ImageGrid pixels={selected.pixels} title={`Выбранный кадр x${selected.time}`} /><ImageGrid pixels={trajectory.at(-1)!.pixels} title="Полученный x₀" /></div>
-    <p>Цвет: зелёный для x≥0, оранжевый для x&lt;0, насыщенность до |x|=1; знак указан в клетке, если |x| &gt; 0,05. Сам расчёт не обрезает числа; слабая модель может дать большие значения и нечёткий узор.</p>
+    <p>Цвет: зелёный для x≥0, оранжевый для x&lt;0, чем больше |x|, тем темнее клетка (до |x|=1); знак указан в клетке, если |x| &gt; 0,05. Сам расчёт не обрезает числа; слабая модель может дать большие значения и нечёткий узор.</p>
     <Table title={`Численные пиксели сэмпла, t=${frame}`} columns={['Строка', 'c0', 'c1', 'c2', 'c3']} rows={[0, 1, 2, 3].map(r => [r, ...selected.pixels.slice(r * 4, r * 4 + 4).map(x => fmt(x, 5))])} />
     <details><summary>Все шаги обратного процесса</summary><Table title="Проверка масштаба сэмплирования" columns={['t', 'ᾱ', 'Минимум', 'Максимум', 'RMS пикселей']} rows={trajectory.map(row => [row.time, fmt(denoisingAlpha(row.time), 5), fmt(Math.min(...row.pixels), 4), fmt(Math.max(...row.pixels), 4), fmt(Math.sqrt(row.pixels.reduce((s, x) => s + x * x, 0) / 16), 4)])} /></details>
   </div>;
@@ -196,6 +196,6 @@ export function DenoiserTrainingLab() {
     <p>Смена архитектуры начинает новый опыт с исходными весами. Сравните снижение MSE после «160 шагов SGD»; ёмкость сетей разная, это не сравнительный benchmark.</p>
     <DenoiserBody kind={kind} setKind={setKind} />
     <Exercise question="Что минимизирует обучение ε-prediction?" options={['MSE между предсказанным и добавленным шумом', 'Разницу между двумя цветными миниатюрами']} correct={0} explanation="MSE вычисляется по 16 числам ε. Цвет миниатюры ограничивает отображение, но не loss и не обратный процесс." />
-    <p><a href="https://arxiv.org/abs/2212.09748">DiT</a> · <a href="https://arxiv.org/abs/2010.02502">DDIM: детерминированное сэмплирование</a></p>
+    <p><a target="_blank" rel="noreferrer" href="https://arxiv.org/abs/2212.09748">DiT</a> · <a target="_blank" rel="noreferrer" href="https://arxiv.org/abs/2010.02502">DDIM: детерминированное сэмплирование</a></p>
   </section>;
 }

@@ -33,20 +33,21 @@ export function BpeLab() {
   const trained = useMemo(() => trainBpe(corpus, 20), [corpus]);
   const currentStep = Math.min(step, trained.steps.length), model = useMemo(() => trainBpe(corpus, currentStep), [corpus, currentStep]);
   const encoded = applyBpe(text, model), nextPairs = bpePairs(model.tokens), next = nextPairs[0];
+  const finished = currentStep >= trained.steps.length, capped = finished && !!next;
   return <CoreTopicFilm slug="bpe" current={{ corpus, text, step }} example={{ corpus: 'низ низ низ ниже ниже низкий низкий', text: 'низкий ниже 🦊', step: 3 }} restore={value => { setCorpus(value.corpus);setText(value.text);setStep(value.step); }}><section className="token-adaptation-lab" aria-label="Лаборатория BPE">
     <h3>BPE: учим правила слияния, затем применяем их к новому тексту</h3>
     <p>Byte Pair Encoding здесь показан в учебном символьном варианте: стартовые токены — кодовые точки Unicode.
       Пробелы и переводы строк участвуют в подсчёте; корпус — один непрерывный поток. Нормализации и разбиения на слова нет.</p>
     <div className="lab-grid">
-      <section className="panel controls"><h3>1. Обучение на корпусе</h3>
+      <section className="panel controls"><h4>1. Обучение на корпусе</h4>
         <label>Учебный корпус (до 500 UTF-16 единиц)<textarea value={corpus} maxLength={500} rows={4} onChange={event => { setCorpus(event.target.value); setStep(0); }} /></label>
         {trained.steps.length > 0 && <Range label="Применено обученных слияний" value={currentStep} min={0} max={trained.steps.length} step={1} onChange={setStep} />}
-        <div className="button-row"><button type="button" disabled={currentStep >= trained.steps.length} onClick={() => setStep(currentStep + 1)}>Следующее слияние</button>
+        <div className="button-row"><button type="button" aria-disabled={finished} onClick={() => setStep(Math.min(trained.steps.length, currentStep + 1))}>Следующее слияние</button>
           <button type="button" onClick={() => setStep(0)}>Начать с символов</button></div>
         <p>Исходных символов: {Array.from(corpus).length}. Выполнено слияний: {currentStep}. Токенов в корпусе: {model.tokens.length}. Токенов в словаре: {model.vocabulary.length}.</p>
         <p className="note">Обучение ограничено 20 правилами. Пары сортируются по частоте; при равенстве — по строковому ключу JSON [левый, правый] в порядке UTF-16. Замена идёт слева направо без перекрытия: «aaaa» даёт частоту «a+a» = 3, но две замены.</p>
       </section>
-      <section className="panel"><h3>Какая пара будет следующей?</h3>
+      <section className="panel"><h4>Какая пара {capped ? 'была бы' : 'будет'} следующей?</h4>
         {next ? <><p className="formula">{visible(next.left)} + {visible(next.right)} → {visible(next.left + next.right)}<br />Частота соседней пары: {next.count}</p>
           <ScrollTable label="Частоты пар"><table className="data-table"><caption>Первые 8 пар в детерминированном порядке</caption><thead><tr><th scope="col">Пара</th><th scope="col">Частота</th></tr></thead>
             <tbody>{nextPairs.slice(0, 8).map(pair => <tr key={JSON.stringify([pair.left, pair.right])}><th scope="row"><code>{visible(pair.left)} + {visible(pair.right)}</code></th><td>{pair.count}</td></tr>)}</tbody></table></ScrollTable></>
@@ -54,7 +55,7 @@ export function BpeLab() {
         <div className="token-lab-tokens" role="group" aria-label="Токены обучающего корпуса">{model.tokens.map((token, i) => <code key={i}>{visible(token)}</code>)}</div>
       </section>
     </div>
-    <section className="panel"><h3>2. Применение уже выученных правил</h3>
+    <section className="panel"><h4>2. Применение уже выученных правил</h4>
       <label>Новый текст: меняет только токенизацию, а не правила<textarea value={text} maxLength={500} rows={2} onChange={event => setText(event.target.value)} /></label>
       <p>Сначала текст разбивается на символы, затем применяются выученные правила в порядке обучения; сейчас их {currentStep}. Частоты нового текста не пересчитываются.</p>
       <ScrollTable label="Токены и ID нового текста"><table className="data-table"><caption>Токены, ID в текущем словаре и точное восстановление</caption><thead><tr><th scope="col">Позиция</th><th scope="col">Токен (JSON)</th><th scope="col">ID</th></tr></thead>
@@ -67,8 +68,8 @@ export function BpeLab() {
           <tbody>{model.vocabulary.map((token, i) => <tr key={i}><th scope="row">{i}</th><td><code>{visible(token)}</code></td></tr>)}</tbody></table></ScrollTable>
       </details>
     </section>
-    {currentStep >= trained.steps.length && <p>{trained.steps.length ? 'Все правила применены. Верните ползунок назад, чтобы проверить прогноз.' : 'В этом корпусе нет пар для слияния. Введите хотя бы два символа, чтобы проверить прогноз.'}</p>}
-    <PredictionExperiment question="Если применить следующее обученное слияние к корпусу, число токенов…" options={['Уменьшится', 'Увеличится', 'Не изменится']} disabled={!next || currentStep >= trained.steps.length}
+    {finished && <p>{capped ? 'Применены все 20 разрешённых правил; пары для слияния ещё остались. Верните ползунок назад, чтобы проверить прогноз.' : trained.steps.length ? 'Все правила применены. Верните ползунок назад, чтобы проверить прогноз.' : 'В этом корпусе нет пар для слияния. Введите хотя бы два символа, чтобы проверить прогноз.'}</p>}
+    <PredictionExperiment question="Если применить следующее обученное слияние к корпусу, число токенов…" options={['Уменьшится', 'Увеличится', 'Не изменится']} disabled={finished}
       run={prediction => {
         const after = trainBpe(corpus, currentStep + 1); setStep(currentStep + 1);
         return { correct: prediction === 0, before: `Токенов: ${model.tokens.length}`, after: `Токенов: ${after.tokens.length}`, explanation: 'Выбранная пара встретилась в корпусе; хотя бы одна неперекрывающаяся замена соединит два токена в один.' };
@@ -87,20 +88,20 @@ export function GatedFfnLab() {
     <p>Один токен с тремя признаками проходит FFN 3 → 4 → 3. Четыре скрытых канала — индексы,
       а три выходных компоненты образуют реальный вектор y. Этот блок не смешивает соседние токены.</p>
     <div className="lab-grid">
-      <section className="panel controls"><h3>Вход и вариант блока</h3>
+      <section className="panel controls"><h4>Вход и вариант блока</h4>
         <label>Нелинейность<select value={kind} onChange={event => setKind(event.target.value as FfnKind)}><option value="relu">ReLU</option><option value="gelu">GELU (tanh-приближение)</option><option value="swiglu">SwiGLU</option></select></label>
         {input.map((value, i) => <Range key={i} label={`Признак x${i + 1}`} value={value} min={-2} max={2} step={.01} onChange={v => setInput(input.map((old, j) => i === j ? v : old))} />)}
         <p className="formula">{kind === 'swiglu' ? <>u = Wup x; g = Wgate x<br />p = SiLU(g) ⊙ u; y = Wdown p</> : <>u = Wup x; p = {kind === 'relu' ? 'ReLU' : 'GELU'}(u)<br />y = Wdown p</>}</p>
         <p>Параметров без bias: {trace.parameters}. ReLU/GELU: 2dh = 24; SwiGLU: 3dh = 36 при d=3, h=4.</p>
         <p className="note">Это сравнение при одинаковой ширине. Чтобы примерно сравнять число весов, ширину SwiGLU часто уменьшают; здесь это не сделано.</p>
       </section>
-      <section className="panel"><h3>Численный выход и локальная чувствительность</h3>
+      <section className="panel"><h4>Численный выход и локальная чувствительность</h4>
         <p className="formula">y = {vector(trace.output)}<br />∂y/∂x₁ = {vector(trace.derivative)}</p>
         <p>SwiGLU использует SiLU(g) = g·σ(g). Значение gate может быть отрицательным или больше 1; это множитель, а не вероятность. При отрицательном gate знак u может измениться.</p>
         <Chart xLabel="Аргумент z (безразмерный)" yLabel="Значение нелинейности" series={(['relu', 'gelu', 'swiglu'] as FfnKind[]).map(k => ({ name: { relu: 'ReLU', gelu: 'GELU', swiglu: 'SiLU (gate SwiGLU)' }[k], points: Array.from({ length: 81 }, (_, i) => { const x = -4 + i * .1; return { x, y: activation(x, k) }; }) }))} />
       </section>
     </div>
-    <section className="panel"><h3>Трасса {label}: скрытый канал и производная</h3>
+    <section className="panel"><h4>Трасса {label}: скрытый канал и производная</h4>
       <ScrollTable label="Численная трасса FFN"><table className="data-table"><caption>Все скрытые каналы; x₂ и x₃ фиксированы при дифференцировании по x₁</caption>
         <thead><tr><th scope="col">Канал j</th><th scope="col">uⱼ = Wup x</th><th scope="col">{kind === 'swiglu' ? 'gⱼ = Wgate x' : 'zⱼ = uⱼ'}</th><th scope="col">{kind === 'swiglu' ? 'SiLU(gⱼ)' : 'f(zⱼ)'}</th><th scope="col">{kind === 'swiglu' ? 'SiLU′(gⱼ)' : 'f′(zⱼ)'}</th><th scope="col">pⱼ</th><th scope="col">∂pⱼ/∂x₁</th></tr></thead>
         <tbody>{trace.rows.map((row, i) => <tr key={i}><th scope="row">{i + 1}</th>{[row.up, row.gate, row.activated, row.localDerivative, row.product, row.derivative].map((v, j) => <td key={j}>{fmt(v, 5)}</td>)}</tr>)}</tbody></table></ScrollTable>
@@ -134,18 +135,19 @@ export function LoraLab() {
     <p>Линейный слой 8 → 3 уже имеет базовую матрицу W₀. Full обновляет все 24 её веса.
       LoRA замораживает W₀ и обучает A[r×8], B[3×r]: y = (W₀ + BA)x. Здесь масштаб α/r = 1, bias нет.</p>
     <div className="lab-grid">
-      <section className="panel controls"><h3>Общая задача и SGD</h3>
+      <section className="panel controls"><h4>Общая задача и SGD</h4>
         <Range label="Ранг адаптера r" value={rank} min={1} max={3} step={1} onChange={r => restart(() => setRank(r))} />
         <label>Истинное изменение задачи<select value={taskRank} onChange={event => restart(() => setTaskRank(Number(event.target.value) as 1 | 3))}><option value="1">Ранг 1: представим одним адаптером</option><option value="3">Ранг 3: ограничение ранга r=1 видно</option></select></label>
         <Range label="Шум только обучающих ответов" value={noise} min={0} max={.5} step={.01} onChange={n => restart(() => setNoise(n))} />
         <Range label="Скорость SGD η" value={eta} min={.05} max={1} step={.05} onChange={n => restart(() => setEta(n))} />
         <div className="button-row">{[1, 50, 500].map(count => <button type="button" key={count} aria-disabled={epochs >= 1000} onClick={() => setEpochs(Math.min(1000, epochs + count))}>+{count} {count === 1 ? 'эпоха' : 'эпох'}</button>)}<button type="button" onClick={() => setEpochs(0)}>Сбросить обучение</button></div>
         {epochs >= 1000 && <p>Достигнут предел 1000 эпох. Сбросьте обучение, чтобы начать заново.</p>}
-        <p role="status">Выполнено эпох: {epochs}. На каждой эпохе считается полный градиент по 16 обучающим примерам; held-out не участвует в градиенте.</p>
+        <p role="status">Выполнено эпох: {epochs}. Held-out MSE: Full {fmt(last.fullHeldout, 5)}, LoRA {fmt(last.loraHeldout, 5)}.</p>
+        <p>На каждой эпохе считается полный градиент по 16 обучающим примерам (SGD с полным батчем); held-out не участвует в градиенте.</p>
         <p>Обучаемых параметров: Full 24; LoRA r(8+3) = {rank * 11}. {rank * 11 < 24 ? `Экономия: ${24 - rank * 11} ${plural(24 - rank * 11, 'вес', 'веса', 'весов')}.` : 'Экономии обучаемых весов при этом ранге нет.'} Базовые 24 веса LoRA остаются в памяти.</p>
         <p className="note">Одинаковые данные и η; методы имеют разную параметризацию и скорость сходимости. Опыт не сравнивает стоимость обучения больших моделей.</p>
       </section>
-      <section className="panel"><h3>Ошибки train и held-out</h3>
+      <section className="panel"><h4>Ошибки train и held-out</h4>
         <p className="formula">MSE = ΣₙΣᵢ(ŷₙᵢ − yₙᵢ)² / (3N)<br />Full: train {fmt(last.fullTrain, 6)}, held-out {fmt(last.fullHeldout, 6)}<br />LoRA: train {fmt(last.loraTrain, 6)}, held-out {fmt(last.loraHeldout, 6)}</p>
         <Chart xLabel="Эпоха SGD (индекс)" yLabel="MSE на фиксированной выборке" series={[
           { name: 'Full train', color: '#27694e', points: result.history.map(h => ({ x: h.epoch, y: h.fullTrain })) },
@@ -156,7 +158,7 @@ export function LoraLab() {
         <p className="note">16 train-входов — ±2eⱼ для восьми признаков. 8 held-out входов — фиксированные плотные векторы, их ответы без шума. Обе выборки известны и детерминированы. Низкий train MSE сам по себе не гарантирует низкий held-out MSE.</p>
       </section>
     </div>
-    <section className="panel"><h3>Что изменилось в весах?</h3>
+    <section className="panel"><h4>Что изменилось в весах?</h4>
       <p className="formula">Full: ||W − W₀||F = {fmt(norm(fullDelta), 6)}<br />LoRA: ||BA||F = {fmt(norm(loraDelta), 6)}, ||W − W₀||F = {fmt(norm(result.lora.w.map((row, i) => row.map((v, j) => v - BASE_WEIGHT[i][j]))), 6)}<br />Текущий градиент: ||∂L/∂Wfull||F = {fmt(norm(fullGrad.w), 6)}; ||∂L/∂A||F = {fmt(norm(loraGrad.a), 6)}; ||∂L/∂B||F = {fmt(norm(loraGrad.b), 6)}</p>
       <p>A начинается с детерминированных ненулевых значений, B = 0: в начале BA = 0, а выход совпадает с W₀x.
         Поэтому на первом шаге ∂L/∂A = 0, но ∂L/∂B обычно ненулевой. Если обе матрицы нулевые, обе производные останутся нулевыми.</p>
@@ -164,7 +166,7 @@ export function LoraLab() {
         <MatrixTable title="W₀: общая базовая матрица, заморожена в LoRA" values={BASE_WEIGHT} /><MatrixTable title="A: обучаемая матрица LoRA" values={result.lora.a} /><MatrixTable title="B: обучаемая матрица LoRA" values={result.lora.b} /><MatrixTable title="BA: изменение LoRA" values={loraDelta} /><MatrixTable title="Wfull − W₀: полное изменение" values={fullDelta} /><MatrixTable title="Истинное изменение задачи" values={result.data.targetDelta} />
       </details>
     </section>
-    <section className="panel"><h3>Один невиденный при обучении вход</h3>
+    <section className="panel"><h4>Один невиденный при обучении вход</h4>
       <Range label="Номер примера held-out (индекс)" value={sampleIndex + 1} min={1} max={8} step={1} onChange={n => setSampleIndex(n - 1)} />
       <p>x = {vector(sample.x)}</p>
       <ScrollTable label="Предсказания на held-out"><table className="data-table"><caption>Три настоящие компоненты выхода для одного общего входа</caption><thead><tr><th scope="col">Метод</th><th scope="col">y₁</th><th scope="col">y₂</th><th scope="col">y₃</th></tr></thead><tbody>{['База W₀x', 'Цель', 'Full', 'LoRA'].map((name, i) => <tr key={name}><th scope="row">{name}</th>{predictions[i].map((v, j) => <td key={j}>{fmt(v, 6)}</td>)}</tr>)}</tbody></table></ScrollTable>

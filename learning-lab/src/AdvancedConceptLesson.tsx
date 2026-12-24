@@ -47,7 +47,7 @@ function Reparameterization() {
     <Range label="Один фиксированный шум ε" value={epsilon} min={-2} max={2} onChange={setEpsilon} />
     <div className="concept-flow"><span>ε = {fmt(epsilon)}</span><b>→</b><span>× σ = {fmt(result.sigma)}</span><b>→</b><span>+ μ = {fmt(mu)}</span><b>→</b><span>z = {fmt(result.z)}</span></div>
     <div className="concept-numbers"><span>∂z/∂μ <strong>{fmt(result.dMu)}</strong></span><span>∂z/∂ℓ <strong>{fmt(result.dLogVariance)}</strong></span></div>
-    <p>z = μ + exp(ℓ/2)·ε. Для этого образца ε не меняется при дифференцировании. Слайдер выбирает образец вручную; в обучении ε действительно случайно берут из N(0,1).</p>
+    <p>z = μ + exp(ℓ/2)·ε. Для этого образца ε не меняется при дифференцировании. Ползунок выбирает образец вручную; в обучении ε действительно случайно берут из N(0,1).</p>
   </section>;
 }
 function Variational() {
