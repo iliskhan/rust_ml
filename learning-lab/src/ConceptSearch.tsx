@@ -79,7 +79,7 @@ export function ConceptSearch({ open, onOpenChange, lessonId }: {
       onClose={() => onOpenChange(false)}>
       <div className="concept-search-header"><h2 id={`${id}-title`}>Найти понятие</h2>
         <button type="button" onClick={() => onOpenChange(false)}>Закрыть поиск</button></div>
-      <p id={`${id}-help`}>Разбор откроется поверх этого урока. Ваши числа останутся на месте; обучение на паузе. Enter — открыть первый результат.</p>
+      <p id={`${id}-help`}>Разбор откроется поверх этого урока. Ваши числа останутся на месте; обучение на паузе. Введите слово и нажмите Enter — откроется первый результат.</p>
       <label htmlFor={`${id}-query`}>Название или смысл понятия</label>
       <input ref={input} id={`${id}-query`} type="search" value={query} onChange={event => setQuery(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && query.trim() && found.length) { event.preventDefault(); choose(found[0].id); } }}

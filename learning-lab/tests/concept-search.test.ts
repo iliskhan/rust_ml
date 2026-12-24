@@ -26,6 +26,8 @@ test('word forms, abbreviations and common names put the intended concept first'
     слой: 'matrix', слои: 'matrix', слоя: 'matrix', слоёв: 'matrix', производных: 'derivative', софтмакс: 'softmax', лосс: 'loss', батч: 'batches-epochs',
     тест: 'train-validation-test', валидация: 'train-validation-test', lr: 'learning-rate', f1: 'evaluation', бэкпроп: 'backpropagation', матожидание: 'expectation',
     'нормальное распределение': 'gaussian', 'стандартное отклонение': 'variance',
+    'обратный ход': 'backpropagation', репараметризация: 'reparameterization', 'трюк репараметризации': 'reparameterization', shape: 'tensor', размерность: 'tensor',
+    'цепь Маркова': 'markov-chain', 'марковская цепь': 'markov-chain', дисконтирование: 'discounted-return',
     'насколько ошиблась сеть': 'loss', 'как менять настройки': 'learning-rate', 'что такое градиент': 'gradient',
   })) assert.equal(searchConcepts(query)[0]?.id, id, query);
 });
