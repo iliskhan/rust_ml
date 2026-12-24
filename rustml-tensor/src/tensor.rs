@@ -154,7 +154,7 @@ impl<T: DType> Tensor<T> {
             .data
             .as_standard_layout()
             .into_owned()
-            .into_shape(IxDyn(new_shape.dims()))
+            .into_shape_with_order(IxDyn(new_shape.dims()))
             .map_err(|e| RustMLError::invalid_shape(new_shape.dims(), &e.to_string()))?;
 
         Ok(Self::new(new_data, Arc::clone(&self.device)))
