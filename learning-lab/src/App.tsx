@@ -92,7 +92,7 @@ function LearningShell() {
   }, []);
   useLayoutEffect(() => {
     if (!routeChanged.current) return;
-    if (lessonRoute(window.location.hash).topicId) { routeChanged.current = false; return; }
+    if (lessonRoute(window.location.hash).topicId && history.state?.tab !== true) { routeChanged.current = false; return; }
     main.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
     const top = routePositions.current.get(lesson.id) ?? 0;
     window.scrollTo({ top, behavior: 'instant' });

@@ -1,4 +1,4 @@
-import { practiceChapterIds } from './practice/placement.ts';
+import { practiceChapter, practiceChapterIds } from './practice/placement.ts';
 
 export function lessonRoute(hash: string) {
   const [lessonId, query = ''] = hash.replace(/^#/, '').split('?');
@@ -17,12 +17,37 @@ export function topicChapter(lessonId: string, topicId: string | null) {
   return best;
 }
 
+/** The inverse of topicChapter. */
+export const chapterTopic = (lessonId: string, index: number): string | null => practiceChapter(lessonId, index) ?? null;
+
+const placeKey = 'rustml-last-lesson';
+
+/** The clean address of a lesson; null for service pages and for a hash that is not a lesson id. */
+function placeHash(hash: string) {
+  const { lessonId, topicId } = lessonRoute(hash);
+  if (!/^[a-z0-9-]+$/.test(lessonId) || ['map', 'curriculum', 'practice', 'sources'].includes(lessonId)) return null;
+  return topicId ? explanationHref(lessonId, topicId) : `#${lessonId}`;
+}
+
+export function rememberPlace(storage: Pick<Storage, 'setItem'> | undefined, hash: string): void {
+  const place = placeHash(hash);
+  if (!place) return;
+  try { storage?.setItem(placeKey, place); } catch { /* Without storage the lesson works; only the way back to it is lost. */ }
+}
+
+export function lastPlace(storage: Pick<Storage, 'getItem'> | undefined, knownIds: string[]): string | null {
+  try {
+    const place = placeHash(storage?.getItem(placeKey) ?? '');
+    return place && knownIds.includes(lessonRoute(place).lessonId) ? place : null;
+  } catch { return null; }
+}
+
 export function explanationAnchor(lessonId: string, topicId: string | null) {
   const anchors: Record<string, string[]> = {
     neuron: ['neuron-result', 'neuron-activation', 'neuron-batch'],
     loss: ['loss-mse-controls', 'loss-bce-controls'],
     backprop: ['backprop-walkthrough', 'backprop-check'],
-    network: ['boundary-lesson-settings', 'boundary-experiment', 'network-representations', 'network-xor', 'boundary-lesson-diagnostics'],
+    network: ['boundary-final-evaluation', 'boundary-experiment', 'network-representations', 'network-xor', 'boundary-lesson-diagnostics'],
   };
   return anchors[lessonId]?.[topicChapter(lessonId, topicId)];
 }
