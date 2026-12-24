@@ -51,6 +51,11 @@ test('seeded episodes are reproducible and tabular Q learns a useful determinist
   const a=train(),b=train(); assert.deepEqual(a,b); assert.ok(a.wins>800);
   const evaluation=runQEpisode(mdp,a.q,0,0,seededRandom(7)); assert.equal(evaluation.episode.outcome,'goal'); assert.equal(evaluation.episode.steps,5);
 });
+test('the second manual walk with the same commands slips when the random sequence continues', () => {
+  const random=seededRandom(71), commands=[0,0,1,1,1];
+  function walk(){ const path=[DEFAULT_MDP.start]; for(const action of commands){ const next=sampleTransition(DEFAULT_MDP,path.at(-1)!,action,random()); path.push(next.next); if(next.terminal)break; } return path; }
+  assert.deepEqual(walk(),[8,4,0,1,2,3]); assert.deepEqual(walk(),[8,4,5,6,7]);
+});
 test('sampling boundaries, gamma/slip/alpha validation and exact policy gradient', () => {
   const mdp={...DEFAULT_MDP,slip:.2}; assert.equal(sampleTransition(mdp,8,0,0).next,4);
   assert.throws(()=>sampleTransition(mdp,8,0,1),RangeError);

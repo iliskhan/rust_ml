@@ -28,24 +28,23 @@ export function transitions(mdp: GridMDP, state: number, action: number): Transi
   }
   return results;
 }
-export function actionValue(mdp: GridMDP, state: number, action: number, values: number[]) {
-  if (values.length !== mdp.width * mdp.height || values.some(x => !Number.isFinite(x))) throw new RangeError('Нужна ценность каждой клетки');
-  return transitions(mdp, state, action).reduce((sum, t) => sum + t.probability * (t.reward + (t.terminal ? 0 : mdp.gamma * values[t.next])), 0);
-}
-export function bellmanSweep(mdp: GridMDP, values: number[]) {
-  const q = values.map((_, s) => [0, 1, 2, 3].map(a => actionValue(mdp, s, a, values)));
+const transitionTable = (mdp: GridMDP) => Array.from({ length: mdp.width * mdp.height }, (_, s) => [0, 1, 2, 3].map(a => transitions(mdp, s, a)));
+export function bellmanSweep(mdp: GridMDP, values: number[], table = transitionTable(mdp)) {
+  if (values.length !== table.length || values.some(x => !Number.isFinite(x))) throw new RangeError('Нужна ценность каждой клетки');
+  const q = table.map(actions => actions.map(choices => choices.reduce((sum, t) => sum + t.probability * (t.reward + (t.terminal ? 0 : mdp.gamma * values[t.next])), 0)));
   const updated = q.map(row => Math.max(...row));
   return { values: updated, q, residual: Math.max(...updated.map((v, i) => Math.abs(v - values[i]))) };
 }
 export function valueIteration(mdp: GridMDP, tolerance = 1e-10, limit = 2000) {
   validateMDP(mdp);
   if (!(tolerance > 0) || !Number.isInteger(limit) || limit < 1 || limit > 10000) throw new RangeError('Некорректный предел итераций');
+  const table = transitionTable(mdp);
   let values = Array(mdp.width * mdp.height).fill(0) as number[], iterations = 0;
   for (; iterations < limit; iterations++) {
-    const next = bellmanSweep(mdp, values); values = next.values;
+    const next = bellmanSweep(mdp, values, table); values = next.values;
     if (next.residual < tolerance) { iterations++; break; }
   }
-  const check = bellmanSweep(mdp, values);
+  const check = bellmanSweep(mdp, values, table);
   return { values, q: check.q, residual: check.residual, iterations, converged: check.residual < tolerance };
 }
 export function zeroQ(mdp: GridMDP): QTable { validateMDP(mdp); return Array.from({ length: mdp.width * mdp.height }, () => [0, 0, 0, 0]); }

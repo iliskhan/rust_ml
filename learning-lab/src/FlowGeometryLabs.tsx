@@ -95,11 +95,11 @@ export function FlowMatchingLab() {
       <p>MLP 3 → 24 → 2 со скрытым tanh получает x, y и время t, возвращает две компоненты скорости. Обучение создаёт независимые пары «гауссовский шум N(0,I) → данные» и регрессирует скорость прямого условного пути. Все 146 весов и bias меняются настоящим backprop и Adam в браузере.</p>
       <p>В начале сеть случайная. ODE использует только vθ(x,t): выбранная точка данных (оранжевый квадрат) ей не передаётся. Учебные данные двумерные; это не генератор фотографий.</p></div>
     <div className="lab-grid"><div className="panel"><h4>1. Обучи поле и измени интегрирование</h4>
-      <div className="button-row"><button aria-pressed={distribution === 'blobs'} onClick={() => reset('blobs')}>Два облака</button><button aria-pressed={distribution === 'ring'} onClick={() => reset('ring')}>Кольцо</button></div>
+      <div className="button-row"><button aria-pressed={distribution === 'blobs'} onClick={() => { if (distribution !== 'blobs') reset('blobs'); }}>Два облака</button><button aria-pressed={distribution === 'ring'} onClick={() => { if (distribution !== 'ring') reset('ring'); }}>Кольцо</button></div>
       <p>Смена распределения сбрасывает веса. Облака: центры ±(1,15; 0,5), шум σx=0,22, σy=0,3. Кольцо: радиус 1,4 ± шум σ=0,12.</p>
       <div className="button-row"><button onClick={() => train(100)}>Обучить +100 шагов</button><button onClick={() => train(500)}>Обучить +500 шагов</button><button onClick={() => reset()}>Сбросить обучение</button></div>
       <p role="status">Обновлений Adam: <strong>{model.steps}</strong>. MSE на 256 фиксированных проверочных парах: <strong>{fmt(loss, 5)}</strong>; до обучения: {fmt(initialLoss, 5)}.</p>
-      <p>Каждый шаг — 40 новых независимых пар и t ∈ [0,1]; learning rate 0,008. Проверочные пары не используются для градиента. Их условные скорости могут различаться рядом с одной (x,t), поэтому residual MSE не обязан исчезнуть.</p>
+      <p>Каждый шаг — 40 новых псевдослучайных пар и t ∈ [0,1]; learning rate 0,008. Проверочные пары не используются для градиента. Их условные скорости могут различаться рядом с одной (x,t), поэтому residual MSE не обязан исчезнуть.</p>
       <Range label="Время пути t (не пространственная ось)" value={time} min={0} max={1} step={.05} onChange={setTime} />
       <Range label="Число шагов ODE (метод средней точки)" value={steps} min={4} max={128} step={4} onChange={setSteps} />
       <Range label="Выбранная частица" value={selected + 1} min={1} max={72} step={1} onChange={value => setSelected(value - 1)} />
