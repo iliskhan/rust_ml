@@ -54,13 +54,19 @@ Vercel Sandbox и завершает созданную среду. Код уч�
    fixed argv (SDK использует фиксированную sudo/bash-обёртку), ограничивает
    resources/время/вывод и читает только фиксированный result.json. После
    остановки процессов learner-пользователя проверяются symlink/type/size.
-   Nonzero compile -> `compile_error`, nonzero run -> `runtime_error`.
-   Доказанное превышение вывода -> `output_limit`. Доказанный предел времени ->
+   Nonzero compile или больше 16 KiB её вывода -> `compile_error`, nonzero run -> `runtime_error`.
+   Больше 16 KiB вывода при запуске решения или больше 64 KiB в `result.json` ->
+   `output_limit`. Доказанный предел времени ->
    `time_limit`: код выхода 152 (SIGXCPU, исчерпан CPU-лимит команды) или ненулевой
-   код после полных 10 секунд, отведённых на запуск решения. Обрыв по более короткому
-   остатку времени, общий deadline и неоднозначный OOM остаются
-   инфраструктурной ошибкой. Ошибка provision,
-   provider/DB/lease -> `infrastructure`. Guest не выбирает transport category.
+   код после полных 10 секунд, отведённых на запуск решения.
+   Нехватка памяти внутри процесса ученика (MemoryError, аварийное завершение) ->
+   `runtime_error`. Категория `memory_limit` разрешена в SQL и компараторе, но provider
+   её сейчас не выдаёт. Процессы ученика, которые остались после пяти проходов
+   `pkill`, -> `runtime_error`. Обрыв по более короткому
+   остатку времени и общий deadline остаются инфраструктурной ошибкой. Ошибка provision,
+   provider/DB/lease -> `infrastructure`. Guest `result.json` не может заявить
+   `infrastructure`. Код ученика может сам вызвать категорию неудачи, например
+   завершиться с кодом 152 (`time_limit`); зачёта это не даёт.
 6. `finishResult(bundle, caseResults)` вне learner sandbox проверяет digest,
    количество cases и bounded values/protocol/ID/shape/numeric tolerance.
    `caseResults` имеет форму `[{raw: string}|{error: trustedCategory}]`.
@@ -90,6 +96,22 @@ session/key/revision или собственный attempt ID и запуска�
 Vercel `waitUntil`. Результат читается клиентом через own-read RLS; потерянный
 ответ повторяется с прежним ключом. Исходный код берётся из сохранённой версии
 в БД. Сравнение с ожидаемым ответом происходит в доверенном supervisor.
+
+**Серверное окружение** (значения хранятся только в Vercel):
+
+| Переменная | Что это |
+|---|---|
+| `PRACTICE_API_DATABASE_URL` | Подключение login `rustml_api`: приём отправки и чтение своей попытки |
+| `PRACTICE_WORKER_DATABASE_URL` | Подключение login `rustml_worker`: claim, renew, finish, поиск ожидающих jobs |
+| `SUPABASE_PUBLISHABLE_KEY` | Публичный ключ проекта для проверки JWT через Supabase Auth |
+| `CRON_SECRET` | 32–1024 символа, защищает `practice-reap` и `practice-recover` |
+
+Оба URL — session pooler ровно такого вида, без query-параметров:
+`postgresql://<login>.<project ref>:<пароль>@aws-1-eu-central-1.pooler.supabase.com:5432/postgres`.
+TLS и CA задаёт `server-runtime.mjs`, поэтому `?sslmode=require` не нужен и отвергается.
+При любом другом виде URL или без ключа `practice-grade` отвечает 503 `grading_unavailable`
+на каждый запрос; `practice-recover` без верного worker URL — 503 `recovery_unavailable`.
+Без `CRON_SECRET` оба cron-адреса отвечают 503.
 
 Миграция `202610130006_grading_manifests.sql` добавляет immutable editions для
 существующих variant IDs, lease fencing и резервирование ограниченной квоты.
@@ -159,6 +181,8 @@ Python starter того же exercise/release; learner source никогда н�
 
 После обычной проверки тот же удерживаемый `waitUntil` выполняет один bounded sweep
 `practice_due_attempts`: максимум 20 IDs, два worker, общий invocation deadline.
+Если проверка вернулась в очередь, перед sweep есть пауза 5,5 секунды: SQL разрешает
+повтор через 5 секунд, и этот sweep повторяет её один раз.
 Workers вызывают исходный supervisor без повторного drain; каждый claim по-прежнему
 резервирует квоту и проверяет lease/fencing. Submit, отклонённый из-за заполненной
 очереди валидной собственной сессии, также планирует этот sweep. После трёх попыток
@@ -197,7 +221,12 @@ trusted comparator и категоризация transport ошибок. Эти 
   совместима и с развёрнутым, и с новым API: оба считают пустой claim состоянием `idle`.
 - Supervisor не делает claim, если до конца вызова осталось меньше 60 секунд: claim
   резервирует бюджет и расходует одно из трёх поколений.
-- После `infrastructure` или `compile_error` от provider остальные cases не запускаются: итог уже известен.
+- После `infrastructure` или `compile_error` остальные cases не запускаются: итог уже известен.
+  Python сообщает `compile_error` в `result.json`, JavaScript и Rust — кодом компиляции.
+- Job получает не больше 195 секунд из 210 до `claim_deadline_at`: SQL не продлевает аренду
+  дальше этого срока, а без живой аренды `finish_practice_job` отвечает `stale_lease`.
+- Решение JavaScript может содержать `export` или `module.exports`; функция без `return` даёт
+  `null`, то есть неверный ответ, а не ошибку выполнения.
 - Аренда считается потерянной при ответе `renewed=false` или после трёх неудачных
   запросов продления подряд. Один сбой соединения больше не прерывает проверку.
 - `time_limit` и правило 10 секунд проверены на mocks. Что настоящая Sandbox возвращает
@@ -205,3 +234,4 @@ trusted comparator и категоризация transport ошибок. Эти 
 - `rustc` вызывается с `--error-format=short -Awarnings`, чтобы предупреждения не занимали
   лимит вывода 16 KiB. Список аргументов закреплён и в `execution.mjs`, и в `vercel-provider.mjs`:
   меняйте оба, иначе provider отвергнет каждую Rust-проверку.
+- Серверный код проверяет TypeScript: `node node_modules/typescript/bin/tsc -p tsconfig.server.json`.
