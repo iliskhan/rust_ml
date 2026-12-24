@@ -247,7 +247,7 @@ test('all Python and Rust fixtures and invalid domains (opt-in installed toolcha
       return item.solution.python+`\ntry:\n    ${name}(${Object.values(input).map(v=>literal(v,'python')).join(',')})\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(${JSON.stringify(item.id)})\n`;
     }).join('\n')+'\nprint(json.dumps(outputs))';
     writeFileSync(pySource,py);
-    const pyResult=spawnSync(process.env.PRACTICE_PYTHON||'python',['-X','utf8',pySource],{encoding:'utf8',timeout:30000});
+    const pyResult=spawnSync(process.env.PRACTICE_PYTHON||(process.platform==='win32'?'python':'python3'),['-X','utf8',pySource],{encoding:'utf8',timeout:30000});
     assert.equal(pyResult.status,0,pyResult.stderr||pyResult.error?.message);
     (JSON.parse(pyResult.stdout) as unknown[]).forEach((value,i)=>close(value,fixtureExpected[i]));
     const modules=exercises.map((item,i)=>{

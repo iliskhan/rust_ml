@@ -276,7 +276,7 @@ test('attention mask, RoPE, normalization, cache and deterministic sampling nume
 // Extra author audit: set PRACTICE_VERIFY_ALL_LANGUAGES=1 to verify Python and Rust references.
 // Runtimes can be pinned via PRACTICE_PYTHON / PRACTICE_RUSTC, never via lesson input.
 test('cross-language author fixture audit (opt-in toolchain check)', {skip:process.env.PRACTICE_VERIFY_ALL_LANGUAGES!=='1'}, () => {
-  const python=process.env.PRACTICE_PYTHON || 'python';
+  const python=process.env.PRACTICE_PYTHON || (process.platform==='win32'?'python':'python3');
   const rustc=process.env.PRACTICE_RUSTC || 'rustc';
   const pyProgram='import json\noutputs=[]\n'+fixtureCases.map(({item,input})=>{
     const name=item.solution.python.match(/def (\w+)/)![1];
