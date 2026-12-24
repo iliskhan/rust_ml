@@ -2,7 +2,7 @@
 .scene3d .scene3d-heading{font-size:17px;font-weight:600;color:var(--deep);line-height:1.5}
 .scene3d .scene3d-description{margin-top:8px;font-size:14px;line-height:1.7;color:#455b43}
 .scene3d-view{min-width:0;margin-top:12px;border:1px solid #e0e6d8;border-radius:8px;background:#f7f9f2;overflow:hidden}
-.scene3d-view>svg{display:block;touch-action:pan-y;user-select:none;cursor:grab;max-width:100%}
+.scene3d-view>svg{display:block;touch-action:pan-y pinch-zoom;user-select:none;cursor:grab;max-width:100%}
 .scene3d-view>svg:active{cursor:grabbing}
 .scene3d-view>p{padding:18px}
 .scene3d-frame{fill:none;stroke:#b8c7b0;stroke-width:.75;stroke-dasharray:3 4}
@@ -12,7 +12,7 @@
 .scene3d-axis-key li{overflow-wrap:anywhere}
 .scene3d .scene3d-note{font-size:12px;line-height:1.65;color:#53674b;margin-top:9px}
 .scene3d-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;margin-top:15px}
-.scene3d-controls .range-control>span{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:13px;line-height:1.5}
+.scene3d-controls .range-control>span{display:flex;justify-content:space-between;gap:6px;align-items:center;line-height:1.5}
 .scene3d-controls .range-control output{font-size:12px;flex-shrink:0}
 .scene3d-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .scene3d-buttons button{font-size:12px;padding:8px 11px;min-height:44px}

@@ -14,8 +14,19 @@ export function fmt(value: number, digits = 3): string {
   return format.format(rounded);
 }
 
-/** Probability from 0 to 1 as a percentage. Only an exact 0 is shown as 0%. */
-export const percent = (probability: number): string => probability > 0 && probability < .0005 ? '<0,1%' : `${fmt(probability * 100, 1)}%`;
+/** Every digit of a stored number, with the Russian decimal comma. */
+export const exact = (value: number): string => Object.is(value, -0) ? '-0' : String(value).replace('.', ',');
+
+/** Probability from 0 to 1 as a percentage. Only an exact 0 and an exact 1 are shown as 0% and 100%. */
+export function percent(probability: number): string {
+  if (!Number.isFinite(probability)) return fmt(probability);
+  if (probability > 0 && probability < .0005) return '<0,1%';
+  const text = fmt(probability * 100, 1);
+  return probability < 1 && text === '100' ? '>99,9%' : `${text}%`;
+}
+
+/** True for a typed number outside the range. A number field reports an unfinished text such as «-» as an empty string. */
+export const outOfRange = (text: string, min: number, max: number): boolean => text !== '' && !(Number(text) >= min && Number(text) <= max);
 
 const pluralRules = new Intl.PluralRules('ru');
 /** Only the noun: plural(2, 'точка', 'точки', 'точек') is 'точки'. Fractions take the second form: 1,5 точки. */

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fmt, fmtVector, percent, plural, trainingStatus } from '../src/format.ts';
+import { exact, fmt, fmtVector, outOfRange, percent, plural, trainingStatus } from '../src/format.ts';
 
 const plain = (text: string) => text.replace(/\s/g, ' ');
 
@@ -35,8 +35,20 @@ test('the cached formatter of fmt gives the same text as toLocaleString for ordi
   }
 });
 
+test('exact keeps every digit and only changes the decimal sign', () => {
+  assert.deepEqual([.1 + .2, -.4, 1.5e-7, -0, 12].map(exact), ['0,30000000000000004', '-0,4', '1,5e-7', '-0', '12']);
+});
+
 test('percent keeps an exact zero apart from a small probability', () => {
   assert.deepEqual([0, 3.6e-6, 2.894e-4, .0005, .0007, .072, .5, 1].map(percent), ['0%', '<0,1%', '<0,1%', '0,1%', '0,1%', '7,2%', '50%', '100%']);
+});
+
+test('percent keeps an exact one apart from a large probability and gives no unit to a missing number', () => {
+  assert.deepEqual([.9994, .9996, 1 - 1e-9, NaN].map(percent), ['99,9%', '>99,9%', '>99,9%', 'не определено']);
+});
+
+test('a matrix cell reports a finished number outside its range, not an unfinished one', () => {
+  assert.deepEqual(['5', '-40', '-4', '4', '-0.5', ''].map(text => outOfRange(text, -4, 4)), [true, true, false, false, false, false]);
 });
 
 test('plural gives the Russian noun form', () => {

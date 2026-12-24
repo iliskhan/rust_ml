@@ -10,7 +10,7 @@ html{scrollbar-gutter:stable}
 [hidden]{display:none!important}
 button,select{min-height:44px}
 button{font-weight:550}
-input[type=range]{height:32px;touch-action:pan-y}
+input[type=range]{height:32px;touch-action:pan-y pinch-zoom}
 summary{min-height:40px;padding:7px 0;font-size:15px}
 summary::marker{color:var(--green)}
 h1,h2,h3{text-wrap:balance}
@@ -53,7 +53,6 @@ h1:focus:not(:focus-visible),.explorer-title h2:focus:not(:focus-visible){outlin
 .data-table caption{font-size:12px;color:#5d7153}
 .data-table thead th{font-size:12px;color:#5b6c52}
 .data-table th,.data-table td{padding:11px 8px}
-.range-control>span{font-size:15px}
 .range-control output{font-size:14px;background:var(--soft);padding:1px 6px;border-radius:4px}
 .chart-legend{font-size:12px;color:#516748;gap:9px 16px}
 .exercise{background:#eaf0df;border-radius:12px;padding:24px 26px}

@@ -1,15 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { answerFeedback } from './animationInteraction.ts';
 import { autoDomain, axisTicks, fitTicks, linePath, seriesDashes, type ChartPoint } from './chartScale.ts';
-import { fmt, plural } from './format.ts';
+import { exact, fmt, outOfRange, plural } from './format.ts';
 import { optionOrder } from './optionOrder.ts';
 import './range-control.css';
 import './chart-data.css';
 
-export { fmt, fmtVector, percent, plural, trainingStatus } from './format.ts';
+export { exact, fmt, fmtVector, percent, plural, trainingStatus } from './format.ts';
 
-export function Range({ label, value, min, max, step = 0.1, onChange }: {
-  label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void;
+/** `slider={false}` leaves only the number field: a range such as all 32-bit seeds has more values than a slider has pixels. */
+export function Range({ label, value, min, max, step = 0.1, slider = true, onChange }: {
+  label: string; value: number; min: number; max: number; step?: number; slider?: boolean; onChange: (n: number) => void;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -27,19 +28,23 @@ export function Range({ label, value, min, max, step = 0.1, onChange }: {
     if (next !== value) onChange(next);
   }
   return <div className="range-control">
-    <span className="range-control-heading"><label htmlFor={id}>{label}</label><output htmlFor={id} aria-live="off">{fmt(value, 4)}</output></span>
+    <span className="range-control-heading"><label htmlFor={id}>{label}</label>{slider && <output htmlFor={id} aria-live="off">{fmt(value, 4)}</output>}</span>
     <div className="range-control-inputs">
-      <input id={id} type="range" value={value} min={min} max={max} step={step} onChange={e => {
+      {slider && <input id={id} type="range" value={value} min={min} max={max} step={step} onChange={e => {
         setDraft(null);
         setInvalid(false);
         onChange(Number(e.target.value));
-      }} />
-      <input type="number" aria-label={`${label} (точное значение)`} value={draft ?? String(value)}
+      }} />}
+      {/* A computed value can have 16 digits. The field shows six decimals; the model keeps them all, because only a draft is committed. */}
+      <input type="number" id={slider ? undefined : id} aria-label={slider ? `${label} (точное значение)` : undefined} value={draft ?? String(Number(value.toFixed(6)))}
         min={min} max={max} step={step} required aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : undefined}
         title="Точное значение: Enter — применить, Esc — отменить"
         onChange={e => { setDraft(e.target.value); setInvalid(false); }}
         onBlur={e => commit(e.currentTarget)}
+        // The arrow keys and the spinner give a complete number, so it is applied on release.
+        onPointerUp={e => commit(e.currentTarget)}
+        onKeyUp={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') commit(e.currentTarget); }}
         onKeyDown={e => {
           if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget); }
           if (e.key === 'Escape' && (draft !== null || invalid)) { e.preventDefault(); e.stopPropagation(); setDraft(null); setInvalid(false); }
@@ -55,6 +60,7 @@ export function NumberCell({ label, value, min, max, step, onChange }: {
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return <input type="number" aria-label={label} value={draft ?? String(value)} min={min} max={max} step={step}
+    aria-invalid={(draft !== null && outOfRange(draft, min, max)) || undefined} title={`Допустимо от ${fmt(min)} до ${fmt(max)}`}
     onChange={event => {
       const next = event.target.valueAsNumber;
       setDraft(event.target.value);
@@ -83,7 +89,7 @@ export function TableScroll({ label, className, children }: { label: string; cla
 
 export type Series = { name: string; points: ChartPoint[]; color?: string; dashed?: boolean };
 const colors = ['#27694e', '#b75d24', '#6a52a0', '#2a7293'];
-const chartValue = (value: number) => Number.isNaN(value) ? 'Не определено (NaN)' : value === Infinity ? 'Плюс бесконечность' : value === -Infinity ? 'Минус бесконечность' : String(value);
+const chartValue = (value: number) => Number.isNaN(value) ? 'Не определено (NaN)' : value === Infinity ? 'Плюс бесконечность' : value === -Infinity ? 'Минус бесконечность' : exact(value);
 export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
   series: Series[]; xLabel: string; yLabel: string; xDomain?: [number, number]; yDomain?: [number, number]; children?: ReactNode;
 }) {
@@ -121,11 +127,12 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
   const plotWidth = right - left;
   const x = (v: number) => left + (v - xmin) / (xmax - xmin || 1) * (right - left);
   const y = (v: number) => bottom - (v - ymin) / (ymax - ymin || 1) * (bottom - top);
+  const name = `По вертикали: ${yLabel}; по горизонтали: ${xLabel}`;
   const pointCount = (count: number) => `${count} ${plural(count, 'точка', 'точки', 'точек')}`;
   return <div className="chart" ref={ref}>
     <div className="chart-axis-label">{yLabel}</div>
-    <svg viewBox={`0 0 ${width} ${bottom + textSize.height + 16}`} role="img" aria-label={`${yLabel} в зависимости от ${xLabel}`}>
-      <title>{yLabel} в зависимости от {xLabel}</title>
+    <svg viewBox={`0 0 ${width} ${bottom + textSize.height + 16}`} role="img" aria-label={name}>
+      <title>{name}</title>
       <desc>{series.map(s => `${s.name}: ${pointCount(s.points.length)}`).join('; ')}. Все исходные точки доступны в разделе «Данные графика» под изображением.</desc>
       <g visibility="hidden" aria-hidden="true"><g ref={xMeasure}>{xTicks.map((t, i) => <text key={i}>{t.text}</text>)}</g><g ref={yMeasure}>{yTicks.map((t, i) => <text key={i}>{t.text}</text>)}</g></g>
       <defs><clipPath id={id}>{/* 4 px of air: a point or line exactly on the edge stays whole. */}<rect x={left - 4} y={top - 4} width={plotWidth + 8} height={bottom - top + 8} /></clipPath></defs>
@@ -155,15 +162,15 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
       <summary>Данные графика · {pointCount(series.reduce((count, item) => count + item.points.length, 0))}</summary>
       {dataOpen && <>
         <p>Все исходные точки без дополнительного округления. Нечисловые и бесконечные координаты указаны в таблице, но не рисуются на графике.</p>
-        <div className="chart-data-scroll" tabIndex={0} role="region" aria-label={`Данные графика: ${yLabel} в зависимости от ${xLabel}. Прокручиваемая таблица`}>
+        <TableScroll label={`Данные графика. ${name}`} className="chart-data-scroll">
           <table>
-            <caption>{yLabel} в зависимости от {xLabel}</caption>
+            <caption>{name}</caption>
             <thead><tr><th scope="col">Серия и точка</th><th scope="col">{xLabel}</th><th scope="col">{yLabel}</th></tr></thead>
             <tbody>{series.flatMap((item, seriesIndex) => item.points.length ? item.points.map((point, pointIndex) => <tr key={`${seriesIndex}-${pointIndex}`}>
               <th scope="row">{item.name} · {pointIndex + 1}</th><td>{chartValue(point.x)}</td><td>{chartValue(point.y)}</td>
             </tr>) : [<tr key={`${seriesIndex}-empty`}><th scope="row">{item.name}</th><td colSpan={2}>Нет точек</td></tr>])}</tbody>
           </table>
-        </div>
+        </TableScroll>
       </>}
     </details>
   </div>;

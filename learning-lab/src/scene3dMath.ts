@@ -41,6 +41,11 @@ export function rotatePoint([x, y, z]: Vec3, yaw: number, pitch: number): Vec3 {
   return [across, Math.cos(b) * z - Math.sin(b) * groundDepth, Math.sin(b) * z + Math.cos(b) * groundDepth];
 }
 
+/** An axis starts at the minimum corner of the cube. Its line lies behind the data when its midpoint is farther than the cube centre. */
+export function axisBehind(index: number, yaw: number, pitch: number): boolean {
+  return rotatePoint([0, 1, 2].map(i => i === index ? 0 : -1) as unknown as Vec3, yaw, pitch)[2] < 0;
+}
+
 /** Camera angles after a drag of dx, dy pixels: the near side of the scene follows the pointer. A touch only turns, because it also scrolls the page. */
 export function dragAngles(start: { yaw: number; pitch: number; touch: boolean }, dx: number, dy: number) {
   return {

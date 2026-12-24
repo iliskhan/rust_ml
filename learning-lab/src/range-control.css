@@ -52,6 +52,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.range-control input[type=number]:only-child {
+  flex: 1 1 6.25rem;
+  width: auto;
+}
+
 .range-control input[aria-invalid=true] {
   border-color: #a14426;
 }

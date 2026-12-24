@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertAxes, buildSceneGeometry, clipPolygon, clipSegment, dragAngles, inCube, normalizePoint, projectPoint, rotatePoint, sortByDepth, type SceneAxes, type ScenePrimitive, type Vec3 } from '../src/scene3dMath.ts';
+import { assertAxes, axisBehind, buildSceneGeometry, clipPolygon, clipSegment, dragAngles, inCube, normalizePoint, projectPoint, rotatePoint, sortByDepth, type SceneAxes, type ScenePrimitive, type Vec3 } from '../src/scene3dMath.ts';
 
 const axes: SceneAxes = [{ label: 'x', min: -2, max: 2 }, { label: 'y', min: 10, max: 30 }, { label: 'z', min: 0, max: 100 }];
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
@@ -94,6 +94,11 @@ test('3D: all geometry types share depth ordering, with rear points behind surfa
   assert.deepEqual(sortByDepth(primitives, 0, 0).map(p => p.name), ['rear', 'line', 'surface', 'front']);
   assert.deepEqual(sortByDepth(primitives, 180, 0).map(p => p.name), ['front', 'surface', 'line', 'rear']);
   assert.equal(primitives[0].name, 'front');
+});
+
+test('3D: axis lines are behind the data only when the camera looks from the other side', () => {
+  assert.deepEqual([0, 1, 2].map(index => axisBehind(index, 35, 25)), [false, false, false]);
+  assert.deepEqual([0, 1, 2].map(index => axisBehind(index, 180, 25)), [true, true, true]);
 });
 
 test('3D: sample class and split markers survive normalization and depth sorting', () => {
