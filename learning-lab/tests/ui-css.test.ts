@@ -138,6 +138,17 @@ test('CSS: every variable without a fallback is defined', () => {
   for (const [file, text] of [...css, ...components]) for (const [, name] of text.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(name), `${file}: ${name}`);
 });
 
+test('CSS: text follows the font size of the browser, except SVG text in a fixed viewBox', () => {
+  // These stylesheets still use px. Delete a name here together with the px sizes of its file.
+  const pending = new Set(['boundary-playground.css', 'decision-boundary.css', 'practice/practice.css', 'word2vec-lab.css']);
+  const svgText = /(?:text|\.gr-node-name|\.gr-node-value|\.boundary-confusion-map)$/;
+  for (const { file, selectors, declarations } of rules) {
+    if (pending.has(file) || selectors.every(selector => svgText.test(selector))) continue;
+    for (const [property, declared] of declarations)
+      if (property === 'font' || property === 'font-size') assert.doesNotMatch(declared, /\dpx/, `${file}: ${selectors} has ${property}: ${declared}`);
+  }
+});
+
 test('CSS: a narrow screen enlarges the text of the RoPE plot, which shrinks with its 300-unit viewBox', () => {
   assert.ok(parseFloat(value('transformer-course.css', '.tc-rope text', 'font-size')) >= 16);
 });

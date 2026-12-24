@@ -11,4 +11,4 @@
 .token-adaptation-lab .button-row { margin-top: 16px; }
 .token-adaptation-lab .formula { overflow-wrap: anywhere; }
 .token-adaptation-lab ol { padding-left: 22px; overflow-wrap: anywhere; }
-@media (max-width: 560px) { .token-adaptation-lab textarea { font-size: 16px; } .token-lab-table { font-size: 12px; } }
+@media (max-width: 560px) { .token-adaptation-lab textarea { font-size: 1rem; } .token-lab-table { font-size: .75rem; } }
