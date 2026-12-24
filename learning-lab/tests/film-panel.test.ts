@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createElement as h } from 'react'
@@ -28,3 +29,9 @@ test('the film panel: caption line under the video, open new case, closed help, 
     assert.doesNotMatch(html, /Ролик закончился/)
   } finally { await server.close() }
 })
+
+test('the end panel stands directly under the video, before the chapters', () => {
+  const source = readFileSync(new URL('../src/LessonAnimation.tsx', import.meta.url), 'utf8');
+  assert.ok(source.indexOf('className="film-end"') > source.indexOf('className="film-caption"'));
+  assert.ok(source.indexOf('className="film-end"') < source.indexOf('className="lesson-animation-chapters"'));
+});

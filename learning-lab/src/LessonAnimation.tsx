@@ -150,6 +150,10 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       Ваш браузер не поддерживает видео. Прочитайте текст и таблицу ниже.
     </video>}
     {!failed && <p className="film-caption" aria-hidden="true">{cue}</p>}
+    {ended && <div className="film-end" ref={endPanel} role="group" aria-labelledby={`${id}-end`} tabIndex={-1}>
+      <p id={`${id}-end`}>Ролик закончился. Что дальше:</p>
+      <div className="button-row">{applyButton}{jumpButton}<button type="button" onClick={playAgain}>Посмотреть ещё раз</button></div>
+    </div>}
     {questionOpen && <section className="lesson-animation-question" aria-labelledby={`${id}-question`}>
       <p className="eyebrow">Пауза перед объяснением</p>
       <h4 id={`${id}-question`} ref={questionHeading} tabIndex={-1}>{question.question}</h4>
@@ -158,7 +162,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       <button type="button" onClick={continueVideo}>{answer === null ? 'Пропустить вопрос и продолжить' : 'Продолжить видео'}</button>
       <p className="note">Это пробный прогноз: он не меняет прогресс или оценки. Можно продолжить и без ответа.</p>
     </section>}
-    <div role="status">{(playMessage || ended) && <p>{playMessage || 'Ролик закончился. Ниже — что делать дальше.'}</p>}</div>
+    <div role="status">{(playMessage || ended) && <p>{playMessage || 'Ролик закончился. Что делать дальше — сразу под видео.'}</p>}</div>
     <nav className="lesson-animation-chapters" aria-label="Шаги анимации">
       {chapters.map((item, index) => <button key={item.title} type="button" disabled={failed}
         aria-current={chapter === index ? 'step' : undefined}
@@ -181,10 +185,6 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       <p className="note">Отдельный тренировочный пример после разбора. Ответ и объяснение появятся после вашего выбора; эта попытка не отправляется на сервер и не выдаёт зачёт.</p>
       <Exercise {...practice} eyebrow="Новый случай" />
     </details>
-    {ended && <div className="film-end" ref={endPanel} role="group" aria-labelledby={`${id}-end`} tabIndex={-1}>
-      <p id={`${id}-end`}>Ролик закончился. Что дальше:</p>
-      <div className="button-row">{applyButton}{jumpButton}<button type="button" onClick={playAgain}>Посмотреть ещё раз</button></div>
-    </div>}
     <div className="button-row">
       {applyButton}
       <button type="button" disabled={!example.canRestore} onClick={() => { videoRef.current?.pause(); example.onRestore(); focusLessonSection(target) }}>Вернуть мои настройки</button>
