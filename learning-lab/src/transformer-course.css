@@ -5,7 +5,7 @@
 .transformer-course button, .transformer-course input, .transformer-course select { font: inherit; }
 .transformer-course button { cursor: pointer; }
 .transformer-course button:disabled, .transformer-course button[aria-disabled="true"] { cursor: default; opacity: .45; }
-.transformer-course label:has(> select) { display: grid; gap: .4rem; margin-block: .9rem; }
+.transformer-course label:has(> select) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-block: .9rem; }
 .transformer-course select { max-width: 100%; padding: .55rem; border: 1px solid var(--field-border); border-radius: .5rem; background: var(--panel, #fff); color: inherit; }
 .tc-course-intro { max-width: 80ch; font-size: .94rem; }
 .tc-chapters { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .85rem; }
