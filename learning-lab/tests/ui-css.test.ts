@@ -81,8 +81,10 @@ test('CSS: the text of a concept plot grows on a phone, because its viewBox shri
   assert.deepEqual(sizes, ['12px', '16px']);
 });
 
-test('CSS: scenes and sliders that keep vertical scrolling also keep the two-finger zoom', () => {
-  for (const [file, selector] of [['styles.css', 'input[type=range]'], ['scene3d.css', '.scene3d-view>svg']]) assert.equal(value(file, selector, 'touch-action'), 'pan-y pinch-zoom');
+test('CSS: no element blocks the two-finger zoom, and scenes and sliders also keep vertical scrolling', () => {
+  for (const [file, selector] of [['styles.css', 'input[type=range]'], ['scene3d.css', '.scene3d-view>svg'], ['network-flow3d.css', '.network-flow-canvas>svg']]) assert.equal(value(file, selector, 'touch-action'), 'pan-y pinch-zoom');
+  for (const { file, selectors, declarations } of rules) for (const [property, declared] of declarations)
+    if (property === 'touch-action') assert.equal(declared, 'pan-y pinch-zoom', `${file}: ${selectors}`);
 });
 
 test('CSS: the rays of the Word2Vec map, whose angles the lesson compares, reach 3:1', () => {
@@ -139,8 +141,8 @@ test('CSS: every variable without a fallback is defined', () => {
 });
 
 test('CSS: text follows the font size of the browser, except SVG text in a fixed viewBox', () => {
-  // These stylesheets still use px. Delete a name here together with the px sizes of its file.
-  const pending = new Set(['boundary-playground.css', 'decision-boundary.css', 'practice/practice.css', 'word2vec-lab.css']);
+  // This stylesheet still uses px. Delete the exception together with its px sizes.
+  const pending = new Set(['practice/practice.css']);
   const svgText = /(?:text|\.gr-node-name|\.gr-node-value|\.boundary-confusion-map)$/;
   for (const { file, selectors, declarations } of rules) {
     if (pending.has(file) || selectors.every(selector => svgText.test(selector))) continue;
@@ -151,18 +153,6 @@ test('CSS: text follows the font size of the browser, except SVG text in a fixed
 
 test('CSS: a narrow screen enlarges the text of the RoPE plot, which shrinks with its 300-unit viewBox', () => {
   assert.ok(parseFloat(value('transformer-course.css', '.tc-rope text', 'font-size')) >= 16);
-});
-
-test('CSS: two-finger zoom works over the network scheme and both decision maps', () => {
-  assert.equal(value('network-flow3d.css', '.network-flow-canvas>svg', 'touch-action'), 'pan-y pinch-zoom');
-  for (const file of ['boundary-playground.css', 'decision-boundary.css']) assert.doesNotMatch(css.get(file)!, /touch-action/, file);
-});
-
-test('CSS: text of the network lesson follows the font size of the browser', () => {
-  for (const { file, selectors, declarations } of rules) if (['boundary-playground.css', 'decision-boundary.css', 'network-flow3d.css'].includes(file))
-    // SVG text in a fixed viewBox keeps px.
-    if (!selectors.every(selector => /(^| )text$/.test(selector))) for (const [property, declared] of declarations)
-      if (property === 'font-size') assert.doesNotMatch(declared, /px/, `${file}: ${selectors}`);
 });
 
 test('CSS: no text is set below 12 px', () => {

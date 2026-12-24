@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { cnnShiftComparison, SHIFT_FILTER } from './cnnShiftMath';
 import { PredictionExperiment } from './PredictionExperiment';
-import { Range, fmt } from './ui';
+import { Range, TableScroll, fmt } from './ui';
 import { useLearningActive } from './learning-context';
 import './cnn-shift-lab.css';
 
@@ -12,13 +12,13 @@ function makeInput(pattern: Pattern) {
 }
 
 function Grid({ label, values, scale = 1, marked, onSelect }: { label: string; values: number[][]; scale?: number; marked?: (y: number, x: number) => boolean; onSelect?: (y: number, x: number) => void }) {
-  return <div className="cnn-shift-grid-scroll" tabIndex={0} role="region" aria-label={label}>
+  return <TableScroll label={label} className="cnn-shift-grid-scroll">
     <table className="data-table"><caption>{label}</caption><thead><tr><th scope="col">y\x</th>{values[0]?.map((_, x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
       <tbody>{values.map((row, y) => <tr key={y}><th scope="row">{y}</th>{row.map((value, x) => <td key={x} className={marked?.(y, x) ? 'cnn-shift-marked' : undefined}
         style={{ backgroundColor: value === 0 ? undefined : `rgba(${value > 0 ? '39, 105, 78' : '183, 93, 36'}, ${0.28 * Math.min(1, Math.abs(value) / scale)})` }}>
         {onSelect ? <button type="button" aria-label={`${label}, y=${y}, x=${x}, значение ${fmt(value)}`} aria-pressed={!!marked?.(y, x)} onClick={() => onSelect(y, x)}>{fmt(value, 2)}</button> : <>{fmt(value, 2)}{marked?.(y, x) ? ' ◂' : ''}</>}
       </td>)}</tr>)}</tbody></table>
-  </div>;
+  </TableScroll>;
 }
 
 function ShiftLab({ active: _active }: { active: boolean }) {

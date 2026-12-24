@@ -183,6 +183,19 @@ test('the live text of the boundary lesson does not change with every training s
   } finally { globalThis.window = originalWindow; await server.close(); }
 });
 
+test('a seed of the boundary lab is typed, not chosen on a slider with four billion values', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { BoundaryPlayground } = await server.ssrLoadModule('/src/BoundaryPlayground.tsx');
+    const seeds = renderToStaticMarkup(h(LearningProvider, null, h(BoundaryPlayground))).match(/<input[^>]* max="4294967295"[^>]*>/g) ?? [];
+    assert.equal(seeds.length, 4);
+    for (const input of seeds) assert.match(input, /type="number"/);
+  } finally { console.error = originalError; await server.close(); }
+});
+
 test('practice waits until it is near the viewport when the browser can tell', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const original = globalThis.IntersectionObserver;

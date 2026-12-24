@@ -1,16 +1,16 @@
 import { useFrontierFilm } from './FrontierTopicFilms';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Scene3D from './Scene3D';
-import { Chart, Exercise, Range, fmt } from './ui';
+import { Chart, Exercise, Range, TableScroll, fmt } from './ui';
 import type { SceneLine, ScenePoint, Vec3 } from './scene3dMath';
 import { EGNN_COORDINATES, EGNN_FEATURES, conditionalFlowPoint, createFieldModel, createFlowModel, equivarianceTrace, fieldPixel, fieldSamples, flowData, flowNoise, flowSamples, flowShapeError, flowStatistics, integrateFlow, neuralField, pathPoint, referenceField, renderFieldRay, tinyLoss, tinyPredict, trainField, trainFlow, type FlowDistribution, type Vec2 } from './flowGeometryMath';
 import './flow-geometry.css';
 
 function NumericTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: ReactNode[][] }) {
-  return <div className="fg-table-scroll" tabIndex={0} role="region" aria-label={`${caption}. Прокручиваемая численная таблица`}>
+  return <TableScroll label={caption} className="fg-table-scroll">
     <table className="data-table"><caption>{caption}</caption><thead><tr>{columns.map(column => <th scope="col" key={column}>{column}</th>)}</tr></thead>
       <tbody>{rows.map((row, i) => <tr key={i}>{row.map((value, j) => j === 0 ? <th scope="row" key={j}>{value}</th> : <td key={j}>{value}</td>)}</tr>)}</tbody></table>
-  </div>;
+  </TableScroll>;
 }
 const numbers = (values: readonly number[], digits = 4) => `[${values.map(v => fmt(v, digits)).join('; ')}]`;
 const rgb = (color: Vec3) => `rgb(${color.map(v => Math.round(255 * Math.max(0, Math.min(1, v)))).join(' ')})`;

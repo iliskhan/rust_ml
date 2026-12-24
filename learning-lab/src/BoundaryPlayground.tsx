@@ -309,9 +309,9 @@ export function BoundaryPlayground() {
         <p>До запуска предскажите, может ли линейный выход теперь отделять центр от кольца. Проверьте карту и численный входной вектор в «Скрытых представлениях». Объясните, почему линейность по готовым признакам не означает прямую границу в исходных x₁/x₂. Радиальный признак выбран специально для кругов; на полумесяцах и спирали его польза не гарантирована.</p>
       </details>
       <div className="boundary-seeds">
-        <Range label="Seed данных" value={settings.seed} min={0} max={4294967295} step={1} onChange={seed => changeSettings({ seed })} />
-        <Range label="Seed начальных весов" value={training.initSeed} min={0} max={4294967295} step={1} onChange={initSeed => changeSettings({ initSeed })} />
-        <Range label="Seed порядка batch" value={training.batchSeed} min={0} max={4294967295} step={1} onChange={batchSeed => changeSettings({ batchSeed })} />
+        <Range label="Seed данных" value={settings.seed} min={0} max={4294967295} step={1} slider={false} onChange={seed => changeSettings({ seed })} />
+        <Range label="Seed начальных весов" value={training.initSeed} min={0} max={4294967295} step={1} slider={false} onChange={initSeed => changeSettings({ initSeed })} />
+        <Range label="Seed порядка batch" value={training.batchSeed} min={0} max={4294967295} step={1} slider={false} onChange={batchSeed => changeSettings({ batchSeed })} />
       </div>
       <div className="boundary-layers">{config.layers.map((layer, index) => <fieldset key={index}><legend>Скрытый слой {index + 1}</legend>
         <Range label={`Нейронов в слое ${index + 1}`} value={layer.width} min={1} max={16} step={1} onChange={width => changeLayer(index, { width })} />

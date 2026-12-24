@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { boundaryNeuronParameters, traceBoundary, type BoundaryConfig, type BoundaryDataset, type BoundaryTrace } from './boundaryNetworkMath';
+import { boundaryNeuronParameters, boundarySampleId, traceBoundary, type BoundaryConfig, type BoundaryDataset, type BoundaryTrace } from './boundaryNetworkMath';
 import { AnalyzeNumbers, LearningActivity } from './learning-context';
 import { Scene3D, type SceneAxes, type Vec3 } from './ThreeD';
-import { fmt, plural } from './ui';
+import { TableScroll, exact, fmt, plural } from './ui';
 import './hidden-representations.css';
 
 type TracedPoint = { id: string; input: [number, number]; target: 0 | 1; validation: boolean; trace: BoundaryTrace };
@@ -10,8 +10,6 @@ type Axis = { label: string; min: number; max: number };
 const colors = ['#27669a', '#26724b'];
 const vector = (values: readonly number[]) => `[${values.map(value => fmt(value, 6)).join('; ')}]`;
 const coordinate = (index: number) => `h${index + 1}`;
-// Every digit of the stored number, with the Russian decimal comma.
-const exact = (value: number) => Object.is(value, -0) ? '-0' : String(value).replace('.', ',');
 
 function hiddenAxis(points: readonly (readonly number[])[], index: number): Axis {
   const values = points.map(point => point[index]);
@@ -74,8 +72,8 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
   const axes = [...new Set([...choice.axes.filter(axis => axis < width), ...Array.from({ length: width }, (_, i) => i)])].slice(0, 3);
   const neuron = Math.min(choice.neuron, Math.max(0, width - 1));
   const points = useMemo<TracedPoint[]>(() => [
-    ...dataset.train.map((point, i) => ({ ...point, id: `T${String(i + 1).padStart(3, '0')}`, validation: false })),
-    ...dataset.validation.map((point, i) => ({ ...point, id: `V${String(i + 1).padStart(3, '0')}`, validation: true })),
+    ...dataset.train.map((point, i) => ({ ...point, id: boundarySampleId('train', i), validation: false })),
+    ...dataset.validation.map((point, i) => ({ ...point, id: boundarySampleId('validation', i), validation: true })),
   ].map(point => ({ ...point, trace: traceBoundary(params, config, point.input) })), [params, config, dataset]);
   const trace = useMemo(() => traceBoundary(params, config, probe), [params, config, probe]);
   const selectedPoint = points.find(point => point.input[0] === probe[0] && point.input[1] === probe[1]);
@@ -139,9 +137,9 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
       </details>
     </>}
     <details className="hidden-data" onToggle={event => setTableOpen(event.currentTarget.open)}><summary>Все точки и точные координаты · {points.length} точек{width ? ` · слой ${layer + 1}` : ' · входы и выход'}</summary>
-      {tableOpen && <div className="hidden-table-wrap" tabIndex={0} role="region" aria-label={`Все ${points.length} точек; таблицу можно прокручивать по горизонтали`}><table><caption>Текущие веса, шаг {step}. T — обучение, V — проверка. Числа округлены до 6 знаков; ID выбирает исходную точку без округления. {width > 0 && 'Векторы приведены целиком, включая не показанные на карте координаты.'}</caption><thead><tr><th scope="col">ID</th><th scope="col">Класс</th><th scope="col">Вход x</th>{width > 0 && <><th scope="col">Вход слоя a</th><th scope="col">Все суммы z</th><th scope="col">Полный вектор h</th></>}<th scope="col">p(класс 1)</th></tr></thead><tbody>{points.map(point => <tr key={point.id} data-sample-id={point.id} aria-current={selectedPoint?.id === point.id ? 'true' : undefined}>
+      {tableOpen && <TableScroll label={`Все точки: ${points.length}`} className="hidden-table-wrap"><table><caption>Текущие веса, шаг {step}. T — обучение, V — проверка. Числа округлены до 6 знаков; ID выбирает исходную точку без округления. {width > 0 && 'Векторы приведены целиком, включая не показанные на карте координаты.'}</caption><thead><tr><th scope="col">ID</th><th scope="col">Класс</th><th scope="col">Вход x</th>{width > 0 && <><th scope="col">Вход слоя a</th><th scope="col">Все суммы z</th><th scope="col">Полный вектор h</th></>}<th scope="col">p(класс 1)</th></tr></thead><tbody>{points.map(point => <tr key={point.id} data-sample-id={point.id} aria-current={selectedPoint?.id === point.id ? 'true' : undefined}>
         <th scope="row"><button type="button" aria-label={`Выбрать ${point.id} как общую пробу`} onClick={() => onProbeChange([...point.input])}>{point.id}</button></th><td>{point.target}</td><td>{vector(point.input)}</td>{width > 0 && <><td>{vector(point.trace.activations[layer])}</td><td>{vector(point.trace.preactivations[layer])}</td><td>{vector(point.trace.activations[layer + 1])}</td></>}<td>{fmt(point.trace.probability, 6)}</td>
-      </tr>)}</tbody></table></div>}
+      </tr>)}</tbody></table></TableScroll>}
     </details>
   </section>;
 }

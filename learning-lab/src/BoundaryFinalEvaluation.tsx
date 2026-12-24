@@ -27,7 +27,7 @@ export function BoundaryFinalEvaluation({ experiment, threshold, receipts, busy,
     <label htmlFor={`${id}-criterion`}>Почему выбрана эта модель?</label>
     <textarea id={`${id}-criterion`} value={criterion} maxLength={500} rows={2} onChange={event => setCriterion(event.target.value)} placeholder="Например: validation BCE перестала снижаться; выбран меньший из сравнимых вариантов." />
     <details><summary>Какой итоговый набор использовать?</summary>
-      <Range label="Seed итогового набора" value={testSeed} min={0} max={4294967295} step={1} onChange={setTestSeed} />
+      <Range label="Seed итогового набора" value={testSeed} min={0} max={4294967295} step={1} slider={false} onChange={setTestSeed} />
       <p className="note">Этот seed задаёт отдельный поток данных. Смена seed создаёт другую выборку и не отменяет увиденные результаты. Перебирать итоговые наборы до удачного ответа — тоже подбор.</p>
     </details>
     <p className="note">{seen ? 'Этот набор уже раскрывался в сохранённой истории. Повторная оценка использует знакомые данные.' : 'В доступной локальной истории этот набор ещё не раскрывался.'} Сохранено фактов раскрытия: {receipts.length}. История общая для всех аккаунтов этого браузера.</p>

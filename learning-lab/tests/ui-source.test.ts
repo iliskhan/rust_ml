@@ -47,3 +47,48 @@ test('a container that scrolls a table can be focused from the keyboard', () => 
   });
   assert.deepEqual(wrong, [], 'use TableScroll from ui.tsx');
 });
+
+test('only TableScroll makes a named Tab stop, so a table that fits its place is not one', () => {
+  const wrong: string[] = [];
+  visitJsx((_, attributes, where) => {
+    // A region with tabIndex={-1} only receives focus from a link. The explorer footer scrolls two hints, not a table.
+    if (attributes.get('role') === 'role="region"' && attributes.has('tabIndex') && attributes.get('tabIndex') !== 'tabIndex={-1}' && !attributes.get('className')?.includes('explorer-footer') && !where.startsWith('ui.tsx')) wrong.push(where);
+  });
+  assert.deepEqual(wrong, [], 'use TableScroll from ui.tsx');
+});
+
+test('a link to another site opens a new tab, so the numbers of the lesson stay', () => {
+  const wrong: string[] = [];
+  let links = 0;
+  visitJsx((name, attributes, where) => {
+    if (name !== 'a' || !/^href=(?:\{\s*)?["'`]https?:/.test(attributes.get('href') ?? '')) return;
+    links++;
+    if (attributes.get('target') !== 'target="_blank"' || attributes.get('rel') !== 'rel="noreferrer"') wrong.push(where);
+  });
+  assert.ok(links > 0, 'no external link was found');
+  assert.deepEqual(wrong, []);
+});
+
+test('a flow diagram is one named group', () => {
+  const wrong: string[] = [];
+  let diagrams = 0;
+  visitJsx((_, attributes, where) => {
+    if (!/(?<![\w-])(?:vg|dc|tc)-flow(?![\w-])/.test(attributes.get('className') ?? '')) return;
+    diagrams++;
+    if (!attributes.has('role') || !attributes.has('aria-label')) wrong.push(where);
+  });
+  assert.ok(diagrams > 0, 'no flow diagram was found');
+  assert.deepEqual(wrong, []);
+});
+
+test('a training button of the Transformer and Word2Vec labs keeps the keyboard focus at its step limit', () => {
+  const wrong: string[] = [];
+  visitJsx((name, attributes, where) => {
+    if (name === 'button' && attributes.has('disabled') && /^(?:HeadGeometryLab|TransformerHeadLab|TinyTransformerLab|Word2vecLab)\.tsx/.test(where)) wrong.push(where);
+  });
+  assert.deepEqual(wrong, [], 'use aria-disabled and return from the handler at the limit');
+});
+
+test('the unit of a loss is written in Russian: нат', () => {
+  for (const file of ['TinyTransformerLab.tsx', 'TransformerHeadLab.tsx', 'Word2vecLab.tsx']) assert.doesNotMatch(readFileSync(new URL(file, source), 'utf8'), /\bnat\b/, file);
+});

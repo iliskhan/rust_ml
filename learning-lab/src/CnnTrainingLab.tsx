@@ -2,7 +2,7 @@ import { CoreTopicFilm } from './CoreTopicFilms';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionExercise } from './ActionExercise';
 import { useLearningActive } from './learning-context';
-import { Chart, Range, fmt } from './ui';
+import { Chart, Range, TableScroll, fmt } from './ui';
 import {
   CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, cnnLossGradient, cnnSgdStep,
   copyCnnMatrix, createCnnParameters, checkCnnTrainingPractice, type CnnParameters,
@@ -13,7 +13,7 @@ function CnnMatrix({ values, label, selected, marked, onSelect }: {
   values: number[][]; label: string; selected?: [number, number];
   marked?: (row: number, column: number) => boolean; onSelect?: (row: number, column: number) => void;
 }) {
-  return <div className="cnn-training-scroll" tabIndex={0} role="region" aria-label={`${label}. Прокручиваемая численная таблица`}>
+  return <TableScroll label={label} className="cnn-training-scroll">
     <table className="data-table cnn-training-matrix">
       <caption>{label}</caption>
       <thead><tr><th scope="col">r / c</th>{values[0].map((_, column) => <th key={column} scope="col">{column + 1}</th>)}</tr></thead>
@@ -24,7 +24,7 @@ function CnnMatrix({ values, label, selected, marked, onSelect }: {
         </td>;
       })}</tr>)}</tbody>
     </table>
-  </div>;
+  </TableScroll>;
 }
 
 type SgdSnapshot = ReturnType<typeof cnnSgdStep> & { previousParameters: CnnParameters; learningRate: number; step: number };
@@ -139,9 +139,9 @@ export function CnnTrainingLab() {
       </div>
       <p className="formula">Для w[{wy + 1},{wx + 1}] выбранное окно даёт {fmt(window.delta, 6)} × {fmt(window.patch[wy][wx], 6)} = {fmt(window.weightContributions[wy][wx], 6)}.<br />Полный ∂MSE/∂w[{wy + 1},{wx + 1}] = Σ по всем окнам (δ × x) = {fmt(trace.weightGradient[wy][wx], 6)}<br />∂MSE/∂b = Σδ = {fmt(trace.biasGradient, 6)}</p>
       <details><summary>Все девять вкладов в выбранный общий вес</summary>
-        <div className="cnn-training-scroll" tabIndex={0} role="region" aria-label="Вклады выходных окон. Прокручиваемая таблица">
+        <TableScroll label="Вклады выходных окон" className="cnn-training-scroll">
           <table className="data-table"><caption>Вклады девяти окон в ∂MSE/∂w[{wy + 1},{wx + 1}]</caption><thead><tr><th scope="col">Выход [r,c]</th><th scope="col">Вход x</th><th scope="col">δ</th><th scope="col">δ × x</th></tr></thead><tbody>{trace.windows.map(item => <tr key={`${item.row}-${item.column}`}><th scope="row">[{item.row + 1},{item.column + 1}]</th><td>{fmt(item.patch[wy][wx], 6)}</td><td>{fmt(item.delta, 6)}</td><td>{fmt(item.weightContributions[wy][wx], 6)}</td></tr>)}</tbody><tfoot><tr><th scope="row" colSpan={3}>Сумма для w[{wy + 1},{wx + 1}]</th><td>{fmt(trace.weightGradient[wy][wx], 6)}</td></tr></tfoot></table>
-        </div>
+        </TableScroll>
       </details>
       <details><summary>Поле восприятия, чувствительность и backward по входу</summary>
         <p>Геометрическое поле всегда 3×3: оно отмечено ◂ во входе. Чувствительность выбранного ответа ∂ŷ/∂x равна соответствующему весу внутри этого поля и 0 снаружи. При нулевых весах поле существует, но чувствительность нулевая.</p>
@@ -153,12 +153,12 @@ export function CnnTrainingLab() {
       {state.last ? <>
         <p>Шаг {state.last.step}, η={fmt(state.last.learningRate, 6)}: MSE до = {fmt(state.last.before.loss, 6)}, после = {fmt(state.last.after.loss, 6)}. Градиенты в таблице вычислены до этого шага.</p>
         <p className="formula">w после = w до − η × ∂MSE/∂w; b после = b до − η × ∂MSE/∂b</p>
-        <div className="cnn-training-scroll" tabIndex={0} role="region" aria-label="Все параметры до и после одного SGD. Прокручиваемая таблица">
+        <TableScroll label="Все параметры до и после одного SGD" className="cnn-training-scroll">
           <table className="data-table"><caption>Все 10 параметров до и после шага {state.last.step}</caption><thead><tr><th scope="col">Параметр</th><th scope="col">До</th><th scope="col">Градиент до</th><th scope="col">После</th></tr></thead><tbody>
             {state.last.previousParameters.weights.flat().map((value, index) => <tr key={index}><th scope="row">w[{Math.floor(index / 3) + 1},{index % 3 + 1}]</th><td>{fmt(value, 6)}</td><td>{fmt(state.last!.before.weightGradient[Math.floor(index / 3)][index % 3], 6)}</td><td>{fmt(state.last!.parameters.weights[Math.floor(index / 3)][index % 3], 6)}</td></tr>)}
             <tr><th scope="row">b</th><td>{fmt(state.last.previousParameters.bias, 6)}</td><td>{fmt(state.last.before.biasGradient, 6)}</td><td>{fmt(state.last.parameters.bias, 6)}</td></tr>
           </tbody></table>
-        </div>
+        </TableScroll>
       </> : <p>Нажмите «1 шаг SGD», чтобы увидеть настоящий снимок параметров до и после. Ручная правка параметров очищает этот снимок.</p>}
     </section>
     <ActionExercise title="Научите общий фильтр отмечать вертикальный край" goal="Начните с нулевого фильтра, сделайте хотя бы один шаг SGD и уменьшите MSE ниже 0,05. Проверка использует настоящую loss и изменённые веса." startingConditions="исходный вход 5×5, цель [1,1,0] в каждой строке, нулевые веса и bias, η=0,05, история очищена." hint="Сначала выполните один шаг и сравните w до/после. Затем выполните 100 шагов с η=0,05. Для фиксированной матрицы ручные изменения входа не нужны." onStart={reset} check={() => checkCnnTrainingPractice(state.input, CNN_TRAINING_TARGET, state.parameters, state.steps, state.start)} stateKey={JSON.stringify([state.input, state.parameters, state.steps])} />

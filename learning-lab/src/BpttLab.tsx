@@ -2,7 +2,7 @@ import { CoreTopicFilm } from './CoreTopicFilms';
 import { lazy, Suspense, useState } from 'react';
 import { ActionExercise } from './ActionExercise';
 import { ConceptLink } from './learning-context';
-import { Chart, Range, fmt } from './ui';
+import { Chart, Range, TableScroll, fmt } from './ui';
 import { bptt, bpttPreset, sgdOutcome, trainBptt } from './bpttMath';
 import './bptt-lab.css';
 
@@ -108,7 +108,7 @@ export function BpttLab() {
       <p className="formula">{complete ? 'Полная сумма по t=1…T' : `Промежуточная сумма по t=${row.t}…T`}:<br />
         ∂L/∂Wx = {fmt(partial.wx, 6)}; ∂L/∂Wh = {fmt(partial.wh, 6)}; ∂L/∂b = {fmt(partial.b, 6)}<br />
         {complete ? `∂L/∂h₀ = ${fmt(trace.dh0, 6)}; h₀ здесь не обучается.` : 'Для SGD нужны вклады всех времён: дойдите до t=1.'}</p>
-      <div className="bptt-table-scroll" tabIndex={0} role="region" aria-label="Таблица всех времён BPTT, горизонтальная прокрутка">
+      <TableScroll label="Все времена BPTT" className="bptt-table-scroll">
         <table className="data-table"><caption>Все шаги · «…» означает ещё не раскрытый backward</caption>
           <thead><tr><th scope="col">t и этап</th><th scope="col">xₜ</th><th scope="col">hₜ₋₁</th><th scope="col">zₜ</th><th scope="col">hₜ</th><th scope="col">tanh′</th><th scope="col">Wh tanh′</th><th scope="col">gₜ</th><th scope="col">δₜ</th><th scope="col">dL/dxₜ</th><th scope="col">Вклад dWx</th><th scope="col">Вклад dWh</th><th scope="col">Вклад db</th></tr></thead>
           <tbody>{trace.steps.map((s, i) => <tr key={s.t} className={i === selectedIndex ? 'bptt-selected' : undefined}>
@@ -117,7 +117,7 @@ export function BpttLab() {
             {[s.dh, s.dz, s.dx, s.dWx, s.dWh, s.db].map((v, j) => <td key={j}>{i >= selectedIndex ? fmt(v, 6) : '…'}</td>)}
           </tr>)}</tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
     <section className="panel"><h3>Почему ранние градиенты затухают или растут</h3>
       <p>gₜ₋₁ = gₜ × Wh × (1 − hₜ²). Поэтому gₜ содержит произведение множителей следующих времён.
@@ -158,12 +158,12 @@ export function BpttLab() {
       {receipt && <>
         <p className="result" role="status">Шагов SGD: {receipt.count}. L {fmt(receipt.before.loss, 6)} → {fmt(receipt.after.loss, 6)}.
           {' '}{sgdOutcome(receipt.before.loss, receipt.after.loss)}</p>
-        <div className="bptt-table-scroll" tabIndex={0} role="region" aria-label="Изменения весов после SGD">
+        <TableScroll label="Изменения весов после SGD" className="bptt-table-scroll">
           <table className="data-table"><caption>Последнее обновление · η={fmt(receipt.eta)} · h₀ и входы фиксированы</caption>
             <thead><tr><th scope="col">Параметр</th><th scope="col">До</th><th scope="col">Градиент первого шага</th><th scope="col">После SGD, шагов: {receipt.count}</th></tr></thead>
             <tbody>{(['wx', 'wh', 'b'] as const).map(key => <tr key={key}><th scope="row">{{ wx: 'Wx', wh: 'Wh', b: 'b' }[key]}</th><td>{fmt(receipt.oldWeights[key], 6)}</td><td>{fmt(receipt.before.gradients[key], 6)}</td><td>{fmt(receipt.weights[key], 6)}</td></tr>)}</tbody>
           </table>
-        </div>
+        </TableScroll>
       </>}
       {lossHistory.length > 1 && <Chart xLabel="Шаг SGD" yLabel="L = ½(h − y)², h при t=T" xDomain={[0, lossHistory.length - 1]} series={[{ name: 'Текущий опыт', points: lossHistory.map((y, x) => ({ x, y })) }]} />}
     </section>

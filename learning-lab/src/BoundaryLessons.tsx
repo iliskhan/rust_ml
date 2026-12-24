@@ -3,7 +3,7 @@ import type { BoundarySettings } from './boundaryExperiment';
 import { predictBoundary } from './boundaryNetworkMath';
 import { useLearning } from './learning-context';
 import { focusLessonSection } from './LessonOutline';
-import { fmt } from './ui';
+import { TableScroll, fmt } from './ui';
 import { checkThresholdLesson, hiddenComparisonMismatches, hiddenLessonMismatches, lessonEvidence, thresholdLessonQuestion, thresholdObservationMismatches, type BoundaryLessonAttempt, type BoundaryLessonForm, type BoundaryLessonMode, type LessonObservation } from './boundaryLessonMath';
 import { BoundaryLessonStore, currentLessonAttempt, newThresholdAttempt, retainLessonDisclosure, type BoundaryLessonRecord } from './boundaryLessonStorage';
 import './boundary-lessons.css';
@@ -141,7 +141,7 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
           return <p className="note" key={s.name}>{s.name}: параметры относительно исходных {JSON.stringify(s.params) === JSON.stringify(before.params) ? 'те же' : 'отличаются'}, шаг {s.step}; вход {s.probe.map(v => fmt(v, 5)).join('; ')}, τ = {fmt(s.threshold, 2)}. {reasons.length ? `Условия отдельного действия расходятся: ${reasons.join('; ')}. Исправьте условия и обновите снимок.` : 'Изменено только заданное действие.'}</p>;
         })}
       </>}
-      {!!attempt.observations.length && <div className="boundary-lesson-table" role="region" tabIndex={0} aria-label="Снимки опыта"><table><caption>Снимки чисел; последующие действия их не пересчитывают</caption><thead><tr><th scope="col">Снимок</th><th scope="col">Шаг</th><th scope="col">p пробы</th><th scope="col">Решение</th><th scope="col">BCE train</th><th scope="col">BCE validation</th></tr></thead><tbody>{attempt.observations.map(s => <tr key={s.name}><th scope="row">{s.name}</th><td>{s.step}</td><td>{fmt(s.probability, 5)}</td><td>{Number(s.probability >= s.threshold)} (τ {fmt(s.threshold, 2)})</td><td>{s.trainLoss === null ? 'нет числа' : fmt(s.trainLoss, 5)}</td><td>{s.validationLoss === null ? 'нет числа' : fmt(s.validationLoss, 5)}</td></tr>)}</tbody></table></div>}
+      {!!attempt.observations.length && <TableScroll label="Снимки опыта" className="boundary-lesson-table"><table><caption>Снимки чисел; последующие действия их не пересчитывают</caption><thead><tr><th scope="col">Снимок</th><th scope="col">Шаг</th><th scope="col">p пробы</th><th scope="col">Решение</th><th scope="col">BCE train</th><th scope="col">BCE validation</th></tr></thead><tbody>{attempt.observations.map(s => <tr key={s.name}><th scope="row">{s.name}</th><td>{s.step}</td><td>{fmt(s.probability, 5)}</td><td>{Number(s.probability >= s.threshold)} (τ {fmt(s.threshold, 2)})</td><td>{s.trainLoss === null ? 'нет числа' : fmt(s.trainLoss, 5)}</td><td>{s.validationLoss === null ? 'нет числа' : fmt(s.validationLoss, 5)}</td></tr>)}</tbody></table></TableScroll>}
       <label>Объясните наблюдение своими словами<textarea maxLength={20000} value={attempt.explanation} onChange={e => edit(form, { explanation: e.target.value })} /></label>
       <p className="note">Этот текст — ваш черновик. Автоматической оценки объяснения нет.</p>
       <div className="boundary-lesson-help"><button type="button" className="concept-link" aria-haspopup="dialog" disabled={saving > 0} onClick={event => { void disclose('help', event.currentTarget); }}>Открыть содержательную помощь и вернуться к опыту</button></div>

@@ -91,6 +91,7 @@ export function Word2vecLab() {
     return after;
   }
   function trainSafely(count: number) {
+    if (run.steps >= MAX_STEPS) return;
     try { train(count); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось выполнить шаг. Сбросьте опыт.'); }
   }
@@ -146,9 +147,9 @@ export function Word2vecLab() {
           <li>Потеря → градиент → SGD</li></ol>
         <Range label="Скорость обучения η" value={rate} min={.01} max={.2} step={.01} onChange={setRate} />
         <div className="button-row">
-          <button type="button" disabled={run.steps >= MAX_STEPS} onClick={() => trainSafely(1)}>1 шаг по выбранному примеру</button>
-          <button type="button" disabled={run.steps >= MAX_STEPS} onClick={() => trainSafely(200)}>200 шагов по корпусу</button>
-          <button type="button" disabled={run.steps >= MAX_STEPS} onClick={() => trainSafely(2000)}>2000 шагов по корпусу</button>
+          <button type="button" aria-disabled={run.steps >= MAX_STEPS} onClick={() => trainSafely(1)}>1 шаг по выбранному примеру</button>
+          <button type="button" aria-disabled={run.steps >= MAX_STEPS} onClick={() => trainSafely(200)}>200 шагов по корпусу</button>
+          <button type="button" aria-disabled={run.steps >= MAX_STEPS} onClick={() => trainSafely(2000)}>2000 шагов по корпусу</button>
           <button type="button" onClick={() => restart()}>Сбросить обучение</button>
         </div>
         <p role="status" aria-live="polite" aria-atomic="true">{mode}. Шагов: <strong>{run.steps}/{MAX_STEPS}</strong>.

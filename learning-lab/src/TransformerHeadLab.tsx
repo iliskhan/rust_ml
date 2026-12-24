@@ -31,6 +31,7 @@ export function TransformerHeadLab() {
 
   function train(count: number) {
     const actual = Math.min(count, 500 - steps);
+    if (actual === 0) return;
     let next = parameters;
     for (let i = 0; i < actual; i++) next = headSgdStep(batch.hidden, batch.targets, next, rate, active).parameters;
     setLast({ before: trace.loss, after: headTrainingTrace(batch.hidden, batch.targets, next, active).loss, count: actual, rate });
@@ -64,8 +65,8 @@ export function TransformerHeadLab() {
             t={t}: {TOY_VOCAB[batch.inputIds[t]]} → {TOY_VOCAB[id]}</label>)}
         </fieldset>
         <div className="button-row">
-          <button type="button" disabled={steps >= 500} onClick={() => train(1)}>1 шаг SGD</button>
-          <button type="button" disabled={steps >= 500} onClick={() => train(pack)}>{nextPack} {plural(nextPack, 'шаг', 'шага', 'шагов')} SGD</button>
+          <button type="button" aria-disabled={steps >= 500} onClick={() => train(1)}>1 шаг SGD</button>
+          <button type="button" aria-disabled={steps >= 500} onClick={() => train(pack)}>{nextPack} {plural(nextPack, 'шаг', 'шага', 'шагов')} SGD</button>
           <button type="button" onClick={reset}>Сбросить обучение</button>
         </div>
         <p role="status">Выполнено {steps} из максимум 500 шагов. Средняя loss по {trace.count} {plural(trace.count, 'позиции', 'позициям', 'позициям')}: <strong>{fmt(trace.loss, 6)}</strong> нат.</p>

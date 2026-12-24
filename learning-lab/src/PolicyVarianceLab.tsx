@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Range, fmt, plural } from './ui';
+import { Range, TableScroll, fmt, plural } from './ui';
 import { PredictionExperiment } from './PredictionExperiment';
 import { gradientHistogram, policyGradientMoments, policyGradientSamples } from './policyVarianceMath';
 import './policy-variance.css';
@@ -47,7 +47,7 @@ export default function PolicyVarianceLab({ theta, rewards, settings, onSettings
       </div>
       <div className="pv-domain"><span>{fmt(data.domain[0], 5)}</span><span>{fmt(data.domain[1], 5)}</span></div>
     </figure>
-    <div className="gr-scroll" role="region" aria-label="Моменты оценок градиента" tabIndex={0}><table className="gr-table">
+    <TableScroll label="Моменты оценок градиента" className="gr-scroll"><table className="gr-table">
       <caption>Теория и наблюдение при N={count}</caption><thead><tr><th scope="col">Величина</th><th scope="col">b=0</th><th scope="col">b={fmt(baseline)}</th></tr></thead>
       <tbody>{[
         ['Точное среднее', data.raw.mean, data.adjusted.mean],
@@ -55,14 +55,14 @@ export default function PolicyVarianceLab({ theta, rewards, settings, onSettings
         ['Точная дисперсия оценки', data.raw.meanVariance, data.adjusted.meanVariance],
         ['Разброс 80 оценок (делитель 80)', data.raw.empiricalVariance, data.adjusted.empiricalVariance],
       ].map(([label, a, b]) => <tr key={String(label)}><th scope="row">{label}</th><td>{fmt(Number(a), 7)}</td><td>{fmt(Number(b), 7)}</td></tr>)}</tbody>
-    </table></div>
+    </table></TableScroll>
     <p className="note">Baseline не зависит от выбранного действия, поэтому сохраняет среднее. Неудачный baseline может увеличить дисперсию.
       Конкретные 80 оценок не обязаны иметь точно теоретическое среднее или монотонно уменьшать разброс при каждом изменении N.</p>
     <details><summary>Числа гистограммы и особый случай нулевого разброса</summary>
-      <div className="gr-scroll" role="region" aria-label="Интервалы гистограммы" tabIndex={0}><table className="gr-table"><caption>Левая граница включена; правая включена только в последнем интервале</caption>
+      <TableScroll label="Интервалы гистограммы" className="gr-scroll"><table className="gr-table"><caption>Левая граница включена; правая включена только в последнем интервале</caption>
         <thead><tr><th scope="col">Интервал</th><th scope="col">b=0</th><th scope="col">b={fmt(baseline)}</th></tr></thead>
         <tbody>{data.histograms[0].map((row, i) => <tr key={i}><th scope="row">{fmt(row.min, 6)}…{fmt(row.max, 6)}</th><td>{row.count}</td><td>{data.histograms[1][i].count}</td></tr>)}</tbody>
-      </table></div>
+      </table></TableScroll>
       <p>Только в этой задаче с двумя действиями и известными постоянными наградами
         b*=p·r_left+(1−p)·r_right={fmt(data.raw.optimalBaseline, 6)} делает обе однократные оценки одинаковыми.
         Это не обещание нулевого шума в общей RL-задаче.</p>

@@ -48,7 +48,7 @@ export function HeadGeometryLab({ parameters, hidden, targets, mask, rate, steps
         <Range label="Проверочная точка h₀" value={probe[0]} min={-range} max={range} step={.05} onChange={value => setProbe([value, probe[1]])} />
         <Range label="Проверочная точка h₁" value={probe[1]} min={-range} max={range} step={.05} onChange={value => setProbe([probe[0], value])} />
       </div>
-      <div className="button-row">{hidden.map((row, t) => <button key={t} onClick={() => setProbe([...row])}>Проверить h позиции t={t}</button>)}<button disabled={steps >= 500} onClick={onTrainOne}>1 текущий шаг SGD · обновить плоскости</button></div>
+      <div className="button-row">{hidden.map((row, t) => <button key={t} onClick={() => setProbe([...row])}>Проверить h позиции t={t}</button>)}<button aria-disabled={steps >= 500} onClick={onTrainOne}>1 текущий шаг SGD · обновить плоскости</button></div>
       <p className="formula">Для токена j: zⱼ=h₀·W[0,j]+h₁·W[1,j]+b[j].</p>
       {ids.map(token => <p className="formula" key={token}>«{TOY_VOCAB[token]}»: z = h₀·{fmt(parameters.weights[0][token], 5)} + h₁·{fmt(parameters.weights[1][token], 5)} + {fmt(parameters.bias[token], 5)}. В проверочной точке z={fmt(result.logits[token], 6)}.</p>)}
       {winnerMap && <div className="tv-scenes">

@@ -42,8 +42,9 @@ export function TinyTransformerLab() {
   const nextParameter = run.parameters[parameter] - rate * trace.gradients[parameter];
 
   function trainSteps(count: number) {
-    setChecked(false);
     const limit = Math.min(count, 400 - run.steps);
+    if (limit === 0) return;
+    setChecked(false);
     let parameters = run.parameters;
     const history = [...run.history];
     for (let i = 1; i <= limit; i++) {
@@ -77,9 +78,9 @@ export function TinyTransformerLab() {
         </TinyTable>
         <Range label="Скорость полного SGD η" value={rate} min={.01} max={.2} step={.01} onChange={setRate} />
         <div className="button-row">
-          <button type="button" disabled={run.steps >= 400} onClick={() => trainSteps(1)}>1 шаг полного SGD</button>
-          <button type="button" disabled={run.steps >= 400} onClick={() => trainSteps(20)}>20 шагов полного SGD</button>
-          <button type="button" disabled={run.steps >= 400} onClick={() => trainSteps(120)}>120 шагов SGD</button>
+          <button type="button" aria-disabled={run.steps >= 400} onClick={() => trainSteps(1)}>1 шаг полного SGD</button>
+          <button type="button" aria-disabled={run.steps >= 400} onClick={() => trainSteps(20)}>20 шагов полного SGD</button>
+          <button type="button" aria-disabled={run.steps >= 400} onClick={() => trainSteps(120)}>120 шагов SGD</button>
           <button type="button" onClick={() => { setRun(newRun()); setChecked(false); }}>Сбросить полный Transformer</button>
         </div>
         <p role="status">Шагов: <strong>{run.steps}/400</strong>. Изменились {changedGroups}/{TINY_GROUPS.length} групп параметров.

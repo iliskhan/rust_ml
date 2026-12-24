@@ -3,7 +3,7 @@ import { boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, 
 import { boundaryComparisonDifferences, boundaryTrainingSettings, type BoundarySlots, type SavedBoundaryRun } from './boundaryExperiment';
 import { seriesDashes } from './chartScale';
 import { probabilityGrid } from './decisionBoundaryMath';
-import { Chart, fmt } from './ui';
+import { Chart, TableScroll, fmt } from './ui';
 
 const kindNames = { moons: 'Полумесяцы', circles: 'Круги', spiral: 'Спираль' };
 const runNames = ['A', 'B'] as const;
@@ -68,7 +68,7 @@ export function BoundaryComparison({ slots }: { slots: BoundarySlots }) {
   return <div className="boundary-comparison">
     {slots.A && slots.B && <p className="note boundary-comparison-warning">{differences.length ? `Условия различаются: ${differences.join('; ')}. Для изучения одной настройки оставьте остальные условия одинаковыми; учитывайте бюджет примеров.` : 'Настройки, бюджет примеров, число обновлений и порог совпадают.'}</p>}
     <p className="note">Seed данных, весов и порядка пакетов независимы. Одинаковый seed весов воспроизводит старт выбранной архитектуры; разные архитектуры и признаки не имеют одинаковых весов. Равные обновления при разных batch не равны бюджету примеров. Эпоха — один проход по своей train-выборке; при разных размерах train равные эпохи тоже означают разное число примеров. Это не равное время вычислений.</p>
-    <div className="boundary-comparison-table" tabIndex={0} role="region" aria-label="Сравнение A/B, прокручиваемая таблица"><table><caption>Сохранённые опыты · метрики пересчитаны по их весам</caption><thead><tr><th scope="col">Условие / результат</th>{saved.map(({ name }) => <th scope="col" key={name}>Опыт {name}</th>)}</tr></thead><tbody>{rows.map(([label, display]) => <tr key={label}><th scope="row">{label}</th>{saved.map(entry => <td key={entry.name}>{display(entry)}</td>)}</tr>)}</tbody></table></div>
+    <TableScroll label="Сравнение A/B" className="boundary-comparison-table"><table><caption>Сохранённые опыты · метрики пересчитаны по их весам</caption><thead><tr><th scope="col">Условие / результат</th>{saved.map(({ name }) => <th scope="col" key={name}>Опыт {name}</th>)}</tr></thead><tbody>{rows.map(([label, display]) => <tr key={label}><th scope="row">{label}</th>{saved.map(entry => <td key={entry.name}>{display(entry)}</td>)}</tr>)}</tbody></table></TableScroll>
     <div className="boundary-comparison-maps">{saved.map(({ name, run }) => <ComparisonMap key={name} name={name} run={run} />)}</div>
     <p className="note">Оси обеих карт одинаковы: [0, 1] × [0, 1]. Фон: синий — решение 0, зелёный — 1; коричневая линия — p = τ. Используется порог каждого опыта; карты приближённые.</p>
     <label>Бюджет на оси графика<select value={axis} onChange={event => setAxis(event.target.value as typeof axis)}><option value="examples">Обработанные train-примеры</option><option value="step">Обновления весов</option></select></label>
