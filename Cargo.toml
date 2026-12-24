@@ -23,5 +23,5 @@ categories = ["science", "algorithms", "mathematics"]
 # Core dependencies для всех crates
 ndarray = "0.15"
 num-traits = "0.2"
-thiserror = "1.0"
+thiserror = "2.0"
 serde = { version = "1.0", features = ["derive"] }
