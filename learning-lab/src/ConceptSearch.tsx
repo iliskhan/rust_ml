@@ -45,6 +45,7 @@ export function ConceptSearch({ open, onOpenChange, lessonId }: {
       element.showModal();
       document.body.style.overflow = 'hidden';
       input.current?.focus({ preventScroll: true });
+      input.current?.select();
     } else if (!open && element.open) {
       element.close();
       document.body.style.overflow = overflow.current;
@@ -78,9 +79,10 @@ export function ConceptSearch({ open, onOpenChange, lessonId }: {
       onClose={() => onOpenChange(false)}>
       <div className="concept-search-header"><h2 id={`${id}-title`}>Найти понятие</h2>
         <button type="button" onClick={() => onOpenChange(false)}>Закрыть поиск</button></div>
-      <p id={`${id}-help`}>Разбор откроется поверх этого урока. Ваши числа останутся на месте; обучение на паузе.</p>
+      <p id={`${id}-help`}>Разбор откроется поверх этого урока. Ваши числа останутся на месте; обучение на паузе. Enter — открыть первый результат.</p>
       <label htmlFor={`${id}-query`}>Название или смысл понятия</label>
       <input ref={input} id={`${id}-query`} type="search" value={query} onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter' && query.trim() && found.length) { event.preventDefault(); choose(found[0].id); } }}
         aria-describedby={`${id}-help`} autoComplete="off" placeholder="Например, градиент или softmax" />
       <p role="status" className="concept-search-count">Найдено: {found.length}</p>
       {found.length ? <ul className="concept-search-results">{found.map(concept => <li key={concept.id}>

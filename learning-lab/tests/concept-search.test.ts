@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { concepts } from '../src/concepts.ts';
-import { isSearchShortcut, searchConcepts } from '../src/searchConcepts.ts';
+import { isSearchShortcut, searchConcepts, searchEntries, searchEntry } from '../src/searchConcepts.ts';
 
 test('concept search accepts titles, IDs and Russian case independently of route', () => {
   assert.ok(searchConcepts('  ЛОГАРИФМ  ').some(item => item.id === 'logarithm'));
@@ -23,7 +23,40 @@ test('word forms, abbreviations and common names put the intended concept first'
     MSE: 'loss', BCE: 'loss', 'функция потерь': 'loss', accuracy: 'evaluation', dropout: 'regularization',
     'кросс-энтропия': 'cross-entropy', 'перекрёстная энтропия': 'cross-entropy', 'обратное распространение': 'backpropagation',
     'градиентный спуск': 'learning-rate', 'шаг обучения': 'learning-rate', 'learning rate': 'learning-rate',
+    слой: 'matrix', слои: 'matrix', слоя: 'matrix', слоёв: 'matrix', производных: 'derivative', софтмакс: 'softmax', лосс: 'loss', батч: 'batches-epochs',
+    тест: 'train-validation-test', валидация: 'train-validation-test', lr: 'learning-rate', f1: 'evaluation', бэкпроп: 'backpropagation', матожидание: 'expectation',
+    'нормальное распределение': 'gaussian', 'стандартное отклонение': 'variance',
+    'насколько ошиблась сеть': 'loss', 'как менять настройки': 'learning-rate', 'что такое градиент': 'gradient',
   })) assert.equal(searchConcepts(query)[0]?.id, id, query);
+});
+
+test('punctuation around a word is ignored and mathematical signs are kept', () => {
+  for (const query of ['Градиент,', '«градиент».', '(градиент)', 'градиент?']) assert.equal(searchConcepts(query)[0]?.id, 'gradient', query);
+  assert.ok(searchConcepts('∇L').some(item => item.id === 'gradient'));
+  assert.ok(searchConcepts('∇L').length < 10 && searchConcepts('∂L').length < 10);
+  assert.ok(searchConcepts('E[X]').some(item => item.id === 'expectation'));
+  // Signs with a meaning in regular expressions are plain text here.
+  for (const query of ['c++', '[', '\\', 'a|b', '^', '$', '*', '{', '/', '-']) assert.doesNotThrow(() => searchConcepts(query), query);
+});
+
+test('a query matches from the start of a word, so a short one does not find unrelated words', () => {
+  assert.equal(searchConcepts('exp')[0].id, 'exponential');
+  assert.equal(searchConcepts('log')[0].id, 'logarithm');
+  assert.equal(searchConcepts('предел')[0].id, 'limit');
+  assert.ok(searchConcepts('предел').length < 10, 'not «определение» or «распределение»');
+  assert.equal(searchConcepts('градиен')[0].id, 'gradient', 'an unfinished word');
+});
+
+test('the same search works for other entries: an earlier field ranks higher', () => {
+  const lessons = [
+    searchEntry('vae', ['VAE: скрытый код', '', 'Распределение и внимание к деталям']),
+    searchEntry('transformer', ['Transformer по шагам', 'трансформер attention', 'От токенов к вниманию']),
+    searchEntry('gan', ['GAN: игра двух сетей', '', 'Генератор и различитель']),
+  ];
+  assert.deepEqual(searchEntries('Трансформеры', lessons), ['transformer']);
+  assert.deepEqual(searchEntries('внимание', lessons), ['vae', 'transformer']);
+  assert.deepEqual(searchEntries('токены attention', lessons), ['transformer']);
+  assert.deepEqual(searchEntries(' ', lessons), ['vae', 'transformer', 'gan']);
 });
 
 test('the search shortcut follows the physical K key under a non-Latin layout only', () => {
