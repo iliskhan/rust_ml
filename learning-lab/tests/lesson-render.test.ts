@@ -48,6 +48,23 @@ test('every lesson and every chapter renders without a crash, NaN or duplicate i
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });
 
+test('masked-text rows name the visible tokens and the closed table of hidden vectors is not built', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { MaskedTextLab } = await server.ssrLoadModule('/src/InferenceFrontierLabs.tsx');
+    const { BoundaryPlayground } = await server.ssrLoadModule('/src/BoundaryPlayground.tsx');
+    // Rendered directly: inside a lesson page both are lazy, and the server renderer stops at the loading text.
+    const render = (component: ComponentType) => renderToStaticMarkup(h(LearningProvider, null, h(component)));
+    const masked = render(MaskedTextLab);
+    assert.match(masked, />1 · MASK</); assert.match(masked, />3 · видим В</);
+    const map = render(BoundaryPlayground);
+    assert.match(map, /Все точки и точные координаты/); assert.doesNotMatch(map, /Векторы приведены целиком/);
+  } finally { console.error = originalError; await server.close(); }
+});
+
 test('the snapshot card says whether sums are rounded and prints a decimal comma', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   try {

@@ -10,6 +10,8 @@ type Axis = { label: string; min: number; max: number };
 const colors = ['#27669a', '#26724b'];
 const vector = (values: readonly number[]) => `[${values.map(value => fmt(value, 6)).join('; ')}]`;
 const coordinate = (index: number) => `h${index + 1}`;
+// Every digit of the stored number, with the Russian decimal comma.
+const exact = (value: number) => Object.is(value, -0) ? '-0' : String(value).replace('.', ',');
 
 function hiddenAxis(points: readonly (readonly number[])[], index: number): Axis {
   const values = points.map(point => point[index]);
@@ -64,7 +66,7 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
 }) {
   const id = useId();
   const [choice, setChoice] = useState({ layer: 0, axes: [0, 1, 2], neuron: 0 });
-  const [sceneOpen, setSceneOpen] = useState(false), [sceneVisited, setSceneVisited] = useState(false);
+  const [sceneOpen, setSceneOpen] = useState(false), [sceneVisited, setSceneVisited] = useState(false), [tableOpen, setTableOpen] = useState(false);
   // Derive the complete selection together: no render may use an axis from the old architecture.
   const layer = Math.min(choice.layer, Math.max(0, config.layers.length - 1));
   const selectedLayer = config.layers[layer];
@@ -120,7 +122,7 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
       <div className="hidden-probe-details"><h5>Числа выбранной пробы · слой {layer + 1}</h5>
         <p>Вход слоя a = {vector(trace.activations[layer])}<br />Суммы z = Wa + b = {vector(trace.preactivations[layer])}<br />Полный вектор h = {selectedLayer.activation}(z) = {vector(probeHidden)}</p>
         <label>Нейрон для разбора<select value={neuron} onChange={event => setChoice({ layer, axes, neuron: Number(event.target.value) })}>{Array.from({ length: width }, (_, i) => <option key={i} value={i}>Нейрон {i + 1} · {coordinate(i)} = {fmt(probeHidden[i], 6)}</option>)}</select></label>
-        {neuronParameters && <AnalyzeNumbers snapshot={{ kind: 'dot-product', origin: `MLP · ${source} · шаг ${step}`, detail: `${selectedPoint?.id ?? 'Свободная проба'}; x = [${probe.join('; ')}]; скрытый слой ${layer + 1}, нейрон ${neuron + 1}; z = ${trace.preactivations[layer][neuron]}, h = ${probeHidden[neuron]}`, inputs: trace.activations[layer], accumulation: 'bias-first', ...neuronParameters }} />}
+        {neuronParameters && <AnalyzeNumbers snapshot={{ kind: 'dot-product', origin: `MLP · ${source} · шаг ${step}`, detail: `${selectedPoint?.id ?? 'Свободная проба'}; x = [${probe.map(exact).join('; ')}]; скрытый слой ${layer + 1}, нейрон ${neuron + 1}; z = ${exact(trace.preactivations[layer][neuron])}, h = ${exact(probeHidden[neuron])}`, inputs: trace.activations[layer], accumulation: 'bias-first', ...neuronParameters }} />}
         <p className="note">Итог сети после всех слоёв: логит {fmt(trace.logit, 6)}, p(класс 1) = {fmt(trace.probability, 6)}. Здесь показаны округлённые числа; расчёт и передача в разбор используют полную точность.</p>
       </div>
       <details className="hidden-3d" onToggle={event => { const open = event.currentTarget.open; setSceneOpen(open); if (open) setSceneVisited(true); }}>
@@ -136,10 +138,10 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
         </>}
       </details>
     </>}
-    <details className="hidden-data"><summary>Все точки и точные координаты · {points.length} точек{width ? ` · слой ${layer + 1}` : ' · входы и выход'}</summary>
-      <div className="hidden-table-wrap" tabIndex={0} role="region" aria-label={`Все ${points.length} точек; таблицу можно прокручивать по горизонтали`}><table><caption>Текущие веса, шаг {step}. T — обучение, V — проверка. Числа округлены до 6 знаков; ID выбирает исходную точку без округления. {width > 0 && 'Векторы приведены целиком, включая не показанные на карте координаты.'}</caption><thead><tr><th scope="col">ID</th><th scope="col">Класс</th><th scope="col">Вход x</th>{width > 0 && <><th scope="col">Вход слоя a</th><th scope="col">Все суммы z</th><th scope="col">Полный вектор h</th></>}<th scope="col">p(класс 1)</th></tr></thead><tbody>{points.map(point => <tr key={point.id} data-sample-id={point.id} aria-current={selectedPoint?.id === point.id ? 'true' : undefined}>
+    <details className="hidden-data" onToggle={event => setTableOpen(event.currentTarget.open)}><summary>Все точки и точные координаты · {points.length} точек{width ? ` · слой ${layer + 1}` : ' · входы и выход'}</summary>
+      {tableOpen && <div className="hidden-table-wrap" tabIndex={0} role="region" aria-label={`Все ${points.length} точек; таблицу можно прокручивать по горизонтали`}><table><caption>Текущие веса, шаг {step}. T — обучение, V — проверка. Числа округлены до 6 знаков; ID выбирает исходную точку без округления. {width > 0 && 'Векторы приведены целиком, включая не показанные на карте координаты.'}</caption><thead><tr><th scope="col">ID</th><th scope="col">Класс</th><th scope="col">Вход x</th>{width > 0 && <><th scope="col">Вход слоя a</th><th scope="col">Все суммы z</th><th scope="col">Полный вектор h</th></>}<th scope="col">p(класс 1)</th></tr></thead><tbody>{points.map(point => <tr key={point.id} data-sample-id={point.id} aria-current={selectedPoint?.id === point.id ? 'true' : undefined}>
         <th scope="row"><button type="button" aria-label={`Выбрать ${point.id} как общую пробу`} onClick={() => onProbeChange([...point.input])}>{point.id}</button></th><td>{point.target}</td><td>{vector(point.input)}</td>{width > 0 && <><td>{vector(point.trace.activations[layer])}</td><td>{vector(point.trace.preactivations[layer])}</td><td>{vector(point.trace.activations[layer + 1])}</td></>}<td>{fmt(point.trace.probability, 6)}</td>
-      </tr>)}</tbody></table></div>
+      </tr>)}</tbody></table></div>}
     </details>
   </section>;
 }

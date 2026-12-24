@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DPO_REFERENCE, dpoTrace, trainDpo, frontierSoftmax, quantizeWeights, quantizationWeights, initialQuantAdapter, quantAdapterTrace, trainQuantAdapter, QUANT_HELDOUT, speculativeKernel, speculativeSample, speculativeHistogram, speculativeBlock, SPEC_TARGET, specDraft, contextTrace, contextTrainingLoss, trainContext, contextEvaluation, initialMaskedModel, maskedObjective, trainMaskedModel, maskedPrediction, unmaskStep, autoregressiveCycle, MASK_SEQUENCES } from '../src/inferenceFrontierMath.ts';
+import { DPO_REFERENCE, dpoTrace, trainDpo, frontierSoftmax, quantizeWeights, quantizationWeights, initialQuantAdapter, quantAdapterTrace, trainQuantAdapter, QUANT_HELDOUT, speculativeKernel, speculativeHistogram, speculativeBlock, SPEC_TARGET, specDraft, contextTrace, contextTrainingLoss, trainContext, contextEvaluation, initialMaskedModel, maskedObjective, trainMaskedModel, maskedPrediction, unmaskStep, autoregressiveCycle, MASK_SEQUENCES } from '../src/inferenceFrontierMath.ts';
 import { streamSeed } from '../src/streamSeed.ts';
 const close = (a: number, b: number, tolerance = 1e-7) => assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
 function gradcheck(parameters: number[], gradient: number[], f: (p: number[]) => number) {
@@ -54,8 +54,8 @@ test('speculative correction recovers target distribution including zero support
     const tr = speculativeKernel(p, q); tr.exact.forEach((v, i) => close(v, p[i]));
     close(tr.acceptedMass.reduce((a, b) => a + b, 0) + tr.rejected, 1);
   }
-  const tr = speculativeSample([.1, .9], [.9, .1], .1, .99, .3);
-  assert.equal(tr.accepted, false); assert.equal(tr.output, 1);
+  const tr = speculativeKernel([.1, .9], [.9, .1]);
+  close(tr.acceptance[0], 1 / 9); assert.deepEqual(tr.residual, [0, 1]);
   assert.throws(() => speculativeKernel([.3, .3], [.5, .5]));
 });
 test('speculative Monte Carlo is reproducible and statistically matches target; perfect draft has bonus', () => {

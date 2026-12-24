@@ -101,6 +101,12 @@ test('ablation and activation patching replace only selected activation and have
   close(causalLoss(0, 1), Math.LN2); close(causalLoss(-1000, 1), 1000);
 });
 
+test('the fixed causal classifier can be wrong on a clean input only when |x1| <= 0.25', () => {
+  const grid = Array.from({ length: 41 }, (_, i) => (i - 20) / 20);
+  const wrong = grid.flatMap(signal => grid.filter(nuisance => (causalLogit(causalHidden([signal, nuisance])) >= 0) !== (signal >= 0)).map(nuisance => [signal, nuisance]));
+  assert.ok(wrong.length > 0); assert.ok(wrong.every(([signal]) => Math.abs(signal) <= .25), `${wrong.find(([signal]) => Math.abs(signal) > .25)}`);
+});
+
 test('JEPA context/predictor gradient treats target as fixed and matches differences', () => {
   const p = jepaInitial(), result = jepaObjective(p, 2), flat = [...p.context.flat(), ...p.predictor.flat()];
   gradientCheck(flat, [...result.gradient.context.flat(), ...result.gradient.predictor.flat()], values => jepaObjective({ target: p.target, context: rows(values.slice(0, 6), 3), predictor: rows(values.slice(6), 6) }, 2).loss);
@@ -137,6 +143,15 @@ test('every KAN and MLP parameter gradient matches independent central differenc
   gradientCheck(flatK, [...k.gradient.edges.flat(), k.gradient.bias], values => kanObjective({ edges: rows(values.slice(0, 10), 5), bias: values[10] }, data).loss);
   const mlp = regressionMlpInitial(), m = regressionMlpObjective(mlp, data), flatM = [...mlp.hidden.flat(), ...mlp.hiddenBias, ...mlp.output, mlp.bias];
   gradientCheck(flatM, [...m.gradient.hidden.flat(), ...m.gradient.hiddenBias, ...m.gradient.output, m.gradient.bias], values => regressionMlpObjective({ hidden: rows(values.slice(0, 12), 2), hiddenBias: values.slice(12, 18), output: values.slice(18, 24), bias: values[24] }, data).loss);
+});
+
+test('the mixed difference of the additive KAN is zero up to rounding', () => {
+  const deltas = [3, 7].flatMap(knots => [1, 50, 51].map(steps => {
+    const { kan } = trainKanComparison(steps, knots), f = (a: number, b: number) => kanPredict(kan, [a, b]);
+    return f(1, 1) - f(1, -1) - f(-1, 1) + f(-1, -1);
+  }));
+  assert.ok(deltas.some(delta => delta !== 0), 'the lab text must handle a non-zero rounding rest');
+  deltas.forEach(delta => close(delta, 0, 1e-12));
 });
 
 test('same-data KAN/MLP SGD changes both models and improves train and held-out', () => {

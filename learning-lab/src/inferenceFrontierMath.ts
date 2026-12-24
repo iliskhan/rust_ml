@@ -85,10 +85,6 @@ export function speculativeKernel(p: number[], q: number[]) {
   const rejected = sum(residualMass), residual = rejected > 1e-15 ? residualMass.map(v => v / rejected) : [...p];
   return { acceptance, acceptedMass, residual, rejected, exact: acceptedMass.map((v, i) => v + rejected * residual[i]) };
 }
-export function speculativeSample(p: number[], q: number[], proposalU: number, acceptanceU: number, correctionU: number) {
-  const kernel = speculativeKernel(p, q), proposal = sample(q, proposalU), accepted = acceptanceU < kernel.acceptance[proposal];
-  return { proposal, accepted, output: accepted ? proposal : sample(kernel.residual, correctionU), ...kernel };
-}
 export const SPEC_TARGET = [[.1, .6, .2, .1], [.1, .1, .65, .15], [.15, .15, .1, .6], [.6, .15, .15, .1]];
 export function specDraft(previous: number, fidelity: number) { return SPEC_TARGET[previous].map(v => fidelity * v + (1 - fidelity) / 4); }
 export function speculativeBlock(previous: number, length: number, fidelity: number, seed: number) {
