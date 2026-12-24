@@ -81,10 +81,13 @@ test('a flow diagram is one named group', () => {
   assert.deepEqual(wrong, []);
 });
 
-test('a training button of the Transformer and Word2Vec labs keeps the keyboard focus at its step limit', () => {
+test('a button that is pressed up to a limit keeps the keyboard focus there', () => {
   const wrong: string[] = [];
   visitJsx((name, attributes, where) => {
-    if (name === 'button' && attributes.has('disabled') && /^(?:HeadGeometryLab|TransformerHeadLab|TinyTransformerLab|Word2vecLab)\.tsx/.test(where)) wrong.push(where);
+    const disabled = attributes.get('disabled') ?? '';
+    // Chapter and section buttons move the focus to the new heading; the update button of NetworkFlow3D turns into the next one.
+    if (name !== 'button' || !disabled || /^disabled=\{(?:chapter|section|waiting) /.test(disabled)) return;
+    if (/^(?:HeadGeometryLab|TransformerHeadLab|TinyTransformerLab|Word2vecLab)\.tsx/.test(where) || /(?:>=|===) (?:\d|count\b|depth\b)|(?<!\.)\b(?:atLimit|stopped|finished|blocked)\b/.test(disabled)) wrong.push(where);
   });
   assert.deepEqual(wrong, [], 'use aria-disabled and return from the handler at the limit');
 });

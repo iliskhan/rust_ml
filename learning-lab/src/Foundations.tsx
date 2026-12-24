@@ -302,8 +302,8 @@ export function BackpropLesson() {
     <section className="panel" onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
       <h3 id="backprop-walkthrough" className="lesson-anchor" tabIndex={-1}>Пройдите вычисление по шагам</h3>
       <div className="button-row">
-        <button type="button" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>← Назад</button>
-        <button type="button" onClick={() => setStep(Math.min(3, step + 1))} disabled={step === 3}>Следующий шаг →</button>
+        <button type="button" onClick={() => setStep(Math.max(0, step - 1))} aria-disabled={step === 0}>← Назад</button>
+        <button type="button" onClick={() => setStep(Math.min(3, step + 1))} aria-disabled={step === 3}>Следующий шаг →</button>
         <button type="button" onClick={() => setStep(0)}>Сначала</button>
       </div>
       <p className="result" aria-live="polite">Шаг {step + 1} из 4 · <strong>{steps[step]}</strong></p>

@@ -484,6 +484,29 @@ test('the name of the minimum stays on the other side of the gradient plot than 
   assert.ok(label('шаг').x < 170 && label('минимум').x > 170 && label('минимум').textAnchor === 'start')
 })
 
+test('∇L and the step never cover the names of the minimum and the contours, and a zero step has no arrow', async () => {
+  const { ConceptLesson } = await server.ssrLoadModule('/src/ConceptLesson.tsx')
+  const root = mount({ type: ConceptLesson, key: null, props: { id: 'gradient' } })
+  const set = (index: number, value: number) => { all(root, node => node.type === 'input' && node.props.type === 'range')[index].props.onChange({ target: { value: String(value) } }); root.render() }
+  // Widths in the 16 px font of narrow screens, measured in Chrome.
+  const widths: Record<string, number> = { '∇L': 18, 'шаг': 28, 'минимум': 70, 'L=3': 28, 'L=6': 28, 'L=12': 36, 'L=24': 36 }, covered: string[] = []
+  for (const eta of [.1, .2, .3]) for (const x of [-2.5, -.6, -.1, 0, .1, .6, 2.5]) for (let y = -20; y <= 20; y++) {
+    set(0, x); set(1, y / 10); set(2, eta)
+    const names = all(root, node => node.type === 'text' && text(node) in widths).map(node => {
+      const width = widths[text(node)], centre = node.props.x + (node.props.textAnchor === 'middle' ? 0 : node.props.textAnchor === 'end' ? -width / 2 : width / 2)
+      // The name of the minimum stands on its baseline, the others are centred.
+      return { name: text(node), width, x: centre, y: Number(node.props.y) - (node.props.dominantBaseline ? 0 : 5) }
+    })
+    for (const moving of names.filter(item => ['∇L', 'шаг'].includes(item.name))) for (const fixed of names.filter(item => !['∇L', 'шаг'].includes(item.name))) {
+      if (Math.abs(moving.x - fixed.x) < (moving.width + fixed.width) / 2 && Math.abs(moving.y - fixed.y) < 13) covered.push(`${moving.name} on ${fixed.name} at ${[x, y / 10, eta]}`)
+    }
+  }
+  assert.deepEqual(covered, [])
+  const arrows = () => all(root, node => node.type === 'line' && node.props.markerEnd).length
+  assert.equal(arrows(), 3); set(2, 0); assert.equal(arrows(), 2)
+  set(2, .1); set(0, 0); set(1, 0); assert.equal(arrows(), 1, 'only u is left at the minimum')
+})
+
 test('a concept dialog has no link to itself, while the practice page keeps the link', () => {
   const link = 'Разобрать основание'
   const dialog = open({ lessonId: 'math', topicId: 'concept.gradient' }), workspace = open({ lessonId: 'math' })

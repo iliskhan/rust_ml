@@ -52,7 +52,7 @@ export function OptimizerLesson() {
   }, [running, active, lr, momentum, beta1, beta2]);
   useEffect(() => { if (!active) setRunning(false); }, [active]);
   useEffect(() => { if (kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160)) setRunning(false); }, [tracks]);
-  const t = tracks[selected], n = t.state.step;
+  const t = tracks[selected], n = t.state.step, finished = kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160);
   function reset() { setRunning(false); setTracks(makeTracks()); }
   function change(setter: (n: number) => void, value: number) { setter(value); reset(); }
   return <>
@@ -68,7 +68,7 @@ export function OptimizerLesson() {
           <Range label="Adam β₁" value={beta1} min={0} max={.99} step={.01} onChange={v => change(setBeta1, v)} />
           <Range label="Adam β₂" value={beta2} min={.8} max={.999} step={.001} onChange={v => change(setBeta2, v)} />
         </div></details>
-        <div className="button-row"><button className="primary" onClick={step} disabled={running || kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160)}>Один шаг</button><button onClick={() => setRunning(v => !v)} disabled={!running && kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160)}>{running ? 'Пауза' : 'Авто'}</button><button onClick={reset}>Сброс</button></div>
+        <div className="button-row"><button className="primary" onClick={() => { if (!running && !finished) step(); }} aria-disabled={running || finished}>Один шаг</button><button onClick={() => { if (running || !finished) setRunning(v => !v); }} aria-disabled={!running && finished}>{running ? 'Пауза' : 'Авто'}</button><button onClick={reset}>Сброс</button></div>
         <p className="note">Изменение настройки перезапускает все траектории. Максимум 160 шагов. Попробуйте η = 0,30: SGD начнёт удаляться по крутой оси y.</p>
         <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmt(v)).join('; ')}</td><td>{fmt(quadratic(tracks[k].state.params).loss)}{tracks[k].stopped && ' · остановлен: уход за |50|'}</td></tr>)}</tbody></table>
       </section>
@@ -139,6 +139,7 @@ export function NetworkLesson() {
   }, [running, active, kind, lr]);
   useEffect(() => { if (!active) setRunning(false); }, [active]);
   useEffect(() => { if (state.step >= 4000) setRunning(false); }, [state.step]);
+  const finished = state.step >= 4000, blocked = running || finished;
   function reset(newSeed = seed) { setRunning(false); setExperiment(initialExperiment(newSeed)); }
   const input = XOR_DATA[sample].input;
   const j = hiddenNode, p = state.params;
@@ -169,7 +170,7 @@ export function NetworkLesson() {
       <div className="controls"><label>Начальное состояние (seed)<select value={seed} onChange={e => { const v = Number(e.target.value); setSeed(v); reset(v); }}>{[42, 7, 1, 1337].map(v => <option value={v} key={v}>{v}</option>)}</select></label>
       <label>Оптимизатор<select value={kind} onChange={e => { setKind(e.target.value as OptimizerKind); reset(); }}>{kinds.map(k => <option value={k} key={k}>{names[k]}</option>)}</select></label>
       <Range label="Скорость обучения η" value={lr} min={.005} max={.1} step={.005} onChange={v => { setLr(v); reset(); }} /></div>
-      <div className="button-row"><button className="primary" disabled={running || state.step >= 4000} onClick={() => train(100)}>100 шагов</button><button disabled={running || state.step >= 4000} onClick={() => train(1)}>Один шаг</button><button disabled={!running && state.step >= 4000} onClick={() => setRunning(v => !v)}>{running ? 'Пауза' : 'Автообучение'}</button><button onClick={() => reset()}>Сброс</button></div>
+      <div className="button-row"><button className="primary" aria-disabled={blocked} onClick={() => { if (!blocked) train(100); }}>100 шагов</button><button aria-disabled={blocked} onClick={() => { if (!blocked) train(1); }}>Один шаг</button><button aria-disabled={!running && finished} onClick={() => { if (running || !finished) setRunning(v => !v); }}>{running ? 'Пауза' : 'Автообучение'}</button><button onClick={() => reset()}>Сброс</button></div>
       <p className="result">Шаг {state.step} · BCE <strong>{fmt(result.loss, 5)}</strong> · верных классов {result.predictions.filter((v, i) => Number(v >= .5) === XOR_DATA[i].target).length}/4</p>
       <p className="note network-training-status" role="status">{state.step >= 4000 ? 'Достигнут предел: 4000 шагов. Сброс начинает новый опыт.' : running ? 'Автообучение XOR идёт.' : `Обучение XOR на паузе. Итоговый шаг: ${state.step}.`}</p>
       <p className="note">Одинаковый seed, метод и скорость дают тот же эксперимент после сброса. При Adam, η = 0,03 все предложенные seed решают XOR за 3000 шагов. Другие настройки могут обучаться медленнее.</p>

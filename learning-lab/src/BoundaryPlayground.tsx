@@ -114,7 +114,7 @@ export function BoundaryPlayground() {
   const cleanTrain = useMemo(() => makeBoundaryDataset(settings.kind, settings.seed, settings.data ? { ...settings.data, labelNoise: 0 } : undefined).train, [settings.kind, settings.seed, settings.data]);
   const changedLabels = dataset.train.filter((sample, i) => sample.target !== cleanTrain[i].target).length;
   const busy = experiment.auto || experiment.remaining > 0;
-  const atLimit = optimizer.step >= stepLimit;
+  const atLimit = optimizer.step >= stepLimit, stopped = atLimit || !!error;
 
   useEffect(() => {
     if (!saveEnabled) return;
@@ -162,6 +162,7 @@ export function BoundaryPlayground() {
     changeSettings({ config: { ...config, layers: config.layers.map((layer, i) => i === index ? { ...layer, ...change } : layer) } });
   }
   function train(count: number) {
+    if (busy || stopped || count === 0) return;
     setExperiment(current => count === 1 ? advance({ ...current, auto: false, remaining: 0 }, 1)
       : { ...current, auto: false, remaining: Math.min(count, stepLimit - current.optimizer.step) });
   }
@@ -330,15 +331,15 @@ export function BoundaryPlayground() {
           <p className="boundary-architecture"><strong>{architecture}</strong><span>{boundaryParameterCount(config)} {plural(boundaryParameterCount(config), 'параметр', 'параметра', 'параметров')} · выход sigmoid</span></p>
           <p className="note boundary-current-settings">{settings.method === 'adam' ? 'Adam' : settings.method === 'sgd' ? 'SGD' : 'Momentum'} · η = {fmt(settings.lr, 3)} · batch {training.batchSize} · λ = {fmt(training.lambda, 3)} · seed данных {settings.seed}</p>
           <div className="button-row">
-            <button disabled={busy || atLimit || !!error} onClick={() => train(1)}>1 шаг</button>
-            <button className="primary" disabled={busy || atLimit || !!error} onClick={() => train(100)}>100 шагов</button>
-            <button disabled={atLimit || !!error} onClick={() => setExperiment(current => ({ ...current, auto: !busy, remaining: 0 }))}>{busy ? 'Пауза' : 'Авто'}</button>
+            <button aria-disabled={busy || stopped} onClick={() => train(1)}>1 шаг</button>
+            <button className="primary" aria-disabled={busy || stopped} onClick={() => train(100)}>100 шагов</button>
+            <button aria-disabled={stopped} onClick={() => { if (!stopped) setExperiment(current => ({ ...current, auto: !busy, remaining: 0 })); }}>{busy ? 'Пауза' : 'Авто'}</button>
             <button aria-describedby={`${id}-reset-help`} onClick={() => setExperiment(current => ({ ...createExperiment(current.settings), finalResult: current.finalResult }))}>Сброс</button>
           </div>
           <p className="note boundary-run-status" data-step={optimizer.step} data-running={busy}>Обновлений: <strong>{optimizer.step}</strong> / {stepLimit} · обработано train-примеров: <strong>{budget.examples}</strong> · эквивалентных эпох: <strong>{fmt(budget.epochs, 3)}</strong>.{experiment.remaining > 0 && ` Осталось ${experiment.remaining} ${plural(experiment.remaining, 'обновление', 'обновления', 'обновлений')} выбранного запуска.`}</p>
           <div className="boundary-budget">
             <Range label="Целевой бюджет · полных эпох" value={targetEpochs} min={1} max={40} step={1} onChange={setTargetEpochs} />
-            <button disabled={busy || atLimit || !!error || stepsToTarget === 0} onClick={() => train(stepsToTarget)}>До {targetEpochs} {plural(targetEpochs, 'эпохи', 'эпох', 'эпох')} · {targetEpochs * dataset.train.length} {plural(targetEpochs * dataset.train.length, 'пример', 'примера', 'примеров')}</button>
+            <button aria-disabled={busy || stopped || stepsToTarget === 0} onClick={() => train(stepsToTarget)}>До {targetEpochs} {plural(targetEpochs, 'эпохи', 'эпох', 'эпох')} · {targetEpochs * dataset.train.length} {plural(targetEpochs * dataset.train.length, 'пример', 'примера', 'примеров')}</button>
             <p className="note">Абсолютная цель от старта опыта: ещё {stepsToTarget} {plural(stepsToTarget, 'обновление', 'обновления', 'обновлений')}. Для A/B сбросьте оба опыта и обучите до одного числа эпох. Равное число шагов при разных batch не означает равный бюджет примеров.</p>
           </div>
           {!atLimit && <details><summary>Следующий пакет: {nextBatch.length} {plural(nextBatch.length, 'train-пример', 'train-примера', 'train-примеров')}</summary><p className="note">Эпоха {budget.epoch + 1}, позиция {budget.cursor + 1}–{budget.cursor + nextBatch.length}. ID: {nextBatch.map(i => boundarySampleId('train', i)).join(', ')}.</p></details>}

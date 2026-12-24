@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { TableScroll, fmt } from './ui';
-import { attentionContributions, attentionGeometryDomain, type AttentionTrace } from './attentionGeometryMath';
+import { attentionContributions, attentionGeometryDomain, markerNames, type AttentionTrace } from './attentionGeometryMath';
 import './attention-geometry.css';
 
 const coordinates = (point: number[]) => `[${point.map(value => fmt(value, 3)).join('; ')}]`;
@@ -21,6 +21,7 @@ export function AttentionGeometry({ trace, query, selectedKey, onSelectKey, labe
   const y = (point: number[]) => 340 - position(point[1]);
   const origin = position(0);
   const ticks = [domain.min, (domain.min + domain.max) / 2, domain.max];
+  const names = markerNames([...points, result].map(point => [x(point), y(point)]), [[origin + 8, 350 - origin]]);
   const availablePoints = points.filter((_, j) => allowed[j]);
   const title = qk ? 'Q и K: направления и скалярное произведение' : 'Смесь V: точка выхода среди сообщений';
   return <details className="attention-geometry">
@@ -38,9 +39,9 @@ export function AttentionGeometry({ trace, query, selectedKey, onSelectKey, labe
         {qk && <line x1={origin} y1={340 - origin} x2={x(point)} y2={y(point)} markerEnd={`url(#${id}-arrow)`} />}
         <circle cx={x(point)} cy={y(point)} r={j === selectedKey ? 7 : 4} />
         {!allowed[j] && <path d={`M ${x(point) - 5} ${y(point) - 5} l 10 10 m 0 -10 l -10 10`} />}
-        <text x={x(point) + 10} y={y(point) + 5 + j * 14}>{qk ? 'k' : 'v'}{j}{allowed[j] ? '' : ' ×'}</text>
       </g>)}
-      <g className="attention-geometry-result"><line x1={origin} y1={340 - origin} x2={x(result)} y2={y(result)} markerEnd={`url(#${id}-arrow)`} /><rect x={x(result) - 4} y={y(result) - 4} width="8" height="8" /><text x={x(result) - 10} y={y(result) - 10} textAnchor="end">{qk ? `q${query}` : 'Y'}</text></g>
+      <g className="attention-geometry-result"><line x1={origin} y1={340 - origin} x2={x(result)} y2={y(result)} markerEnd={`url(#${id}-arrow)`} /><rect x={x(result) - 4} y={y(result) - 4} width="8" height="8" /></g>
+      <g className="attention-geometry-names">{names.map(([nameX, nameY], j) => <text key={j} x={nameX} y={nameY} textAnchor="middle" dominantBaseline="central">{j === points.length ? qk ? `q${query}` : 'Y' : `${qk ? 'k' : 'v'}${j}`}</text>)}</g>
     </svg>
     <p className="note">Оси — две координаты обучаемых признаков, без физических единиц; номер токена не является осью. Масштаб автоматически охватывает текущие точки. Квадрат — {qk ? 'Q' : 'выход Y'}, кружки — {qk ? 'K' : 'V'}. Пунктир/× — исключённый ключ.</p>
     <div className="button-row attention-geometry-keys" role="group" aria-label="Ключ в геометрии">{labels.map((label, j) => <button key={j} aria-pressed={selectedKey === j} onClick={() => onSelectKey(j)}>{j}: {label}{allowed[j] ? '' : ' · исключён'}</button>)}</div>
