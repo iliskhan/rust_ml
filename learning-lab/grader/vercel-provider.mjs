@@ -76,7 +76,9 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
     if (results.some(clean=>!clean)) throw new CaseError('infrastructure')
   }
   async function executeCase({execution,runtime,scope,deadline,signal,onCreated}) {
-    let sandbox, control, name, result={error:'infrastructure'}
+    let sandbox, control, name
+    /** @type {{raw?: string, error?: string}} */
+    let result={error:'infrastructure'}
     try {
       validate(execution,runtime,deadline,scope)
       const remaining = Math.min(45000,runtime.caseTimeoutMs,deadline-now()-CLEANUP_MS*2)
@@ -85,6 +87,7 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
       name=`rustml-case-${randomUUID()}`
       sandbox = await createSandbox({name,...(runtime.snapshotId?{source:{type:'snapshot',snapshotId:runtime.snapshotId}}:{image:runtime.image}),resources:{vcpus:1},timeout:Math.floor(remaining),networkPolicy:'deny-all',persistent:false,ports:[],env:{},tags:{rustml_attempt:scope.attemptId,rustml_job:scope.jobId,rustml_generation:String(scope.leaseGeneration)},signal:control,fetch:nonRetryingMutations(fetchImpl)})
       const owned = active.get(ownership(scope)) ?? new Set(); owned.add(sandbox); active.set(ownership(scope),owned)
+      /** @type {any} */
       const policy=sandbox.currentSession().networkPolicy
       const pinned=runtime.snapshotId?sandbox.currentSession().sourceSnapshotId===runtime.snapshotId:sandbox.image?.endsWith(runtime.image.slice(runtime.image.indexOf('@')))
       if (sandbox.persistent !== false || !pinned
@@ -110,7 +113,7 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
         })
         // Consume incremental logs; never call stdout()/stderr()/output() which collect all output.
         const logs = child.logs({signal:control})
-        const readLogs = (async()=>{for await(const log of logs){logsSize+=Buffer.byteLength(log.data);if(logsSize>LOG_LIMIT)throw new CaseError('output_limit')}})()
+        const readLogs = (async()=>{for await(const log of logs){logsSize+=Buffer.byteLength(log.data);if(logsSize>LOG_LIMIT)throw new CaseError(category==='compile_error'?category:'output_limit')}})()
         try {
           const [finished] = await Promise.all([child.wait({signal:control}),readLogs])
           const expired=now()-started>=wall
@@ -121,10 +124,15 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
       if(execution.compile)await command(execution.compile,'compile_error')
       await command(execution.run,'runtime_error')
       // Kill all descendants before inspecting paths. no-new-privs prevents a UID escape via setuid/sudo.
-      const killed = await root.runCommand('/usr/bin/pkill',['-KILL','-u',USER],{signal:control,timeoutMs:1000})
-      if(![0,1].includes(killed.exitCode))throw new CaseError('infrastructure')
-      const survivors = await root.runCommand('/usr/bin/pgrep',['-u',USER],{signal:control,timeoutMs:1000})
-      if(survivors.exitCode!==1)throw new CaseError('infrastructure')
+      // A child forked during one pass can survive it. Only learner processes run under this UID.
+      for(let pass=1;;pass++) {
+        const killed = await root.runCommand('/usr/bin/pkill',['-KILL','-u',USER],{signal:control,timeoutMs:1000})
+        if(![0,1].includes(killed.exitCode))throw new CaseError('infrastructure')
+        const survivors = await root.runCommand('/usr/bin/pgrep',['-u',USER],{signal:control,timeoutMs:1000})
+        if(survivors.exitCode===1)break
+        if(survivors.exitCode!==0)throw new CaseError('infrastructure')
+        if(pass===5)throw new CaseError('runtime_error')
+      }
       // The user cannot replace /home/rustml itself because /home is root-owned.
       const homePermission=await root.runCommand('/usr/bin/chmod',['0755','/home/rustml'],{signal:control,timeoutMs:1000})
       if(homePermission.exitCode!==0)throw new CaseError('infrastructure')
@@ -141,6 +149,7 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
       // SDK HTTP reader runs as the agent; restore read permission after terminating every learner process.
       const permission = await root.runCommand('/usr/bin/chmod',['0644',RESULT],{signal:control,timeoutMs:1000})
       if(permission.exitCode!==0)throw new CaseError('runtime_error')
+      /** @type {any} */
       const stream = await sandbox.readFile({path:RESULT},{signal:control})
       if(!stream)throw new CaseError('runtime_error')
       const chunks=[]; let bytes=0

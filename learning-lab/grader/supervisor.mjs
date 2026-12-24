@@ -1,6 +1,6 @@
 import { canonical, sha256 } from './digest.mjs'
 import { buildExecution } from './execution.mjs'
-import { finishResult } from './compare.mjs'
+import { compareCase, finishResult } from './compare.mjs'
 import { signature } from './parameters.mjs'
 
 export const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
@@ -46,7 +46,8 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
     const control = new AbortController()
     let missedRenewals = 0, leaseLost = false, deadlineReached = false, stopped = false, heartbeatTimer, heartbeatWork
     let wallDeadline = Math.min(now() + maxJobMs, options.deadline ?? Infinity)
-    if (claim.claim_deadline_at) wallDeadline = Math.min(wallDeadline, Date.parse(claim.claim_deadline_at))
+    // finish needs a live lease, and SQL caps every lease at claim_deadline_at: leave time for the last heartbeat, cleanup and finish.
+    if (claim.claim_deadline_at) wallDeadline = Math.min(wallDeadline, Date.parse(claim.claim_deadline_at) - cleanupMs - 2 * operationMs)
     if (!Number.isFinite(wallDeadline)) wallDeadline = now()
     const deadlineTimer = setTimeout(() => { deadlineReached = true; control.abort() }, Math.max(0, wallDeadline - now()))
     const externalAbort = () => { leaseLost = true; control.abort() }
@@ -106,7 +107,8 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
         results.push(result)
         // The verdict is already decided: running the other cases in new VMs cannot change it.
         if (result.error === 'infrastructure') throw Error('infrastructure')
-        if (result.error === 'compile_error') { while (results.length < claim.expected_tests) results.push(result); break }
+        // Python reports a syntax error in result.json; a guest that writes it can only fail its own attempt.
+        if (result.error === 'compile_error' || result.raw !== undefined && compareCase(result.raw, current, spec).error === 'compile_error') { while (results.length < claim.expected_tests) results.push(result); break }
       }
       if (control.signal.aborted || now() >= wallDeadline) { deadlineReached = !leaseLost; throw abortError() }
       verdict = finishResult(claim, results)

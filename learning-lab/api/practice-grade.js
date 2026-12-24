@@ -1,7 +1,7 @@
 import { getDeadline, waitUntil } from '@vercel/functions'
 import { createGradeHandler } from '../grader/http-handler.mjs'
 import { databasePool, workerRuntime } from '../grader/server-runtime.mjs'
-import { recoverQueue } from '../grader/recovery.mjs'
+import { recoverQueue, runThenRecover } from '../grader/recovery.mjs'
 
 const origin = 'https://iliskhan.github.io'
 let handler
@@ -15,10 +15,9 @@ function configuredHandler() {
   handler = createGradeHandler({ supabaseUrl: 'https://phnjcmahugetofwvnbto.supabase.co',
     publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY, origins: [origin], db: api, waitUntil,
     recover: () => drain(invocationDeadline()),
-    runAttempt: async id => {
+    runAttempt: id => {
       const deadline = invocationDeadline()
-      try { return await rawSupervisor(id, { deadline }) }
-      finally { await drain(deadline) }
+      return runThenRecover({ run: () => rawSupervisor(id, { deadline }), drain: () => drain(deadline) })
     } })
   return handler
 }

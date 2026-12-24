@@ -198,9 +198,19 @@ test('actual JavaScript adapter: authored reference passes, controlled wrong/syn
   const spec = runnerSpec(exercise, 'javascript')
   assert.equal(runPackage(exercise, 'javascript', exercise.solution.javascript).passed, true)
   assert.equal(runPackage(exercise, 'javascript', `function ${spec.entrypoint}(){return null}`).passed, false)
+  assert.deepEqual(runPackage(exercise, 'javascript', `function ${spec.entrypoint}(){}`), { passed: false, error: null })
   assert.equal(runPackage(exercise, 'javascript', `function ${spec.entrypoint}(`).error, 'compile_error')
   assert.equal(runPackage(exercise, 'javascript', `function ${spec.entrypoint}(){throw Error('controlled')}`).error, 'runtime_error')
   assert.equal(runPackage(exercise, 'javascript', `function ${spec.entrypoint}(){throw new SyntaxError('controlled')}`).error, 'runtime_error')
+})
+
+test('actual JavaScript adapter: the learner may export the solution in either module style', () => {
+  const { entrypoint } = runnerSpec(exercise, 'javascript'), source = exercise.solution.javascript
+  assert.ok(source.startsWith('function '))
+  for (const exported of ['export ' + source, 'export default ' + source, `${source}\nexport { ${entrypoint} }`,
+    `${source}\nmodule.exports = { ${entrypoint} }`, `${source}\nexports.${entrypoint} = ${entrypoint}`])
+    assert.deepEqual(runPackage(exercise, 'javascript', exported), { passed: true, error: null }, exported)
+  assert.equal(runPackage(exercise, 'javascript', 'module.exports = { other() {} }').error, 'compile_error')
 })
 
 test('all public fixtures: authored JavaScript references match trusted comparator', () => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createSupervisor, runtimeKey } from '../grader/supervisor.mjs'
 import { createGradeHandler } from '../grader/http-handler.mjs'
 import { canonical, sha256, buildBundle, exercises } from '../grader/bundles.mjs'
-import { createRecoveryHandler, recoverQueue } from '../grader/recovery.mjs'
+import { createRecoveryHandler, recoverQueue, runThenRecover } from '../grader/recovery.mjs'
 
 const owner = '10000000-0000-4000-8000-000000000001'
 const attemptId = '20000000-0000-4000-8000-000000000001'
@@ -35,6 +35,8 @@ function harness(options = {}) {
       return { rows: [{ renewed: options.renew ?? true }] }
     }
     if (sql.includes('finish_practice_job')) {
+      // SQL caps the lease at claim_deadline_at and refuses a later result.
+      if (Date.now() >= Date.parse(active.claim_deadline_at)) throw Error('stale_lease')
       if (options.lostFinish && calls.filter(call => call.sql.includes('finish_practice_job')).length === 1) throw Error('network lost after commit secret-source')
       return { rows: [{ status: values[3] === 'infrastructure' ? 'queued' : 'graded' }] }
     }
@@ -49,7 +51,7 @@ function harness(options = {}) {
     }, async stopAttempt(scope) { stopped.push(scope); if (options.cleanupFailure) throw Error('secret provider context') },
   }
   const runtimes = { [runtimeKey('javascript', digest)]: { image, language: 'javascript', caseTimeoutMs: 45000 } }
-  const run = createSupervisor({ db, provider, runtimes, heartbeatMs: 5, operationMs: 50,
+  const run = createSupervisor({ db, provider, runtimes, heartbeatMs: 5, operationMs: options.operationMs ?? 50,
     maxJobMs: options.maxJobMs ?? 1000, cleanupMs: 50 })
   return { calls, active, executions, stopped, runtimes, run }
 }
@@ -134,6 +136,14 @@ test('lease loss aborts provider and never publishes stale verdict; deadline abo
   assert.equal(deadline.calls.at(-1).values[3], 'infrastructure')
 })
 
+test('a job that runs into its claim deadline still returns to the queue while the lease is live', async () => {
+  const state = harness({ operationMs: 500, maxJobMs: 5000,
+    execute: ({ signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve({ error: 'time_limit' }), { once: true })) })
+  state.active.claim_deadline_at = new Date(Date.now() + 1250).toISOString()
+  assert.deepEqual(await state.run(attemptId), { status: 'queued' })
+  assert.equal(state.stopped.length, 1); assert.equal(state.calls.at(-1).values[3], 'infrastructure')
+})
+
 test('failed renewals lose the lease only on the third in a row', async () => {
   const renewals = state => state.calls.filter(call => call.sql.includes('renew_practice_job')).length
   // Renewals 1, 2, 4 and 5 fail; the case ends only after the sixth.
@@ -155,6 +165,14 @@ test('a decided verdict starts no further VM and still counts every expected tes
     assert.equal(state.active.expected_tests, 4); assert.equal(state.executions.length, 1)
     assert.deepEqual(state.calls.at(-1).values.slice(3, 6), [outcome, passed, error])
   }
+  // Python has no compile command: its adapter reports a syntax error in result.json.
+  const guest = error => { const state = harness({ item: fourCases, execute: async () =>
+    ({ raw: JSON.stringify({ protocol: 1, case_id: state.active.grading_tests[state.executions.length - 1].id, error }) }) }); return state }
+  const syntax = guest('compile_error')
+  await syntax.run(attemptId); assert.equal(syntax.executions.length, 1)
+  assert.deepEqual(syntax.calls.at(-1).values.slice(3, 6), ['fail', 0, 'compile_error'])
+  const crash = guest('runtime_error')
+  await crash.run(attemptId); assert.equal(crash.executions.length, 4)
   const running = harness({ item: fourCases, execute: async () => ({ error: 'runtime_error' }) })
   await running.run(attemptId); assert.equal(running.executions.length, 4)
 })
@@ -207,6 +225,18 @@ test('trusted recovery drains a bounded due snapshot with at most two exact clai
   assert.equal(discovered, 1); assert.equal(peak, 2)
   assert.deepEqual(claimed, ids); assert.equal(result.attempted, 20)
   assert.equal(result.completed + result.deferred, 20); assert.equal(result.failed, 0)
+})
+
+test('a requeued run waits until its job is due before the single sweep; other outcomes sweep at once', async () => {
+  for (const status of ['queued', 'graded', 'throws']) {
+    let finished, swept = 0, waited
+    const pending = runThenRecover({ retryMs: 200,
+      run: async () => { finished = performance.now(); if (status === 'throws') throw Error('controlled'); return { status } },
+      drain: async () => { swept++; waited = performance.now() - finished } })
+    if (status === 'throws') await assert.rejects(pending, /controlled/)
+    else assert.deepEqual(await pending, { status })
+    assert.equal(swept, 1); assert.equal(waited >= 190, status === 'queued', status + ' ' + waited)
+  }
 })
 
 test('recovery respects deadlines, rejects malformed discovery, authenticates cron and redacts output', async () => {

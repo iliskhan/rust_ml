@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { isUuid } from './supervisor.mjs'
 
-// Discovery is private and bounded; every attempt still needs its budgeted/fenced claim.
+/** Discovery is private and bounded; every attempt still needs its budgeted/fenced claim.
+ * @param {{db: any, runExactAttempt: Function, deadline: number, signal?: AbortSignal, now?: () => number}} options */
 export async function recoverQueue({ db, runExactAttempt, deadline, signal, now = Date.now }) {
   if (!db?.query || typeof runExactAttempt !== 'function' || !Number.isFinite(deadline)) throw Error('invalid_recovery_config')
   const { rows } = await db.query('select attempt_id from private.practice_due_attempts()', [])
@@ -24,6 +26,16 @@ export async function recoverQueue({ db, runExactAttempt, deadline, signal, now 
   await Promise.all([consume(), consume()])
   result.deferred += rows.length - result.attempted
   return result
+}
+
+// finish_practice_job makes a requeued job due after 5 seconds; an earlier sweep would miss it.
+// One sweep means at most one automatic retry; do not loop, every claim reserves budget.
+export async function runThenRecover({ run, drain, retryMs = 5500 }) {
+  try {
+    const result = await run()
+    if (result?.status === 'queued') await sleep(retryMs)
+    return result
+  } finally { await drain() }
 }
 
 export function createRecoveryHandler({ secret, recover }) {

@@ -10,12 +10,13 @@ const scope={attemptId:'10000000-0000-4000-8000-000000000001',jobId:'20000000-00
 const execution=buildExecution('function solve(x){return x}',{language:'javascript',protocol:1,adapter:'rustml-public-values-v1',entrypoint:'solve',parameters:[{name:'x'}]},{id:'case1',input:{x:2}})
 const raw='{"protocol":1,"case_id":"case1","value":2}'
 function fixture(options={}) {
-  const state={clock:0,creates:[],commands:[],stops:0,deletes:0,deleteOptions:[],reads:0,writes:[],stats:0,failCleanup:false}
+  const state={clock:0,creates:[],commands:[],stops:0,deletes:0,deleteOptions:[],reads:0,writes:[],root:[],stats:0,failCleanup:false}
+  const survivors=[...options.survivors??[1]]
   const user={async mkDir(path){assert.equal(path,'/home/rustml/work')},async writeFiles(files){state.writes=files},async runCommand(command){
     state.commands.push(command)
     const index=state.commands.length-1
     state.clock+=options.took?.[index]??0
-    const logs=()=>Object.assign((async function*(){for(const data of options.logs??[])yield {stream:'stdout',data}})(),{close(){}})
+    const logs=()=>Object.assign((async function*(){for(const data of options.logs?.[index]??[])yield {stream:'stdout',data}})(),{close(){}})
     return {logs,async wait({signal}){
       if(options.abort){await new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('secret SDK context')),{once:true}))}
       return {exitCode:options.exit?.[index]??0}
@@ -25,7 +26,8 @@ function fixture(options={}) {
   const sandbox={name:'mock-sandbox',persistent:false,image:runtime.image,
     currentSession(){return {vcpus:options.vcpus??1,memory:2048,networkPolicy:{mode:'deny-all'},sessionId:'mock-session',sourceSnapshotId:options.snapshotId,runCommand:user.runCommand,mkDir:user.mkDir,writeFiles:user.writeFiles,readFile,readFileToBuffer:()=>{throw Error('must not read whole file')}}},
     async createUser(name){assert.equal(name,'rustml');if(options.userError)throw Error('private provider token');return user},
-    asUser(name){assert.equal(name,'root');return {async runCommand(command,args){assert.ok(['/usr/bin/pkill','/usr/bin/pgrep','/usr/bin/chmod'].includes(command));return {exitCode:command==='/usr/bin/pgrep'?1:0}}}},
+    asUser(name){assert.equal(name,'root');return {async runCommand(command,args){assert.ok(['/usr/bin/pkill','/usr/bin/pgrep','/usr/bin/chmod'].includes(command));state.root.push(command)
+      return {exitCode:command==='/usr/bin/pgrep'?survivors.length>1?survivors.shift():survivors[0]:command==='/usr/bin/pkill'?options.pkill??0:0}}}},
     fs:{async lstat(path){state.stats++;if(options.missing){const error=Error('missing');error.code='ENOENT';throw error}return {isDirectory:()=>!options.directorySymlink,isFile:()=>!options.notRegular,isSymbolicLink:()=>path.endsWith('/work')?!!options.directorySymlink:!!options.symlink,nlink:options.hardlink?2:1,size:options.size??Buffer.byteLength(raw)}}},
     readFile,
     async stop(){state.stops++;if(state.failCleanup)throw Error('stop failed')},async delete(params){state.deletes++;state.deleteOptions.push(params);if(state.failCleanup)throw Error('delete failed')},
@@ -72,8 +74,19 @@ test('Rust compiler warnings and long reports stay outside the 16 KB log limit i
   assert.ok(['--error-format=short','-Awarnings'].every(flag=>f.state.commands[0].args.includes(flag)))
 })
 test('incremental combined stdout/stderr overflow stops without reading a result',async()=>{
-  const f=fixture({logs:['a'.repeat(8192),'b'.repeat(8193)]})
+  const f=fixture({logs:[[],['a'.repeat(8192),'b'.repeat(8193)]]})
   assert.deepEqual(await f.run(),{error:'output_limit'});assert.equal(f.state.reads,0);assert.equal(f.state.stops,1)
+})
+test('a compiler report above the log limit is a compile error and the solution does not start',async()=>{
+  const f=fixture({logs:[['x'.repeat(16385)]]})
+  assert.deepEqual(await f.run(),{error:'compile_error'});assert.equal(f.state.commands.length,1);assert.equal(f.state.stops,1)
+})
+test('processes that outlive repeated kills are a learner failure; a broken process check is infrastructure',async()=>{
+  for(const [options,expected,kills] of [[{survivors:[0,0,1]},{raw},3],[{survivors:[0]},{error:'runtime_error'},5],[{survivors:[2]},{error:'infrastructure'},1],[{pkill:2},{error:'infrastructure'},1]]){
+    const f=fixture(options);assert.deepEqual(await f.run(),expected,JSON.stringify(options))
+    assert.equal(f.state.root.filter(command=>command==='/usr/bin/pkill').length,kills)
+    assert.equal(f.state.reads,expected.raw?1:0);assert.equal(f.state.stops,1)
+  }
 })
 test('result must be regular, not a symlink, and bounded before streaming starts',async()=>{
   for(const [options,error] of [[{symlink:true},'runtime_error'],[{directorySymlink:true},'runtime_error'],[{hardlink:true},'runtime_error'],[{missing:true},'runtime_error'],[{notRegular:true},'runtime_error'],[{size:65537},'output_limit']]){const f=fixture(options);assert.deepEqual(await f.run(),{error});assert.equal(f.state.reads,0);assert.equal(f.state.deletes,1)}

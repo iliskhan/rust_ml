@@ -48,11 +48,14 @@ export function buildExecution(source, spec, test) {
   const result_file = 'result.json'
   if (spec.language === 'javascript') {
     return { files: {
-      'solution.mjs': source + `\nexport { ${spec.entrypoint} };\n`,
+      // A learner may export the function too: the alias avoids a duplicate export,
+      // and run.mjs defines module/exports so that a CommonJS tail does not throw.
+      'solution.mjs': source + `\nexport { ${spec.entrypoint} as __rustml_entry__ };\n`,
       'input.json': request,
       'run.mjs': `import {readFileSync,writeFileSync} from 'node:fs';
 const input=JSON.parse(readFileSync('input.json','utf8'));
-let result;try {const solution=await import('./solution.mjs');const value=await solution.${spec.entrypoint}(...input.args);result={protocol:1,case_id:input.case_id,value};}catch(error){result={protocol:1,case_id:input.case_id,error:'runtime_error'};}
+globalThis.module={exports:{}};globalThis.exports=globalThis.module.exports;
+let result;try {const solution=await import('./solution.mjs');const value=await solution.__rustml_entry__(...input.args);result={protocol:1,case_id:input.case_id,value:value??null};}catch(error){result={protocol:1,case_id:input.case_id,error:'runtime_error'};}
 writeFileSync('result.json',JSON.stringify(result));`,
     }, compile: ['node', '--check', 'solution.mjs'], run: ['node', 'run.mjs'], result_file }
   }
