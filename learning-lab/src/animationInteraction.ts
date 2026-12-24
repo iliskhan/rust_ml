@@ -3,6 +3,13 @@ export function crossesAnimationQuestion(previous: number, current: number, chec
   return playing && !seeking && previous < checkpoint && current >= checkpoint
 }
 
+/** The question is outside the video, so the native fullscreen would hide it. An iPhone has its own fullscreen of the video element. */
+export async function leaveFullscreen(doc: Pick<Document, 'fullscreenElement' | 'exitFullscreen'>, video: object) {
+  const phone = video as { webkitDisplayingFullscreen?: boolean; webkitExitFullscreen?: () => void }
+  if (doc.fullscreenElement) await doc.exitFullscreen().catch(() => {})
+  else if (phone.webkitDisplayingFullscreen) phone.webkitExitFullscreen?.()
+}
+
 /** A chapter button before the answer opens the film just ahead of the question, so playback from there always asks it. */
 export function chapterFrame(chapter: { start: number; frame: number }, questionTime: number) {
   return chapter.start < questionTime ? Math.min(chapter.frame, questionTime - .05) : chapter.frame

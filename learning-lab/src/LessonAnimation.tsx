@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { useLearningActive } from './learning-context'
 import { focusLessonSection } from './LessonOutline'
 import { Exercise } from './ui'
-import { answerFeedback, chapterFrame, crossesAnimationQuestion } from './animationInteraction'
+import { answerFeedback, chapterFrame, crossesAnimationQuestion, leaveFullscreen } from './animationInteraction'
 import { optionOrder } from './optionOrder'
 import type { AnimationExampleControls } from './useAnimationExample'
 import './backprop-animation.css'
@@ -96,7 +96,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
         if (questionArmed.current && crossesAnimationQuestion(previousTime.current, video.currentTime, question.time, !video.paused, video.seeking)) {
           questionArmed.current = false
           video.pause()
-          setQuestionOpen(true)
+          void leaveFullscreen(document, video).then(() => { if (video.paused) setQuestionOpen(true) })
         }
         previousTime.current = video.currentTime
       }}>

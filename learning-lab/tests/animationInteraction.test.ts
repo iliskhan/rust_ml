@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { answerFeedback, chapterFrame, createSharedFilmCopy, crossesAnimationQuestion, saveAnimationSettings } from '../src/animationInteraction.ts'
+import { answerFeedback, chapterFrame, createSharedFilmCopy, crossesAnimationQuestion, leaveFullscreen, saveAnimationSettings } from '../src/animationInteraction.ts'
 
 const source = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8')
 
@@ -15,6 +15,22 @@ test('film questions interrupt playback once at the crossing, never a seek or a 
   assert.equal(crossesAnimationQuestion(13.9, 14.1, 14, false, false), false)
   assert.equal(crossesAnimationQuestion(14.1, 14.3, 14, true, false), false)
   assert.equal(crossesAnimationQuestion(20, 2, 14, true, false), false)
+})
+
+test('a film question leaves the fullscreen of the video, which would hide it', async () => {
+  const calls: string[] = []
+  const page = (fullscreenElement: object | null, exit = async () => {}) => ({ fullscreenElement: fullscreenElement as Element | null, exitFullscreen: () => { calls.push('document'); return exit() } })
+  const phone = (webkitDisplayingFullscreen: boolean) => ({ webkitDisplayingFullscreen, webkitExitFullscreen: () => { calls.push('phone') } })
+  await leaveFullscreen(page(null), {})
+  await leaveFullscreen(page(null), phone(false))
+  assert.deepEqual(calls, [], 'an ordinary page stays as it is')
+  await leaveFullscreen(page({}), phone(true))
+  assert.deepEqual(calls.splice(0), ['document'])
+  await leaveFullscreen(page({}, () => Promise.reject(new TypeError('not in fullscreen'))), {})
+  assert.deepEqual(calls.splice(0), ['document'], 'a refused exit does not stop the question')
+  await leaveFullscreen(page(null), phone(true))
+  assert.deepEqual(calls, ['phone'])
+  assert.match(source('LessonAnimation.tsx'), /video\.pause\(\)\s+void leaveFullscreen\(document, video\)\.then\(/)
 })
 
 test('film apply preserves the first full snapshot and does not share mutable arrays', () => {
