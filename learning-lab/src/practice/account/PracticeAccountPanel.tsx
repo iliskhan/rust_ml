@@ -22,13 +22,22 @@ export function PracticeAccountPanel({ cloudAvailable, emailAuthAvailable = true
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [showConfirmation, setShowConfirmation] = useState(true);
   const emailInput = useRef<HTMLInputElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const acted = useRef(false);
   const id = useId();
   const signingUp = mode === 'sign-up';
   useEffect(() => { if (!showConfirmation) emailInput.current?.focus(); }, [showConfirmation]);
+  // Signing in or out removes the pressed control, which would leave the keyboard focus on the page body.
+  useEffect(() => {
+    if (busy || !acted.current) return;
+    acted.current = false;
+    if (!document.activeElement || document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+  }, [busy]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    acted.current = true;
     const form = event.currentTarget;
     const data = new FormData(form);
     const email = String(data.get('email') ?? '').trim();
@@ -40,14 +49,14 @@ export function PracticeAccountPanel({ cloudAvailable, emailAuthAvailable = true
   }
 
   return <section className="panel practice-account" aria-labelledby="practice-account-title">
-    <h2 id="practice-account-title">Ваши черновики и аккаунт</h2>
+    <h2 id="practice-account-title" ref={title} tabIndex={-1}>Ваши черновики и аккаунт</h2>
     <p>Без входа задания, черновики, открытая помощь и история вопросов сохраняются в этом браузере. После входа история, помощь и основной язык синхронизируются между устройствами. Код сохраняется в облаке кнопкой «Сохранить в аккаунте».</p>
     <p>Гостевые и личные черновики хранятся отдельно. Чтобы перенести гостевой код, скачайте его перед входом и вставьте в выбранный личный черновик.</p>
     {!cloudAvailable ? <p className="note">Облачное сохранение на этом сайте ещё не настроено. Локальная практика доступна; скачайте код, чтобы перенести его на другое устройство.</p> : <>
       <div className="practice-account-auth" aria-busy={busy}>
         {user ? <>
           <p>Вы вошли: {user.email || 'аккаунт GitHub'}</p>
-          <div className="button-row"><button type="button" disabled={busy} onClick={() => void signOut()}>Выйти из аккаунта</button></div>
+          <div className="button-row"><button type="button" disabled={busy} onClick={() => { acted.current = true; void signOut(); }}>Выйти из аккаунта</button></div>
           <p className="note">После выхода черновики и история этого аккаунта остаются на этом устройстве. На общем компьютере сначала сохраните нужный код в аккаунте, затем выйдите и очистите данные этого сайта в браузере.</p>
         </> : emailAuthAvailable && confirmationEmail && showConfirmation ? <div className="practice-account-confirmation">
           <h3>Подтвердите email</h3>
@@ -55,7 +64,7 @@ export function PracticeAccountPanel({ cloudAvailable, emailAuthAvailable = true
           <p>Откройте письмо в этом же браузере. Если подтвердили email на другом устройстве, вернитесь сюда и войдите с email и паролем.</p>
           <p className="note">Запрос принят, но это не подтверждает наличие аккаунта или доставку письма.</p>
           <div className="button-row">
-            <button type="button" disabled={busy} onClick={() => void resendConfirmation(confirmationEmail)}>{busy ? 'Отправляем…' : 'Запросить письмо повторно'}</button>
+            <button type="button" disabled={busy} onClick={() => { acted.current = true; void resendConfirmation(confirmationEmail); }}>{busy ? 'Отправляем…' : 'Запросить письмо повторно'}</button>
             <button type="button" disabled={busy} onClick={() => { setMode('sign-in'); setShowConfirmation(false); }}>Вернуться ко входу</button>
           </div>
         </div> : <>

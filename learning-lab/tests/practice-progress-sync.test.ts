@@ -72,7 +72,7 @@ test('guest/account/release data is isolated in uploads and untrusted cloud owne
 test('merged history stays last 100 while new-device resume uses activity without fabricating a draft', async () => {
   const a = setup(), b = setup()
   for (let index = 0; index < 105; index++) await a.store.recordQuiz(scope, index, index % 2 === 0)
-  await a.store.touchActivity(scope)
+  await a.store.saveDraft(scope, 'code', 0)
   const events = await collectLearningEvents(a.store, topics, practiceRelease, scope.ownerId)
   await b.store.mergeLearning(scope, events)
   const record = b.store.read(scope)
@@ -98,7 +98,7 @@ test('explicit language preference converges and remote merge does not create a 
   assert.equal(b.store.getPrimaryLanguage(practiceRelease, 'owner-b'), 'python')
 })
 
-test('conflicting receipt identities and corrupt preferences preserve local data', async () => {
+test('conflicting receipt identities preserve local data; an unreadable language preference counts as no choice', async () => {
   const a = setup()
   await a.store.recordQuiz(scope, 1, true)
   const events = await collectLearningEvents(a.store, topics, practiceRelease, scope.ownerId)
@@ -107,15 +107,23 @@ test('conflicting receipt identities and corrupt preferences preserve local data
   assert.deepEqual(a.store.read(scope), original)
   const event = recordLanguagePreference(a.storage, practiceRelease, scope.ownerId, 'python', at)
   const key = [...a.values.keys()].find(k => k.includes('learning-language'))!
-  a.values.set(key, JSON.stringify({ ...event, language: 'go' }))
-  await assert.rejects(collectLearningEvents(a.store, topics, practiceRelease, scope.ownerId, a.storage), /повреждена/)
+  const server = fakeCloud()
+  for (const damaged of ['{oops', JSON.stringify({ ...event, language: 'go' })]) {
+    a.values.set(key, damaged)
+    await syncLearningProgress(syncOptions(a, server.cloud))
+    assert.deepEqual(server.rows.map(row => row.kind), ['quiz'], 'the other history is still sent')
+    assert.equal(a.values.get(key), damaged)
+    assert.equal(a.store.getPrimaryLanguage(practiceRelease, scope.ownerId), 'python')
+  }
+  await a.store.setPrimaryLanguage(practiceRelease, 'rust', scope.ownerId)
+  assert.equal(a.store.getPrimaryLanguage(practiceRelease, scope.ownerId), 'rust')
 })
 
 test('Postgres timestamp normalization retains quiz/help/activity identities on replay', async () => {
   const a = setup()
   await a.store.recordQuiz(scope, 0, true)
   await a.store.recordHelp(scope, 'solution')
-  await a.store.touchActivity(scope)
+  await a.store.saveDraft(scope, 'code', 0)
   const events = await collectLearningEvents(a.store, topics, practiceRelease, scope.ownerId)
   await a.store.mergeLearning(scope, events.map(e => ({ ...e, occurred_at: '2026-10-13T08:00:00+00:00' })))
   const after = await collectLearningEvents(a.store, topics, practiceRelease, scope.ownerId)

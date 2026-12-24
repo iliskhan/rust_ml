@@ -65,11 +65,25 @@ export class LocalPracticeStore {
   private write(scope: PracticeScope, update: (record: LocalPracticeRecord) => LocalPracticeRecord | Promise<LocalPracticeRecord>, origin?: 'cloud'): Promise<LocalPracticeRecord> {
     return this.lock(practiceStorageKey(scope), async () => {
       const candidate = update(this.read(scope))
-      const next = candidate instanceof Promise ? await candidate : candidate
-      try { this.storage.setItem(practiceStorageKey(scope), JSON.stringify(next)) }
-      catch { throw new PracticeStorageError('unavailable', 'Черновик не сохранён: хранилище недоступно или заполнено. Скачайте файл перед уходом.') }
-      notifyPracticeChange(origin)
-      return next
+      return this.put(scope, candidate instanceof Promise ? await candidate : candidate, origin)
+    })
+  }
+
+  private put(scope: PracticeScope, record: LocalPracticeRecord, origin?: 'cloud'): LocalPracticeRecord {
+    try { this.storage.setItem(practiceStorageKey(scope), JSON.stringify(record)) }
+    catch { throw new PracticeStorageError('unavailable', 'Черновик не сохранён: хранилище недоступно или заполнено. Скачайте файл перед уходом.') }
+    notifyPracticeChange(origin)
+    return record
+  }
+
+  /** Starts a new record in place of an unreadable one, only by the learner's explicit choice; a readable record stays. */
+  async replaceDamaged(scope: PracticeScope): Promise<void> {
+    await this.lock(practiceStorageKey(scope), () => {
+      try { this.read(scope) }
+      catch (error) {
+        if (!(error instanceof PracticeStorageError) || error.kind !== 'corrupt') throw error
+        this.put(scope, emptyRecord())
+      }
     })
   }
 
@@ -96,10 +110,6 @@ export class LocalPracticeStore {
 
   mergeLearning(scope: PracticeScope, events: readonly LearningEvent[]): Promise<LocalPracticeRecord> {
     return this.write(scope, record => mergeLearningEvents(record, scope, events), 'cloud')
-  }
-
-  touchActivity(scope: PracticeScope): Promise<LocalPracticeRecord> {
-    return this.write(scope, record => ({ ...record, activityAt: this.now() }))
   }
 
   async mergePrimaryLanguage(releaseId: string, ownerId: string, events: readonly LearningEvent[]): Promise<PracticeLanguage | null> {

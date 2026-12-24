@@ -87,9 +87,11 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
     };
     // Back from the GitHub page can restore this page with its login still marked as running.
     const restored = (event: PageTransitionEvent) => { if (!event.persisted) return; busyRef.current = false; setBusy(false); setStatus(''); void sync(); };
-    const foreground = () => { if (document.visibilityState === 'visible') void sync(); };
+    // Working offline is normal, not an error to announce; the online event runs the check that was skipped.
+    const reachable = () => document.visibilityState === 'visible' && navigator.onLine;
+    const foreground = () => { if (reachable()) void sync(); };
     const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
+      if (!reachable()) return;
       try { if (cloud.session && cloud.session.expires_at < Date.now() / 1000 + 30) void sync(); }
       catch (value) { authError(value); applySession(null); }
     }, 30_000);

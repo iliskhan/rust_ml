@@ -129,9 +129,11 @@ function learningEventFields({ event_id, exercise_key, language, kind, occurred_
 export function readLanguagePreference(storage: StorageLike, release: string, owner: string): LearningEvent | null {
   const raw = storage.getItem(languagePreferenceKey(release, owner))
   if (raw === null) return null
-  const event: unknown = JSON.parse(raw)
-  if (!validEvent(event) || event.kind !== 'language') throw new Error('Настройка синхронизации языка повреждена.')
-  return learningEventFields(event)
+  try {
+    const event: unknown = JSON.parse(raw)
+    if (validEvent(event) && event.kind === 'language') return learningEventFields(event)
+  } catch { /* unreadable: same as no choice */ }
+  return null
 }
 export function rememberLanguagePreference(storage: StorageLike, release: string, owner: string, event: LearningEvent): void {
   if (!owner || !validEvent(event) || event.kind !== 'language') throw new Error('Некорректная настройка языка.')
@@ -140,8 +142,7 @@ export function rememberLanguagePreference(storage: StorageLike, release: string
 export function recordLanguagePreference(storage: StorageLike, release: string, owner: string, language: PracticeLanguage, at = new Date().toISOString()): LearningEvent {
   // A choice synced from a device whose clock runs ahead must not outrank this newer explicit one.
   // More than a day ahead means that one of the two clocks is wrong; such a choice is not outranked.
-  let prior = 0
-  try { prior = Date.parse(readLanguagePreference(storage, release, owner)?.occurred_at ?? '') || 0 } catch { /* a corrupt preference is replaced */ }
+  const prior = Date.parse(readLanguagePreference(storage, release, owner)?.occurred_at ?? '') || 0
   const chosen = Date.parse(at)
   const occurred_at = prior >= chosen && prior <= chosen + day ? new Date(prior + 1).toISOString() : at
   const event: LearningEvent = { event_id: crypto.randomUUID(), exercise_key: null, language, kind: 'language', occurred_at, payload: {} }
