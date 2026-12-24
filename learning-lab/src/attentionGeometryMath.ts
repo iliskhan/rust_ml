@@ -10,6 +10,24 @@ export function attentionGeometryDomain(points: number[][]) {
   return { min: low - padding, max: high + padding };
 }
 
+const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/**
+ * Places the name of each marker beside it, on the side where the nearest other marker or name is farthest away.
+ * `taken` holds the centres of names that are already on the plot. All values are in units of the SVG.
+ */
+export function markerNames(markers: number[][], taken: number[][] = []) {
+  const names: number[][] = [];
+  markers.forEach(([x, y], i) => {
+    const others = markers.filter((_, j) => j !== i);
+    // Another name may stand a little closer than another marker: a name beside a foreign marker reads as its name.
+    const free = (place: number[]) => Math.min(...others.map(other => distance(place, other)), ...[...taken, ...names].map(name => 1.2 * distance(place, name)));
+    const around = Array.from({ length: 16 }, (_, side) => [x + 17 * Math.cos(side * Math.PI / 8), y + 17 * Math.sin(side * Math.PI / 8)]);
+    names.push(around.reduce((best, place) => free(place) > free(best) ? place : best));
+  });
+  return names;
+}
+
 export function attentionContributions(values: number[][], weights: number[]) {
   return values.map((value, j) => value.map(coordinate => weights[j] * coordinate));
 }

@@ -5,12 +5,11 @@
 .attention-geometry-axis { stroke: currentColor; stroke-width: 1; }
 .attention-geometry-axis text { stroke: none; }
 .attention-geometry-key { stroke: #287f80; stroke-width: 1.5; fill: var(--panel, white); }
-.attention-geometry-key text { stroke: none; font-weight: 650; }
 .attention-geometry-key.is-selected { stroke-width: 3; }
 .attention-geometry-key.is-masked { stroke-dasharray: 4 3; stroke: #797979; }
 .attention-geometry-key.is-masked path { stroke-dasharray: none; }
 .attention-geometry-result { stroke: #b65324; stroke-width: 2.5; fill: #b65324; }
-.attention-geometry-result text { stroke: none; font-weight: 750; }
+.attention-geometry-names text { font-weight: 700; stroke: var(--panel, white); stroke-width: 3; paint-order: stroke; }
 .attention-geometry-hull { fill: #287f8015; stroke: #287f80; stroke-width: 1; stroke-dasharray: 3 3; }
 .attention-geometry-keys { flex-wrap: wrap; }
 .attention-geometry-keys button { min-height: 44px; }
