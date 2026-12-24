@@ -224,7 +224,7 @@
     "media": "dpo",
     "title": "DPO: предпочтение и reference",
     "label": "DPO: предпочтение и reference",
-    "description": "Предпочтительный ответ сравнивается относительно замороженной reference policy.",
+    "description": "Предпочтительный ответ сравнивается относительно reference policy.",
     "target": "dpo-controls",
     "jumpLabel": "Перейти к лаборатории",
     "chapters": [
@@ -257,7 +257,7 @@
     "question": {
       "question": "Чьи logits меняет шаг DPO?",
       "options": [
-        "Только обучаемой policy",
+        "Только обучаемой модели",
         "Только reference",
         "Обеих моделей"
       ],
@@ -275,7 +275,7 @@
       "explanation": "Да, DPO следует разметке, а не проверяет истинность."
     },
     "transcript": [
-      "Предпочтительный ответ сравнивается относительно замороженной reference policy.",
+      "Предпочтительный ответ сравнивается относительно reference policy.",
       "Чьи logits меняет шаг DPO?",
       "Reference заморожена. Градиент меняет logits только обучаемой policy.",
       "Малая категориальная policy; нет reward model и PPO.",
