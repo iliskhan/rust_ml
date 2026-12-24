@@ -31,6 +31,7 @@ test('21 dedicated films: continuous captions, delayed reveal, numeric alternati
   assert.deepEqual(f.lesson.transcript.slice(1,3),[question,options[correct]],slug+': the text without video must ask before it answers')
   assert.equal(new Set(options).size,3);assert.notEqual(explanation,options[correct],slug+': the explanation repeats the answer')
   assert.ok(!options.some((option:string)=>option.includes('скорости воспроизведения')),slug+': nonsense distractor')
+  assert.ok(!f.lesson.table.rows.flat().some((cell:string)=>/\de[-+]?\d/.test(cell)),slug+': scientific notation in the table')
   const scene=readFileSync(new URL('../animations/'+slug+'/'+slug+'.py',import.meta.url),'utf8')
   assert.ok(!scene.includes('text(undefined'),slug+' has an unresolved question string')
   const captions=readFileSync(new URL('../public/animations/'+slug+'/captions.ru.vtt',import.meta.url),'utf8')

@@ -10,6 +10,8 @@ test('fmt never shows a small non-zero value as 0', () => {
   }
   assert.deepEqual([.0009, .001, .004, .0049, -.004].map(value => fmt(value, 2)), ['9,00e-4', '0,001', '0,004', '0,0049', '-0,004']);
   assert.deepEqual([.0009, .001, .004, .0049, -.004].map(value => fmt(value, 3)), ['9,00e-4', '0,001', '0,004', '0,005', '-0,004']);
+  assert.deepEqual([.00019312, -.00019312, .000019312].map(value => fmt(value, 6)), ['0,000193', '-0,000193', '1,93e-5']);
+  assert.deepEqual([5, 3].map(digits => fmt(.00019312, digits)), ['1,93e-4', '1,93e-4']);
   assert.equal(fmt(.04, 1), '0,04');
   assert.equal(fmt(.05, 1), '0,1');
 });
