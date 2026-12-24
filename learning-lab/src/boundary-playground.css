@@ -1,42 +1,42 @@
 .boundary-playground>.eyebrow{margin-bottom:8px}
 .boundary-playground .boundary-final{margin:24px 0;padding:18px;border:1px solid #cbd8ce;border-radius:8px;background:#f6f8f2}
-.boundary-final h4{margin:6px 0 12px;font-size:18px}
-.boundary-final h5{font-size:15px;margin:0 0 10px}
-.boundary-final label{display:block;font-size:14px;font-weight:600;margin:12px 0 7px}
-.boundary-final textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:80px;font:inherit;font-size:16px;line-height:1.5;padding:10px;border:1px solid var(--field-border);border-radius:5px;background:#fffefa;color:#172c24}
+.boundary-final h4{margin:6px 0 12px;font-size:1.125rem}
+.boundary-final h5{font-size:0.9375rem;margin:0 0 10px}
+.boundary-final label{display:block;font-size:0.875rem;font-weight:600;margin:12px 0 7px}
+.boundary-final textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:80px;font:inherit;font-size:1rem;line-height:1.5;padding:10px;border:1px solid var(--field-border);border-radius:5px;background:#fffefa;color:#172c24}
 .boundary-final details{margin:12px 0}
 .boundary-final-snapshot{margin-top:18px;padding-top:16px;border-top:1px solid #cbd8ce;overflow-wrap:anywhere}
 .boundary-final-result{padding:12px;background:#e5efdf;border-radius:6px;margin-top:14px}
 .boundary-data-settings{margin-top:16px}
 .boundary-playground #boundary-lesson-settings,.boundary-playground #boundary-lesson-training,.boundary-playground #boundary-lesson-probe,.boundary-playground #boundary-lesson-diagnostics{scroll-margin-top:22px}
-.boundary-playground .boundary-save-status{font-size:12px;margin-top:10px;color:#3c614b}
+.boundary-playground .boundary-save-status{font-size:0.75rem;margin-top:10px;color:#3c614b}
 .boundary-playground .boundary-saved{margin-top:16px;border:1px solid #d8dfd1;border-radius:8px;padding:12px 15px;background:#fbfbf6}
 .boundary-saved>summary{line-height:1.6}
-.boundary-saved>summary>span{display:block;font-size:12px;font-weight:400;color:#53624d}
+.boundary-saved>summary>span{display:block;font-size:0.75rem;font-weight:400;color:#53624d}
 .boundary-saved .button-row{gap:8px;flex-wrap:wrap}
-.boundary-saved button,.boundary-error button{min-height:44px;padding:9px 12px;font-size:13px}
+.boundary-saved button,.boundary-error button{min-height:44px;padding:9px 12px;font-size:0.8125rem}
 .boundary-import-input{display:none}
 .boundary-slot-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
 .boundary-slot-controls>div{min-width:0;border:1px solid #dce1d6;border-radius:6px;padding:12px}
-.boundary-slot-controls h4{margin:0;font-size:15px}
-.boundary-slot-controls .note{margin-top:7px;font-size:12px}
+.boundary-slot-controls h4{margin:0;font-size:0.9375rem}
+.boundary-slot-controls .note{margin-top:7px;font-size:0.75rem}
 .boundary-comparison-table{max-width:100%;overflow-x:auto;margin:18px 0}
-.boundary-comparison-table table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5}
+.boundary-comparison-table table{width:100%;border-collapse:collapse;font-size:0.75rem;line-height:1.5}
 .boundary-comparison-table caption{text-align:left;font-weight:600;color:var(--deep);margin-bottom:10px}
 .boundary-comparison-table th,.boundary-comparison-table td{padding:9px 10px;text-align:left;vertical-align:top;border-bottom:1px solid #dce1d6;font-variant-numeric:tabular-nums}
 .boundary-comparison-table th{font-weight:600;color:var(--deep)}
 .boundary-comparison-table thead{background:#eff3e9}
 .boundary-comparison-maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .boundary-comparison-map{margin:0;min-width:0}
-.boundary-comparison-map figcaption{font-weight:600;font-size:13px;color:var(--deep);margin-bottom:8px}
+.boundary-comparison-map figcaption{font-weight:600;font-size:0.8125rem;color:var(--deep);margin-bottom:8px}
 .boundary-comparison-map svg{display:block;width:100%;max-width:320px;height:auto;margin:auto}
 .boundary-comparison-map text{font:12px "Segoe UI",Arial,sans-serif;fill:#233d30}
 .boundary-comparison-warning{padding:10px 12px;border-left:3px solid #b88f71;background:#f6f0e5}
-@media(max-width:560px){.boundary-slot-controls{grid-template-columns:1fr}.boundary-playground .boundary-saved{padding:10px 12px}.boundary-comparison-table th,.boundary-comparison-table td{padding:8px 5px}.boundary-comparison-map figcaption{font-size:12px}.boundary-comparison-maps{grid-template-columns:1fr;gap:20px}.boundary-comparison-map text{font-size:14px}}
+@media(max-width:560px){.boundary-slot-controls{grid-template-columns:1fr}.boundary-playground .boundary-saved{padding:10px 12px}.boundary-comparison-table th,.boundary-comparison-table td{padding:8px 5px}.boundary-comparison-map figcaption{font-size:0.75rem}.boundary-comparison-maps{grid-template-columns:1fr;gap:20px}.boundary-comparison-map text{font-size:14px}}
 .boundary-playground #boundary-experiment,.boundary-playground #network-representations{scroll-margin-top:20px}
 .boundary-playground .boundary-setup{margin-top:18px;padding:12px 15px;border:1px solid #d8dfd1;border-radius:8px;background:#f8f9f3}
 .boundary-setup>summary{width:100%;line-height:1.6}
-.boundary-setup>summary>span{display:block;margin-top:3px;font-size:12px;font-weight:400;color:#7e4c2e}
+.boundary-setup>summary>span{display:block;margin-top:3px;font-size:0.75rem;font-weight:400;color:#7e4c2e}
 .boundary-playground .boundary-reset-note{padding:10px 12px;border-left:3px solid #b88f71;background:#f6f0e5;color:#624630}
 .boundary-setup>.range-control{max-width:420px;margin-top:20px}
 .boundary-settings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:18px}
@@ -45,27 +45,27 @@
 .boundary-budget button{min-height:44px;max-width:100%;white-space:normal;margin-top:10px}
 .boundary-playground .boundary-run-status,.boundary-playground .boundary-training .note{overflow-wrap:anywhere}
 .boundary-playground label{min-width:0}
-.boundary-settings>label,.boundary-layers label{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:500;color:var(--deep)}
+.boundary-settings>label,.boundary-layers label{display:flex;flex-direction:column;gap:8px;font-size:0.8125rem;font-weight:500;color:var(--deep)}
 .boundary-playground select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px 28px 9px 10px;border:1px solid var(--field-border);border-radius:5px;background:#fffefa;color:var(--deep);font:inherit}
 .boundary-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:20px}
 .boundary-layers fieldset{min-width:0;margin:0;padding:15px 14px;border:1px solid #dce1d6;border-radius:7px;background:#f8f9f3}
-.boundary-layers legend{padding:0 6px;font-size:13px;font-weight:600;color:var(--deep)}
+.boundary-layers legend{padding:0 6px;font-size:0.8125rem;font-weight:600;color:var(--deep)}
 .boundary-layers .range-control{margin:0 0 16px}
 .boundary-layers .range-control>span{gap:8px}
 .boundary-training{margin-bottom:18px}
 .boundary-training .button-row{margin:12px 0 0;gap:8px}
-.boundary-training .button-row button{min-height:44px;padding:9px 11px;font-size:13px}
+.boundary-training .button-row button{min-height:44px;padding:9px 11px;font-size:0.8125rem}
 .boundary-architecture{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:0!important}
-.boundary-architecture strong{color:var(--deep);font-size:18px}
-.boundary-architecture span{font-size:12px;color:#53624d}
-.boundary-playground .boundary-current-settings{margin-top:3px;font-size:12px}
+.boundary-architecture strong{color:var(--deep);font-size:1.125rem}
+.boundary-architecture span{font-size:0.75rem;color:#53624d}
+.boundary-playground .boundary-current-settings{margin-top:3px;font-size:0.75rem}
 .boundary-playground .boundary-run-status{margin-top:10px;line-height:1.5}
-.boundary-playground .boundary-reset-help{margin-top:5px;font-size:12px;line-height:1.5}
+.boundary-playground .boundary-reset-help{margin-top:5px;font-size:0.75rem;line-height:1.5}
 .boundary-error{padding:13px 16px;border:1px solid #c06e50;background:#fff0e9;color:#7e3115;border-radius:6px}
 .boundary-experiment-layout{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
 .boundary-experiment-layout>div{min-width:0}
 .boundary-map-figure{margin:0}
-.boundary-map-figure figcaption{font-size:15px;font-weight:600;color:var(--deep);margin-bottom:10px}
+.boundary-map-figure figcaption{font-size:0.9375rem;font-weight:600;color:var(--deep);margin-bottom:10px}
 .boundary-map{width:100%;max-width:520px;margin-inline:auto}
 .boundary-map svg{display:block;width:100%;height:auto;cursor:crosshair}
 .boundary-map text{font:12px "Segoe UI",Arial,sans-serif;fill:#233d30}
@@ -74,7 +74,7 @@
 .boundary-contour{fill:none;stroke:#8c411d;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 .boundary-crosshair{fill:none;stroke:#694799;stroke-width:1;stroke-dasharray:3 4;stroke-opacity:.65}
 .boundary-probe-marker{fill:#fffefa;fill-opacity:.6;stroke:#694799;stroke-width:2.5;stroke-dasharray:3 2}
-.boundary-legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;line-height:1.5;color:#3c5339}
+.boundary-legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:0.75rem;line-height:1.5;color:#3c5339}
 .boundary-legend>span{display:flex;gap:6px;align-items:center}
 .boundary-legend i{display:inline-block;flex-shrink:0;box-sizing:border-box;width:14px;height:12px;border:1px solid #819786;border-radius:2px}
 .boundary-legend .boundary-key-circle{height:10px;width:10px;border:0;border-radius:50%;background:#27669a}
@@ -85,29 +85,29 @@
 .boundary-legend .boundary-key-probe{height:12px;width:12px;border:2px dashed #694799;border-radius:50%}
 .boundary-legend .boundary-key-gradient{width:70px;background:linear-gradient(90deg,hsl(153 32% 97%),hsl(153 32% 68%))}
 .boundary-background-legend{margin-top:10px}
-.boundary-playground .boundary-check{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;margin-top:13px;font-size:13px;line-height:1.5;cursor:pointer}
+.boundary-playground .boundary-check{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;margin-top:13px;font-size:0.8125rem;line-height:1.5;cursor:pointer}
 .boundary-check input{width:18px;height:18px;margin:0;flex-shrink:0;accent-color:var(--green)}
 .boundary-playground .boundary-contour-note{padding:10px 12px;border-left:3px solid #b88f71;background:#f6f0e5;border-radius:0 5px 5px 0;margin-top:9px}
 .boundary-probe-controls>.range-control{margin-bottom:0}
 .boundary-probe-controls>.note{margin-top:9px}
 .boundary-probe-card{padding:17px 16px;margin-top:18px;border:1px solid #d9d3e3;border-radius:8px;background:#f8f6fa}
-.boundary-probe-card h4{font-size:15px;font-weight:600;margin:0 0 8px;color:#48365f}
+.boundary-probe-card h4{font-size:0.9375rem;font-weight:600;margin:0 0 8px;color:#48365f}
 .boundary-probe-card .range-control>span{gap:8px}
-.boundary-playground .boundary-probe-card .note{font-size:12px;color:#61576b;margin:8px 0 15px}
-.boundary-readout{margin:17px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 15px;font-size:12px;line-height:1.6}
+.boundary-playground .boundary-probe-card .note{font-size:0.75rem;color:#61576b;margin:8px 0 15px}
+.boundary-readout{margin:17px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 15px;font-size:0.75rem;line-height:1.6}
 .boundary-readout>div{min-width:0}
 .boundary-readout dt{color:#665a75}
-.boundary-readout dd{margin:2px 0 0;color:#332544;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.boundary-readout dd{margin:2px 0 0;color:#332544;font-size:1.0625rem;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .boundary-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:22px}
 .boundary-scores>div{padding:12px 10px;background:#f4f6ed;border:1px solid #dce1d6;border-radius:6px;min-width:0}
-.boundary-scores h4{margin:0 0 7px;font-size:13px;font-weight:600;color:var(--deep)}
-.boundary-scores p{font-size:12px;margin:5px 0!important;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.boundary-scores h4{margin:0 0 7px;font-size:0.8125rem;font-weight:600;color:var(--deep)}
+.boundary-scores p{font-size:0.75rem;margin:5px 0!important;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .boundary-loss{margin-top:26px;max-width:780px}
-.boundary-loss h4{font-size:16px;margin:0 0 10px;color:var(--deep)}
+.boundary-loss h4{font-size:1rem;margin:0 0 10px;color:var(--deep)}
 .boundary-playground details>summary{font-weight:600}
 .boundary-playground .formula{margin-top:15px}
-.boundary-playground .boundary-xor-note{padding-top:15px;border-top:1px solid #dce1d6;color:#53624d;font-size:13px}
+.boundary-playground .boundary-xor-note{padding-top:15px;border-top:1px solid #dce1d6;color:#53624d;font-size:0.8125rem}
 @media(max-width:1100px){.boundary-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1000px){.boundary-experiment-layout{grid-template-columns:1fr;gap:24px}.boundary-map{max-width:510px}}
-@media(max-width:560px){.boundary-playground .boundary-setup{padding:10px 12px}.boundary-setup>summary{font-size:14px}.boundary-settings{gap:12px}.boundary-layers{grid-template-columns:1fr}.boundary-training .button-row button{flex:1 1 42%;padding:9px 10px}.boundary-probe-card{padding:15px 12px}.boundary-settings>label,.boundary-layers label{font-size:12px}.boundary-playground select{font-size:16px}.boundary-playground .boundary-check{font-size:12px}.boundary-scores{gap:8px}.boundary-scores>div{padding:10px 8px}.boundary-readout{gap:10px}}
+@media(max-width:560px){.boundary-playground .boundary-setup{padding:10px 12px}.boundary-setup>summary{font-size:0.875rem}.boundary-settings{gap:12px}.boundary-layers{grid-template-columns:1fr}.boundary-training .button-row button{flex:1 1 42%;padding:9px 10px}.boundary-probe-card{padding:15px 12px}.boundary-settings>label,.boundary-layers label{font-size:0.75rem}.boundary-playground select{font-size:1rem}.boundary-playground .boundary-check{font-size:0.75rem}.boundary-scores{gap:8px}.boundary-scores>div{padding:10px 8px}.boundary-readout{gap:10px}}
 @media(max-width:380px){.boundary-settings{grid-template-columns:1fr}}

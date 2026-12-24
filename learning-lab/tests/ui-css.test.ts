@@ -126,6 +126,13 @@ test('CSS: two-finger zoom works over the network scheme and both decision maps'
   for (const file of ['boundary-playground.css', 'decision-boundary.css']) assert.doesNotMatch(css.get(file)!, /touch-action/, file);
 });
 
+test('CSS: text of the network lesson follows the font size of the browser', () => {
+  for (const { file, selectors, declarations } of rules) if (['boundary-playground.css', 'decision-boundary.css', 'network-flow3d.css'].includes(file))
+    // SVG text in a fixed viewBox keeps px.
+    if (!selectors.every(selector => /(^| )text$/.test(selector))) for (const [property, declared] of declarations)
+      if (property === 'font-size') assert.doesNotMatch(declared, /px/, `${file}: ${selectors}`);
+});
+
 test('CSS: no text is set below 12 px', () => {
   for (const { file, selectors, declarations } of rules) for (const [property, declared] of declarations) {
     if (property !== 'font' && property !== 'font-size') continue;
