@@ -45,15 +45,15 @@ export function PracticeWorkspace() {
     setNavigation(previous => ({ selection: next, revision: (previous?.revision ?? 0) + 1 }));
   }
   return <>
+    {recent && <section className="panel practice-resume">
+      <p>Последняя работа {ownerId ? 'этого аккаунта' : 'гостя'}: <strong>{recent.title}</strong> · {progressLanguageLabels[recent.scope.language]}.</p>
+      <div className="button-row"><button type="button" onClick={() => openExercise(recent)}>Продолжить последнюю работу</button></div>
+      <p className="note">По записям на этом устройстве. Это не подтверждение освоения.</p>
+    </section>}
     <PracticeAccount />
     <section className="panel practice-navigation">
       <h2>Практика по темам</h2>
       <p>Выберите тему, разберите формулу и допишите небольшой фрагмент на своём языке. Задания также доступны после соответствующих уроков.</p>
-      {recent && <div className="practice-resume">
-        <p>Последняя работа {ownerId ? 'этого аккаунта' : 'гостя'}: <strong>{recent.title}</strong> · {progressLanguageLabels[recent.scope.language]}.</p>
-        <button type="button" onClick={() => openExercise(recent)}>Продолжить последнюю работу</button>
-        <p className="note">По записям на этом устройстве. Это не подтверждение освоения.</p>
-      </div>}
       {progress.primaryError && <p role="alert">{progress.primaryError}</p>}
       {progress.languages.some(row => row.counts.unreadable > 0) && <p role="alert">Часть записей недоступна. Сведения о последней работе могут быть неполными; подробности — в «Мой прогресс».</p>}
       <form className="practice-search" onSubmit={event => {
@@ -78,6 +78,6 @@ export function PracticeWorkspace() {
       <button type="button" aria-expanded={showProgress} aria-controls={`${id}-progress`} onClick={() => setShowProgress(value => !value)}>{showProgress ? 'Скрыть мой прогресс' : 'Показать мой прогресс'}</button>
     </section>
     <div id={`${id}-progress`} hidden={!showProgress}>{showProgress && <SectionBoundary title="Мой прогресс"><Suspense fallback={<p role="status">Загружаем прогресс…</p>}><PracticeLearningProgress onOpenExercise={openExercise} /></Suspense></SectionBoundary>}</div>
-    <PracticeSection key={`${lessonId}/${navigation?.revision ?? 0}`} lessonId={lessonId} initialSelection={selection} />
+    <PracticeSection key={`${lessonId}/${navigation?.revision ?? 0}`} lessonId={lessonId} initialSelection={selection} defaultOpen />
   </>;
 }

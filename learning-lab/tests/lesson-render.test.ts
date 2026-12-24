@@ -92,6 +92,7 @@ test('charts, scenes and concept pages name and mark up their parts correctly', 
       assert.ok(page('slope').includes('Секущая') && !/Касательная|Производная 2x/.test(page('slope')) && page('derivative').includes('Касательная'));
       assert.ok(!page('probability').includes('Var(X)') && page('variance').includes('Var(X)'));
       for (const id of ['gradient', 'learning-rate']) assert.match(page(id), /<span role="status">[^<\d]+<\/span>/, id);
+      assert.match(page('gradient'), /Проверить себя: вопросы и код — по желанию<\/summary><\/details>/, 'the practice catalogue is requested only when this part is opened');
     });
   } finally { console.error = originalError; await server.close(); }
 });
@@ -196,15 +197,17 @@ test('a seed of the boundary lab is typed, not chosen on a slider with four bill
   } finally { console.error = originalError; await server.close(); }
 });
 
-test('practice waits until it is near the viewport when the browser can tell', async () => {
+test('code practice stays closed until asked', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const original = globalThis.IntersectionObserver;
   try {
     const { PracticeSection } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
     const render = (props: object) => renderToStaticMarkup(h(PracticeSection, { lessonId: 'neuron', ...props }));
-    assert.match(render({}), /Загружаем практику/);
-    globalThis.IntersectionObserver = class {} as unknown as typeof IntersectionObserver;
-    assert.match(render({}), /Открыть практику/);
-    assert.doesNotMatch(render({}), /Загружаем практику/);
+    for (const observer of [undefined, class {}]) {
+      globalThis.IntersectionObserver = observer as unknown as typeof IntersectionObserver;
+      assert.match(render({}), /Открыть практику/);
+      assert.doesNotMatch(render({}), /Загружаем практику/);
+    }
+    assert.match(render({ defaultOpen: true }), /Загружаем практику/);
   } finally { globalThis.IntersectionObserver = original; await server.close(); }
 });
