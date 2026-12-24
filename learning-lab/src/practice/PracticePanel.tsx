@@ -155,10 +155,13 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
         const next = store.read(scope)
         setRecord(next)
         setVisibleHelp(current => [...new Set([...current, ...next.help.map(receipt => receipt.kind)])])
+        // The damaged record was replaced, here or in another tab; the revisions of the new one start again.
+        const replaced = edit.blocked && !edit.conflict
+        if (replaced) { edit.revision = 0; edit.blocked = false; edit.error = '' }
         // The same exercise can be open in another tab. A save of this page answers for itself in persist().
         if (!edit.saves && shouldAdoptDraft(next.draft, edit)) {
           edit.revision = next.draft.revision; edit.code = next.draft.code; edit.dirty = false; edit.status = edit.error = ''
-        }
+        } else if (replaced && edit.dirty) persist(edit.code)
       } catch (error) { edit.error ||= errorMessage(error) }
       redraw(count => count + 1)
     }
@@ -202,9 +205,8 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
   async function replaceDamaged() {
     try {
       download(browserStorage.getItem(practiceStorageKey(scope)) ?? '', '-damaged', 'txt')
-      await store.replaceDamaged(scope)
-      if (!edit.blocked || edit.conflict) return // A second press or another editor of this exercise has already started the new record.
-      edit.revision = 0; edit.blocked = false; persist(edit.code, 'Код сохранён на этом устройстве.')
+      if (!await store.replaceDamaged(scope)) return show() // A second press or another tab has already started the new record.
+      persist(edit.code, 'Код сохранён на этом устройстве.')
       document.getElementById(`${id}-code`)?.focus() // The pressed button disappears with its block.
     } catch (error) { setStatus(errorMessage(error)) }
   }
@@ -262,7 +264,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
           <div className="button-row"><button type="button" onClick={() => download()}>Скачать мой локальный код</button><button type="button" onClick={() => download(cloudCode, '-cloud')}>Скачать облачный код</button><button type="button" disabled={busy || Boolean(conflict)} onClick={() => { edit.blocked = false; persist(cloudCode, 'Облачный код сохранён на этом устройстве.') }}>Заменить локальный код облачным и сохранить</button><button type="button" onClick={() => setCloudCode(null)}>Закрыть сравнение</button></div>
         </div>}
         {edit.blocked && !conflict && <div className="practice-conflict">
-          <p>Запись этого задания на этом языке не читается, поэтому код, помощь и ответы не сохраняются. Кнопка скачает её файлом и начнёт новую запись с кодом из редактора. Прежний черновик, открытая помощь и ответы останутся только в этом файле.</p>
+          <p>Запись этого задания на этом языке не читается, поэтому код, помощь и ответы не сохраняются. Кнопка скачает её файлом и начнёт новую запись с кодом из редактора. {scope.ownerId ? 'Помощь и ответы, уже отправленные в аккаунт, вернутся при синхронизации. Код, сохранённый в аккаунте, остаётся там: посмотрите его кнопкой «Открыть облачный черновик». Остальное останется только в этом файле.' : 'Прежний черновик, открытая помощь и ответы останутся только в этом файле.'}</p>
           <button type="button" onClick={() => void replaceDamaged()}>Скачать повреждённую запись и начать заново</button>
         </div>}
         {conflict && <div className="practice-conflict" role="alert">

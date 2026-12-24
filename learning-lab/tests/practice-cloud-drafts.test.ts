@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { practiceTopics, practiceRelease } from '../src/practice/all-catalog.ts'
 import { createCloudDrafts } from '../src/practice/cloud-drafts.ts'
-import { LocalPracticeStore, type StorageLike } from '../src/practice/local-progress.ts'
+import { LocalPracticeStore, practiceStorageKey, type StorageLike } from '../src/practice/local-progress.ts'
 
 const scope = { ownerId: 'user-a', releaseId: practiceRelease, exerciseId: 'unit.optimizer.sgd.transfer-a', language: 'python' as const }
 const sibling = { ...scope, exerciseId: 'unit.optimizer.sgd.guided' }
@@ -63,6 +63,19 @@ test('a cloud version that this device does not hold survives a reload and an ol
   await state.write('merged and typed on')
   await saving
   assert.equal((await state.open().save(scope, 'merged and typed on', owner)).revision, 3)
+})
+
+test('a record started in place of a damaged one does not overwrite the version its predecessor saved', async () => {
+  const state = setup(), samePage = state.open()
+  await samePage.save(scope, await state.write('good solution'), owner)
+  state.values.set(practiceStorageKey(scope), '{broken')
+  await state.store.replaceDamaged(scope)
+  await state.write('one line')
+  for (const drafts of [samePage, state.open()]) await assert.rejects(drafts.save(scope, 'one line', owner), /ещё не видел/)
+  assert.equal(state.remote.source, 'good solution')
+  assert.equal(await samePage.load(scope, owner), 'good solution')
+  assert.equal((await samePage.save(scope, 'one line', owner)).revision, 2, 'after the comparison it is the choice of the learner')
+  assert.equal((await state.open().save(scope, await state.write('two lines'), owner)).revision, 3, 'the new record then survives a reload like any other')
 })
 
 test('a version saved elsewhere during this page session is refused, then compared again', async () => {

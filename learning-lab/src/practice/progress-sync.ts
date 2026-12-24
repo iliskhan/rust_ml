@@ -57,7 +57,7 @@ const datedForUpload = (event: LearningEvent) => {
 }
 
 /** Enumerates only an explicit owner's authored catalog; guest records are never uploaded implicitly. */
-export async function collectLearningEvents(store: LocalPracticeStore, topics: readonly PracticeTopic[], release: string, owner: string, storage?: StorageLike, onCorrupt: () => void = () => {}): Promise<LearningEvent[]> {
+export async function collectLearningEvents(store: LocalPracticeStore, topics: readonly PracticeTopic[], release: string, owner: string, storage?: StorageLike, onRecord: (record: SyncedLearningRecord | null) => void = () => {}): Promise<LearningEvent[]> {
   if (!owner) throw new Error('Для синхронизации нужен аккаунт.')
   const events: LearningEvent[] = []
   for (const topic of topics) for (const exercise of topic.exercises) for (const language of languages) {
@@ -65,7 +65,8 @@ export async function collectLearningEvents(store: LocalPracticeStore, topics: r
     let record: SyncedLearningRecord
     // One damaged record must not stop the other exercises; it stays in storage unchanged.
     try { record = store.read(scope) }
-    catch (error) { if (!isCorrupt(error)) throw error; onCorrupt(); continue }
+    catch (error) { if (!isCorrupt(error)) throw error; onRecord(null); continue }
+    onRecord(record)
     const base = { exercise_key: exercise.id, language }
     const duplicates = new Map<string, number>()
     for (const quiz of record.history as SyncedQuiz[]) {
@@ -166,13 +167,16 @@ export async function syncLearningProgress(options: {
 }): Promise<{ received: number; uploadError?: string; skipped?: number; idle?: true }> {
   const { cloud, store, storage, topics, releaseKey, releaseId, ownerId, assertOwner = () => {} } = options
   if (!ownerId) throw new Error('Для синхронизации нужен аккаунт.')
-  const cursorKey = `rustml-practice:learning-cursor:v1:${JSON.stringify([releaseId, ownerId])}`
   assertOwner()
+  let skipped = 0
+  const replaced: string[] = []
+  const collected = await collectLearningEvents(store, topics, releaseKey, ownerId, storage, record => { if (!record) skipped++; else if (record.replacedAt) replaced.push(record.replacedAt) })
+  // A record started in place of a damaged one needs events that the old cursor has passed, so the download starts again under a new key.
+  const cursorKey = `rustml-practice:learning-cursor:v1:${JSON.stringify([releaseId, ownerId, ...replaced])}`
   const rawCursor = storage.getItem(cursorKey)
   let cursor = rawCursor === null ? 0 : Number(rawCursor)
   if (!integer(cursor) || rawCursor !== null && (!rawCursor || !/^\d+$/.test(rawCursor))) throw new Error('Состояние синхронизации прогресса повреждено.')
-  let skipped = 0
-  const pending = (await collectLearningEvents(store, topics, releaseKey, ownerId, storage, () => { skipped++ })).filter(e => !options.uploaded?.has(e.event_id))
+  const pending = collected.filter(e => !options.uploaded?.has(e.event_id))
   const events = pending.filter(datedForUpload)
   skipped += pending.length - events.length
   if (options.pushOnly && !events.length) return { received: 0, idle: true }

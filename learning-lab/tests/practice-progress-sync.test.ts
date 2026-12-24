@@ -301,6 +301,19 @@ test('one damaged record does not stop upload or download of the other exercises
   assert.equal(a.values.get(practiceStorageKey(scope)), '{broken')
 })
 
+test('help and answers of an account return to a record started in place of a damaged one', async () => {
+  const a = setup(), server = fakeCloud()
+  await a.store.recordHelp(scope, 'solution'); await a.store.recordQuiz(scope, 1, true)
+  await syncLearningProgress(syncOptions(a, server.cloud))
+  const { help, history } = a.store.read(scope)
+  a.values.set(practiceStorageKey(scope), '{broken')
+  await syncLearningProgress(syncOptions(a, server.cloud))
+  await a.store.replaceDamaged(scope); await a.store.saveDraft(scope, 'new', 0)
+  assert.equal((await syncLearningProgress(syncOptions(a, server.cloud))).received, 3)
+  assert.deepEqual([a.store.read(scope).help, a.store.read(scope).history, a.store.read(scope).draft!.code], [help, history, 'new'])
+  assert.equal((await syncLearningProgress(syncOptions(a, server.cloud))).received, 0, 'the whole history is downloaded once')
+})
+
 test('a new language choice wins over an older one from a device whose clock is ahead', async () => {
   const now = Date.now(), iso = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
   const fast = setup(), exact = setup(), fresh = setup(), server = fakeCloud()

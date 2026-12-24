@@ -126,7 +126,7 @@ const byTopic={
 'unit.frontier.vit-training':{'loss=|e|, g=2':spread((x,w,b,t,e,o)=>{const d=w*x+b-t;return[Math.abs(d),2*x,2,w-e*2*x*o,b-e*2*o]})},
 'unit.frontier.moe-training':{'target ignored':spread((z,a,b,t,l)=>{const p=sig(z),y=p*a+(1-p)*b,B=2*(p*p+(1-p)**2)-1;return[y,y*y,B,y*y+l*B,(2*y*(a-b)+l*(8*p-4))*p*(1-p)]}),'lambda ignored':spread((z,a,b,t,l)=>{const p=sig(z),y=p*a+(1-p)*b,B=2*(p*p+(1-p)**2)-1;return[y,(y-t)**2,B,(y-t)**2+B,(2*(y-t)*(a-b)+(8*p-4))*p*(1-p)]})},
 'unit.frontier.ssm-training':{'x0 ignored':spread((a,b,x)=>{const A=Math.tanh(a);return[A,b*A**5,5*b*A**4*(1-A*A),A**5]})},
-'unit.frontier.denoiser-training':{'display always 1':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,1]}),'no lower display clamp':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,Math.min(1,p)]})},
+'unit.frontier.denoiser-training':{'display always 1':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,1]}),'no lower display clamp':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,Math.min(1,p)]}),'display=sign(pred)':spread((x,t,w,b,e)=>{const p=w*x+b*t,r=p-e;return[p,r*r,2*r*x,2*r*t,Math.sign(p)]})},
 'concept.gaussian':{'forgot /sigma^2 in exponent':spread((x,m,s)=>[-Math.log(s)-.5*Math.log(2*Math.PI)-.5*(x-m)**2]),'no square: |x-mu|':spread((x,m,s)=>[-Math.log(s)-.5*Math.log(2*Math.PI)-.5*Math.abs(x-m)])},
 'concept.kl-divergence':{'means ignored':spread((a,s,b,p)=>[Math.log(p/s)+s*s/(2*p*p)-.5])},
 'concept.likelihood':{'mu and sigma ignored':v=>[v.slice(2).reduce((s,x)=>s-.5*Math.log(2*Math.PI)-.5*x*x,0)],'x ignored entirely':v=>[(v.length-2)*(-.5*Math.log(2*Math.PI)-.5)]},
@@ -147,7 +147,7 @@ const mutantsOf=exercise=>exercise.topicId.startsWith('unit.architecture.')?arch
 
 /**
  * Известные пробелы. Дополнительный пример один на задание, а у positions.transfer-a уже четыре опубликованных: больше проверяющий не примет.
- * Каждую из этих ошибок, кроме «no lower clamp», отвергают примеры другого задания той же темы.
+ * Каждую из этих ошибок, кроме «no lower clamp» и «display=sign(pred)», отвергают примеры другого задания той же темы.
  */
 const knownSurvivors=[
   'unit.neuron.activation.transfer-a / relu g0=1',
@@ -157,6 +157,10 @@ const knownSurvivors=[
   'unit.frontier.quantization.guided / no lower clamp',
   'unit.frontier.quantization.transfer-a / no lower clamp',
   'unit.frontier.quantization.transfer-b / no lower clamp',
+  // Один пример не проверяет и нижнюю границу −1, и показ без обрезки. Забытая нижняя граница вероятнее, чем знак вместо обрезки.
+  'unit.frontier.denoiser-training.guided / display=sign(pred)',
+  'unit.frontier.denoiser-training.transfer-a / display=sign(pred)',
+  'unit.frontier.denoiser-training.transfer-b / display=sign(pred)',
   'unit.gan.diversity.transfer-a / exclusive bounds',
   'unit.gan.diversity.transfer-b / exclusive bounds',
   'unit.rl.q-learning.guided / flags ignored',
@@ -176,6 +180,6 @@ test('open examples reject every plausible wrong solution, except the listed gap
       if(gradedFixtures(exercise).every(({input,output})=>equivalent(wrong(...Object.values(JSON.parse(input))),JSON.parse(output),atol,rtol)))survivors.push(`${exercise.id} / ${name}`);
     }
   }
-  assert.equal(pairs,752); // a renamed topic or function must not silently drop its mutants
+  assert.equal(pairs,755); // a renamed topic or function must not silently drop its mutants
   assert.deepEqual(survivors,knownSurvivors);
 });
