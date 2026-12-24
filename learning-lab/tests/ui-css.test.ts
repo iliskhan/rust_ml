@@ -138,6 +138,11 @@ test('CSS: every variable without a fallback is defined', () => {
   for (const [file, text] of [...css, ...components]) for (const [, name] of text.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(name), `${file}: ${name}`);
 });
 
+test('CSS: the text of the practice follows the font size set in the browser', () => {
+  for (const { file, selectors, declarations } of rules) if (file.startsWith('practice/'))
+    for (const [property, declared] of declarations) if (property === 'font' || property === 'font-size') assert.doesNotMatch(declared, /\dpx/, `${file}: ${selectors}`);
+});
+
 test('CSS: text follows the font size of the browser, except SVG text in a fixed viewBox', () => {
   // These stylesheets still use px. Delete a name here together with the px sizes of its file.
   const pending = new Set(['boundary-playground.css', 'decision-boundary.css', 'practice/practice.css', 'word2vec-lab.css']);
