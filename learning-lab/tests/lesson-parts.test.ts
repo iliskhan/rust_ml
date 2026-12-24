@@ -1,0 +1,86 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { createElement as h, type ComponentType, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer, type ViteDevServer } from 'vite';
+import { optionOrder } from '../src/optionOrder.ts';
+
+type Outline = typeof import('../src/LessonOutline.tsx');
+type Prediction = typeof import('../src/PredictionExperiment.tsx');
+let server: ViteDevServer, outline: Outline, prediction: Prediction;
+before(async () => {
+  server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  outline = await server.ssrLoadModule('/src/LessonOutline.tsx') as Outline;
+  prediction = await server.ssrLoadModule('/src/PredictionExperiment.tsx') as Prediction;
+});
+after(() => server.close());
+
+test('the outline marks the last part whose heading is above 40 % of the window', () => {
+  const { currentPart } = outline;
+  assert.equal(currentPart([-900, 72, 900], 800), 1, 'a click puts the heading at 72 px');
+  assert.equal(currentPart([500, 900, 1300], 800), -1, 'before the first part');
+  assert.equal(currentPart([-900, 320, 900], 800), 1, 'on the line');
+  assert.equal(currentPart([-900, 321, 900], 800), 0, 'scrolled up into the previous part');
+  assert.equal(currentPart([-900, null, 100, null], 800), 2, 'a part that is not loaded is skipped');
+  assert.equal(currentPart([null, null], 800), -1);
+});
+
+test('the outline keeps the part that was clicked when the position alone would mark another one', () => {
+  const { currentPart } = outline;
+  assert.equal(currentPart([72, 72, 900], 800, 0), 0, 'two headings side by side');
+  assert.equal(currentPart([-900, 100, 600], 800, 2, true), 2, 'the page ends before the heading reaches the line');
+  assert.equal(currentPart([-900, 100, 600], 800, 2), 1, 'the learner scrolled up from the clicked part');
+  assert.equal(currentPart([-10, 200, 900], 800, 0), 1, 'the learner scrolled down from the clicked part');
+});
+
+test('the outline is a named nav with one button per part and marks nothing before it knows the positions', () => {
+  const html = renderToStaticMarkup(h(outline.LessonOutline, { items: [{ id: 'a', label: 'Первая' }, { id: 'b', label: 'Вторая' }] }));
+  assert.match(html, /^<nav [^>]*aria-label="[^"]+"/);
+  assert.deepEqual([...html.matchAll(/<button type="button" disabled="">([^<]+)<\/button>/g)].map(match => match[1]), ['Первая', 'Вторая']);
+  assert.doesNotMatch(html, /aria-current/);
+});
+
+type Props = Parameters<Prediction['PredictionExperiment']>[0];
+const base: Props = { question: 'Что изменится?', options: ['Вырастет', 'Упадёт', 'Останется'], run: () => ({ correct: true, before: '1', after: '2', explanation: 'Объяснение.' }) };
+const labels = (html: string) => [...html.matchAll(/<input[^>]*type="radio"[^>]*\/>([^<]*)</g)].map(match => match[1]);
+
+test('«Пока не знаю» is always the last answer and appears only on request', () => {
+  const firsts = new Set<number>();
+  for (const options of [base.options, ['На 1', 'На 3', 'На 4'], ['2', '3', '6'], ['7', '9', '12'], ['Да', 'Нет']]) {
+    const shuffled = optionOrder(options).map(index => options[index]);
+    firsts.add(optionOrder(options)[0]);
+    assert.deepEqual(labels(renderToStaticMarkup(h(prediction.PredictionExperiment, { ...base, options, unsure: 'Пока не знаю' }))), [...shuffled, 'Пока не знаю']);
+    assert.deepEqual(labels(renderToStaticMarkup(h(prediction.PredictionExperiment, { ...base, options }))), shuffled);
+  }
+  assert.ok(firsts.size > 1, 'the examples cover only one order');
+});
+
+/** The server renderer applies a state change made during the render, so a test can press controls without a DOM. */
+function press(props: Props, answer: string) {
+  type Node = ReactElement<{ children?: unknown; onChange?: () => void; onClick?: () => void }>;
+  const nodes = (node: unknown): Node[] => Array.isArray(node) ? node.flatMap(nodes) : node && typeof node === 'object' && 'props' in node ? [node as Node, ...nodes((node as Node).props.children)] : [];
+  const steps = [
+    (all: Node[]) => all.find(node => node.type === 'label' && [node.props.children].flat().includes(answer))!.props.children as Node[],
+    (all: Node[]) => all.filter(node => node.type === 'button'),
+  ];
+  const Driver: ComponentType = () => {
+    const tree = prediction.PredictionExperiment(props), target = steps.shift()?.(nodes(tree))[0].props;
+    (target?.onChange ?? target?.onClick)?.();
+    return tree;
+  };
+  return renderToStaticMarkup(h(Driver));
+}
+
+test('an answer without a guess runs the experiment with -1 and gets the explanation without a verdict', () => {
+  const calls: number[] = [];
+  const show = (answer: string, correct: boolean | null) => press({ ...base, unsure: 'Пока не знаю', run: choice => { calls.push(choice); return { ...base.run(choice), correct }; } }, answer);
+  // Even when `run` compares -1 with the right answer and returns false.
+  assert.match(show('Пока не знаю', false), /<p class="note">Хорошо\. Посмотрим вместе\. Объяснение\.<\/p>/);
+  assert.match(show('Упадёт', false), /<p class="feedback-retry">Результат отличается от прогноза\. Объяснение\.<\/p>/);
+  const right = show('Вырастет', true);
+  assert.match(right, /<p class="feedback-correct">Прогноз подтвердился\. Объяснение\.<\/p>/);
+  // The button repeats the same numbers, so it must not promise a new case.
+  assert.match(right, />Повторить этот опыт<\/button>/);
+  assert.deepEqual(calls, [-1, 1, 0]);
+});
