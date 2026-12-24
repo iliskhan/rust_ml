@@ -38,6 +38,12 @@ export const contractNotes: Record<string, string> = {
   'unit.advanced.lora.transfer-b': 'Уточнение: внешний градиент dL/dy равен 1. Случая a=b=0 в примерах нет: для [2,3,0,0,1] ответ [6,0,0].',
 };
 
+/** Задания, где открытый пример содержит ответ на вопрос самопроверки: примеры открываются после ответа. */
+export const hideExamplesUntilQuiz = new Set([
+  'unit.neuron.affine.transfer-a', 'unit.loss.bce.transfer-b', 'unit.backprop.check.transfer-b', 'unit.network.boundary.transfer-b',
+  'unit.gan.diversity.guided', 'concept.function.guided', 'concept.gradient.transfer-a', 'concept.probability.guided',
+]);
+
 /** Пояснения к вопросам самопроверки: свой текст вместо отслеживаемого «разбора» задания. */
 export const quizExplanations: Record<string, string> = {
   'concept.function.guided': '(−3)²=9: квадрат отрицательного числа положителен.',

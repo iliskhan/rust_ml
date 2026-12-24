@@ -6,6 +6,7 @@ import { createServer, type ViteDevServer } from 'vite'
 import { gradedFixtures, originalExercise, practiceRelease, practiceTopics, type PracticeExercise } from '../src/practice/all-catalog.ts'
 import { optionOrder } from '../src/optionOrder.ts'
 import { LocalPracticeStore, practiceStorageKey, type PracticeScope } from '../src/practice/local-progress.ts'
+import { hideExamplesUntilQuiz } from '../src/practice/practice-overlays.ts'
 
 // The project has no DOM library, so this file drives the real component with the few hooks it uses.
 const hooks = `
@@ -120,6 +121,10 @@ const text = (node: any): string => Array.isArray(node) ? node.map(text).join(''
 const button = (root: Root, name: string) => all(root, node => node.type === 'button' && text(node).startsWith(name))[0]
 const editor = (root: Root) => all(root, node => node.type === 'textarea' && !node.props.readOnly)[0]
 const type = (root: Root, value: string) => { editor(root).props.onChange({ target: { value } }); root.render() }
+const code = (root: Root) => all(root, node => node.type === 'details' && node.props.className === 'practice-code')[0]
+/** The text that is on screen: a closed details shows only its summary. */
+const visible = (node: any): string => Array.isArray(node) ? node.map(visible).join('') : !node?.props ? text(node)
+  : visible(node.type === 'details' && !node.props.open ? node.props.children.filter((child: any) => child?.type === 'summary') : node.props.children)
 const status = (root: Root) => text(all(root, node => node.props.role === 'status' && node.props.className === 'practice-save')[0])
 
 test('all open editors of one exercise hold one text, and unsaved text survives closing them', async () => {
@@ -312,6 +317,7 @@ test('only the requested exercise takes focus, a later choice in a list does not
   const props = { lessonId: 'neuron', topicId: affine.id, initialSelection: { topicId: affine.id, scope: { releaseId: practiceRelease, exerciseId: affine.exercises[0].id, language: 'rust' } } }
   const root = open(props)
   assert.equal(editor({ ...root, tree: root.first }).props.autoFocus, true, 'autofocus acts on the first render')
+  assert.equal(code({ ...root, tree: root.first }).props.open, true, 'a field in closed details cannot take the focus')
   const exercises = all(root, node => node.type === 'select')[1]
   exercises.props.onChange({ target: { value: affine.exercises[1].id } }); root.render()
   assert.equal(all(root, node => node.type === 'select')[1].props.value, affine.exercises[1].id)
@@ -384,7 +390,7 @@ test('the panel shows short numbers, one word for a transfer and no outdated not
     assert.doesNotMatch(text(root.tree), /server pass|серверным зачётом/)
     root.unmount()
   }
-  const outputs = (root: Root) => all(root, node => node.type === 'code').map(text)
+  const outputs = (root: Root) => { button(root, 'Показать результат').props.onClick(); root.render(); return all(root, node => node.type === 'code').map(text) }
   const ssm = show('unit.advanced.ssm.guided')
   assert.ok(outputs(ssm).includes('[0.48,0.33,1.14]')); assert.ok(!text(ssm.tree).includes('0.33000000000000007'))
   ssm.unmount()
@@ -395,6 +401,108 @@ test('the panel shows short numbers, one word for a transfer and no outdated not
   const options = all(dense, node => node.type === 'option').map(text)
   assert.ok(options.some(option => option.startsWith('Перенос A · '))); assert.ok(!options.some(option => option.startsWith('Перенос · Перенос')))
   dense.unmount()
+})
+
+const show = (exerciseId: string, props: object = {}, autoFocus = false) => {
+  const topic = practiceTopics.find(topic => topic.exercises.some(exercise => exercise.id === exerciseId))!
+  const root = open({ lessonId: topic.lessonId, topicId: topic.id, ...props, ...autoFocus && { initialSelection: { topicId: topic.id, scope: { releaseId: practiceRelease, exerciseId, language: 'python' } } } })
+  if (!autoFocus) { all(root, node => node.type === 'select')[1].props.onChange({ target: { value: exerciseId } }); root.render() }
+  return root
+}
+const work = { version: 1, draft: null, help: [], history: [] }, at = '2026-12-25T08:00:00.000Z'
+
+test('the task and the question come before the code, which is closed until there is work in it', () => {
+  const id = 'unit.neuron.dense.transfer-a', key = practiceStorageKey({ releaseId: practiceRelease, exerciseId: id, language: 'python' })
+  const starter = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!.starter.python
+  const root = show(id), order = all(root, () => true), at0 = (match: (node: Node) => boolean) => order.findIndex(match)
+  assert.ok(at0(node => node.props.className === 'practice-statement') < at0(node => node.props.className === 'practice-quiz'))
+  assert.ok(at0(node => node.props.className === 'practice-quiz') < at0(node => node.type === 'textarea'))
+  assert.equal(code(root).props.open, false)
+  root.unmount()
+  for (const [record, expected] of [
+    [{ ...work, draft: { code: starter, revision: 1, updatedAt: at } }, false], [{ ...work, draft: { code: 'mine', revision: 1, updatedAt: at } }, true],
+    [{ ...work, help: [{ kind: 'hint-0', openedAt: at }] }, true], [{ ...work, history: [{ answer: 0, correct: false, at, draftRevision: 0 }] }, true],
+  ] as const) {
+    values.set(key, JSON.stringify(record))
+    const root = show(id)
+    assert.equal(code(root).props.open, expected, JSON.stringify(record))
+    root.unmount()
+  }
+  values.clear()
+  const pending = show(id, { ownerId: 'user-a', hasPendingGrade: () => true })
+  assert.equal(code(pending).props.open, true, 'the result of a pending check appears there')
+  pending.unmount()
+})
+
+test('closing the code hides no error, no conflict and no way to repair a damaged record', async () => {
+  const id = 'unit.neuron.dense.transfer-b', scope: PracticeScope = { releaseId: practiceRelease, exerciseId: id, language: 'python' }
+  const close = (root: Root) => { code(root).props.onToggle({ currentTarget: { open: false } }); root.render(); assert.equal(code(root).props.open, false) }
+  const once = (root: Root) => assert.equal(all(root, node => node.props.className === 'practice-save').length, 1, 'one live region holds the message')
+  values.set(practiceStorageKey(scope), '{broken')
+  const damaged = show(id)
+  assert.equal(code(damaged).props.open, true)
+  for (const step of [() => {}, () => close(damaged)]) { step(); assert.match(visible(damaged.tree), /Локальная запись повреждена.*Скачать повреждённую запись и начать заново/); once(damaged) }
+  button(damaged, 'Скачать повреждённую запись').props.onClick(); await settle(damaged)
+  assert.match(visible(damaged.tree), /Код сохранён на этом устройстве/); once(damaged)
+  const field = { open: false, focus: () => { assert.ok(field.open, 'the code opens before it takes the focus'); focused.code++ } }, getElementById = document.getElementById
+  document.getElementById = () => field
+  try {
+    values.set(practiceStorageKey(scope), '{broken'); type(damaged, 'damaged again'); await settle(damaged)
+    focused.code = 0; button(damaged, 'Скачать повреждённую запись').props.onClick(); await settle(damaged)
+    assert.equal(focused.code, 1)
+  } finally { document.getElementById = getElementById }
+  full = true; type(damaged, 'mine'); await settle(damaged); full = false
+  await store().saveDraft(scope, 'other tab', 1)
+  type(damaged, 'mine, continued'); await settle(damaged)
+  assert.equal(code(damaged).props.open, false)
+  assert.match(visible(damaged.tree), /Другая сохранённая версия · 2/, 'a conflict stays outside the closed code')
+  damaged.unmount()
+})
+
+test('an open example shows its result only on request, and not before a question that it answers', async () => {
+  const outputs = (root: Root) => all(root, node => node.type === 'td').map(text).slice(0, 2)
+  const dense = show('unit.neuron.dense.guided')
+  assert.equal(outputs(dense)[1], '…')
+  button(dense, 'Показать результат').props.onClick(); dense.render()
+  assert.notEqual(outputs(dense)[1], '…'); assert.ok(button(dense, 'Скрыть результат'), 'the pressed button stays, so the focus stays')
+  dense.unmount()
+
+  const ids = new Set(practiceTopics.flatMap(topic => topic.exercises).map(exercise => exercise.id))
+  for (const id of hideExamplesUntilQuiz) {
+    assert.ok(ids.has(id), id)
+    const root = show(id)
+    assert.match(text(root.tree), /Примеры откроются после ответа на вопрос./)
+    assert.ok(!button(root, 'Показать результат') && !all(root, node => node.type === 'caption').some(node => text(node).startsWith('Открытые примеры')), id)
+    root.unmount()
+  }
+  const affine = show('unit.neuron.affine.transfer-a')
+  assert.doesNotMatch(text(affine.tree), /"b":8/)
+  full = true
+  all(affine, node => node.type === 'input')[0].props.onChange(); affine.render()
+  button(affine, 'Проверить понимание').props.onClick(); await settle(affine)
+  all(affine, node => node.type === 'input')[1].props.onChange(); affine.render()
+  assert.deepEqual(outputs(affine), ['{"x":[2,-1],"w":[3,4],"b":8}', '…'], 'the answer opens the example even when it cannot be stored')
+  const order = all(affine, node => node.props.className === 'practice-quiz' || node.props.className === 'practice-examples').map(node => node.props.className)
+  assert.deepEqual(order, ['practice-quiz', 'practice-examples'], 'the opened example does not move the answer off the screen')
+  affine.unmount()
+})
+
+test('a reader sees only the buttons that can work, one line that says why, and texts for every description', () => {
+  const id = 'unit.neuron.dense.guided', cloud = /Сохранить в аккаунте|Открыть облачный черновик|Проверить код на сервере/, action = async () => ''
+  const lines = [
+    [{}, /Код хранится в этом браузере\. Вопрос на понимание работает без входа\./], [{ signInAvailable: false }, /Вход на этом сайте пока выключен\./],
+    [{ signInAvailable: true }, /Войдите, чтобы сохранять код в аккаунте\./], [{ ownerId: 'user-a' }, /Серверный исполнитель ещё не подключён\./],
+    [{ ownerId: 'user-a', onSaveCloudDraft: action, onLoadCloudDraft: action, onGradeCode: action }, /Сервер сверяет код с открытыми примерами/],
+  ] as const
+  for (const [props, line] of lines) {
+    const root = show(id, props), buttons = all(root, node => node.type === 'button').map(text).join('|')
+    assert.deepEqual(lines.filter(([, other]) => other.test(text(root.tree))).map(([, other]) => other), [line])
+    assert.equal(cloud.test(buttons), 'onGradeCode' in props)
+    assert.match(text(root.tree), 'ownerId' in props ? /история помощи сохраняются в аккаунте/ : /хранятся только в этом браузере/)
+    const known = new Set(all(root, node => node.props.id).filter(node => text(node)).map(node => node.props.id))
+    for (const node of all(root, node => node.props['aria-describedby'])) for (const described of node.props['aria-describedby'].split(' ')) assert.ok(known.has(described), described)
+    root.unmount()
+  }
 })
 
 test('an empty course does not hide that other courses have records in this language', async () => {
