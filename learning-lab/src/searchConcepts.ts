@@ -1,4 +1,7 @@
 import { concepts } from './concepts.ts';
+import { curriculum } from './curriculum.ts';
+import { explanationHref } from './lesson-routing.ts';
+import { lessonList, lessonTitle } from './lessonList.ts';
 
 export const normalize = (text: string) => text.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
 
@@ -17,8 +20,9 @@ function stem(word: string) {
   return short.length > 2 ? short : word.slice(0, -1);
 }
 const escape = (text: string) => text.replace(/[\^$\\.*+?()[\]{}|/]/g, '\\$&');
-/** The start of a word as typed, or a whole word that differs only in its ending. */
-const wordPattern = (word: string) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${escape(word)}|${escape(stem(word))}${ending}?(?![\\p{L}\\p{N}]))`, 'u');
+const wordEnd = '(?![\\p{L}\\p{N}])';
+/** The start of a word as typed (unless only whole words count), or a whole word that differs only in its ending. */
+const wordPattern = (word: string, whole: boolean) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${escape(word)}${whole ? wordEnd : ''}|${escape(stem(word))}${ending}?${wordEnd})`, 'u');
 
 const fillers = /^(?:что|такое|как|это|в|и|на|с|для)$/;
 /** Words of a query without the quotes and punctuation around them. Signs inside a word stay: «∇L», «E[X]», «dot-product». */
@@ -35,8 +39,8 @@ export const searchEntry = <T>(item: T, fields: string[]): SearchEntry<T> => ({ 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 /** Items that contain every word of the query, the best match first. An empty query gives all items in their own order. */
-export function searchEntries<T>(query: string, entries: readonly SearchEntry<T>[]): T[] {
-  const words = queryWords(query).map(wordPattern);
+export function searchEntries<T>(query: string, entries: readonly SearchEntry<T>[], whole = false): T[] {
+  const words = queryWords(query).map(word => wordPattern(word, whole));
   return entries.map(({ item, fields }) => ({ item, ranks: words.map(word => fields.findIndex(field => word.test(field))) }))
     .filter(({ ranks }) => !ranks.includes(-1))
     .sort((a, b) => sum(a.ranks) - sum(b.ranks)).map(({ item }) => item);
@@ -70,3 +74,88 @@ const index = concepts.map(concept => searchEntry(concept, [
 ]));
 
 export const searchConcepts = (query: string) => searchEntries(query, index);
+
+export type SearchHit = { kind: 'lesson' | 'chapter' | 'concept'; id: string; title: string; href?: string; conceptId?: string; note: string };
+
+/** Other common words for a lesson or a chapter, by the id of its hit. */
+const placeAliases: Record<string, string> = {
+  neuron: 'neuron вес',
+  loss: 'loss лосс ошибка потеря',
+  backprop: 'backprop backpropagation бэкпроп бекпроп',
+  optimizers: 'sgd adam адам momentum',
+  network: 'нейросеть',
+  word2vec: 'embedding эмбеддинг',
+  transformer: 'трансформер',
+  gan: 'ган',
+  gnn: 'граф',
+  rl: 'q-learning награда',
+  'text-representations': 'bpe токен tokenizer токенизатор',
+  recurrent: 'рекуррентная память',
+};
+/** Phrases that lead to a place only as a whole: «градиент» alone means the concept, not the optimizers. */
+const phrases: [phrase: string, id: string][] = [
+  ['насколько ошиблась сеть', 'loss'], ['ошибка сети', 'loss'],
+  ['gradient descent', 'optimizers'], ['градиентный спуск', 'optimizers'], ['как менять настройки', 'optimizers'], ['как менять веса', 'optimizers'],
+  ['векторы слов', 'word2vec'], ['слова в числа', 'text-representations'],
+];
+/** Chapters that readers look for by name and that have no card of their own in the curriculum. */
+const namedChapters = [
+  { lesson: 'neuron', chapter: 'unit.neuron.activation', title: 'Активация: ReLU, sigmoid и tanh', names: 'relu sigmoid tanh сигмоида' },
+  { lesson: 'architectures', chapter: 'unit.architecture.cnn', title: 'CNN: окно свёртки', names: 'свёртка сверточная conv картинки' },
+  { lesson: 'architectures', chapter: 'unit.architecture.rnn', title: 'RNN: один шаг', names: 'рекуррентная' },
+  { lesson: 'architectures', chapter: 'unit.architecture.lstm', title: 'LSTM: память и ворота', names: 'память' },
+  { lesson: 'transformer', chapter: 'unit.transformer.attention', title: 'Внимание (attention)', names: 'self-attention аттеншн' },
+];
+
+const mainName = (title: string) => title.split(':')[0];
+const conceptHit = ({ id, title, idea }: typeof concepts[number]): SearchHit => ({ kind: 'concept', id, title: mainName(title), conceptId: id, note: idea });
+const chapterHit = (id: string, title: string, lesson: string, chapter: string): SearchHit =>
+  ({ kind: 'chapter', id, title, href: explanationHref(lesson, chapter), note: `Глава урока «${lessonTitle(lesson)}»` });
+const named = (hit: SearchHit, title: string, names = '', text: string[] = []) => ({ hit, names: [mainName(title), names], text: [title, ...text] });
+
+const targets = [
+  ...lessonList.map(({ id, title, hint }) => named({ kind: 'lesson', id, title, href: `#${id}`, note: hint }, title, placeAliases[id],
+    // A card without a chapter opens the lesson itself: it describes the lesson and is not one more result.
+    [hint, ...curriculum.filter(topic => topic.lesson === id && !topic.chapter).flatMap(topic => [topic.title, topic.summary])])),
+  ...namedChapters.map(({ lesson, chapter, title, names }) => named(chapterHit(chapter, title, lesson, chapter), title, names)),
+  ...curriculum.flatMap(({ id, title, summary, lesson, chapter }) => lesson && chapter ? [named(chapterHit(id, title, lesson, chapter), title, placeAliases[id], [summary])] : []),
+  ...concepts.map(concept => named(conceptHit(concept), concept.title, `${aliases[concept.id] ?? ''} ${concept.id}`)),
+];
+const byName = targets.map(({ hit, names }) => searchEntry(hit, names));
+const byText = targets.map(({ hit, names, text }) => searchEntry(hit, [...names, ...text]));
+
+/** Lessons and chapters are found by name; their descriptions count only when no name fits, not even the name of a concept. */
+function lookup(query: string, whole = query.trim().length <= 4): SearchHit[] {
+  if (!queryWords(query).length) return [];
+  const asked = phrases.filter(([phrase]) => searchEntries(phrase, [searchEntry(true, [query])], true).length)
+    .flatMap(([, id]) => targets.filter(({ hit }) => hit.id === id && hit.kind !== 'concept').map(({ hit }) => hit));
+  const best = [searchEntries(query, byName, true), searchEntries(query, byName, whole), searchEntries(query, byText, whole)].find(list => list.length) ?? [];
+  const places = [...new Set([...asked, ...best])];
+  const hits = [...places.filter(hit => hit.kind === 'lesson'), ...places.filter(hit => hit.kind === 'chapter'), ...searchEntries(query, index, whole).map(conceptHit)];
+  // A short query that is no whole word is still being typed.
+  return hits.length || !whole ? hits.slice(0, 12) : lookup(query, false);
+}
+
+const latin = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", russian = 'йцукенгшщзхъфывапролджэячсмитьбюё';
+const otherLayout = (query: string) => [...query.toLowerCase()].map(key => russian[latin.indexOf(key)] ?? latin[russian.indexOf(key)] ?? key).join('');
+
+const vocabulary = [...new Set(targets.flatMap(({ names, text }) => normalize([...names, text[0]].join(' ')).match(/[\p{L}\p{N}]{4,}/gu) ?? []))];
+/** One letter replaced, missing or extra. */
+function oneEdit(a: string, b: string) {
+  let same = 0;
+  while (same < a.length && a[same] === b[same]) same++;
+  return a.slice(same + 1) === b.slice(same + 1) || a.slice(same) === b.slice(same + 1) || a.slice(same + 1) === b.slice(same);
+}
+const repairTypos = (query: string) => queryWords(query)
+  .map(word => word.length < 5 || lookup(word).length ? word : vocabulary.find(known => oneEdit(word, known)) ?? word).join(' ');
+
+/** Lessons, then chapters, then concepts. `corrected` is the query that was used when the typed one finds nothing. */
+export function searchAll(query: string): { hits: SearchHit[]; corrected?: string } {
+  const hits = lookup(query);
+  if (hits.length) return { hits };
+  for (const corrected of [otherLayout(query.trim()), repairTypos(query)]) {
+    const repaired = lookup(corrected);
+    if (repaired.length) return { hits: repaired, corrected };
+  }
+  return { hits: [] };
+}
