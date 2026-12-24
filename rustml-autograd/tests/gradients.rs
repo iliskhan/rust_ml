@@ -1,5 +1,5 @@
 use rustml_autograd::{IntoScalar, Scalar, Variable};
-use rustml_core::{Device, DeviceKind};
+use rustml_core::{Device, DeviceKind, RustMLError};
 use rustml_tensor::Tensor;
 use std::sync::Arc;
 
@@ -123,7 +123,10 @@ fn seed_requires_exact_shape_and_tracking_without_modifying_gradients() {
     assert!(output.backward_with_grad(Tensor::ones([1, 2])).is_err());
     assert_eq!(values(&x.grad().unwrap()), vec![4.0, -6.0]);
     let constant = Variable::scalar(1.0_f64, false);
-    assert!(constant.backward().is_err());
+    assert!(matches!(
+        constant.backward(),
+        Err(RustMLError::InvalidState { .. })
+    ));
     assert!(constant.backward_with_grad(Tensor::scalar(1.0)).is_err());
     assert!(constant.grad().is_none());
 }
@@ -135,7 +138,10 @@ fn clones_share_identity_and_mutation_requires_a_unique_leaf() {
     assert!(std::ptr::eq(x.data(), alias.data()));
     x.backward().unwrap();
     assert_eq!(alias.grad().unwrap().item().unwrap(), 1.0);
-    assert!(x.data_mut().is_err());
+    assert!(matches!(
+        x.data_mut(),
+        Err(RustMLError::InvalidState { .. })
+    ));
     assert!(x.set_requires_grad(false).is_err());
     assert!(alias.requires_grad());
     assert_eq!(x.grad().unwrap().item().unwrap(), 1.0);
@@ -147,7 +153,10 @@ fn clones_share_identity_and_mutation_requires_a_unique_leaf() {
     output.backward().unwrap();
     assert!(x.data_mut().is_err());
     assert!(x.set_requires_grad(false).is_err());
-    assert!(output.data_mut().is_err());
+    assert!(matches!(
+        output.data_mut(),
+        Err(RustMLError::InvalidState { .. })
+    ));
     assert!(output.set_requires_grad(false).is_err());
     assert_eq!(x.grad().unwrap().item().unwrap(), 4.0);
     drop(output);

@@ -113,12 +113,13 @@ impl<T: DType> Tensor<T> {
         &mut self.data
     }
 
-    /// Получить Arc clone устройства (для internal use)
-    pub(crate) fn device_arc(&self) -> Arc<dyn Device> {
+    /// Shared handle to the device, for building a result on the same device.
+    pub fn device_arc(&self) -> Arc<dyn Device> {
         Arc::clone(&self.device)
     }
 
-    pub(crate) fn ensure_cpu(&self) -> Result<()> {
+    /// Error unless this tensor is on an available CPU device.
+    pub fn ensure_cpu(&self) -> Result<()> {
         if self.device.kind() != DeviceKind::Cpu || !self.device.is_available() {
             return Err(RustMLError::backend_error(
                 "only available CPU devices are supported",
@@ -214,7 +215,10 @@ impl<T: DType> Tensor<T> {
         let target = shape.into_shape();
         target.checked_layout::<T>()?;
         let source = self.shape();
-        if target.ndim() > source.ndim() || target.broadcast_with(&source)? != source {
+        if !target
+            .broadcast_with(&source)
+            .is_ok_and(|shape| shape == source)
+        {
             return Err(RustMLError::invalid_shape(
                 target.dims(),
                 "sum_to_shape target must broadcast to the input shape",
@@ -302,6 +306,8 @@ mod tests {
         let tensor = Tensor::from_vec(data, [2, 2]).unwrap();
         assert_eq!(tensor.shape().dims(), &[2, 2]);
         assert_eq!(tensor.numel(), 4);
+        assert_eq!(tensor.data()[[0, 0]], 1.0);
+        assert_eq!(tensor.data()[[1, 1]], 4.0);
     }
 
     #[test]
@@ -405,8 +411,12 @@ mod tests {
         );
         assert_eq!(x.sum_to_shape([]).unwrap().item().unwrap(), 78);
         assert_eq!(x.sum_to_shape([2, 2, 3]).unwrap().data(), x.data());
-        assert!(x.sum_to_shape([2, 3, 1]).is_err());
-        assert!(x.sum_to_shape([1, 2, 2, 3]).is_err());
+        for target in [vec![4], vec![2, 3, 1], vec![1, 2, 2, 3]] {
+            assert!(matches!(
+                x.sum_to_shape(target),
+                Err(RustMLError::InvalidShape { .. })
+            ));
+        }
         assert_eq!(
             Tensor::scalar(7i32)
                 .sum_to_shape([])

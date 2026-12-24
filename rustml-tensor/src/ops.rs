@@ -4,33 +4,16 @@ use crate::tensor::Tensor;
 use rustml_core::{DType, Result, RustMLError};
 use std::ops::{Add, Div, Mul, Sub};
 
-/// Tensor arithmetic on available CPU devices.
+/// Matrix multiplication on available CPU devices.
 ///
-/// Element-wise operations use trailing-axis broadcasting. Integer overflow
+/// Element-wise arithmetic is available through the operators `&a + &b`,
+/// `&a - &b`, `&a * &b` and `&a / &b`, with trailing-axis broadcasting.
+///
+/// These rules apply to the operators and to `matmul`. Integer overflow
 /// and integer division by zero return [`RustMLError::NumericalError`] in all
 /// build profiles. Floating point operations follow IEEE 754, including NaN
 /// and infinity propagation. Results preserve the left operand's device.
 pub trait TensorOps<T: DType> {
-    /// Element-wise addition
-    fn add(&self, other: &Self) -> Result<Self>
-    where
-        Self: Sized;
-
-    /// Element-wise subtraction  
-    fn sub(&self, other: &Self) -> Result<Self>
-    where
-        Self: Sized;
-
-    /// Element-wise multiplication
-    fn mul(&self, other: &Self) -> Result<Self>
-    where
-        Self: Sized;
-
-    /// Element-wise division
-    fn div(&self, other: &Self) -> Result<Self>
-    where
-        Self: Sized;
-
     /// Multiply two 2D matrices; higher ranks are currently unsupported.
     fn matmul(&self, other: &Self) -> Result<Self>
     where
@@ -81,22 +64,6 @@ impl<T: DType> Tensor<T> {
 }
 
 impl<T: DType> TensorOps<T> for Tensor<T> {
-    fn add(&self, other: &Self) -> Result<Self> {
-        self.elementwise(other, "addition", T::checked_add)
-    }
-
-    fn sub(&self, other: &Self) -> Result<Self> {
-        self.elementwise(other, "subtraction", T::checked_sub)
-    }
-
-    fn mul(&self, other: &Self) -> Result<Self> {
-        self.elementwise(other, "multiplication", T::checked_mul)
-    }
-
-    fn div(&self, other: &Self) -> Result<Self> {
-        self.elementwise(other, "division", T::checked_div)
-    }
-
     fn matmul(&self, other: &Self) -> Result<Self> {
         self.check_binary_device(other)?;
         if self.ndim() != 2 || other.ndim() != 2 {
@@ -148,7 +115,7 @@ impl<T: DType> Add for &Tensor<T> {
     type Output = Result<Tensor<T>>;
 
     fn add(self, other: Self) -> Self::Output {
-        TensorOps::add(self, other)
+        self.elementwise(other, "addition", T::checked_add)
     }
 }
 
@@ -156,7 +123,7 @@ impl<T: DType> Sub for &Tensor<T> {
     type Output = Result<Tensor<T>>;
 
     fn sub(self, other: Self) -> Self::Output {
-        TensorOps::sub(self, other)
+        self.elementwise(other, "subtraction", T::checked_sub)
     }
 }
 
@@ -164,7 +131,7 @@ impl<T: DType> Mul for &Tensor<T> {
     type Output = Result<Tensor<T>>;
 
     fn mul(self, other: Self) -> Self::Output {
-        TensorOps::mul(self, other)
+        self.elementwise(other, "multiplication", T::checked_mul)
     }
 }
 
@@ -172,21 +139,13 @@ impl<T: DType> Div for &Tensor<T> {
     type Output = Result<Tensor<T>>;
 
     fn div(self, other: Self) -> Self::Output {
-        TensorOps::div(self, other)
+        self.elementwise(other, "division", T::checked_div)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    // No unused imports needed for these tests
-
-    #[test]
-    fn test_tensor_basic_creation() {
-        let tensor = Tensor::<f32>::zeros([2, 3]);
-        assert_eq!(tensor.shape().dims(), &[2, 3]);
-        assert_eq!(tensor.numel(), 6);
-    }
 
     #[test]
     fn test_tensor_arithmetic() {
@@ -200,22 +159,6 @@ mod tests {
         for &val in c.data().iter() {
             assert_eq!(val, 2.0);
         }
-    }
-
-    #[test]
-    fn test_tensor_from_vec() {
-        let data = vec![1.0, 2.0, 3.0, 4.0];
-        let tensor = Tensor::<f32>::from_vec(data, [2, 2]).unwrap();
-        assert_eq!(tensor.shape().dims(), &[2, 2]);
-        assert_eq!(tensor.data()[[0, 0]], 1.0);
-        assert_eq!(tensor.data()[[1, 1]], 4.0);
-    }
-
-    #[test]
-    fn test_scalar_tensor() {
-        let scalar = Tensor::scalar(42.0f32);
-        assert!(scalar.shape().is_scalar());
-        assert_eq!(scalar.item().unwrap(), 42.0);
     }
 
     #[test]

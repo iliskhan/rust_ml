@@ -60,7 +60,10 @@ impl<T: FloatDType> Linear<T> {
     /// scaled by `sqrt(6/in)` in f64, then rounded to the layer's dtype.
     /// Uses fixed SplitMix64 and the top 53 bits per sample; all seeds, including
     /// zero, work. Equal dimensions, seed and dtype produce equal parameters.
-    /// Use a different seed for each layer. This generator is not cryptographic.
+    /// Use a different seed for each layer. Small consecutive seeds such as 42 and
+    /// 43 are fine; seeds that differ by a small multiple of `0x9e3779b97f4a7c15`
+    /// give the same stream shifted by a few weights. This generator is not
+    /// cryptographic.
     pub fn with_seed(in_features: usize, out_features: usize, seed: u64) -> Result<Self> {
         let mut layer = Self::new(in_features, out_features)?;
         let bound = (6.0 / in_features as f64).sqrt();
@@ -95,29 +98,34 @@ impl<T: FloatDType> Linear<T> {
                 bias.shape(),
             ));
         }
-        for tensor in [&weight, &bias] {
-            if tensor.device().kind() != rustml_core::DeviceKind::Cpu
-                || !tensor.device().is_available()
-            {
-                return Err(RustMLError::backend_error(
-                    "only available CPU devices are supported",
-                ));
-            }
-        }
+        weight.ensure_cpu()?;
+        bias.ensure_cpu()?;
         Ok(Self {
             weight: Variable::new(weight, true),
             bias: Variable::new(bias, true),
         })
     }
 
+    /// Compute `input @ weight + bias` for an input of shape `[batch, in_features]`.
     pub fn forward(&self, input: &Variable<T>) -> Result<Variable<T>> {
+        if let [features, _] = *self.weight.data().shape().dims() {
+            let shape = input.data().shape();
+            if shape.ndim() != 2 || shape.dims()[1] != features {
+                return Err(RustMLError::dimension_mismatch(
+                    format!("Linear input [batch, {features}]"),
+                    shape,
+                ));
+            }
+        }
         &input.matmul(&self.weight)? + &self.bias
     }
 
+    /// Borrow the weight, shape `[in_features, out_features]`.
     pub fn weight(&self) -> &Variable<T> {
         &self.weight
     }
 
+    /// Borrow the bias, shape `[out_features]`.
     pub fn bias(&self) -> &Variable<T> {
         &self.bias
     }
@@ -161,6 +169,7 @@ pub struct Sgd<T: FloatDType> {
 }
 
 impl<T: FloatDType> Sgd<T> {
+    /// Create an optimizer; a nonfinite or nonpositive learning rate is an error.
     pub fn new(learning_rate: T) -> Result<Self> {
         if !DType::is_finite(&learning_rate) || learning_rate <= T::zero() {
             return Err(RustMLError::NumericalError {
@@ -175,7 +184,7 @@ impl<T: FloatDType> Sgd<T> {
     pub fn step(&self, parameter: &mut Variable<T>) -> Result<()> {
         let gradient = parameter
             .grad()
-            .ok_or_else(|| RustMLError::backend_error("SGD parameter has no gradient"))?;
+            .ok_or_else(|| RustMLError::invalid_state("SGD parameter has no gradient"))?;
         if gradient.shape() != parameter.data().shape() {
             return Err(RustMLError::dimension_mismatch(
                 parameter.data().shape(),

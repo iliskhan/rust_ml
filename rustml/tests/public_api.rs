@@ -68,6 +68,26 @@ fn facade_supports_cpu_broadcasting_and_autograd() -> Result<()> {
 }
 
 #[test]
+fn glob_import_keeps_the_core_crate_reachable() {
+    mod glob {
+        use rustml::*;
+        pub fn shown(value: &dyn core::fmt::Debug) -> String {
+            format!("{value:?} {VERSION}")
+        }
+    }
+    assert_eq!(glob::shown(&1), format!("1 {}", rustml::VERSION));
+}
+
+#[test]
+fn method_calls_work_with_tensor_ops_and_std_ops_in_scope() -> Result<()> {
+    use std::ops::Add;
+    let a = Tensor::<f64>::ones([2, 2]);
+    assert_eq!(a.add(&a)?.data()[[0, 0]], 2.0);
+    assert_eq!(a.matmul(&a)?.data()[[0, 0]], 2.0);
+    Ok(())
+}
+
+#[test]
 fn shape_errors_say_what_was_expected_and_what_was_given() -> Result<()> {
     fn message<T>(result: Result<T>) -> String {
         result.err().expect("shape error").to_string()
@@ -94,6 +114,15 @@ fn shape_errors_say_what_was_expected_and_what_was_given() -> Result<()> {
     assert_eq!(
         message(rustml::mse_loss(&matrix, &other)),
         "Dimension mismatch: expected [2, 3], got [2, 4]"
+    );
+    let layer = rustml::Linear::new(2, 3)?;
+    assert_eq!(
+        message(layer.forward(&Variable::<f64>::ones([4, 5], false))),
+        "Dimension mismatch: expected Linear input [batch, 2], got [4, 5]"
+    );
+    assert_eq!(
+        message(layer.forward(&Variable::<f64>::ones([2], false))),
+        "Dimension mismatch: expected Linear input [batch, 2], got [2]"
     );
     Ok(())
 }

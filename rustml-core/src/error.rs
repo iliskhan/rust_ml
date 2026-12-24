@@ -45,6 +45,10 @@ pub enum RustMLError {
     #[error("Backend error: {message}")]
     BackendError { message: String },
 
+    /// Operation not allowed in the current state of its operand
+    #[error("Invalid state: {message}")]
+    InvalidState { message: String },
+
     /// Numerical error (NaN, Inf, etc.)
     #[error("Numerical error: {message}")]
     NumericalError { message: String },
@@ -80,6 +84,13 @@ impl RustMLError {
     /// Create backend error
     pub fn backend_error(message: impl Into<String>) -> Self {
         Self::BackendError {
+            message: message.into(),
+        }
+    }
+
+    /// Create invalid state error
+    pub fn invalid_state(message: impl Into<String>) -> Self {
+        Self::InvalidState {
             message: message.into(),
         }
     }

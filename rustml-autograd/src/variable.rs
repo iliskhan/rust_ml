@@ -1,7 +1,7 @@
 //! Tensor values with shared identity and automatic differentiation.
 
 use crate::graph::Operation;
-use rustml_core::{DeviceKind, FloatDType, Result, RustMLError};
+use rustml_core::{FloatDType, Result, RustMLError};
 use rustml_tensor::{shape::IntoShape, Tensor};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -88,12 +88,12 @@ impl<T: FloatDType> Variable<T> {
 
     fn unique_leaf(&mut self) -> Result<&mut VariableInner<T>> {
         let inner = Arc::get_mut(&mut self.inner).ok_or_else(|| {
-            RustMLError::backend_error(
+            RustMLError::invalid_state(
                 "Cannot modify a shared Variable; drop its clones and graph first",
             )
         })?;
         if inner.operation.is_some() {
-            return Err(RustMLError::backend_error(
+            return Err(RustMLError::invalid_state(
                 "Cannot modify an operation result; detach it first",
             ));
         }
@@ -111,6 +111,7 @@ impl<T: FloatDType> Variable<T> {
         Ok(&mut inner.data)
     }
 
+    /// Whether [`Self::backward`] stores a gradient for this value.
     pub fn requires_grad(&self) -> bool {
         self.inner.requires_grad
     }
@@ -182,7 +183,7 @@ impl<T: FloatDType> Variable<T> {
     /// gradients from previous calls remain stored on intermediate values.
     pub fn backward_with_grad(&self, grad: Tensor<T>) -> Result<()> {
         if !self.requires_grad() {
-            return Err(RustMLError::backend_error(
+            return Err(RustMLError::invalid_state(
                 "Variable does not require gradients",
             ));
         }
@@ -198,13 +199,8 @@ impl<T: FloatDType> Variable<T> {
                 expected_device: self.data().device().kind().to_string(),
             });
         }
-        for tensor in [self.data(), &grad] {
-            if tensor.device().kind() != DeviceKind::Cpu || !tensor.device().is_available() {
-                return Err(RustMLError::backend_error(
-                    "only available CPU devices are supported",
-                ));
-            }
-        }
+        self.data().ensure_cpu()?;
+        grad.ensure_cpu()?;
 
         let mut pending = HashMap::from([(self.id(), grad)]);
         for variable in self.topological_order().into_iter().rev() {
@@ -233,18 +229,30 @@ impl<T: FloatDType> Variable<T> {
         Self::new(self.data().clone(), false)
     }
 
+    /// Get the value of a scalar; other shapes return an error.
     pub fn item(&self) -> Result<T> {
         self.data().item()
     }
 
+    /// Create a CPU leaf filled with zeros.
+    ///
+    /// # Panics
+    /// Panics if the shape exceeds layout limits or allocation fails. For an
+    /// external shape use `Variable::new(Tensor::try_zeros(shape)?, requires_grad)`.
     pub fn zeros<S: IntoShape>(shape: S, requires_grad: bool) -> Self {
         Self::new(Tensor::zeros(shape), requires_grad)
     }
 
+    /// Create a CPU leaf filled with ones.
+    ///
+    /// # Panics
+    /// Panics if the shape exceeds layout limits or allocation fails. For an
+    /// external shape use `Variable::new(Tensor::try_ones(shape)?, requires_grad)`.
     pub fn ones<S: IntoShape>(shape: S, requires_grad: bool) -> Self {
         Self::new(Tensor::ones(shape), requires_grad)
     }
 
+    /// Create a CPU leaf from row-major data whose length must match the shape.
     pub fn from_vec<S: IntoShape>(data: Vec<T>, shape: S, requires_grad: bool) -> Result<Self> {
         Ok(Self::new(Tensor::from_vec(data, shape)?, requires_grad))
     }

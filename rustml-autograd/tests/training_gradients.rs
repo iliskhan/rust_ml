@@ -220,6 +220,22 @@ fn f32_mean_does_not_drift_on_large_inputs() {
 }
 
 #[test]
+fn f64_mean_of_finite_values_survives_an_overflowing_sum() {
+    let mean = |values: Vec<f64>| {
+        let shape = [values.len()];
+        let input = Variable::from_vec(values, shape, false).unwrap();
+        input.mean().unwrap().item().unwrap()
+    };
+    for count in 1..100 {
+        let ratio = mean(vec![f64::MAX; count]) / f64::MAX;
+        assert!((ratio - 1.0).abs() < 1e-14, "{count} values: {ratio}");
+    }
+    assert_eq!(mean(vec![1e308, 1e308, -1e308, -1e308]), 0.0);
+    assert_eq!(mean(vec![f64::INFINITY, 1.0]), f64::INFINITY);
+    assert!(mean(vec![f64::INFINITY, f64::NEG_INFINITY]).is_nan());
+}
+
+#[test]
 fn invalid_shapes_ranks_and_empty_means_return_errors_without_gradients() {
     let matrix = Variable::<f64>::ones([2, 3], true);
     for shape in [vec![], vec![3], vec![1, 3, 2]] {

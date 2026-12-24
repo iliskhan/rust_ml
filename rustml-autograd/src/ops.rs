@@ -2,7 +2,7 @@
 
 use crate::{graph::Operation, Variable};
 use rustml_core::{FloatDType, Result, RustMLError};
-use rustml_tensor::ops::TensorOps;
+use rustml_tensor::{ops::TensorOps, Tensor};
 use std::ops::{Add, Mul, Sub};
 
 impl<T: FloatDType> Variable<T> {
@@ -11,13 +11,7 @@ impl<T: FloatDType> Variable<T> {
     /// both signed zeros. NaN inputs remain NaN in the output and derivative;
     /// gradient multiplication otherwise follows IEEE 754. Empty inputs work.
     pub fn relu(&self) -> Result<Self> {
-        if self.data().device().kind() != rustml_core::DeviceKind::Cpu
-            || !self.data().device().is_available()
-        {
-            return Err(RustMLError::backend_error(
-                "only available CPU devices are supported",
-            ));
-        }
+        self.data().ensure_cpu()?;
         let mut data = self.data().clone();
         data.data_mut().mapv_inplace(|value| {
             if value.is_nan() || value > T::zero() {
@@ -54,21 +48,28 @@ impl<T: FloatDType> Variable<T> {
     /// # Ok::<(), rustml_core::RustMLError>(())
     /// ```
     pub fn mean(&self) -> Result<Self> {
-        if self.data().numel() == 0 {
+        let numel = self.data().numel();
+        if numel == 0 {
             return Err(RustMLError::invalid_shape(
                 self.data().shape().dims(),
                 "mean requires a nonempty tensor",
             ));
         }
-        let count = T::from(self.data().numel()).ok_or_else(|| RustMLError::NumericalError {
+        self.data().ensure_cpu()?;
+        let count = T::from(numel).ok_or_else(|| RustMLError::NumericalError {
             message: "mean element count cannot be represented".into(),
         })?;
-        let mut data = self.data().sum_to_shape([])?;
         // A running f32 sum of ones stops growing at 2^24; accumulate in f64.
         let values = self.data().data().iter();
-        let sum: f64 = values.map(|v| v.to_f64().unwrap_or(f64::NAN)).sum();
-        let mean = T::from(sum / self.data().numel() as f64).unwrap_or_else(T::nan);
-        data.data_mut().fill(mean);
+        let values = values.map(|v| v.to_f64().unwrap_or(f64::NAN));
+        let mut mean = values.clone().sum::<f64>() / numel as f64;
+        if !mean.is_finite() {
+            // Finite f64 values can overflow the sum; retry scaled down by 2^52.
+            let scaled: f64 = values.map(|v| v * f64::EPSILON).sum();
+            mean = scaled / numel as f64 / f64::EPSILON;
+        }
+        let mean = Tensor::scalar(T::from(mean).unwrap_or_else(T::nan));
+        let data = Tensor::new(mean.into_data(), self.data().device_arc());
         let operation = self
             .requires_grad()
             .then(|| Operation::Mean([self.clone()], count));

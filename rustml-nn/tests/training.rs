@@ -1,5 +1,5 @@
 use rustml_autograd::Variable;
-use rustml_core::Result;
+use rustml_core::{Result, RustMLError};
 use rustml_nn::{mse_loss, Linear, Sgd};
 use rustml_tensor::Tensor;
 
@@ -115,7 +115,7 @@ fn linear_rejects_invalid_dimensions_and_input_shapes() -> Result<()> {
     assert!(Linear::from_tensors(Tensor::<f64>::ones([2]), Tensor::ones([2])).is_err());
     assert!(Linear::from_tensors(Tensor::<f64>::ones([2, 3]), Tensor::ones([1, 3])).is_err());
     assert!(Linear::from_tensors(Tensor::<f64>::ones([2, 3]), Tensor::ones([2])).is_err());
-    let model = Linear::<f64>::new(2, 3)?;
+    let mut model = Linear::<f64>::new(2, 3)?;
     assert!(model.forward(&Variable::ones([2], false)).is_err());
     assert!(model.forward(&Variable::ones([1, 3], false)).is_err());
     assert!(model.forward(&Variable::ones([1, 1, 2], false)).is_err());
@@ -127,6 +127,9 @@ fn linear_rejects_invalid_dimensions_and_input_shapes() -> Result<()> {
             .dims(),
         &[0, 3]
     );
+    // parameters_mut() lets a caller replace a parameter with another shape.
+    *model.parameters_mut()[0].data_mut()? = Tensor::scalar(1.0);
+    assert!(model.forward(&Variable::ones([1, 2], false)).is_err());
     Ok(())
 }
 
@@ -180,7 +183,10 @@ fn sgd_rejects_invalid_rate_missing_gradient_and_nonfinite_update() -> Result<()
     }
     let optimizer = Sgd::new(0.1)?;
     let mut parameter = Variable::scalar(2.0_f64, true);
-    assert!(optimizer.step(&mut parameter).is_err());
+    assert!(matches!(
+        optimizer.step(&mut parameter),
+        Err(RustMLError::InvalidState { .. })
+    ));
     assert!(parameter.grad().is_none());
     for seed in [f64::NAN, f64::INFINITY] {
         parameter.zero_grad();
