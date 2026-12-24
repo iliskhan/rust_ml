@@ -1,5 +1,7 @@
 # Практика advanced/frontiers: проверенный авторский checkpoint
 
+> Исторический документ (отчёт от 12 октября 2026). Работа слита в master; текущее состояние — [PROGRESS.md](../../PROGRESS.md).
+
 2026-10-12 17:11 Europe/Moscow. Checkout `C:/Users/lomaster/Desktop/dev/rust_ml`,
 branch `codex/practice-implementation`, base `212a6ef4d3baebb83b41bd20a53a069f4358a2e4`.
 Проверено рабочее дерево до общего commit; общий план и итоговые проверки ведёт root

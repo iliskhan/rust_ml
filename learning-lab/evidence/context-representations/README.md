@@ -32,7 +32,7 @@
 | `pnpm test` | 171/171 PASS после последнего изменения теста интеграции снимка MLP |
 | `pnpm typecheck` | PASS после того же изменения |
 | `pnpm build` | strict TypeScript + Vite production build PASS после окончательной CSS-правки |
-| `node learning-lab/work/verify-context-representations-ui.ts` из корня | 7 случаев / 13 карт / 1664 точки / 129 3D-маркеров PASS |
+| Сверка координат из `ui-coordinate-cases.json` с проекцией | 7 случаев / 13 карт / 1664 точки / 129 3D-маркеров PASS. Проверка выполнена 2026-10-11, до исправления 3D-камеры 2026-12-24; скрипт удалён, координаты относятся к прежней проекции |
 | Независимое математическое review | Ручная многослойная сеть, 384 trace/predict сравнения, 672 снимка, маски/extreme softmax/float order PASS |
 | Сохранность | 75 защищённых файлов совпали по SHA-256, включая все 28 Rust/Cargo baseline-файлов |
 

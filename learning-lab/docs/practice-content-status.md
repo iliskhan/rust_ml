@@ -1,5 +1,7 @@
 # Авторская практика: проверенный базовый каталог
 
+> Исторический документ (отчёт от 12 октября 2026). Работа слита в master; текущее состояние — [PROGRESS.md](../../PROGRESS.md).
+
 Checkpoint 2026-10-12 17:17 Europe/Moscow. Общий план — PLAN.md / PROGRESS.md.
 Checkout `C:/Users/lomaster/Desktop/dev/rust_ml`, исходная revision `212a6ef4d3baebb83b41bd20a53a069f4358a2e4`.
 

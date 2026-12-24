@@ -1,5 +1,7 @@
 # Генеративные модели, GNN и RL: авторская практика
 
+> Исторический документ (отчёт от 12 октября 2026). Работа слита в master; текущее состояние — [PROGRESS.md](../../PROGRESS.md).
+
 Checkpoint 2026-10-12 17:12 +03:00, Europe/Moscow. Checkout `C:/Users/lomaster/Desktop/dev/rust_ml`,
 branch `codex/practice-implementation`, base `212a6ef4d3baebb83b41bd20a53a069f4358a2e4`.
 
