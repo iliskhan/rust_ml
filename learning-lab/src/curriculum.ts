@@ -9,12 +9,21 @@ export type CurriculumTopic = {
   concept?: string; source?: { title: string; url: string };
 };
 
-export const studyRoutes: { id: StudyRoute; label: string; description: string }[] = [
-  { id: 'all', label: 'Вся карта', description: 'Математические основания и все лаборатории учебника.' },
-  { id: 'beginner', label: 'Начать с нуля', description: 'Входы и веса → потеря → производная → один шаг обучения → XOR.' },
-  { id: 'training', label: 'Понять обучение', description: 'Градиенты, оптимизаторы, данные и проверка качества на новых примерах.' },
-  { id: 'transformer', label: 'Дойти до Transformer', description: 'Векторы → матрицы → вероятности → attention → Transformer и варианты.' },
-  { id: 'beyond', label: 'После базового курса', description: 'Генерация, представления, геометрия и действия: малые работающие модели и проверяемое обучение.' },
+/** Topic ids. `steps` go in this order; `optional` topics have no order; `before` lists what the route expects the reader to know. */
+export const studyRoutes: { id: StudyRoute; label: string; description: string; steps: string[]; optional: string[]; before: string[] }[] = [
+  { id: 'all', label: 'Вся карта', description: 'Математические основания и все лаборатории учебника.', steps: [], optional: [], before: [] },
+  { id: 'beginner', label: 'Начать с нуля', description: 'Девять шагов: один нейрон → ошибка → влияние веса → шаг обучения → маленькая сеть → проверка на новых данных.',
+    steps: ['neuron-layer', 'objectives', 'automatic-differentiation', 'optimizer-path', 'full-network', 'data-split', 'generalization', 'measure-quality', 'dense-cnn'],
+    optional: [], before: [] },
+  { id: 'training', label: 'Понять обучение', description: 'Градиенты, оптимизаторы, данные и проверка качества на новых примерах.',
+    steps: ['automatic-differentiation', 'optimizer-path', 'full-network', 'data-split', 'training-practice', 'generalization', 'measure-quality', 'word2vec', 'full-transformer'],
+    optional: ['calculus', 'probability-language', 'normalization-data', 'kan', 'transfer', 'quantization', 'preference-dpo', 'long-context', 'architecture-training', 'contrastive-clip', 'flow-matching', 'neural-fields', 'jepa'],
+    before: ['neuron-layer', 'objectives'] },
+  { id: 'transformer', label: 'Дойти до Transformer', description: 'Восемь шагов: нейрон → ошибка → внимание → блок → векторы слов → токены → влияние веса → обучение маленького Transformer.',
+    steps: ['neuron-layer', 'objectives', 'attention-transformer', 'residual', 'word2vec', 'text-representations', 'automatic-differentiation', 'full-transformer'],
+    optional: ['numbers-shapes', 'probability-language', 'recurrent', 'gated-ffn', 'vit', 'moe', 'mla', 'online-attention', 'state-space', 'data-split', 'training-practice', 'measure-quality', 'causal-interpretability', 'preference-dpo', 'quantization', 'long-context', 'image-denoisers', 'speculative-decoding', 'masked-text'],
+    before: [] },
+  { id: 'beyond', label: 'После базового курса', description: 'Генерация, представления, геометрия и действия: малые работающие модели и проверяемое обучение.', steps: [], optional: [], before: [] },
 ];
 /** A saved route may be missing or come from another version. */
 export const parseRoute = (value: string | null): StudyRoute => studyRoutes.find(route => route.id === value)?.id ?? 'beginner';
@@ -115,11 +124,11 @@ export const curriculum: CurriculumTopic[] = [
   { id: 'vit', title: 'Vision Transformer', group: 'families', routes: ['beyond', 'transformer'], lesson: 'advanced', chapter: 'unit.advanced.vit', lessonLabel: 'Превратить изображение в патчи',
     summary: 'Пиксели превращаются в патчи, общая проекция — в токены, позиции и attention смешивают их признаки.',
     example: 'Выберите патч и измените исходный пиксель: проследите его путь через проекцию и attention.',
-    limit: 'Здесь малая сетка и ручные веса forward; модель не обучена распознаванию. Отдельное обучение малого ViT — в разделе «Новые механизмы и обучение». Карта attention не доказывает причинное влияние.', concepts: ['matrix', 'softmax'], source: { title: 'Dosovitskiy и др. · ViT', url: 'https://arxiv.org/abs/2010.11929' } },
+    limit: 'Здесь малая сетка и ручные веса forward; модель не обучена распознаванию. Отдельное обучение малого ViT — в разделе «Свежие идеи: 16 отдельных опытов». Карта attention не доказывает причинное влияние.', concepts: ['matrix', 'softmax'], source: { title: 'Dosovitskiy и др. · ViT', url: 'https://arxiv.org/abs/2010.11929' } },
   { id: 'moe', title: 'Mixture of Experts', group: 'families', routes: ['beyond', 'transformer'], lesson: 'advanced', chapter: 'unit.advanced.moe', lessonLabel: 'Направить токены к экспертам',
     summary: 'Router выбирает top-1 или top-2 FFN, ограничение capacity меняет принятую нагрузку и смесь выходов.',
     example: 'Уменьшите capacity и сравните выбранные и принятые маршруты, веса смеси и выход токена.',
-    limit: 'Здесь фиксированные router и эксперты; overflow без перенаправления. Малый MoE с обучением через soft-routing — в разделе «Новые механизмы и обучение»; распределённая производительность не измеряется.', concepts: ['softmax', 'matrix'], source: { title: 'Shazeer и др. · Sparsely-Gated MoE', url: 'https://arxiv.org/abs/1701.06538' } },
+    limit: 'Здесь фиксированные router и эксперты; overflow без перенаправления. Малый MoE с обучением через soft-routing — в разделе «Свежие идеи: 16 отдельных опытов»; распределённая производительность не измеряется.', concepts: ['softmax', 'matrix'], source: { title: 'Shazeer и др. · Sparsely-Gated MoE', url: 'https://arxiv.org/abs/1701.06538' } },
   { id: 'mla', title: 'MLA: латентный KV-cache', group: 'families', routes: ['transformer', 'beyond'], lesson: 'advanced', chapter: 'unit.advanced.mla', lessonLabel: 'Исследовать латентный кэш',
     summary: 'Общий латентный код хранит контент K/V двух голов, а decoupled RoPE остаётся отдельным компонентом.',
     example: 'Сравните восстановление всех V со смешиванием латентных кодов и одной выходной проекцией.',
@@ -131,11 +140,11 @@ export const curriculum: CurriculumTopic[] = [
   { id: 'state-space', title: 'SSM, Mamba-2 и gated delta', group: 'families', routes: ['beyond', 'transformer'], lesson: 'advanced', chapter: 'unit.advanced.ssm', lessonLabel: 'Сравнить механизмы памяти',
     summary: 'SSM дискретизирует непрерывное состояние; SSD затухает целиком, gated delta адресно исправляет запись по ключу.',
     example: 'Подайте импульс или перезапись ключа; сравните три координаты состояния, SSD, delta, attention и простую смесь.',
-    limit: 'Здесь малые ядра с ручными параметрами. Отдельная обучаемая SSM — в разделе «Новые механизмы и обучение»; полного Mamba-2 и DeltaNet нет. Гибрид — учебная смесь, не реплика Qwen.', concepts: ['matrix', 'function'], source: { title: 'Yang и др. · Gated Delta Networks', url: 'https://arxiv.org/abs/2412.06464' } },
+    limit: 'Здесь малые ядра с ручными параметрами. Отдельная обучаемая SSM — в разделе «Свежие идеи: 16 отдельных опытов»; полного Mamba-2 и DeltaNet нет. Гибрид — учебная смесь, не реплика Qwen.', concepts: ['matrix', 'function'], source: { title: 'Yang и др. · Gated Delta Networks', url: 'https://arxiv.org/abs/2412.06464' } },
   { id: 'image-denoisers', title: 'U-Net и DiT', group: 'beyond', routes: ['beyond', 'transformer'], lesson: 'advanced', chapter: 'unit.advanced.denoisers', lessonLabel: 'Сравнить предикторы шума',
     summary: 'U-Net соединяет масштабы через skip-concat, DiT обрабатывает патчи attention с conditioning по времени.',
     example: 'Меняйте уровень шума и пиксели; сравните промежуточные карты, предсказанный ε и ошибку двух моделей.',
-    limit: 'Здесь небольшая сетка и ручные веса forward. В разделе «Новые механизмы и обучение» обучаются малые предикторы U-Net/DiT и запускается учебный sampling; фотореалистичной генерации нет.', concepts: ['noise-schedule', 'matrix', 'softmax'], source: { title: 'Peebles & Xie · DiT', url: 'https://arxiv.org/abs/2212.09748' } },
+    limit: 'Здесь небольшая сетка и ручные веса forward. В разделе «Свежие идеи: 16 отдельных опытов» обучаются малые предикторы U-Net/DiT и запускается учебный sampling; фотореалистичной генерации нет.', concepts: ['noise-schedule', 'matrix', 'softmax'], source: { title: 'Peebles & Xie · DiT', url: 'https://arxiv.org/abs/2212.09748' } },
   { id: 'transfer', title: 'Transfer learning и LoRA', group: 'beyond', routes: ['beyond', 'training'], lesson: 'advanced', chapter: 'unit.advanced.lora', lessonLabel: 'Сравнить LoRA и полную адаптацию',
     summary: 'Предобученные признаки можно использовать с новой выходной головой или продолжить обучение части либо всех весов на новой задаче.',
     example: 'Выберите истинное изменение ранга 3, обучите LoRA с r=1 и с r=3 по 500 эпох и сравните ошибку held-out с полной адаптацией.',
@@ -164,3 +173,4 @@ export const curriculum: CurriculumTopic[] = [
 ];
 
 export function topicsForRoute(route: StudyRoute) { return curriculum.filter(topic => route === 'all' || topic.routes.includes(route)); }
+export function routeSteps(route: StudyRoute) { return studyRoutes.find(item => item.id === route)!.steps.map(id => curriculum.find(topic => topic.id === id)!); }

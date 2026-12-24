@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { concepts } from '../src/concepts.ts';
-import { isSearchShortcut, searchConcepts, searchEntries, searchEntry } from '../src/searchConcepts.ts';
+import { isSearchShortcut, searchAll, searchConcepts, searchEntries, searchEntry } from '../src/searchConcepts.ts';
 
 test('concept search accepts titles, IDs and Russian case independently of route', () => {
   assert.ok(searchConcepts('  ЛОГАРИФМ  ').some(item => item.id === 'logarithm'));
@@ -59,6 +59,14 @@ test('the same search works for other entries: an earlier field ranks higher', (
   assert.deepEqual(searchEntries('внимание', lessons), ['vae', 'transformer']);
   assert.deepEqual(searchEntries('токены attention', lessons), ['transformer']);
   assert.deepEqual(searchEntries(' ', lessons), ['vae', 'transformer', 'gan']);
+});
+
+test('one search finds lessons, chapters and concepts', () => {
+  assert.deepEqual(searchAll('Свежие идеи').hits[0], { kind: 'lesson', id: 'frontiers', title: 'Свежие идеи: 16 отдельных опытов', href: '#frontiers', note: 'CLIP, flow matching, EGNN, DPO, JEPA, KAN и обучение архитектур' });
+  const lora = searchAll('LoRA').hits[0];
+  assert.deepEqual([lora.kind, lora.href, lora.note], ['chapter', '#advanced?topic=unit.advanced.lora', 'Глава урока «Вокруг Transformer: 10 опытов»']);
+  const slope = searchAll('наклон').hits[0];
+  assert.deepEqual([slope.kind, slope.conceptId, slope.title, slope.href], ['concept', 'slope', 'Наклон', undefined]);
 });
 
 test('the search shortcut follows the physical K key under a non-Latin layout only', () => {

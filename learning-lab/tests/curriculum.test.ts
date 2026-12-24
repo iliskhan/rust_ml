@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { concepts, conceptSources, getConcept } from '../src/concepts.ts';
-import { curriculum, curriculumGroups, parseRoute, studyRoutes, topicsForRoute } from '../src/curriculum.ts';
+import { curriculum, curriculumGroups, parseRoute, routeSteps, studyRoutes, topicsForRoute } from '../src/curriculum.ts';
 import { topicChapter } from '../src/lesson-routing.ts';
 import { MAX_CONCEPT_DEPTH } from '../src/learning-navigation.ts';
 
@@ -114,6 +114,38 @@ test('routes put foundations before the topics that build on them', () => {
     for (const [first, later] of [['neuron-layer', 'preference-dpo'], ['generalization', 'quantization'], ['text-representations', 'attention-transformer'], ['attention-transformer', 'full-transformer'], ['attention-transformer', 'preference-dpo']])
       if (order.includes(first) && order.includes(later)) assert.ok(order.indexOf(first) < order.indexOf(later), `${route.id}: ${first} before ${later}`);
   }
+});
+
+test('every route step is an existing topic id', () => {
+  const ids = new Set(curriculum.map(topic => topic.id));
+  for (const route of studyRoutes) {
+    for (const id of [...route.steps, ...route.optional, ...route.before]) assert.ok(ids.has(id), `${route.id}: ${id}`);
+    assert.deepEqual(routeSteps(route.id).map(topic => topic.id), route.steps);
+  }
+});
+
+test('beginner route has nine steps and starts with neuron-layer', () => {
+  const steps = routeSteps('beginner');
+  assert.equal(steps.length, 9);
+  assert.equal(steps[0].id, 'neuron-layer');
+  assert.deepEqual(['all', 'beyond'].map(route => routeSteps(parseRoute(route)).length), [0, 0]);
+});
+
+test('steps, optional and before do not overlap', () => {
+  for (const { id, steps, optional, before } of studyRoutes) {
+    const all = [...steps, ...optional, ...before];
+    assert.equal(new Set(all).size, all.length, id);
+  }
+});
+
+test('an ordered route drops no topic of the route by accident', () => {
+  const left = (id: 'beginner' | 'training' | 'transformer') => {
+    const { steps, optional, before } = studyRoutes.find(route => route.id === id)!;
+    return topicsForRoute(id).map(topic => topic.id).filter(topic => ![...steps, ...optional, ...before].includes(topic));
+  };
+  assert.deepEqual(left('beginner'), ['numbers-shapes', 'calculus', 'probability-language'], 'the page shows them as the maths on demand');
+  assert.deepEqual(left('training'), []);
+  assert.deepEqual(left('transformer'), ['normalization-data'], 'it opens the same chapter as the step «residual»');
 });
 
 test('a saved route is restored only when it still exists', () => {
