@@ -90,5 +90,15 @@ await db.exec('set role authenticated')
 await assert.rejects(db.exec("update public.practice_profiles set preferred_language='rust'"), /permission denied/)
 await db.exec('reset role')
 for (const name of ['anon', 'authenticated']) assert.equal((await q("select has_sequence_privilege($1,'public.practice_learning_events_sequence_seq','usage,select,update') as ok", [name])).ok, false)
+// The API credential can only submit and read; browsers still reach the other operations through their RPCs.
+const api = async name => (await q("select has_function_privilege('practice_api',$1,'execute') as ok", ['private.' + name])).ok
+for (const name of ['start_practice(uuid,uuid)', 'choose_practice_language(uuid,uuid,text)', 'save_practice_draft(uuid,uuid,bigint,text,text)', 'open_practice_help(uuid,uuid,text)']) assert.equal(await api(name), false, name)
+for (const name of ['submit_practice(uuid,uuid,uuid,bigint)', 'practice_attempt_for_owner(uuid,uuid)']) assert.equal(await api(name), true, name)
+const variant = (await q('select id from public.practice_variants limit 1')).id, u = await user()
+await q("select set_config('request.jwt.claim.sub',$1,false)", [u]); await db.exec('set role authenticated')
+const session = (await q('select public.practice_start($1) as id', [variant])).id
+assert.equal((await q("select public.practice_save_draft($1,0,'x')::int as r", [session])).r, 1)
+assert.ok((await q("select public.practice_open_help($1,'solution') as r", [session])).r)
+await db.exec('reset role')
 console.log(JSON.stringify({ migration: '010', status: 'PASS' }))
 await db.close()

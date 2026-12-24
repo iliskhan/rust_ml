@@ -1,6 +1,7 @@
 -- Admission fixes from the December 2026 review. Apply only after SQL001-009.
--- Function signatures, function grants, grading error codes and the claim JSON stay
--- the same. The one new error is draft_storage_limit in save_practice_draft.
+-- Function signatures, grading error codes and the claim JSON stay the same.
+-- The one new error is draft_storage_limit in save_practice_draft. practice_api loses
+-- EXECUTE on four functions; browser RPCs and practice_worker keep their grants.
 -- Existing attempts, receipts, drafts, reservations and settings are not rewritten.
 begin;
 
@@ -171,4 +172,7 @@ drop policy own_language on public.practice_profiles;
 revoke update (preferred_language) on public.practice_profiles from authenticated;
 -- SQL004 revoked the table only; its identity sequence kept the default grants.
 revoke all on sequence public.practice_learning_events_sequence_seq from public, anon, authenticated;
+-- The API only submits and reads its owner's attempt; browsers use the security definer RPCs.
+revoke execute on function private.start_practice(uuid,uuid), private.choose_practice_language(uuid,uuid,text),
+  private.save_practice_draft(uuid,uuid,bigint,text,text), private.open_practice_help(uuid,uuid,text) from practice_api;
 commit;

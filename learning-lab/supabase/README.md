@@ -60,6 +60,9 @@ private bundles; ссылки на открытые авторские реше�
 - Черновики одного аккаунта ограничены 8 MiB в сумме, отказ — `draft_storage_limit`.
 - Прямое изменение `preferred_language` закрыто: язык задают события `practice_sync_learning`.
   Права ролей API на sequence этих событий отозваны.
+- Роль `practice_api` теряет EXECUTE на `start_practice`, `choose_practice_language`,
+  `save_practice_draft` и `open_practice_help`: серверный API вызывает только `submit_practice`
+  и `practice_attempt_for_owner`. Браузерные public RPC работают как раньше.
 
 Старые попытки, черновики, receipts и резервы SQL010 не переписывает.
 
