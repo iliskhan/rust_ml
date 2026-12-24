@@ -118,20 +118,30 @@ test('CNN: практика требует изменения весов и на
   const perfect = { weights: [[-1, 0, 1], [0, 0, 0], [0, 0, 0]], bias: 0 };
   const unchanged = cnnSgdStep(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, perfect, 0.05);
   assert.equal(unchanged.after.loss, 0);
-  assert.equal(checkCnnTrainingPractice(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, unchanged.parameters, 1, 0).passed, false);
+  assert.equal(checkCnnTrainingPractice(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, unchanged.parameters, 1, perfect).passed, false);
 });
 
 test('CNN: практика не засчитывает фильтр, заданный вручную перед одним шагом SGD', () => {
   const manual = { weights: [[-1, 0, 1], [0, 0, 0], [0, 0, 0]], bias: 0.1 };
   const step = cnnSgdStep(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, manual, 0.05);
   assert.ok(step.after.loss < step.before.loss && step.after.loss < 0.05);
-  const checked = checkCnnTrainingPractice(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, step.parameters, 1, step.before.loss);
+  const checked = checkCnnTrainingPractice(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, step.parameters, 1, manual);
   assert.equal(checked.passed, false);
   assert.match(checked.feedback, /с нулевого фильтра/);
-  // The lab passes the computed starting loss, not the literal 2/3.
-  const start = cnnLossGradient(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, createCnnParameters()).loss;
   const first = cnnSgdStep(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, createCnnParameters(), 0.05);
-  assert.match(checkCnnTrainingPractice(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, first.parameters, 1, start).feedback, /^Шагов SGD: 1; MSE = 0,\d+\. Нужно снизить/);
+  assert.match(checkCnnTrainingPractice(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, first.parameters, 1, createCnnParameters()).feedback, /^Шагов SGD: 1; MSE = 0,\d+\. Нужно снизить/);
+});
+
+test('CNN: практика не засчитывает ручной фильтр с такой же начальной MSE, как у нулевого', () => {
+  const start = { weights: [[-2, 0, 2], [0, 0, 0], [0, 0, 0]], bias: 0 };
+  const loss = (parameters: typeof start) => cnnLossGradient(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, parameters).loss;
+  assert.ok(Math.abs(loss(start) - loss(createCnnParameters())) < 1e-12);
+  let parameters = start;
+  for (let i = 0; i < 100; i++) parameters = cnnSgdStep(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, parameters, 0.05).parameters;
+  assert.ok(loss(parameters) < 0.05);
+  const checked = checkCnnTrainingPractice(CNN_TRAINING_INPUT, CNN_TRAINING_TARGET, parameters, 100, start);
+  assert.equal(checked.passed, false);
+  assert.match(checked.feedback, /с нулевого фильтра/);
 });
 
 test('CNN: граничные размеры и ошибки форм/неfinite/переполнение отклоняются явно', () => {

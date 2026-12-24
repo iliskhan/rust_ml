@@ -19,6 +19,9 @@ export function boundaryTrainingSettings(settings: BoundarySettings) {
   return { ...settings, initSeed: settings.initSeed ?? settings.seed, batchSeed: settings.batchSeed ?? settings.seed, batchSize: settings.batchSize ?? boundaryTrainSize(settings.data), lambda: settings.lambda ?? 0 };
 }
 
+/** A full batch stays full when the training set changes size. */
+export const resizeBoundaryBatch = (batchSize: number, trainSize: number, nextTrainSize: number): number => batchSize === trainSize ? nextTrainSize : Math.min(batchSize, nextTrainSize);
+
 function batchGradient(optimizer: OptimizerState, settings: BoundarySettings, dataset: BoundaryDataset) {
   const { batchSize, batchSeed, lambda } = boundaryTrainingSettings(settings);
   const batch = boundaryBatchIndices(optimizer.step, batchSize, batchSeed, dataset.train.length).map(i => dataset.train[i]);

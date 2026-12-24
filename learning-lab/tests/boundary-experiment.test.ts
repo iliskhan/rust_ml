@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceBoundaryExperiment, BoundaryStorageWriter, boundaryComparisonDifferences, boundaryFileLimit, boundaryStepLimit, boundaryStorageKey, createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, readBoundaryStorage, restoreBoundaryRun, saveBoundaryRun, type BoundaryWorkspace } from '../src/boundaryExperiment.ts';
+import { advanceBoundaryExperiment, BoundaryStorageWriter, boundaryComparisonDifferences, boundaryFileLimit, boundaryStepLimit, boundaryStorageKey, createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, readBoundaryStorage, resizeBoundaryBatch, restoreBoundaryRun, saveBoundaryRun, type BoundaryWorkspace } from '../src/boundaryExperiment.ts';
 import { freezeBoundaryEvaluation, revealBoundaryEvaluation } from '../src/boundaryEvaluation.ts';
 import { boundaryLossGradient, boundaryMetrics, makeBoundaryDataset, type BoundaryConfig } from '../src/boundaryNetworkMath.ts';
 import { optimizerStep, type OptimizerKind } from '../src/math.ts';
@@ -59,6 +59,15 @@ test('saved Boundary: snapshots stay independent through training, reset, restor
   assert.ok(reset.optimizer.v.every(value => value === 0));
   assert.deepEqual(A, expectedA);
   assert.deepEqual(B, expectedB);
+});
+
+test('changing the training size keeps a full batch full and a chosen mini-batch unchanged', () => {
+  const small = resizeBoundaryBatch(96, 96, 24);
+  assert.equal(small, 24);
+  assert.equal(resizeBoundaryBatch(small, 24, 96), 96);
+  assert.equal(resizeBoundaryBatch(8, 96, 24), 8);
+  assert.equal(resizeBoundaryBatch(8, 24, 96), 8);
+  assert.equal(resizeBoundaryBatch(48, 96, 24), 24);
 });
 
 test('saved Boundary: malformed, version, shape, range and history imports reject atomically', () => {

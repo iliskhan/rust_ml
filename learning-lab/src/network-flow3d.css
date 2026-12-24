@@ -19,7 +19,7 @@
 .network-flow-workspace{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(245px,1fr);gap:18px;margin-top:20px;align-items:start}
 .network-flow-visual{min-width:0}
 .network-flow-canvas{border:1px solid #d9e1d2;border-radius:12px;background:radial-gradient(ellipse at 50% 50%,#fffefa,#eef3e9);overflow:hidden}
-.network-flow-canvas>svg{display:block;touch-action:pan-y;user-select:none;cursor:grab;max-width:100%}
+.network-flow-canvas>svg{display:block;touch-action:pan-y pinch-zoom;user-select:none;cursor:grab;max-width:100%}
 .network-flow-canvas>svg:active{cursor:grabbing}
 .network-flow-canvas>svg:focus-visible{outline-offset:-4px}
 .network-flow-canvas-caption{font:0.75rem "Segoe UI",sans-serif;fill:#54644e;pointer-events:none}
@@ -28,7 +28,7 @@
 .network-flow-wire{stroke:#7d9072;stroke-width:1.6;fill:none}
 .network-flow-edge.is-active .network-flow-wire{stroke:var(--flow-color);stroke-width:2.4}
 .network-flow-edge.is-selected .network-flow-wire,.network-flow-edge:focus-visible .network-flow-wire{stroke:#203b2b;stroke-width:4}
-.network-flow-edge:focus-visible .network-flow-edge-hit{stroke:#d7a255;stroke-width:9;opacity:.55}
+.network-flow-edge:focus-visible .network-flow-edge-hit{stroke:#9f4a19;stroke-width:9}
 .network-flow-packet{stroke:var(--flow-color);stroke-width:5;stroke-linecap:round;fill:none;stroke-dasharray:3 97;stroke-dashoffset:-45;pointer-events:none}
 .network-flow-canvas[data-moving=true] .network-flow-packet{animation:network-flow-travel 2.2s linear infinite}
 @keyframes network-flow-travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
@@ -37,8 +37,8 @@
 .network-flow-node text{font:600 0.8125rem "Segoe UI",sans-serif;fill:#2b4430;pointer-events:none}
 .network-flow-node.is-active circle{fill:var(--flow-color);stroke:var(--flow-color)}
 .network-flow-node.is-active text{fill:#fffefa}
-.network-flow-node.is-selected circle{stroke:#c78933;stroke-width:4}
-.network-flow-node:focus-visible circle{stroke:#9f4a19;stroke-width:5}
+.network-flow-node circle.network-flow-ring{fill:none;stroke:#203b2b;stroke-width:3}
+.network-flow-node:focus-visible{outline:3px solid #9f4a19;outline-offset:2px}
 .network-flow-bias{cursor:pointer;outline:none}
 .network-flow-bias rect{fill:#fffefa;stroke:#7d9072;stroke-width:1}
 .network-flow-bias text{font:600 0.75rem "Segoe UI",sans-serif;fill:#536d43;pointer-events:none}
@@ -51,7 +51,7 @@
 .network-flow-layer-values strong{display:block;font-size:0.75rem;font-variant-numeric:tabular-nums}
 .network-flow .network-flow-note{font-size:0.75rem;line-height:1.65;color:#586b4e;margin-top:9px}
 .network-flow-camera{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
-.network-flow-camera .range-control>span{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:0.75rem}
+.network-flow-camera .range-control>span{display:flex;align-items:center;justify-content:space-between;gap:5px}
 .network-flow-camera .range-control output{font-size:0.75rem}
 .network-flow-camera-buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
 .network-flow-camera-buttons button{font-size:0.75rem;padding:8px 10px}

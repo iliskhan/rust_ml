@@ -88,11 +88,21 @@ export function makeBoundaryFinalTest(kind: BoundaryKind, testSeed: number): Bou
   return sampleBoundary(kind, 32, (testSeed >>> 0) ^ 0xc2b2ae35);
 }
 
-/** Reject deliberately colliding seeded streams before calling a test independent. */
+/**
+ * Reject seeds whose stream shares draws with train or validation before calling a test independent.
+ * Every seed walks the same cycle of 2^32 states in steps of 0x6d2b79f5, so another seed only shifts the start.
+ * 3696798301 is the inverse of that step: the product is the shift in draws. A 96-point set takes 383 draws, a 32-point set 127.
+ */
 export function checkBoundaryFinalTestSeed(dataSeed: number, testSeed: number): void {
   const finalStream = (testSeed >>> 0) ^ 0xc2b2ae35;
-  if (finalStream === (dataSeed | 0) || finalStream === ((dataSeed >>> 0) ^ 0x9e3779b9)) throw new Error('Этот seed test совпадает с потоком train/validation. Выберите другой seed.');
+  for (const stream of [dataSeed >>> 0, (dataSeed >>> 0) ^ 0x9e3779b9]) {
+    const shift = Math.imul(finalStream - stream, 3696798301);
+    if (shift > -127 && shift < 383) throw new Error('Этот seed test целиком или частично совпадает с потоком train/validation. Выберите другой seed.');
+  }
 }
+
+/** Name of a point on the maps, in the matrix and in batch lists. */
+export const boundarySampleId = (split: 'train' | 'validation', index: number): string => (split === 'train' ? 'T' : 'V') + String(index + 1).padStart(3, '0');
 
 export function boundaryInputSize(config: BoundaryConfig): number {
   if (config.features !== undefined && config.features !== 'raw' && config.features !== 'radial') throw new RangeError('Boundary: неизвестное преобразование признаков');

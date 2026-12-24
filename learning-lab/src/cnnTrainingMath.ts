@@ -73,14 +73,13 @@ export function cnnSgdStep(input: number[][], target: number[][], parameters: Cn
   return { parameters: next, before, after };
 }
 
-export function checkCnnTrainingPractice(input: number[][], target: number[][], parameters: CnnParameters, steps: number, startingLoss = 2 / 3) {
+export function checkCnnTrainingPractice(input: number[][], target: number[][], parameters: CnnParameters, steps: number, start: CnnParameters = createCnnParameters()) {
   if (JSON.stringify(input) !== JSON.stringify(CNN_TRAINING_INPUT) || JSON.stringify(target) !== JSON.stringify(CNN_TRAINING_TARGET)) {
     return { passed: false, feedback: 'Верните исходные вход и цель кнопкой «Начать заново»: задание проверяет обучение на фиксированной карте.' };
   }
   const loss = cnnLossGradient(input, target, parameters).loss;
   const changed = parameters.weights.flat().some(value => value !== 0);
-  // The zero filter starts at 2/3; the computed value differs from it in the last digits.
-  const fromZero = Math.abs(startingLoss - 2 / 3) < 1e-12;
+  const fromZero = start.bias === 0 && start.weights.flat().every(value => value === 0);
   if (steps > 0 && !fromZero) return { passed: false, feedback: 'Нажмите «Начать заново»: история SGD должна начинаться с нулевого фильтра и bias = 0.' };
   const passed = Number.isSafeInteger(steps) && steps > 0 && fromZero && changed && loss < 0.05;
   return { passed, feedback: `Шагов SGD: ${steps}; MSE = ${fmt(loss, 6)}. ${passed ? 'Веса изменились, SGD снизил MSE и MSE < 0,05.' : 'Нужно снизить MSE шагами SGD в текущей истории и получить MSE < 0,05.'}` };

@@ -51,7 +51,7 @@
 .boundary-layers fieldset{min-width:0;margin:0;padding:15px 14px;border:1px solid #dce1d6;border-radius:7px;background:#f8f9f3}
 .boundary-layers legend{padding:0 6px;font-size:13px;font-weight:600;color:var(--deep)}
 .boundary-layers .range-control{margin:0 0 16px}
-.boundary-layers .range-control>span{font-size:13px;gap:8px}
+.boundary-layers .range-control>span{gap:8px}
 .boundary-training{margin-bottom:18px}
 .boundary-training .button-row{margin:12px 0 0;gap:8px}
 .boundary-training .button-row button{min-height:44px;padding:9px 11px;font-size:13px}
@@ -67,7 +67,7 @@
 .boundary-map-figure{margin:0}
 .boundary-map-figure figcaption{font-size:15px;font-weight:600;color:var(--deep);margin-bottom:10px}
 .boundary-map{width:100%;max-width:520px;margin-inline:auto}
-.boundary-map svg{display:block;width:100%;height:auto;cursor:crosshair;touch-action:pan-y}
+.boundary-map svg{display:block;width:100%;height:auto;cursor:crosshair}
 .boundary-map text{font:12px "Segoe UI",Arial,sans-serif;fill:#233d30}
 .boundary-map-grid{stroke:#fffefa;stroke-opacity:.6;stroke-width:.8}
 .boundary-map-frame{fill:none;stroke:#829785;stroke-width:1}
@@ -83,7 +83,7 @@
 .boundary-legend .boundary-key-validation{width:10px;height:10px;border:1.6px solid #4c5b51;background:#fffefa;border-radius:50%}
 .boundary-legend .boundary-key-line{height:3px;background:#8c411d;border:0;border-radius:0}
 .boundary-legend .boundary-key-probe{height:12px;width:12px;border:2px dashed #694799;border-radius:50%}
-.boundary-legend .boundary-key-gradient{width:70px;background:linear-gradient(90deg,hsl(153 32% 97%),hsl(153 32% 43%))}
+.boundary-legend .boundary-key-gradient{width:70px;background:linear-gradient(90deg,hsl(153 32% 97%),hsl(153 32% 68%))}
 .boundary-background-legend{margin-top:10px}
 .boundary-playground .boundary-check{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;margin-top:13px;font-size:13px;line-height:1.5;cursor:pointer}
 .boundary-check input{width:18px;height:18px;margin:0;flex-shrink:0;accent-color:var(--green)}
@@ -92,7 +92,7 @@
 .boundary-probe-controls>.note{margin-top:9px}
 .boundary-probe-card{padding:17px 16px;margin-top:18px;border:1px solid #d9d3e3;border-radius:8px;background:#f8f6fa}
 .boundary-probe-card h4{font-size:15px;font-weight:600;margin:0 0 8px;color:#48365f}
-.boundary-probe-card .range-control>span{font-size:13px;gap:8px}
+.boundary-probe-card .range-control>span{gap:8px}
 .boundary-playground .boundary-probe-card .note{font-size:12px;color:#61576b;margin:8px 0 15px}
 .boundary-readout{margin:17px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 15px;font-size:12px;line-height:1.6}
 .boundary-readout>div{min-width:0}
@@ -109,5 +109,5 @@
 .boundary-playground .boundary-xor-note{padding-top:15px;border-top:1px solid #dce1d6;color:#53624d;font-size:13px}
 @media(max-width:1100px){.boundary-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1000px){.boundary-experiment-layout{grid-template-columns:1fr;gap:24px}.boundary-map{max-width:510px}}
-@media(max-width:560px){.boundary-playground .boundary-setup{padding:10px 12px}.boundary-setup>summary{font-size:14px}.boundary-settings{gap:12px}.boundary-layers{grid-template-columns:1fr}.boundary-training .button-row button{flex:1 1 42%;padding:9px 10px}.boundary-probe-card{padding:15px 12px}.boundary-settings>label,.boundary-layers label{font-size:12px}.boundary-playground select{font-size:16px}.boundary-playground .boundary-check{font-size:12px}.boundary-probe-controls>.range-control>span{font-size:14px}.boundary-scores{gap:8px}.boundary-scores>div{padding:10px 8px}.boundary-readout{gap:10px}}
+@media(max-width:560px){.boundary-playground .boundary-setup{padding:10px 12px}.boundary-setup>summary{font-size:14px}.boundary-settings{gap:12px}.boundary-layers{grid-template-columns:1fr}.boundary-training .button-row button{flex:1 1 42%;padding:9px 10px}.boundary-probe-card{padding:15px 12px}.boundary-settings>label,.boundary-layers label{font-size:12px}.boundary-playground select{font-size:16px}.boundary-playground .boundary-check{font-size:12px}.boundary-scores{gap:8px}.boundary-scores>div{padding:10px 8px}.boundary-readout{gap:10px}}
 @media(max-width:380px){.boundary-settings{grid-template-columns:1fr}}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { boundaryBatchIndices, boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, boundaryParameterCount, boundaryPredictor, makeBoundaryDataset, predictBoundary, type BoundaryConfig, type BoundaryKind } from './boundaryNetworkMath';
-import { advanceBoundaryExperiment as advance, boundarySettingsDifferences, BoundaryStorageWriter, boundaryStepLimit as stepLimit, boundaryStepsToEpoch, boundaryTrainingSettings, createBoundaryExperiment as createExperiment, encodeBoundaryWorkspace, initialBoundarySettings as initialSettings, readBeforeFilm, readBoundaryImport, readBoundaryStorage, removeBeforeFilm, restoreBoundaryRun, saveBeforeFilm, saveBoundaryRun, type BeforeFilm, type BoundarySettings as Settings, type BoundarySlots, type SavedBoundaryRun } from './boundaryExperiment';
+import { boundaryBatchIndices, boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, boundaryParameterCount, boundaryPredictor, boundarySampleId, makeBoundaryDataset, predictBoundary, type BoundaryConfig, type BoundaryKind } from './boundaryNetworkMath';
+import { advanceBoundaryExperiment as advance, boundarySettingsDifferences, BoundaryStorageWriter, boundaryStepLimit as stepLimit, boundaryStepsToEpoch, boundaryTrainingSettings, createBoundaryExperiment as createExperiment, encodeBoundaryWorkspace, initialBoundarySettings as initialSettings, readBeforeFilm, readBoundaryImport, readBoundaryStorage, removeBeforeFilm, resizeBoundaryBatch, restoreBoundaryRun, saveBeforeFilm, saveBoundaryRun, type BeforeFilm, type BoundarySettings as Settings, type BoundarySlots, type SavedBoundaryRun } from './boundaryExperiment';
 import { BoundaryComparison } from './BoundaryComparison';
 import { BoundaryDiagnostics } from './BoundaryDiagnostics';
 import { BoundaryLessons } from './BoundaryLessons';
@@ -232,7 +232,7 @@ export function BoundaryPlayground() {
   const scores = useMemo(() => ({ train: boundaryMetrics(optimizer.params, config, dataset.train, threshold),
     validation: boundaryMetrics(optimizer.params, config, dataset.validation, threshold) }), [optimizer.params, config, dataset, threshold]);
   const probability = predictBoundary(optimizer.params, config, probe);
-  const samples = useMemo(() => [...dataset.train.map(sample => ({ ...sample, validation: false })), ...dataset.validation.map(sample => ({ ...sample, validation: true }))], [dataset]);
+  const samples = useMemo(() => [...dataset.train.map((sample, i) => ({ ...sample, sampleId: boundarySampleId('train', i), validation: false })), ...dataset.validation.map((sample, i) => ({ ...sample, sampleId: boundarySampleId('validation', i), validation: true }))], [dataset]);
   const allOnThreshold = grid.onThreshold === (segments + 1) ** 2;
   const contourMessage = allOnThreshold ? 'Во всех узлах сетки p = τ: отдельной разделяющей линии нет, по правилу равенства во всех узлах выбран класс 1.'
     : grid.boundary.length ? 'Коричневая линия p = τ отделяет области решений на этой сетке.'
@@ -269,7 +269,7 @@ export function BoundaryPlayground() {
         <button onClick={() => void replaceDamagedRecord(damagedRecord)}>Скачать повреждённую запись и заменить её</button></>}</div>}
     <details className="boundary-saved">
       <summary>Сохранение, файлы и сравнение A/B<span>A: {slots.A ? `шаг ${slots.A.optimizer.step}` : 'пусто'} · B: {slots.B ? `шаг ${slots.B.optimizer.step}` : 'пусто'}</span></summary>
-      <p className="note">Автосохранение хранит настройки, точные веса и состояние оптимизатора, историю, порог и пробу только в этом браузере. JSON переносит текущий опыт и оба слота; импорт заменит их после проверки файла. Данные никуда не отправляются. Очистка данных браузера удалит локальную копию.</p>
+      <p className="note">Автосохранение хранит настройки, точные веса и состояние оптимизатора, историю, порог и пробу только в этом браузере. Эта запись общая для всех, кто пользуется этим браузером, и не зависит от входа в аккаунт. JSON переносит текущий опыт и оба слота; импорт заменит их после проверки файла. Данные никуда не отправляются. Очистка данных браузера удалит локальную копию.</p>
       <div className="button-row"><button onClick={exportFile}>Экспорт JSON</button><button disabled={importing} onClick={() => importInput.current?.click()}>{importing ? 'Чтение файла…' : 'Импорт JSON'}</button></div>
       {beforeFilm && <><p className="note">В браузере есть копия вашего опыта до примера ролика, шаг {beforeFilm.run.optimizer.step}. Возврат заменит текущий опыт; A/B останутся прежними.</p>
         <div className="button-row"><button disabled={importing} onClick={() => { filmExample.onRestore(); returnCopy(beforeFilm); focusLessonSection('boundary-experiment'); }}>Вернуть опыт до примера ролика</button></div></>}
@@ -293,7 +293,7 @@ export function BoundaryPlayground() {
         <label>Оптимизатор<select value={settings.method} onChange={event => changeSettings({ method: event.target.value as OptimizerKind })}><option value="sgd">SGD</option><option value="momentum">Momentum</option><option value="adam">Adam</option></select></label>
       </div>
       <div className="boundary-settings boundary-data-settings">
-        <label>Обучающих точек<select value={settings.data?.trainSize ?? 96} onChange={event => { const trainSize = Number(event.target.value) as 24 | 48 | 96; changeSettings({ data: { version: 2, trainSize, labelNoise: settings.data?.labelNoise ?? 0 }, batchSize: Math.min(training.batchSize, trainSize) }); }}><option value={24}>24</option><option value={48}>48</option><option value={96}>96</option></select></label>
+        <label>Обучающих точек<select value={settings.data?.trainSize ?? 96} onChange={event => { const trainSize = Number(event.target.value) as 24 | 48 | 96; changeSettings({ data: { version: 2, trainSize, labelNoise: settings.data?.labelNoise ?? 0 }, batchSize: resizeBoundaryBatch(training.batchSize, dataset.train.length, trainSize) }); }}><option value={24}>24</option><option value={48}>48</option><option value={96}>96</option></select></label>
         <label>Ошибки обучающих меток<select value={settings.data?.labelNoise ?? 0} onChange={event => changeSettings({ data: { version: 2, trainSize: settings.data?.trainSize ?? 96, labelNoise: Number(event.target.value) } })}><option value={0}>0%</option><option value={.1}>10%</option><option value={.2}>20%</option></select></label>
         <label>Признаки на входе<select value={config.features ?? 'raw'} onChange={event => changeSettings({ config: { ...config, features: event.target.value as 'raw' | 'radial' } })}><option value="raw">u, v · два центрированных входа</option><option value="radial">u, v, u² + v² · радиальный признак</option></select></label>
       </div>
@@ -341,7 +341,7 @@ export function BoundaryPlayground() {
             <button disabled={busy || atLimit || !!error || stepsToTarget === 0} onClick={() => train(stepsToTarget)}>До {targetEpochs} {plural(targetEpochs, 'эпохи', 'эпох', 'эпох')} · {targetEpochs * dataset.train.length} {plural(targetEpochs * dataset.train.length, 'пример', 'примера', 'примеров')}</button>
             <p className="note">Абсолютная цель от старта опыта: ещё {stepsToTarget} {plural(stepsToTarget, 'обновление', 'обновления', 'обновлений')}. Для A/B сбросьте оба опыта и обучите до одного числа эпох. Равное число шагов при разных batch не означает равный бюджет примеров.</p>
           </div>
-          {!atLimit && <details><summary>Следующий пакет: {nextBatch.length} {plural(nextBatch.length, 'train-пример', 'train-примера', 'train-примеров')}</summary><p className="note">Эпоха {budget.epoch + 1}, позиция {budget.cursor + 1}–{budget.cursor + nextBatch.length}. ID: {nextBatch.map(i => `T${String(i + 1).padStart(3, '0')}`).join(', ')}.</p></details>}
+          {!atLimit && <details><summary>Следующий пакет: {nextBatch.length} {plural(nextBatch.length, 'train-пример', 'train-примера', 'train-примеров')}</summary><p className="note">Эпоха {budget.epoch + 1}, позиция {budget.cursor + 1}–{budget.cursor + nextBatch.length}. ID: {nextBatch.map(i => boundarySampleId('train', i)).join(', ')}.</p></details>}
           <p className="note boundary-training-status" role="status">{error ? `Обучение остановлено из-за ошибки на шаге ${optimizer.step}.` : atLimit ? `Достигнут предел: ${optimizer.step} шагов. Сброс начинает новый опыт.` : busy ? experiment.auto ? 'Автообучение идёт.' : 'Выполняется выбранный запуск.' : `Обучение на паузе. Итоговый шаг: ${optimizer.step}.`}</p>
           <p className="note boundary-reset-help" id={`${id}-reset-help`}>Сброс вернёт начальные веса и шаг 0, очистит историю. Слоты A/B, порог и проба сохранятся.</p>
           {error && <p className="boundary-error" role="alert">{error}</p>}
@@ -353,12 +353,12 @@ export function BoundaryPlayground() {
             <desc id={`${id}-map-description`}>Вход x₁ по горизонтали, x₂ по вертикали, оба от 0 до 1. Кружки — цель 0, треугольники — цель 1; сплошные точки участвуют в обучении, пустые используются для проверки. Фон показывает {probabilityColors ? 'вероятность класса 1' : 'предсказанный класс'}. Коричневая линия: p равно порогу. Фиолетовая проба задаётся мышью или двумя ползунками рядом.</desc>
             <defs><clipPath id={`${id}-map-clip`}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath></defs>
             <g clipPath={`url(#${id}-map-clip)`}>
-              {grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} data-x={a} data-y={b} data-probability={p} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={(right - left) / segments + .3} height={(bottom - top) / segments + .3} fill={probabilityColors ? `hsl(153 32% ${97 - p * 54}%)` : regionColors[Number(p >= threshold)]} />))}
+              {grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} data-x={a} data-y={b} data-probability={p} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={(right - left) / segments + .3} height={(bottom - top) / segments + .3} fill={probabilityColors ? `hsl(153 32% ${97 - p * 29}%)` : regionColors[Number(p >= threshold)]} />))}
               {[.25, .5, .75].map(t => <g key={t} className="boundary-map-grid"><line x1={x(t)} x2={x(t)} y1={top} y2={bottom} /><line x1={left} x2={right} y1={y(t)} y2={y(t)} /></g>)}
               <path className="boundary-contour" d={boundaryPath} />
-              {samples.map(({ input, target, validation }, index) => <g key={index} data-sample-id={`${validation ? 'V' : 'T'}${String(validation ? index - dataset.train.length + 1 : index + 1).padStart(3, '0')}`} data-x={input[0]} data-y={input[1]} data-target={target} data-split={validation ? 'validation' : 'train'} fill={validation ? '#fffefa' : targetColors[target]} stroke={targetColors[target]} strokeWidth={validation ? 1.6 : 1} onClick={event => { event.stopPropagation(); setProbe([...input]); }}>
+              {samples.map(({ input, target, validation, sampleId }) => <g key={sampleId} data-sample-id={sampleId} data-x={input[0]} data-y={input[1]} data-target={target} data-split={validation ? 'validation' : 'train'} fill={validation ? '#fffefa' : targetColors[target]} stroke={targetColors[target]} strokeWidth={validation ? 1.6 : 1} onClick={event => { event.stopPropagation(); setProbe([...input]); }}>
                 {target === 0 ? <circle cx={x(input[0])} cy={y(input[1])} r={validation ? 3.7 : 2.8} /> : <path d={`M${x(input[0])},${y(input[1]) - 4}l3.7,6.5h-7.4Z`} />}
-                <title>{validation ? 'V' : 'T'}{String(validation ? index - dataset.train.length + 1 : index + 1).padStart(3, '0')} · {validation ? 'Проверка' : 'Обучение'} · цель {target} · вход [{input.map(value => fmt(value, 3)).join('; ')}]</title>
+                <title>{sampleId} · {validation ? 'Проверка' : 'Обучение'} · цель {target} · вход [{input.map(value => fmt(value, 3)).join('; ')}]</title>
               </g>)}
               <path className="boundary-crosshair" d={`M${left},${y(probe[1])}H${right}M${x(probe[0])},${top}V${bottom}`} />
             </g>

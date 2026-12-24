@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { boundaryConfusion, boundarySliceGrid, boundaryWeightChoices, captureBoundarySlice, evaluateBoundarySlice, type BoundarySliceMode, type BoundarySliceSnapshot, type Outcome } from './boundaryDiagnosticsMath';
 import type { BoundaryConfig, BoundaryDataset } from './boundaryNetworkMath';
-import { boundaryInputSize } from './boundaryNetworkMath';
+import { boundaryInputSize, boundarySampleId } from './boundaryNetworkMath';
 import { PredictionExperiment } from './PredictionExperiment';
 import { Scene3D, type Vec3 } from './ThreeD';
 import { Range, fmt, percent, plural } from './ui';
@@ -55,7 +55,7 @@ export function BoundaryDiagnostics(props: Props) {
           <text x="35" y="14">Вход x₂</text><text x={35 + plotWidth / 2} y={mapBottom + 44} textAnchor="middle">Вход x₁</text>
           {result.points.map((sample, i) => {
             const x = 35 + sample.input[0] * plotWidth, y = mapBottom - sample.input[1] * plotHeight;
-            const name = `Точка ${i + 1}: ${sample.outcome}, цель ${sample.target}, p ${fmt(sample.probability, 6)}, решение ${sample.predicted}`;
+            const name = `Точка ${boundarySampleId(split, i)}: ${sample.outcome}, цель ${sample.target}, p ${fmt(sample.probability, 6)}, решение ${sample.predicted}`;
             return <g key={i} role="button" tabIndex={i === current ? 0 : -1} aria-label={name} aria-pressed={i === current} onClick={() => choosePoint(i)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choosePoint(i); } }}
               fill={outcomeColors[sample.outcome]} opacity={selected && selected !== sample.outcome ? .18 : 1} stroke={i === current ? '#172c24' : '#fff'} strokeWidth={i === current ? 2.5 : 1}>
               <title>{name}</title><circle cx={x} cy={y} r="10" fill="transparent" stroke="none" />
@@ -72,12 +72,12 @@ export function BoundaryDiagnostics(props: Props) {
       </div>
       <div className="boundary-outcome-legend">{(Object.keys(outcomeLabels) as Outcome[]).map(outcome => <span key={outcome}>{outcomeLabels[outcome]} · {result.counts[outcome]}</span>)}</div>
       {selected && <p role="status">Выделены {selected}: {pointCount(result.counts[selected])}. <button onClick={() => { matrix.current?.focus(); setSelected(null); }}>Показать все точки</button></p>}
-      <Range label="Номер точки в матрице" value={current + 1} min={1} max={result.points.length} step={1} onChange={value => choosePoint(value - 1)} />
-      <p className="boundary-point-readout">Точка {current + 1}: x₁ = {fmt(point.input[0], 5)}, x₂ = {fmt(point.input[1], 5)}; цель {point.target}; p = {fmt(point.probability, 6)}; p {point.probability >= threshold ? '≥' : '<'} τ → класс {point.predicted}; <strong>{point.outcome}</strong>.</p>
+      <Range label="Точка в матрице, номер в выборке" value={current + 1} min={1} max={result.points.length} step={1} onChange={value => choosePoint(value - 1)} />
+      <p className="boundary-point-readout">Точка {boundarySampleId(split, current)}: x₁ = {fmt(point.input[0], 5)}, x₂ = {fmt(point.input[1], 5)}; цель {point.target}; p = {fmt(point.probability, 6)}; p {point.probability >= threshold ? '≥' : '<'} τ → класс {point.predicted}; <strong>{point.outcome}</strong>.</p>
       <PredictionExperiment question={`Сменим общий порог с ${fmt(threshold, 2)} на ${fmt(nextThreshold, 2)} и поставим обучение на паузу. Что произойдёт с BCE?`} options={['BCE не изменится; решения и precision / recall могут измениться', 'BCE обязательно уменьшится', 'Изменятся веса сети']} run={prediction => {
         const before = boundaryConfusion(params, config, dataset[split], threshold), after = boundaryConfusion(params, config, dataset[split], nextThreshold);
         onThresholdExperiment(nextThreshold);
-        return { correct: prediction === 0, before: `${props.source}, шаг ${step}, ${split}, τ=${fmt(threshold, 2)}: ${countText(before)}`, after: `Те же веса и точки, τ=${fmt(nextThreshold, 2)}: ${countText(after)}`, explanation: 'Порог применяется к готовой вероятности. BCE вычисляется из логита и истинной цели, поэтому порог в её формулу не входит. Более высокий порог не увеличивает число положительных решений, но precision не обязана расти.' };
+        return { correct: prediction === 0, before: `${props.source}, шаг ${step}, ${split}, τ=${fmt(threshold, 2)}: ${countText(before)}`, after: `Те же веса и точки, τ=${fmt(nextThreshold, 2)}: ${countText(after)}`, explanation: 'Порог применяется к готовой вероятности. BCE вычисляется из логита и истинной цели, поэтому порог в её формулу не входит. Более высокий порог не увеличивает число положительных решений, более низкий — не уменьшает; precision при этом может измениться в любую сторону.' };
       }} />
     </details>
     <details>
@@ -117,7 +117,7 @@ const BoundaryLossSlice = memo(function BoundaryLossSlice({ snapshot, source, in
     <Range label="Размер пакета среза" value={batchSize} min={1} max={snapshot.train.length} step={1} onChange={value => { setBatchSize(value); setBatchStep(snapshot.step); }} />
     <div className="button-row"><button onClick={() => setBatchStep(value => value + 1)}>Следующий пакет без обучения</button><button onClick={() => { setBatchStep(snapshot.step); setDelta([0, 0]); }}>Вернуться к точке снимка и пакету</button></div>
     <p className="note">Шаг выбора {batchStep}, seed порядка {snapshot.batchSeed}; фактический batch: {pointCount(result.indices.length)}. Последний пакет эпохи может быть короче. При полном batch набор не меняется.</p>
-    <details><summary>Индексы фиксированного пакета (с 1)</summary><p>{result.indices.map(index => index + 1).join(', ')}</p></details>
+    <details><summary>ID точек фиксированного пакета</summary><p>{result.indices.map(index => boundarySampleId('train', index)).join(', ')}</p></details>
     <Range label="L2 λ среза" value={lambda} min={0} max={1} step={.001} onChange={setLambda} />
     <label>Высота поверхности<select value={mode} onChange={event => setMode(event.target.value as BoundarySliceMode)}>{modes.map(kind => <option key={kind} value={kind}>{modeNames[kind]}</option>)}</select></label>
     <Scene3D title="Поверхность потери по двум весам" description={`${labels.join(' и ')} — два веса зафиксированной сети. Высота: ${modeNames[mode]}. Точка — численная проба. Таблицы ниже дают потери и два компонента градиента без вращения.`}

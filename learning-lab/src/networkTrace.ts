@@ -36,6 +36,9 @@ export function networkParameterName(index: number): string {
   return 'b2';
 }
 
+/** Parameter shown for a selected node: its first weight for an input, its own bias for a hidden node and the output. */
+export const networkNodeParameter = (node: number): number => node < 2 ? node : node < 6 ? node + 6 : 16;
+
 /** Camera of the network scheme after a drag of dx, dy pixels: the shared formula inside the limits of the angle sliders. */
 export function dragNetworkCamera(start: { yaw: number; pitch: number; touch: boolean }, dx: number, dy: number) {
   const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));

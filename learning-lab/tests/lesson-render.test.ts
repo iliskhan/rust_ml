@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { createElement as h, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
+import { createBoundaryExperiment, initialBoundarySettings } from '../src/boundaryExperiment.ts';
+import { createLessonRecord } from '../src/boundaryLessonStorage.ts';
+import { createNetwork, createOptimizerState } from '../src/math.ts';
+import { networkParameterName } from '../src/networkTrace.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
 
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
@@ -42,6 +46,49 @@ test('every lesson and every chapter renders without a crash, NaN or duplicate i
     }
     assert.ok(pages > 60, `${pages} pages rendered`);
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
+});
+
+test('the snapshot card says whether sums are rounded and prints a decimal comma', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { SnapshotAnalysis } = await server.ssrLoadModule('/src/SnapshotAnalysis.tsx');
+    const card = (grid: boolean) => renderToStaticMarkup(h(LearningProvider, null, h(SnapshotAnalysis, { snapshot: { kind: 'dot-product', origin: 'Нейрон', detail: 'Проверка', inputs: [.1, 1], weights: [.3, -.4], bias: 0, grid } })));
+    assert.match(card(true), /округлены до 10 знаков/);
+    assert.match(card(true), /<td>0,03<\/td>/);
+    assert.doesNotMatch(card(true), /без округления/);
+    assert.match(card(false), /без округления/);
+    assert.match(card(false), /<td>-0,4<\/td>/);
+  } finally { await server.close(); }
+});
+
+test('the network scheme keeps its weights in one keyboard order', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { NetworkFlow3D } = await server.ssrLoadModule('/src/NetworkFlow3D.tsx');
+    const html = renderToStaticMarkup(h(LearningProvider, null, h(NetworkFlow3D, { state: createOptimizerState(createNetwork(42)), kind: 'sgd', lr: .1, sample: 0 })));
+    assert.deepEqual([...html.matchAll(/aria-label="Вес ([^:]+):/g)].map(match => match[1]), [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15].map(networkParameterName));
+  } finally { console.error = originalError; await server.close(); }
+});
+
+test('the live text of the boundary lesson does not change with every training step', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window;
+  const record = JSON.stringify({ ...createLessonRecord('guest'), mode: 'hidden' });
+  globalThis.window = { localStorage: { getItem: () => record, setItem() {} } } as unknown as Window & typeof globalThis;
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { BoundaryLessons } = await server.ssrLoadModule('/src/BoundaryLessons.tsx');
+    const { params } = createBoundaryExperiment(initialBoundarySettings).optimizer;
+    const render = (step: number) => renderToStaticMarkup(h(LearningProvider, null, h(BoundaryLessons, { settings: initialBoundarySettings, step, threshold: .5, probe: [.5, .5], params })));
+    const live = (html: string) => html.match(/<p[^>]* role="status"[^>]*>.*?<\/p>/gs) ?? [];
+    assert.match(render(10), /Текущий бюджет: 10 \/ 700/);
+    assert.ok(live(render(10)).some(text => text.includes('Условия образца')));
+    assert.deepEqual(live(render(20)), live(render(10)));
+  } finally { globalThis.window = originalWindow; await server.close(); }
 });
 
 test('practice waits until it is near the viewport when the browser can tell', async () => {

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  boundaryLossGradient, boundaryMetrics, boundaryParameterCount, boundaryPredictor,
-  createBoundaryParameters, makeBoundaryDataset, predictBoundary,
+  boundaryLossGradient, boundaryMetrics, boundaryParameterCount, boundaryPredictor, boundarySampleId,
+  checkBoundaryFinalTestSeed, createBoundaryParameters, makeBoundaryDataset, makeBoundaryFinalTest, predictBoundary,
   type BoundaryConfig, type BoundaryKind, type BoundarySample,
 } from '../src/boundaryNetworkMath.ts';
 import { createOptimizerState, finiteDifference, optimizerStep } from '../src/math.ts';
@@ -143,6 +143,23 @@ test('три набора: фиксированные seed, баланс 96/32, 
     assert.deepEqual(dataset.validation, before);
     assert.notEqual(makeBoundaryDataset(kind, 42).train[0].input[0], -999);
   }
+});
+
+test('итоговый seed: отклоняются и совпадающие, и сдвинутые потоки train/validation', () => {
+  const { train, validation } = makeBoundaryDataset('moons', 42);
+  const known = new Set([...train, ...validation].map(sample => sample.input.join(',')));
+  const shared = (testSeed: number) => makeBoundaryFinalTest('moons', testSeed).filter(sample => known.has(sample.input.join(','))).length;
+  for (const testSeed of [(42 ^ 0xc2b2ae35) >>> 0, (42 ^ 0x9e3779b9 ^ 0xc2b2ae35) >>> 0, 655051079, 2234564668]) {
+    assert.ok(shared(testSeed) >= 16, `${testSeed}: ${shared(testSeed)}`);
+    assert.throws(() => checkBoundaryFinalTestSeed(42, testSeed), /частично совпадает/);
+  }
+  assert.doesNotThrow(() => checkBoundaryFinalTestSeed(42, 314159));
+  assert.equal(shared(314159), 0);
+});
+
+test('имена точек: номер с 1 внутри своей выборки', () => {
+  assert.equal(boundarySampleId('train', 0), 'T001');
+  assert.equal(boundarySampleId('validation', 31), 'V032');
 });
 
 test('forward, backward и metrics не меняют параметры, конфигурацию или данные', () => {

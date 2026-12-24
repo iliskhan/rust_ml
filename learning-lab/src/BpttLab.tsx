@@ -161,7 +161,7 @@ export function BpttLab() {
         <div className="bptt-table-scroll" tabIndex={0} role="region" aria-label="Изменения весов после SGD">
           <table className="data-table"><caption>Последнее обновление · η={fmt(receipt.eta)} · h₀ и входы фиксированы</caption>
             <thead><tr><th scope="col">Параметр</th><th scope="col">До</th><th scope="col">Градиент первого шага</th><th scope="col">После SGD, шагов: {receipt.count}</th></tr></thead>
-            <tbody>{(['wx', 'wh', 'b'] as const).map(key => <tr key={key}><th scope="row">{key}</th><td>{fmt(receipt.oldWeights[key], 6)}</td><td>{fmt(receipt.before.gradients[key], 6)}</td><td>{fmt(receipt.weights[key], 6)}</td></tr>)}</tbody>
+            <tbody>{(['wx', 'wh', 'b'] as const).map(key => <tr key={key}><th scope="row">{{ wx: 'Wx', wh: 'Wh', b: 'b' }[key]}</th><td>{fmt(receipt.oldWeights[key], 6)}</td><td>{fmt(receipt.before.gradients[key], 6)}</td><td>{fmt(receipt.weights[key], 6)}</td></tr>)}</tbody>
           </table>
         </div>
       </>}

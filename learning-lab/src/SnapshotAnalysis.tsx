@@ -3,7 +3,7 @@ import { ConceptLink } from './learning-context';
 import './snapshot-analysis.css';
 
 // String preserves each stored Number; display rounding must never feed the calculation.
-const number = (value: number) => Object.is(value, -0) ? '−0' : String(value);
+const number = (value: number) => Object.is(value, -0) ? '-0' : String(value).replace('.', ',');
 const activationNames = { relu: 'ReLU', sigmoid: 'sigmoid', tanh: 'tanh' };
 
 export function SnapshotAnalysis({ snapshot }: { snapshot: MathSnapshot }) {
@@ -12,7 +12,7 @@ export function SnapshotAnalysis({ snapshot }: { snapshot: MathSnapshot }) {
     <p className="snapshot-eyebrow">Мои числа из эксперимента</p>
     <h3>{snapshot.origin}</h3>
     <p className="snapshot-detail">{snapshot.detail}</p>
-    <p>Это копия чисел в момент нажатия. Она не меняет настройки урока. Расчёт использует сохранённые числа без округления.</p>
+    <p>Это копия чисел в момент нажатия. Она не меняет настройки урока. {snapshot.kind === 'dot-product' && snapshot.grid ? 'Входы и веса взяты точно; произведения и суммы очищены от двоичного шума: округлены до 10 знаков.' : 'Расчёт использует сохранённые числа без округления.'}</p>
     {snapshot.kind === 'dot-product' && result.kind === 'dot-product' && <>
       <p>Сопоставим координаты двух <ConceptLink concept="vector">векторов</ConceptLink>, умножим каждую пару и сложим результаты. Для нейрона это входы и веса, а для сходства attention — запрос и ключ.</p>
       <div className="snapshot-table" tabIndex={0} role="region" aria-label="Векторы и произведения"><table className="data-table"><caption>Каждое произведение из вашего расчёта</caption>

@@ -61,6 +61,16 @@ test('new numerical case has a distinct list and identity; historical exposure s
   const broken = createLessonRecord('guest'); broken.attempts.push(createLessonAttempt('threshold', 2));
   assert.throws(() => decodeLessonRecord(JSON.stringify(broken), 'guest'), /история/);
 });
+test('a new numerical case drops the weights of finished snapshots and keeps their numbers', () => {
+  const run = createBoundaryExperiment(initialBoundarySettings), record = createLessonRecord('guest');
+  const observation: LessonObservation = { name: 'До действия', step: 5, settings: run.settings, threshold: .5, probe: [.2, .5], probability: .4, params: run.optimizer.params, trainLoss: .69, validationLoss: .7 };
+  record.attempts[0].observations = [observation]; record.attempts[1].observations = [observation];
+  const next = newThresholdAttempt(record);
+  assert.deepEqual(next.attempts[1].observations, [{ ...observation, params: [] }]);
+  assert.deepEqual(next.attempts[0].observations, [observation]);
+  assert.deepEqual(record.attempts[1].observations, [observation]);
+  assert.deepEqual(decodeLessonRecord(JSON.stringify(next), 'guest'), next);
+});
 test('damaged, denied and quota-limited storage remain intact and never claim independent evidence', async () => {
   for (const raw of ['{oops', JSON.stringify({ ...createLessonRecord('guest'), version: 999 }), JSON.stringify({ ...createLessonRecord('guest'), attempts: [] })]) {
     const storage = memory(); storage.setItem(boundaryLessonStorageKey('guest'), raw);
@@ -146,6 +156,7 @@ test('objective answers include threshold equality; exposure and help never beco
   }
   const attempt = createLessonAttempt('threshold'); attempt.checked = true;
   assert.match(lessonEvidence(attempt, true), /не подтверждены/);
+  assert.match(lessonEvidence(attempt, true), /Число проверок не записывается/);
   attempt.exposed = true; assert.match(lessonEvidence(attempt, true), /образцом/);
   attempt.exposed = false; attempt.help = true; assert.match(lessonEvidence(attempt, true), /помощь/);
 });

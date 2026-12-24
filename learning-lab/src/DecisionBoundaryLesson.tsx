@@ -79,7 +79,7 @@ export function DecisionBoundaryLesson({ parameters, step, onPause, onTrain }: {
               <g clipPath={`url(#${id}-map-clip)`}>
                 {grid.rows.flatMap((row, rowIndex) => row.map(([a, b, p], columnIndex) => <rect key={`${rowIndex}-${columnIndex}`}
                   x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={(right - left) / segments + .3} height={(bottom - top) / segments + .3}
-                  fill={probabilityColors ? `hsl(153 32% ${96 - p * 62}%)` : classColors[Number(p >= threshold)]} />))}
+                  fill={probabilityColors ? `hsl(153 32% ${97 - p * 29}%)` : classColors[Number(p >= threshold)]} />))}
                 {[.25, .5, .75].map(t => <g key={t} className="decision-boundary-grid"><line x1={x(t)} x2={x(t)} y1={top} y2={bottom} /><line x1={left} x2={right} y1={y(t)} y2={y(t)} /></g>)}
                 <path className="decision-boundary-contour" d={boundaryPath} />
                 <path className="decision-boundary-crosshair" d={`M${left},${y(probe[1])}H${right}M${x(probe[0])},${top}V${bottom}`} />

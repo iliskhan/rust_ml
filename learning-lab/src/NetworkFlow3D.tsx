@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { networkLossGradient, optimizerStep, XOR_DATA, type OptimizerKind, type OptimizerState } from './math';
-import { dragNetworkCamera, traceNetwork, networkParameterName } from './networkTrace';
+import { dragNetworkCamera, networkNodeParameter, networkParameterName, traceNetwork } from './networkTrace';
 import { ConceptLink, useLearningActive } from './learning-context';
-import { projectPoint, sortByDepth, type ScenePrimitive, type Vec3 } from './scene3dMath';
+import { projectPoint, type Vec3 } from './scene3dMath';
 import { fmt, Range } from './ui';
 import './network-flow3d.css';
 
@@ -87,9 +87,7 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
     ];
   }));
   const project = (point: Vec3) => projectPoint(point, camera.yaw, camera.pitch, width, height, zoom);
-  const geometry: ScenePrimitive[] = edges.map(edge => ({ kind: 'line', vertices: [positions[edge.from], positions[edge.to]], name: String(edge.parameter), color }));
-  const sortedEdges = sortByDepth(geometry, camera.yaw, camera.pitch);
-  const selectedParameter = selection.kind === 'parameter' ? selection.index : selection.index >= 2 && selection.index < 6 ? 8 + selection.index - 2 : 16;
+  const selectedParameter = selection.kind === 'parameter' ? selection.index : networkNodeParameter(selection.index);
   const hiddenIndex = selection.kind === 'node' ? Math.max(0, Math.min(3, selection.index - 2)) : selection.index < 8 ? Math.floor(selection.index / 2) : selection.index < 12 ? selection.index - 8 : Math.min(3, selection.index - 12);
   const hidden = trace.hidden[hiddenIndex];
   const stageDescriptions = [
@@ -162,8 +160,8 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
             <title id={`${id}-title`}>Сеть XOR: два входа, четыре скрытых нейрона, один выход</title><desc id={`${id}-description`}>Схема связей в ортографической 3D-проекции. Положение и глубина условны, это не координаты данных. Выберите нейрон или вес клавишей Enter. Стрелки влево и вправо вращают камеру, Home сбрасывает вид. Числа доступны в карточке и таблице.</desc>
             <defs><marker id={`${id}-arrow`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 Z" fill={color} /></marker></defs>
             <text x="14" y="23" className="network-flow-canvas-caption">{backward ? 'Чувствительность ←' : stage === 8 ? 'Средний градиент' : stage === 9 ? applied ? '17 параметров обновлены' : 'Предпросмотр обновления' : 'Сигнал →'}</text>
-            {sortedEdges.map(primitive => {
-              const parameter = Number(primitive.name), edge = edges.find(value => value.parameter === parameter)!;
+            {edges.map(edge => {
+              const parameter = edge.parameter;
               const a = project(positions[backward ? edge.to : edge.from]), b = project(positions[backward ? edge.from : edge.to]);
               const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
               const inset = width < 360 ? 16 : 20;
@@ -179,11 +177,11 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
             })}
             {positions.map((position, index) => {
               const point = project(position), selected = selection.kind === 'node' && selection.index === index;
-              const parameter = index >= 2 && index < 6 ? index + 6 : 16;
+              const parameter = networkNodeParameter(index);
               const biasX = point.x + (index === 2 || index === 4 ? -40 : 13);
               return <g key={index}>
-                <g role="button" tabIndex={0} aria-label={`Нейрон ${nodeNames[index]}`} aria-pressed={selected} className={`network-flow-node${nodeActive(index) ? ' is-active' : ''}${selected ? ' is-selected' : ''}`} onClick={() => select({ kind: 'node', index })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select({ kind: 'node', index }); } }}>
-                  <circle cx={point.x} cy={point.y} r={width < 360 ? 15 : 19} /><text x={point.x} y={point.y + 4} textAnchor="middle">{nodeNames[index]}</text>
+                <g role="button" tabIndex={0} aria-label={`Нейрон ${nodeNames[index]}`} aria-pressed={selected} className={`network-flow-node${nodeActive(index) ? ' is-active' : ''}`} onClick={() => select({ kind: 'node', index })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select({ kind: 'node', index }); } }}>
+                  <circle cx={point.x} cy={point.y} r={width < 360 ? 15 : 19} />{selected && <circle className="network-flow-ring" cx={point.x} cy={point.y} r={(width < 360 ? 15 : 19) + 5} />}<text x={point.x} y={point.y + 4} textAnchor="middle">{nodeNames[index]}</text>
                 </g>
                 {index >= 2 && <g role="button" tabIndex={0} aria-label={`Смещение ${networkParameterName(parameter)}: ${n(base.params[parameter])}`} aria-pressed={selection.kind === 'parameter' && selection.index === parameter} className={`network-flow-bias${selection.kind === 'parameter' && selection.index === parameter ? ' is-selected' : ''}`} onClick={() => select({ kind: 'parameter', index: parameter })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select({ kind: 'parameter', index: parameter }); } }}><rect x={biasX} y={point.y - 29} width="25" height="19" rx="5" /><text x={biasX + 12.5} y={point.y - 16} textAnchor="middle">+b</text></g>}
               </g>;
@@ -224,7 +222,7 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
       {stage === 6 && <>δ скрытого h{hiddenIndex + 1} = δ выхода × W₂ × (1 − h²) = {n(trace.dLossDLogit)} × ({n(hidden.outputWeight)}) × {n(hidden.activationSlope)} = {n(hidden.dLossDPreactivation)}</>}
       {stage === 7 && parameterFormula(selectedParameter)}
       {stage === 8 && <>ḡ({networkParameterName(selectedParameter)}) = ({traces.map(value => `(${n(value.parameterGradient[selectedParameter])})`).join(' + ')}) / 4 = {n(batch.grad[selectedParameter])}</>}
-      {stage === 9 && <>{kind === 'sgd' ? `θ′ = θ − ηḡ = ${n(base.params[selectedParameter])} − ${n(lr)} × (${n(batch.grad[selectedParameter])})` : kind === 'momentum' ? `m′ = 0,9m + ḡ = ${n(after.m[selectedParameter])}; θ′ = θ − ηm′` : `m′ = 0,9m + 0,1ḡ = ${n(after.m[selectedParameter])}; v′ = 0,999v + 0,001ḡ² = ${n(after.v[selectedParameter])}; m̂ = m′/(1−0,9ᵗ), v̂ = v′/(1−0,999ᵗ); θ′ = θ − ηm̂/(√v̂ + 10⁻⁸), t = ${after.step}`}<br />{networkParameterName(selectedParameter)}: {n(base.params[selectedParameter])} → {n(after.params[selectedParameter])}</>}
+      {stage === 9 && <>{kind === 'sgd' ? `θ′ = θ − ηḡ = ${n(base.params[selectedParameter])} − ${n(lr)} × (${n(batch.grad[selectedParameter])})` : kind === 'momentum' ? `v′ = 0,9v + ḡ = ${n(after.m[selectedParameter])}; θ′ = θ − ηv′` : `m′ = 0,9m + 0,1ḡ = ${n(after.m[selectedParameter])}; v′ = 0,999v + 0,001ḡ² = ${n(after.v[selectedParameter])}; m̂ = m′/(1−0,9ᵗ), v̂ = v′/(1−0,999ᵗ); θ′ = θ − ηm̂/(√v̂ + 10⁻⁸), t = ${after.step}`}<br />{networkParameterName(selectedParameter)}: {n(base.params[selectedParameter])} → {n(after.params[selectedParameter])}</>}
     </div><p>Разобрать: <ConceptLink concept="derivative">производная</ConceptLink>, <ConceptLink concept="chain-rule">правило цепочки</ConceptLink>, <ConceptLink concept="gradient">градиент</ConceptLink>, <ConceptLink concept="loss">потеря</ConceptLink>, <ConceptLink concept="learning-rate">шаг оптимизатора</ConceptLink>.</p></details>
     {stage >= 8 && <section className="network-flow-batch" aria-label="Усреднение четырёх примеров"><h4>Все четыре примера → один шаг</h4><p>Выбран параметр <strong>{networkParameterName(selectedParameter)}</strong>. Каждый столбик даёт отдельный градиент; ниже — их среднее.</p><div className="network-flow-batch-cards">{traces.map((value, index) => <div key={index} data-selected={index === sample}><span>[{value.input.join('; ')}] → {value.target}</span><strong>{n(value.parameterGradient[selectedParameter])}</strong><small>ℓ = {n(value.loss)}</small></div>)}</div><p className="network-flow-average">Сумма ÷ 4 = <strong>{n(batch.grad[selectedParameter])}</strong> · средняя BCE = <strong>{n(batch.loss)}</strong></p></section>}
     {stage === 9 && <div className={`network-flow-update${applied ? ' is-applied' : ''}`}><div><h4>{applied ? 'Веса действительно обновлены' : 'Применить ровно один шаг'}</h4><p>Средняя BCE: {n(batch.loss)} → {n(afterLoss)} <span>({applied ? 'результат' : 'предпросмотр'})</span></p><p className="network-flow-note">Используется средний градиент всех четырёх примеров{kind !== 'sgd' && ' и сохранённая память оптимизатора'}. Один шаг не обязан уменьшать потерю.</p></div>{applied ? <button onClick={() => { setApplied(null); setStage(0); }}>Следующий цикл →</button> : <button className="primary" disabled={waiting || state.step >= 4000} onClick={applyStep}>{waiting ? 'Ожидаем обновление…' : state.step >= 4000 ? 'Достигнут предел 4000 шагов' : 'Обновить настоящие веса'}</button>}</div>}

@@ -51,8 +51,10 @@ export function decodeLessonRecord(raw: string, scope: string): BoundaryLessonRe
 export function currentLessonAttempt(record: BoundaryLessonRecord, form: BoundaryLessonForm) {
   return record.attempts.filter(a => a.form === form).at(-1)!;
 }
+/** Only snapshots of the current instance are compared, so finished ones drop their weights: the record has a size limit. */
 export function newThresholdAttempt(record: BoundaryLessonRecord): BoundaryLessonRecord {
-  return { ...record, attempts: [...record.attempts, createLessonAttempt('threshold', currentLessonAttempt(record, 'threshold').index + 1)] };
+  const finished = record.attempts.map(a => a.form === 'threshold' ? { ...a, observations: a.observations.map(o => ({ ...o, params: [] })) } : a);
+  return { ...record, attempts: [...finished, createLessonAttempt('threshold', currentLessonAttempt(record, 'threshold').index + 1)] };
 }
 
 /** Once persisted, exposure/help cannot be undone by a draft queued before disclosure finished. */

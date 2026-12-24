@@ -54,17 +54,37 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     ['field border on a panel', field, paper, 3], ['field border on the page', field, page, 3], ['field border on a tinted panel', field, '#e5eddb', 3],
     ['connection of the network scene', value(node, '.network-flow-wire', 'stroke'), canvasEdge, 3],
     ['neuron outline', value(node, '.network-flow-node circle', 'stroke'), canvasEdge, 3],
+    ['selected neuron ring', value(node, '.network-flow-node circle.network-flow-ring', 'stroke'), canvasEdge, 3],
+    ['focused connection', value(node, '.network-flow-edge:focus-visible .network-flow-edge-hit', 'stroke'), canvasEdge, 3],
     ['bias outline', value(node, '.network-flow-bias rect', 'stroke'), canvasEdge, 3],
     ['probability track', value('inference-frontier.css', '.inference-frontier .if-bar', 'border').split(' ').at(-1)!, paper, 3],
     ['rejected draft token', root('--orange'), value('transformer-course.css', '.transformer-course', '--tc-soft'), 3],
     ['focus ring on the page', value('styles.css', ':focus-visible', 'outline').split(' ').at(-1)!, page, 3],
     ['focus ring on the current lesson', value('styles.css', '.sidebar a[aria-current=page]:focus-visible', 'outline-color'), deep, 3],
+    // Level lines, then the two axes.
+    ...[...read('Experiments.tsx').matchAll(/<(?:ellipse|line)\b[^>]* stroke="([^"]+)"/g)].map(([, stroke]) => ['line of the optimizer plot', stroke, paper, 3] as [string, string, string, number]),
     // Colours of lines drawn in Foundations.tsx and GNNCourse.tsx.
     ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#6f8375', paper, 3],
   ];
   for (const [name, foreground, background, minimum] of pairs) {
     const actual = contrast(foreground, background);
     assert.ok(actual >= minimum, `${name}: ${foreground} on ${background} is ${actual.toFixed(2)}:1, needs ${minimum}:1`);
+  }
+});
+
+test('CSS: marks stay visible on the darkest probability colour of both maps', () => {
+  const hex = (h: number, s: number, l: number) => '#' + [0, 8, 4].map(n => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  }).join('');
+  for (const [file, legend, component] of [
+    ['boundary-playground.css', '.boundary-legend .boundary-key-gradient', 'BoundaryPlayground.tsx'],
+    ['decision-boundary.css', '.decision-boundary-legend .decision-boundary-gradient i', 'DecisionBoundaryLesson.tsx'],
+  ]) {
+    const [light, dark] = [...value(file, legend, 'background').matchAll(/hsl\(153 32% (\d+)%\)/g)].map(match => Number(match[1]));
+    assert.ok(read(component).includes(`hsl(153 32% \${${light} - p * ${light - dark}}%)`), `${component}: the map and its legend use different colours`);
+    // Class 1, class 0, contour, probe.
+    for (const mark of ['#26724b', '#27669a', '#8c411d', '#694799']) assert.ok(contrast(mark, hex(153, .32, dark / 100)) >= 3, `${file}: ${mark} at p = 1`);
   }
 });
 
@@ -99,6 +119,11 @@ test('CSS: every variable without a fallback is defined', () => {
   const components = files.filter(name => name.endsWith('.tsx')).map(name => [name, read(name)] as const);
   const defined = new Set([...[...css.values()].flatMap(text => [...text.matchAll(/(--[\w-]+)\s*:/g)]), ...components.flatMap(([, text]) => [...text.matchAll(/['"](--[\w-]+)['"]/g)])].map(match => match[1]));
   for (const [file, text] of [...css, ...components]) for (const [, name] of text.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(name), `${file}: ${name}`);
+});
+
+test('CSS: two-finger zoom works over the network scheme and both decision maps', () => {
+  assert.equal(value('network-flow3d.css', '.network-flow-canvas>svg', 'touch-action'), 'pan-y pinch-zoom');
+  for (const file of ['boundary-playground.css', 'decision-boundary.css']) assert.doesNotMatch(css.get(file)!, /touch-action/, file);
 });
 
 test('CSS: no text is set below 12 px', () => {

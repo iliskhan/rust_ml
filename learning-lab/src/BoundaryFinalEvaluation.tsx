@@ -30,7 +30,7 @@ export function BoundaryFinalEvaluation({ experiment, threshold, receipts, busy,
       <Range label="Seed итогового набора" value={testSeed} min={0} max={4294967295} step={1} onChange={setTestSeed} />
       <p className="note">Этот seed задаёт отдельный поток данных. Смена seed создаёт другую выборку и не отменяет увиденные результаты. Перебирать итоговые наборы до удачного ответа — тоже подбор.</p>
     </details>
-    <p className="note">{seen ? 'Этот набор уже раскрывался в сохранённой истории. Повторная оценка использует знакомые данные.' : 'В доступной локальной истории этот набор ещё не раскрывался.'} Сохранено фактов раскрытия: {receipts.length}.</p>
+    <p className="note">{seen ? 'Этот набор уже раскрывался в сохранённой истории. Повторная оценка использует знакомые данные.' : 'В доступной локальной истории этот набор ещё не раскрывался.'} Сохранено фактов раскрытия: {receipts.length}. История общая для всех аккаунтов этого браузера.</p>
     {!storageReliable && <p className="boundary-error" role="status">История раскрытий сейчас не сохраняется надёжно. Оценка доступна, но её новизна после перезагрузки не подтверждена.</p>}
     <button disabled={busy || !criterion.trim()} onClick={() => onFreeze(criterion.trim(), testSeed)}>Зафиксировать выбранную модель</button>
     {error && <p className="boundary-error" role="alert">{error}</p>}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bceLogit, bceProbability, createNetwork, finiteDifference, networkLossGradient, predictNetwork, XOR_DATA } from '../src/math.ts';
-import { dragNetworkCamera, networkParameterName, traceNetwork } from '../src/networkTrace.ts';
+import { dragNetworkCamera, networkNodeParameter, networkParameterName, traceNetwork } from '../src/networkTrace.ts';
 
 function close(actual: number, expected: number, tolerance = 1e-10) {
   assert.ok(Number.isFinite(actual), `Не конечное число: ${actual}`);
@@ -124,6 +124,10 @@ test('имена параметров отражают индексы реаль
     'b1[0]', 'b1[1]', 'b1[2]', 'b1[3]', 'W2[0]', 'W2[1]', 'W2[2]', 'W2[3]', 'b2',
   ]);
   for (const index of [-1, 17, 0.5, Infinity, NaN]) assert.throws(() => networkParameterName(index), RangeError);
+});
+
+test('выбранный нейрон ведёт к параметру, который с ним связан', () => {
+  assert.deepEqual([0, 1, 2, 5, 6].map(node => networkParameterName(networkNodeParameter(node))), ['W1[0,0]', 'W1[0,1]', 'b1[0]', 'b1[3]', 'b2']);
 });
 
 test('поворот схемы мышью: общая формула, целые градусы и упор без перескока', () => {
