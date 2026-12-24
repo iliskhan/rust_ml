@@ -33,6 +33,14 @@ export function headWinnerMap(parameters: HeadParameters, range: number) {
   return { cells, labels };
 }
 
+/** Cell sides of the winner map where the right or the upper neighbour has another winner. */
+export function headWinnerBorders(cells: ReturnType<typeof headWinnerMap>['cells']) {
+  return cells.flatMap(({ column, row, winner }, index) => [
+    ...(column < 19 && cells[index + 20].winner !== winner ? [{ column, row, side: 'right' as const }] : []),
+    ...(row < 19 && cells[index + 1].winner !== winner ? [{ column, row, side: 'top' as const }] : []),
+  ]);
+}
+
 /** A deliberately scalar stack; local identity and branch gradients add before the next backward step. */
 export function residualGradientTrace(input: number, weight: number, depth: number, residual: boolean) {
   if (![input, weight].every(Number.isFinite) || !Number.isInteger(depth) || depth < 1 || depth > 12) throw new RangeError('Нужны конечные h, a и глубина 1…12');

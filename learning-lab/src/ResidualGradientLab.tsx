@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Chart, Range, fmt } from './ui';
+import { Chart, Range, TableScroll, fmt } from './ui';
 import { useLearningActive } from './learning-context';
 import { PredictionExperiment } from './PredictionExperiment';
 import { residualGradientTrace } from './transformerVisualMath';
@@ -35,7 +35,7 @@ export function ResidualGradientLab() {
           </figure>
           <p className="formula">Прямой вклад {fmt(item.identity, 7)} + вклад ветки {fmt(item.branchGradient, 7)} = gₖ {fmt(item.outgoing, 7)}</p></section>;
       })}</div>
-      <div className="tv-scroll" role="region" aria-label="Все значения обратного прохода" tabIndex={0}><table><caption>Одинаковый вход и a; состояния h внутри цепочек различаются</caption><thead><tr><th scope="col">k</th><th scope="col">h обычный</th><th scope="col">h residual</th><th scope="col">g обычный</th><th scope="col">Residual: прямой вклад</th><th scope="col">Residual: ветка</th><th scope="col">Residual: сумма</th></tr></thead><tbody>{residual.backward.map((item, i) => <tr key={item.index} className={i === current ? 'tv-selected' : undefined}><th scope="row">{item.index}</th><td>{fmt(plain.backward[i].before, 6)}</td><td>{fmt(item.before, 6)}</td><td>{fmt(plain.backward[i].outgoing, 7)}</td><td>{fmt(item.identity, 7)}</td><td>{fmt(item.branchGradient, 7)}</td><td>{fmt(item.outgoing, 7)}</td></tr>)}</tbody></table></div>
+      <TableScroll label="Все значения обратного прохода" className="tv-scroll"><table><caption>Одинаковый вход и a; состояния h внутри цепочек различаются</caption><thead><tr><th scope="col">k</th><th scope="col">h обычный</th><th scope="col">h residual</th><th scope="col">g обычный</th><th scope="col">Residual: прямой вклад</th><th scope="col">Residual: ветка</th><th scope="col">Residual: сумма</th></tr></thead><tbody>{residual.backward.map((item, i) => <tr key={item.index} className={i === current ? 'tv-selected' : undefined}><th scope="row">{item.index}</th><td>{fmt(plain.backward[i].before, 6)}</td><td>{fmt(item.before, 6)}</td><td>{fmt(plain.backward[i].outgoing, 7)}</td><td>{fmt(item.identity, 7)}</td><td>{fmt(item.branchGradient, 7)}</td><td>{fmt(item.outgoing, 7)}</td></tr>)}</tbody></table></TableScroll>
       <p>Итог ∂hₙ/∂h₀: обычный {fmt(plain.gradient, 8)}, residual {fmt(residual.gradient, 8)}. Выходы: {fmt(plain.output, 6)} и {fmt(residual.output, 6)}.</p>
       <p>Residual добавляет единицу к локальной производной, но не гарантирует сохранение градиента. При h₀=0 и a=−1 ветка даёт −1: 1+(−1)=0, прямой и ветвевой вклады отменяются. В других режимах произведение производных может расти.</p>
       <PredictionExperiment question="Фиксированный опыт: h₀=0,4, a=0,5, n=6. Какая цепочка даст больший |∂hₙ/∂h₀|?" options={['Residual', 'Обычная цепочка', 'Одинаково']} run={prediction => {

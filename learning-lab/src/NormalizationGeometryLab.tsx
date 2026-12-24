@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Scene3D, type Vec3, type SceneSurface } from './ThreeD';
-import { Range, fmt, fmtVector } from './ui';
+import { Range, TableScroll, fmt, fmtVector } from './ui';
 import { PredictionExperiment } from './PredictionExperiment';
 import { normalizationGeometry } from './transformerVisualMath';
 import './transformer-visual-experiments.css';
@@ -42,7 +42,7 @@ export function NormalizationGeometryLab() {
           points={[{ name: 'Исходный x', position: trace.input as unknown as Vec3, color: '#9f4a19' }, ...(kind === 'layer' ? [{ name: 'x − μ', position: trace.centered as unknown as Vec3, color: '#6a52a0' }] : []), { name: 'Выход нормы', position: output as unknown as Vec3, color: '#27694e' }]}
           lines={[{ name: 'Исходный вектор', points: [[0, 0, 0], trace.input as unknown as Vec3], color: '#9f4a19' }, ...(kind === 'layer' ? [{ name: 'Вычитание среднего', points: [trace.input as unknown as Vec3, trace.centered as unknown as Vec3], color: '#6a52a0', dashed: true }] : []), { name: 'Нормированный вектор', points: [[0, 0, 0], output as unknown as Vec3], color: '#27694e' }]} />;
       })}</div>}
-      <div className="tv-scroll" role="region" aria-label="Численная альтернатива геометрии норм" tabIndex={0}><table><caption>Координаты и длины тех же векторов</caption><thead><tr><th scope="col">Вектор</th><th scope="col">x₁</th><th scope="col">x₂</th><th scope="col">x₃</th><th scope="col">Сумма</th><th scope="col">Длина</th></tr></thead><tbody>{rows.map((row, i) => <tr key={names[i]}><th scope="row">{names[i]}</th>{row.map((value, j) => <td key={j}>{fmt(value, 6)}</td>)}<td>{fmt(row.reduce((a, b) => a + b), 6)}</td><td>{fmt(Math.hypot(...row), 6)}</td></tr>)}</tbody></table></div>
+      <TableScroll label="Численная альтернатива геометрии норм" className="tv-scroll"><table><caption>Координаты и длины тех же векторов</caption><thead><tr><th scope="col">Вектор</th><th scope="col">x₁</th><th scope="col">x₂</th><th scope="col">x₃</th><th scope="col">Сумма</th><th scope="col">Длина</th></tr></thead><tbody>{rows.map((row, i) => <tr key={names[i]}><th scope="row">{names[i]}</th>{row.map((value, j) => <td key={j}>{fmt(value, 6)}</td>)}<td>{fmt(row.reduce((a, b) => a + b), 6)}</td><td>{fmt(Math.hypot(...row), 6)}</td></tr>)}</tbody></table></TableScroll>
       <p className="formula">‖LN(x)‖² = 3·variance / (variance + ε); ‖RMSNorm(x)‖² = 3·mean(x²) / (mean(x²) + ε).</p>
       <p>При ε&gt;0 длины строго меньше √3≈{fmt(radius, 6)}. Сфера показывает предельную длину, а не точный выход. Общий положительный масштаб меняет длину из-за ε; при s=0 LayerNorm даёт нулевой вектор.</p>
       <PredictionExperiment question="Фиксированный опыт: base=[−1; 0,5; 2], s=1, ε=0,01, c: 0→2. Какая норма сохранит весь выходной вектор?" options={['Только LayerNorm', 'Обе нормы', 'Только RMSNorm']} run={prediction => {

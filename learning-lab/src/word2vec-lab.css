@@ -23,7 +23,7 @@
 .word2vec-map svg { display: block; width: 100%; height: auto; }
 .word2vec-map text { font: 13px "Segoe UI", sans-serif; fill: #163b46; }
 .word2vec-map-axis { stroke: #6f8375; stroke-width: 1; }
-.word2vec-map-ray { stroke: #a9b9ae; stroke-width: 1; }
+.word2vec-map-ray { stroke: #6f8375; stroke-width: 1; }
 .word2vec-map-leader { stroke: #6f8375; stroke-width: 1; stroke-dasharray: 2 2; }
 .word2vec-map-point { fill: #1f6f70; }
 .word2vec-map .word2vec-map-label { paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }

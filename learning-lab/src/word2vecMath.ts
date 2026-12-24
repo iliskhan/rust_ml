@@ -133,26 +133,11 @@ export function word2vecExampleTrace(model: Word2vecModel, example: Pick<Word2ve
   return { objective, hidden, scores, probabilities, loss, hiddenGradient, inputGradients, outputGradient, terms };
 }
 
-export function word2vecTrace(model: Word2vecModel, center: number, context: number) {
-  const trace = word2vecExampleTrace(model, { inputs: [center], target: context }, 'softmax');
-  return { scores: trace.scores, probabilities: trace.probabilities, loss: trace.loss,
-    inputGradient: trace.inputGradients[center], outputGradient: trace.outputGradient };
-}
-
-export function word2vecLoss(model: Word2vecModel, pairs: readonly Pick<Word2vecPair, 'center' | 'context'>[]) {
-  if (!pairs.length) throw new RangeError('Нужна хотя бы одна пара слов.');
-  return pairs.reduce((total, pair) => total + word2vecTrace(model, pair.center, pair.context).loss, 0) / pairs.length;
-}
-
 export function word2vecExampleLoss(model: Word2vecModel, examples: readonly Pick<Word2vecExample, 'inputs' | 'target'>[], objective: Word2vecObjective, negativeSamples: readonly (readonly number[])[] = []) {
   if (!examples.length) throw new RangeError('Нужен хотя бы один учебный пример.');
   if (objective === 'negative-sampling' ? negativeSamples.length !== examples.length : negativeSamples.length !== 0)
     throw new RangeError('Для negative sampling нужна фиксированная выборка к каждому примеру; full softmax её не использует.');
   return examples.reduce((total, example, i) => total + word2vecExampleTrace(model, example, objective, negativeSamples[i]).loss, 0) / examples.length;
-}
-
-export function word2vecStep(model: Word2vecModel, pair: Pick<Word2vecPair, 'center' | 'context'>, rate: number): Word2vecModel {
-  return word2vecExampleStep(model, { inputs: [pair.center], target: pair.context }, rate, 'softmax');
 }
 
 export function word2vecExampleStep(model: Word2vecModel, example: Pick<Word2vecExample, 'inputs' | 'target'>, rate: number, objective: Word2vecObjective, negatives: readonly number[] = []): Word2vecModel {

@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Scene3D, type Vec3 } from './ThreeD';
-import { Range, fmt, fmtVector, plural } from './ui';
+import { Range, TableScroll, fmt, fmtVector, plural } from './ui';
 import { useLearningActive } from './learning-context';
 import { TOY_VOCAB, type Matrix } from './transformerMath';
 import { headSgdStep, type HeadParameters } from './transformerHeadMath';
-import { headGeometryProbe, headWinnerMap } from './transformerVisualMath';
+import { headGeometryProbe, headWinnerBorders, headWinnerMap } from './transformerVisualMath';
 import { PredictionExperiment } from './PredictionExperiment';
 import './transformer-visual-experiments.css';
 
@@ -60,6 +60,9 @@ export function HeadGeometryLab({ parameters, hidden, targets, mask, rate, steps
         <section><h4>2D: победитель среди всех шести токенов</h4>
           <svg ref={map} className="tv-map" viewBox={`0 0 ${mapWidth} ${mapBottom + 49}`} role="img" aria-label={`Карта argmax всех шести logits. Обе оси h имеют диапазон от ${-range} до ${range}. Проверочная точка ${fmtVector(probe)}, победитель ${TOY_VOCAB[result.winner]}. Таблица всех logits и вероятностей ниже.`}>
             {winnerMap.cells.map(({ column, row, hidden: [h0, h1], winner }) => <rect key={`${column}-${row}`} x={35 + column * plotSize / 20} y={28 + (19 - row) * plotSize / 20} width={plotSize / 20} height={plotSize / 20} shapeRendering="crispEdges" fill={colors[winner]} opacity={.28}><title>h₀={fmt(h0)}, h₁={fmt(h1)}: {TOY_VOCAB[winner]}</title></rect>)}
+            <path d={headWinnerBorders(winnerMap.cells).map(({ column, row, side }) => side === 'right'
+              ? `M${35 + (column + 1) * plotSize / 20},${28 + (19 - row) * plotSize / 20}v${plotSize / 20}`
+              : `M${35 + column * plotSize / 20},${28 + (19 - row) * plotSize / 20}h${plotSize / 20}`).join('')} fill="none" stroke="currentColor" strokeWidth={1} />
             <rect x={35} y={28} width={plotSize} height={plotSize} fill="none" stroke="currentColor" />
             {[-range, 0, range].map(value => <g key={value}><text x={coordinate(value)} y={mapBottom + 19} textAnchor="middle">{fmt(value)}</text><text x={29} y={y(value) + 4} textAnchor="end">{fmt(value)}</text></g>)}
             {winnerMap.labels.map(({ token, hidden: [h0, h1] }) => <text key={token} className="tv-map-point-label" x={coordinate(h0)} y={y(h1) + 4} textAnchor="middle">{token}: {TOY_VOCAB[token]}</text>)}
@@ -68,13 +71,13 @@ export function HeadGeometryLab({ parameters, hidden, targets, mask, rate, steps
             <text x={35 + plotSize / 2} y={mapBottom + 43} textAnchor="middle">Скрытый признак h₀ →</text><text x={35} y={17}>↑ Скрытый признак h₁</text>
           </svg>
           <p className="tv-legend">{TOY_VOCAB.map((token, id) => <span key={token}><i style={{ color: colors[id] }} aria-hidden="true" />{id}: {token}</span>)}</p>
-          <p>Цвет клетки — argmax в её центре; сетка 20×20 приближает границу. На карте подписаны области не меньше 6 клеток. Кружки — фиксированные h, крест — проверочная точка. Числа ниже дают точный расчёт этой точки. При равных максимумах выбирается меньший ID.</p>
+          <p>Цвет клетки — argmax в её центре; сетка 20×20 приближает границу. Линия разделяет соседние клетки с разными победителями. На карте подписаны области не меньше 6 клеток. Кружки — фиксированные h, крест — проверочная точка. Числа ниже дают точный расчёт этой точки. При равных максимумах выбирается меньший ID.</p>
         </section>
       </div>}
       <p>Равенство z[{first}]=z[{second}] задаёт линию пересечения выбранных плоскостей. Это граница их попарного сравнения. Она является частью границы многоклассового argmax лишь там, где остальные четыре logits не выше.</p>
-      <div className="tv-scroll" role="region" aria-label="Проверка всех шести токенов в одной точке" tabIndex={0}><table><caption>Тот же probe h={fmtVector(probe)}; T=1, без top-k/top-p</caption><thead><tr><th scope="col">Токен</th><th scope="col">Logit</th><th scope="col">Softmax p</th><th scope="col">Победитель</th></tr></thead><tbody>{TOY_VOCAB.map((name, id) => <tr key={name}><th scope="row">{name}</th><td>{fmt(result.logits[id], 6)}</td><td>{fmt(result.probabilities[id], 6)}</td><td>{id === result.winner ? 'Да' : '—'}</td></tr>)}</tbody></table></div>
+      <TableScroll label="Проверка всех шести токенов в одной точке" className="tv-scroll"><table><caption>Тот же probe h={fmtVector(probe)}; T=1, без top-k/top-p</caption><thead><tr><th scope="col">Токен</th><th scope="col">Logit</th><th scope="col">Softmax p</th><th scope="col">Победитель</th></tr></thead><tbody>{TOY_VOCAB.map((name, id) => <tr key={name}><th scope="row">{name}</th><td>{fmt(result.logits[id], 6)}</td><td>{fmt(result.probabilities[id], 6)}</td><td>{id === result.winner ? 'Да' : '—'}</td></tr>)}</tbody></table></TableScroll>
       <p>Σp={fmt(result.probabilities.reduce((a, b) => a + b), 8)}. Победитель: «{TOY_VOCAB[result.winner]}». Разница выбранных logits: {fmt(result.logits[first] - result.logits[second], 6)}.</p>
-      <div className="tv-scroll" role="region" aria-label="Фиксированные координаты h и текущие победители" tabIndex={0}><table><caption>Численная альтернатива 2D-карте: четыре фиксированные точки</caption><thead><tr><th scope="col">t</th><th scope="col">h₀</th><th scope="col">h₁</th><th scope="col">Цель</th><th scope="col">Argmax сейчас</th></tr></thead><tbody>{hidden.map((row, t) => <tr key={t}><th scope="row">{t}</th><td>{fmt(row[0], 6)}</td><td>{fmt(row[1], 6)}</td><td>{TOY_VOCAB[targets[t]]}</td><td>{TOY_VOCAB[headGeometryProbe(row, parameters).winner]}</td></tr>)}</tbody></table></div>
+      <TableScroll label="Фиксированные координаты h и текущие победители" className="tv-scroll"><table><caption>Численная альтернатива 2D-карте: четыре фиксированные точки</caption><thead><tr><th scope="col">t</th><th scope="col">h₀</th><th scope="col">h₁</th><th scope="col">Цель</th><th scope="col">Argmax сейчас</th></tr></thead><tbody>{hidden.map((row, t) => <tr key={t}><th scope="row">{t}</th><td>{fmt(row[0], 6)}</td><td>{fmt(row[1], 6)}</td><td>{TOY_VOCAB[targets[t]]}</td><td>{TOY_VOCAB[headGeometryProbe(row, parameters).winner]}</td></tr>)}</tbody></table></TableScroll>
       <PredictionExperiment disabled={steps >= 500} question={`Один текущий шаг SGD (η=${fmt(rate)}, позиции ${mask.flatMap((included, t) => included ? [t] : []).join(', ')}). Что изменяется?`} options={['W,b и рассчитанные logits; скрытые h фиксированы', 'Только скрытые h, плоскости фиксированы', 'Одновременно embeddings, attention и h']} run={prediction => {
         const next = headSgdStep(hidden, targets, parameters, rate, mask), after = headGeometryProbe(probe, next.parameters);
         const change = Math.max(...result.logits.map((value, j) => Math.abs(value - after.logits[j])));

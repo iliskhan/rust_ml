@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizationGeometry, headGeometryProbe, headWinnerMap, residualGradientTrace } from '../src/transformerVisualMath.ts';
+import { normalizationGeometry, headGeometryProbe, headWinnerBorders, headWinnerMap, residualGradientTrace } from '../src/transformerVisualMath.ts';
 import { headTrainingTrace, headSgdStep, initialHeadParameters, transformerHeadBatch } from '../src/transformerHeadMath.ts';
 const near = (actual: number, expected: number, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`);
 
@@ -50,6 +50,18 @@ test('winner map: each region label stands inside the region of its own token', 
     }
     parameters = headSgdStep(batch.hidden, batch.targets, parameters, .5).parameters;
   }
+});
+
+test('winner map: a border separates every two adjacent cells with different winners and no others', () => {
+  const sides = (weights: number[][]) => headWinnerBorders(headWinnerMap({ weights, bias: [0, 0] }, 3).cells);
+  // Token 0 wins for a positive coordinate: the only border is the middle line of the map.
+  assert.deepEqual(sides([[1, -1], [0, 0]]), Array.from({ length: 20 }, (_, row) => ({ column: 9, row, side: 'right' })));
+  assert.deepEqual(sides([[0, 0], [1, -1]]), Array.from({ length: 20 }, (_, column) => ({ column, row: 9, side: 'top' })));
+  assert.deepEqual(sides([[0, 0], [0, 0]]), []);
+  const { cells } = headWinnerMap(initialHeadParameters(), 3);
+  const pairs = cells.flatMap((a, i) => cells.slice(i + 1).filter(b => Math.abs(a.column - b.column) + Math.abs(a.row - b.row) === 1 && a.winner !== b.winner));
+  assert.ok(pairs.length > 20);
+  assert.equal(headWinnerBorders(cells).length, pairs.length);
 });
 
 test('plain and residual stack derivatives agree with finite differences, including cancellation', () => {

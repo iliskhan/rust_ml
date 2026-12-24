@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ConceptLink } from './learning-context';
-import { Chart, Exercise, Range, fmt, plural } from './ui';
+import { Chart, Exercise, Range, TableScroll, fmt, plural } from './ui';
 import { PredictionExperiment } from './PredictionExperiment';
 import { attentionGeometryDomain } from './attentionGeometryMath';
 import {
@@ -26,9 +26,9 @@ function newRun(settings: Settings, generation = 0) {
   return { model, steps: 0, generation, history: [{ step: 0, loss: word2vecExampleLoss(model, examples, settings.objective, evaluationNegatives) }] };
 }
 function Table({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="word2vec-table" tabIndex={0} role="region" aria-label={`${title}. Таблица с горизонтальной прокруткой`}>
+  return <TableScroll label={title} className="word2vec-table">
     <table className="data-table"><caption>{title}</caption>{children}</table>
-  </div>;
+  </TableScroll>;
 }
 
 /** Input vectors in their two real coordinates, with one scale for both axes, so that angles from zero are true. */
@@ -153,9 +153,9 @@ export function Word2vecLab() {
         </div>
         <p role="status" aria-live="polite" aria-atomic="true">{mode}. Шагов: <strong>{run.steps}/{MAX_STEPS}</strong>.
           Средняя {sampled ? 'NS-потеря на фиксированных отрицательных примерах' : 'cross-entropy на корпусе'}:
-          {' '}<strong>{fmt(loss, 4)} nat</strong> (в начале {fmt(run.history[0].loss, 4)}).</p>
+          {' '}<strong>{fmt(loss, 4)} нат</strong> (в начале {fmt(run.history[0].loss, 4)}).</p>
         {error && <p role="alert">{error} Последнее успешное состояние сохранено.</p>}
-        <Chart xLabel="Шаг SGD" yLabel={sampled ? 'Средняя NS-потеря, nat' : 'Средняя cross-entropy, nat'} xDomain={[0, Math.max(1, run.steps)]}
+        <Chart xLabel="Шаг SGD" yLabel={sampled ? 'Средняя NS-потеря, нат' : 'Средняя cross-entropy, нат'} xDomain={[0, Math.max(1, run.steps)]}
           series={[{ name: mode, points: run.history.map(point => ({ x: point.step, y: point.loss })) }]} />
         <p className="note">Кнопки по корпусу перебирают примеры по кругу. Средняя потеря не обязана уменьшаться на каждом шаге.
           {sampled && ' Обучение получает новые воспроизводимые отрицательные выборки. Для графика на каждый пример закреплена отдельная выборка: так его точки сопоставимы.'}
@@ -165,7 +165,7 @@ export function Word2vecLab() {
 
     <section className="panel"><h2>3. Предскажите результат одного шага</h2>
       <p className="formula">{sampled ? `σ(h · U[«${target}»])` : `p(«${target}» | вход)`} = {fmt(trace.probabilities[example.target] * 100, 2)}%;
-        {' '}L = {fmt(trace.loss, 4)} nat.</p>
+        {' '}L = {fmt(trace.loss, 4)} нат.</p>
       {sampled && <p>Sigmoid σ(s) = 1 / (1 + exp(−s)) оценивает пару «вход → слово» как наблюдаемую, а не вероятность слова в словаре.
         Отрицательные слова следующего шага: <strong>{negatives.map(id => data.vocabulary[id]).join(', ')}</strong>.
         После шага выборка обновится; снимок ниже сравнит до/после на одной выборке.</p>}
@@ -176,13 +176,13 @@ export function Word2vecLab() {
           const after = train(1), beforeP = trace.probabilities[example.target], afterP = after.probabilities[example.target];
           const outcome = Math.abs(afterP - beforeP) < 1e-10 ? 2 : afterP > beforeP ? 0 : 1;
           const measure = sampled ? 'sigmoid' : 'p';
-          return { correct: prediction === outcome, before: `${measure} = ${fmt(beforeP * 100, 4)}%; L = ${fmt(trace.loss, 6)} nat`,
-            after: `${measure} = ${fmt(afterP * 100, 4)}%; L = ${fmt(after.loss, 6)} nat`,
+          return { correct: prediction === outcome, before: `${measure} = ${fmt(beforeP * 100, 4)}%; L = ${fmt(trace.loss, 6)} нат`,
+            after: `${measure} = ${fmt(afterP * 100, 4)}%; L = ${fmt(after.loss, 6)} нат`,
             explanation: `${mode}. Реальный SGD с η=${fmt(rate)}. ${sampled ? `Отрицательные слова: ${negatives.map(id => data.vocabulary[id]).join(', ')}. ` : ''}Улучшение положительной пары не гарантирует улучшения всех слов корпуса.` };
         }} />
       {sampled ? <>
         <Table title="Положительная пара и каждый отрицательный пример">
-          <thead><tr><th scope="col">Слово</th><th scope="col">y</th><th scope="col">Score</th><th scope="col">Sigmoid, %</th><th scope="col">Потеря, nat</th><th scope="col">σ − y</th></tr></thead>
+          <thead><tr><th scope="col">Слово</th><th scope="col">y</th><th scope="col">Score</th><th scope="col">Sigmoid, %</th><th scope="col">Потеря, нат</th><th scope="col">σ − y</th></tr></thead>
           <tbody>{trace.terms.map((term, i) => <tr key={i}><th scope="row">{data.vocabulary[term.word]} · {i === 0 ? 'цель' : `отриц. ${i}`}</th>
             <td>{term.label}</td><td>{fmt(term.score, 4)}</td><td>{fmt(term.probability * 100, 2)}</td><td>{fmt(term.loss, 4)}</td><td>{fmt(term.residual, 4)}</td></tr>)}</tbody>
         </Table>

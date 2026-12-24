@@ -48,6 +48,33 @@ test('every lesson and every chapter renders without a crash, NaN or duplicate i
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });
 
+test('Transformer tables name what their rows are, and the VAE says that its model is untrained', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window, originalError = console.error;
+  const location = { hash: '', origin: 'http://localhost', pathname: '/', search: '', href: 'http://localhost/' };
+  globalThis.window = { location, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) } as unknown as Window & typeof globalThis;
+  console.error = () => {};
+  try {
+    const { LearningProvider, LearningActivity } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
+    const render = async (id: string, topics: readonly (string | null)[]) => {
+      const module = lessons.find(lesson => lesson.id === id)!.module!;
+      const Lesson = (await server.ssrLoadModule(`/src/${module.file}.tsx`))[module.exported] as ComponentType;
+      return topics.map(topic => {
+        location.hash = topic ? `#${id}?topic=${topic}` : `#${id}`;
+        return renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(LearningActivity, { active: true, children: h(Lesson) }))));
+      }).join('');
+    };
+    const transformer = await render('transformer', practiceChapterIds.transformer!);
+    const header = (caption: string) => transformer.match(new RegExp(`<caption>${caption}[^<]*</caption><thead><tr><th scope="col">([^<]*)`))?.[1];
+    for (const caption of ['Таблица embeddings E', 'Embeddings: строки по ID']) assert.equal(header(caption), 'Токен', caption);
+    for (const caption of ['Два способа нормировать', 'Четырёхмерные шаги', 'Внутри FFN', 'Logits → softmax']) assert.equal(header(caption), 'Величина', caption);
+    assert.equal(header('X: три позиции'), 'Позиция');
+    assert.match(transformer, /<caption>X: три позиции × два признака · можно ввести от −4 до 4</);
+    assert.match(await render('vae', [null]), /Модель ещё не обучалась: 0 шагов/);
+  } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
+});
+
 test('masked-text rows name the visible tokens and the closed table of hidden vectors is not built', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const originalError = console.error;

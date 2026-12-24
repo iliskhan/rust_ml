@@ -1,6 +1,6 @@
 import { CoreTopicFilm } from './CoreTopicFilms';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Chart, Range, fmt } from './ui';
+import { Chart, Range, TableScroll, fmt } from './ui';
 import {
   initialTinyParameters, tinyTransformerTrace, tinyTokenContributions, tinyEvaluate, tinySgdStep, tinyNorm,
   TINY_GROUPS, TINY_PARAMETER_COUNT, TINY_TRAIN, TINY_VALIDATION, TINY_VOCAB,
@@ -18,9 +18,9 @@ const text = (sequence: number[]) => sequence.map(i => TINY_VOCAB[i]).join(' →
 const newRun = () => ({ parameters: [...baseline], steps: 0, history: [{ step: 0, train: initialTrain.loss, validation: initialValidation.loss }] });
 
 function TinyTable({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="tiny-table-scroll" tabIndex={0} role="region" aria-label={`${label}. Прокручиваемая таблица`}>
+  return <TableScroll label={label} className="tiny-table-scroll">
     <table className="data-table"><caption>{label}</caption>{children}</table>
-  </div>;
+  </TableScroll>;
 }
 
 export function TinyTransformerLab() {
@@ -83,13 +83,13 @@ export function TinyTransformerLab() {
           <button type="button" onClick={() => { setRun(newRun()); setChecked(false); }}>Сбросить полный Transformer</button>
         </div>
         <p role="status">Шагов: <strong>{run.steps}/400</strong>. Изменились {changedGroups}/{TINY_GROUPS.length} групп параметров.
-          Train CE: <strong>{fmt(train.loss, 5)}</strong>; validation CE: <strong>{fmt(validation.loss, 5)}</strong> nat.</p>
+          Train CE: <strong>{fmt(train.loss, 5)}</strong>; validation CE: <strong>{fmt(validation.loss, 5)}</strong> нат.</p>
         <p>Точность next-token: train {fmt(train.accuracy * 100, 1)}%, validation {fmt(validation.accuracy * 100, 1)}% (в каждом разделе 8 целей).
           {run.steps === 400 && ' Достигнут учебный предел; сбросьте модель для нового опыта.'}</p>
       </section>
       <section>
         <h4>Обучение и проверка на других префиксах</h4>
-        <Chart xLabel="Шаг SGD" yLabel="Средняя cross-entropy, nat" series={[
+        <Chart xLabel="Шаг SGD" yLabel="Средняя cross-entropy, нат" series={[
           { name: 'Train', points: run.history.map(p => ({ x: p.step, y: p.train })) },
           { name: 'Validation', points: run.history.map(p => ({ x: p.step, y: p.validation })), dashed: true },
         ]} />
@@ -103,10 +103,10 @@ export function TinyTransformerLab() {
     <details open>
       <summary>Forward и backward следующего учебного примера</summary>
       <p>Разбираем train {run.steps % 2 + 1}: {text(sequence)}. Именно его использует следующий шаг SGD.
-        L = (ℓ₀ + ℓ₁ + ℓ₂ + ℓ₃)/4 = {fmt(trace.loss, 6)} nat; ∂L/∂L = 1.</p>
+        L = (ℓ₀ + ℓ₁ + ℓ₂ + ℓ₃)/4 = {fmt(trace.loss, 6)} нат; ∂L/∂L = 1.</p>
       <Range label="Позиция токена t для разбора полного блока" value={position} min={0} max={3} step={1} onChange={setPosition} />
       <p>При t={position} вход «{TINY_VOCAB[sequence[position]]}», цель «{TINY_VOCAB[sequence[position + 1]]}»;
-        доступный контекст: {text(sequence.slice(0, position + 1))}. Loss этой позиции: {fmt(trace.losses[position], 6)} nat.</p>
+        доступный контекст: {text(sequence.slice(0, position + 1))}. Loss этой позиции: {fmt(trace.losses[position], 6)} нат.</p>
       <TinyTable label={`Выход и начало backward при t=${position}`}>
         <thead><tr><th scope="col">Токен</th><th scope="col">Logit</th><th scope="col">Вероятность</th><th scope="col">∂L/∂logit = (p−y)/4</th></tr></thead>
         <tbody>{TINY_VOCAB.map((name, j) => <tr key={name}><th scope="row">{name}{sequence[position + 1] === j ? ' · цель' : ''}</th>

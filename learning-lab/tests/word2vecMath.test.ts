@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cosineSimilarity, groupWordPoints, initialWord2vec, placeWordLabels, WORD2VEC_CORPORA, word2vecData, word2vecLoss,
-  word2vecStep, word2vecTrace, word2vecExamples, word2vecExampleTrace, word2vecExampleStep, word2vecExampleLoss,
-  word2vecNegatives, word2vecNoiseDistribution, type Word2vecModel, type Word2vecObjective } from '../src/word2vecMath.ts';
+import { cosineSimilarity, groupWordPoints, initialWord2vec, placeWordLabels, WORD2VEC_CORPORA, word2vecData,
+  word2vecExamples, word2vecExampleTrace, word2vecExampleStep, word2vecExampleLoss,
+  word2vecNegatives, word2vecNoiseDistribution, type Word2vecObjective } from '../src/word2vecMath.ts';
 import { attentionGeometryDomain } from '../src/attentionGeometryMath.ts';
 
 const near = (actual: number, expected: number, tolerance = 1e-7) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
@@ -28,46 +28,19 @@ test('Skip-gram makes directed pairs within each sentence, respecting window and
   assert.throws(() => word2vecData(['кот ест'], 1.5), RangeError);
 });
 
-test('Full-softmax analytic gradients match finite differences for both embedding tables', () => {
-  const model = initialWord2vec(4), center = 1, context = 3, trace = word2vecTrace(model, center, context);
-  near(trace.probabilities.reduce((sum, value) => sum + value, 0), 1);
-  near(trace.loss, -Math.log(trace.probabilities[context]));
-  for (const key of ['input', 'output'] as const) model[key].forEach((row, i) => row.forEach((value, d) => {
-    const lossAt = (changed: number) => {
-      const perturbed: Word2vecModel = { ...model, [key]: model[key].map((values, ri) => values.map((v, di) => ri === i && di === d ? changed : v)) };
-      return word2vecTrace(perturbed, center, context).loss;
-    };
-    const numeric = (lossAt(value + 1e-5) - lossAt(value - 1e-5)) / 2e-5;
-    near(numeric, key === 'input' ? i === center ? trace.inputGradient[d] : 0 : trace.outputGradient[i][d]);
-  }));
-  const snapshot = structuredClone(model), rate = .2, next = word2vecStep(model, { center, context }, rate);
-  assert.deepEqual(model, snapshot);
-  next.input.forEach((row, i) => row.forEach((value, d) => near(value, model.input[i][d] - rate * (i === center ? trace.inputGradient[d] : 0))));
-  next.output.forEach((row, i) => row.forEach((value, d) => near(value, model.output[i][d] - rate * trace.outputGradient[i][d])));
-  assert.ok(word2vecTrace(next, center, context).loss < trace.loss);
-});
-
 test('Softmax and cross entropy remain finite when target probability underflows', () => {
   const model = { input: [[100, 0], [0, 1]], output: [[100, 0], [-100, 0]] };
-  const trace = word2vecTrace(model, 0, 1);
+  const trace = word2vecExampleTrace(model, { inputs: [0], target: 1 }, 'softmax');
   assert.deepEqual(trace.probabilities, [1, 0]);
   assert.equal(trace.loss, 20000);
-  assert.ok([...trace.inputGradient, ...trace.outputGradient.flat()].every(Number.isFinite));
-  assert.throws(() => word2vecTrace(model, 2, 0), RangeError);
-  assert.throws(() => word2vecTrace({ input: [[1, 2]], output: [[NaN, 0]] }, 0, 0), RangeError);
-  assert.throws(() => word2vecStep(model, { center: 0, context: 1 }, 0), RangeError);
+  assert.ok([...trace.inputGradients.flat(), ...trace.outputGradient.flat()].every(Number.isFinite));
+  assert.throws(() => word2vecExampleTrace(model, { inputs: [2], target: 0 }, 'softmax'), RangeError);
+  assert.throws(() => word2vecExampleTrace({ input: [[1, 2]], output: [[NaN, 0]] }, { inputs: [0], target: 0 }, 'softmax'), RangeError);
+  assert.throws(() => word2vecExampleStep(model, { inputs: [0], target: 1 }, 0, 'softmax'), RangeError);
 });
 
-test('Deterministic SGD lowers mean corpus loss on both toy corpora and windows', () => {
-  for (const corpus of WORD2VEC_CORPORA) for (const window of [1, 2]) {
-    const { vocabulary, pairs } = word2vecData(corpus.sentences, window);
-    let model = initialWord2vec(vocabulary.length);
-    assert.deepEqual(model, initialWord2vec(vocabulary.length));
-    const before = word2vecLoss(model, pairs);
-    for (let epoch = 0; epoch < 100; epoch++) for (const pair of pairs) model = word2vecStep(model, pair, .05);
-    assert.ok(word2vecLoss(model, pairs) < before - .2);
-    assert.ok([...model.input, ...model.output].flat().every(Number.isFinite));
-  }
+test('Initial vectors are deterministic, and cosine similarity handles orthogonal, parallel, opposite and zero vectors', () => {
+  assert.deepEqual(initialWord2vec(9), initialWord2vec(9));
   near(cosineSimilarity([1, 0], [0, 1]), 0);
   near(cosineSimilarity([1, 2], [2, 4]), 1);
   near(cosineSimilarity([1, 2], [-1, -2]), -1);
@@ -136,6 +109,8 @@ test('All four architecture/objective gradients match finite differences, includ
     }));
     const snapshot = structuredClone(model), next = word2vecExampleStep(model, example, .05, objective, negatives);
     assert.deepEqual(model, snapshot);
+    next.input.forEach((row, i) => row.forEach((value, d) => near(value, model.input[i][d] - .05 * trace.inputGradients[i][d])));
+    next.output.forEach((row, i) => row.forEach((value, d) => near(value, model.output[i][d] - .05 * trace.outputGradient[i][d])));
     assert.ok(word2vecExampleTrace(next, example, objective, negatives).loss < trace.loss);
     for (let i = 0; i < model.input.length; i++) if (!inputs.includes(i)) assert.deepEqual(next.input[i], model.input[i]);
     if (objective === 'negative-sampling') {
@@ -144,7 +119,10 @@ test('All four architecture/objective gradients match finite differences, includ
       assert.deepEqual(trace.terms.map(term => [term.word, term.label]), [[3, 1], [0, 0], [0, 0], [2, 0]]);
       near(trace.loss, trace.terms.reduce((sum, term) => sum + term.loss, 0));
       near(trace.outputGradient[0][0], 2 * trace.probabilities[0] * trace.hidden[0]);
-    } else near(trace.probabilities.reduce((sum, value) => sum + value, 0), 1);
+    } else {
+      near(trace.probabilities.reduce((sum, value) => sum + value, 0), 1);
+      near(trace.loss, -Math.log(trace.probabilities[example.target]));
+    }
   }
 });
 

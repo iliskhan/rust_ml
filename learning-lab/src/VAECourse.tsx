@@ -79,6 +79,7 @@ export function VAECourse() {
     requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); heading.current?.scrollIntoView({ block: 'start' }); });
   }
   function changeBeta(value: number) {
+    if (value === beta) return;
     setBeta(value);
     setRun(previous => ({ ...previous, message: 'β изменено: история начата заново с текущих весов.', history: [{ step: previous.step, ...vaeExpected(previous.parameters, VAE_DATA, value) }] }));
   }
@@ -194,12 +195,13 @@ export function VAECourse() {
       <div className="vg-columns"><section className="panel"><h3>Сначала z, затем новый x</h3>
         <Range label="Выбранный код z из области prior" value={priorZ} min={-2.5} max={2.5} step={0.05} onChange={setPriorZ} />
         <Range label="Выходной шум ξ" value={outputNoise} min={-2.5} max={2.5} step={0.05} onChange={setOutputNoise} />
-        <div className="vg-flow"><div><small>Prior</small><strong>z = {fmt(priorZ)}</strong></div><b>→</b><div><small>Среднее декодера</small><strong>{fmt(generatedMean)}</strong></div><b>→</b><div><small>Выборка x</small><strong>{fmt(generatedSample)}</strong></div></div>
+        <div className="vg-flow" role="group" aria-label="Путь генерации нового числа"><div><small>Prior</small><strong>z = {fmt(priorZ)}</strong></div><b aria-hidden="true">→</b><div><small>Среднее декодера</small><strong>{fmt(generatedMean)}</strong></div><b aria-hidden="true">→</b><div><small>Выборка x</small><strong>{fmt(generatedSample)}</strong></div></div>
         <p className="formula">z ∼ N(0,1), ξ ∼ N(0,1), независимо<br />x = w·z + b + σx·ξ<br />x = {fmt(generatedMean)} + {fmt(VAE_NOISE_SD)} × {fmt(outputNoise)} = {fmt(generatedSample)}</p>
         <p>Выбор z ползунком — исследование. При настоящем sampling z и ξ случайны. Если ξ=0, показано среднее декодера; это удобная картинка, но не весь случайный механизм модели.</p>
         <button onClick={() => setSampleSeed(seed => seed + 1)}>Новая воспроизводимая выборка из 64 чисел</button>
         <p className="note">Набор №{sampleSeed + 1}. После обучения он использует новые веса и те же z/ξ, чтобы различать изменение модели и смену случайных чисел.</p>
-      </section><section className="panel"><h3>Что создаёт обученная модель</h3>
+      </section><section className="panel"><h3>Что создаёт текущая модель</h3>
+        {run.step === 0 && <p className="vg-observation">Модель ещё не обучалась: 0 шагов. Обучение — в разделе 3.</p>}
         <Chart xLabel="значение x" yLabel="плотность" series={[
           { name: '64 учебных числа, сглажено', points: sampleDensity(VAE_DATA) },
           { name: 'Точная плотность модели pθ(x)', points: plotPoints(v => gaussianDensity(v, run.parameters[5], Math.sqrt(run.parameters[4] ** 2 + VAE_NOISE_SD ** 2))) },
@@ -219,7 +221,7 @@ export function VAECourse() {
 
     <div hidden={chapter !== 4}>
       <p className="vg-idea">VAE — способ учить вероятностную модель. Размер z, устройство сетей, prior и распределение декодера можно менять. Маленькая лаборатория показывает механизм, но не возможности всех VAE.</p>
-      <section className="panel"><h3>β: удобные коды или точное восстановление?</h3><p>В <a href="https://openreview.net/forum?id=Sy2fzU9gl">β-VAE</a> коэффициент β управляет силой KL. Большой β поощряет q приблизиться к prior; за это часто приходится платить менее точным восстановлением. Это компромисс, а не универсальная настройка «лучше».</p>
+      <section className="panel"><h3>β: удобные коды или точное восстановление?</h3><p>В <a href="https://openreview.net/forum?id=Sy2fzU9gl" target="_blank" rel="noreferrer">β-VAE</a> коэффициент β управляет силой KL. Большой β поощряет q приблизиться к prior; за это часто приходится платить менее точным восстановлением. Это компромисс, а не универсальная настройка «лучше».</p>
         <p>Текущее β={fmt(beta)}. При β=0 отклонение кодов от prior больше не штрафуется: хорошо восстановить учебные x ещё не значит хорошо генерировать из N(0,1). При β=1 возвращается обычная цель −ELBO.</p>
         <div className="button-row"><button onClick={() => { changeBeta(0); move(2); }}>Исследовать β = 0 в обучении</button><button onClick={() => { changeBeta(4); move(2); }}>Исследовать β = 4 в обучении</button></div>
         <p className="note">Кнопки сохраняют веса, меняют β и открывают обучение. Для честного сравнения запусков используйте сброс и одинаковое число шагов.</p>
@@ -238,10 +240,10 @@ export function VAECourse() {
 
     <PracticeSection lessonId="vae" topicId={practiceChapter('vae', chapter)} /><div className="vg-chapter-actions"><button disabled={chapter === 0} onClick={() => move(chapter - 1)}>← Предыдущий раздел</button><button disabled={chapter === SECTIONS.length - 1} onClick={() => move(chapter + 1)}>Следующий раздел →</button></div>
     <details className="vg-sources"><summary>Первичные источники и границы вычислений</summary><ul>
-      <li><a href="https://arxiv.org/abs/1312.6114">Kingma & Welling — Auto-Encoding Variational Bayes</a>: ELBO, reparameterization, Gaussian KL и вероятностные энкодер и декодер.</li>
-      <li><a href="https://arxiv.org/abs/1906.02691">Kingma & Welling — An Introduction to Variational Autoencoders</a>: вывод и расширения VAE.</li>
-      <li><a href="https://openreview.net/forum?id=Sy2fzU9gl">Higgins et al. — β-VAE</a>: компромисс восстановления и ограничения latent-представления.</li>
-      <li><a href="https://proceedings.neurips.cc/paper/2015/hash/8d55a249e6baa5c06772297520da2051-Abstract.html">Sohn et al. — Learning Structured Output Representation using Deep Conditional Generative Models</a>: conditional VAE.</li>
+      <li><a href="https://arxiv.org/abs/1312.6114" target="_blank" rel="noreferrer">Kingma & Welling — Auto-Encoding Variational Bayes</a>: ELBO, reparameterization, Gaussian KL и вероятностные энкодер и декодер.</li>
+      <li><a href="https://arxiv.org/abs/1906.02691" target="_blank" rel="noreferrer">Kingma & Welling — An Introduction to Variational Autoencoders</a>: вывод и расширения VAE.</li>
+      <li><a href="https://openreview.net/forum?id=Sy2fzU9gl" target="_blank" rel="noreferrer">Higgins et al. — β-VAE</a>: компромисс восстановления и ограничения latent-представления.</li>
+      <li><a href="https://proceedings.neurips.cc/paper/2015/hash/8d55a249e6baa5c06772297520da2051-Abstract.html" target="_blank" rel="noreferrer">Sohn et al. — Learning Structured Output Representation using Deep Conditional Generative Models</a>: conditional VAE.</li>
     </ul><p>Модель одномерная и линейная, σx декодера фиксировано. Числа и градиенты вычисляются в браузере; обучение — настоящий mini-batch SGD с ограничением нормы градиента, без backend. Точные posterior и ожидание NLL доступны благодаря линейности; для общей глубокой VAE эти упрощения неприменимы. Настройки и веса сохраняются при переходе между разделами, автоматического обучения нет.</p></details>
   </section>;
 }

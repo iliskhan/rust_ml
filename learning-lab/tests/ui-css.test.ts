@@ -72,6 +72,10 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
   }
 });
 
+test('CSS: the rays of the Word2Vec map, whose angles the lesson compares, reach 3:1', () => {
+  assert.ok(contrast(value('word2vec-lab.css', '.word2vec-map-ray', 'stroke'), paper) >= 3);
+});
+
 test('CSS: marks stay visible on the darkest probability colour of both maps', () => {
   const hex = (h: number, s: number, l: number) => '#' + [0, 8, 4].map(n => {
     const k = (n + h / 30) % 12;
@@ -119,6 +123,10 @@ test('CSS: every variable without a fallback is defined', () => {
   const components = files.filter(name => name.endsWith('.tsx')).map(name => [name, read(name)] as const);
   const defined = new Set([...[...css.values()].flatMap(text => [...text.matchAll(/(--[\w-]+)\s*:/g)]), ...components.flatMap(([, text]) => [...text.matchAll(/['"](--[\w-]+)['"]/g)])].map(match => match[1]));
   for (const [file, text] of [...css, ...components]) for (const [, name] of text.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(name), `${file}: ${name}`);
+});
+
+test('CSS: a narrow screen enlarges the text of the RoPE plot, which shrinks with its 300-unit viewBox', () => {
+  assert.ok(parseFloat(value('transformer-course.css', '.tc-rope text', 'font-size')) >= 16);
 });
 
 test('CSS: two-finger zoom works over the network scheme and both decision maps', () => {
