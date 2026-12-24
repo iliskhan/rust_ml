@@ -49,12 +49,12 @@ export function buildExecution(source, spec, test) {
   if (spec.language === 'javascript') {
     return { files: {
       // A learner may export the function too: the alias avoids a duplicate export,
-      // and run.mjs defines module/exports so that a CommonJS tail does not throw.
+      // and run.mjs defines module/exports/require so that a CommonJS tail does not throw.
       'solution.mjs': source + `\nexport { ${spec.entrypoint} as __rustml_entry__ };\n`,
       'input.json': request,
-      'run.mjs': `import {readFileSync,writeFileSync} from 'node:fs';
+      'run.mjs': `import {readFileSync,writeFileSync} from 'node:fs';import {createRequire} from 'node:module';
 const input=JSON.parse(readFileSync('input.json','utf8'));
-globalThis.module={exports:{}};globalThis.exports=globalThis.module.exports;
+globalThis.module={exports:{}};globalThis.exports=globalThis.module.exports;globalThis.require=createRequire(import.meta.url);
 let result;try {const solution=await import('./solution.mjs');const value=await solution.__rustml_entry__(...input.args);result={protocol:1,case_id:input.case_id,value:value??null};}catch(error){result={protocol:1,case_id:input.case_id,error:'runtime_error'};}
 writeFileSync('result.json',JSON.stringify(result));`,
     }, compile: ['node', '--check', 'solution.mjs'], run: ['node', 'run.mjs'], result_file }
