@@ -74,13 +74,14 @@ before(async () => {
     localStorage: storage, location: { hash: '', search: '', pathname: '/learning/', origin: 'https://rustml.example' }, history: { replaceState: (_state: unknown, _title: string, url: string) => { address = url } },
     setTimeout, clearTimeout, setInterval: (run: () => void) => { tick = run; return 0 }, clearInterval: () => {},
   }))
-  define('document', document); define('localStorage', storage); define('navigator', network); define('HashChangeEvent', class extends Event {})
+  define('document', document); define('location', window.location); define('localStorage', storage); define('navigator', network); define('HashChangeEvent', class extends Event {})
+  define('FormData', class extends Map<string, string> { constructor() { super([['email', 'a@example.com'], ['password', 'password-a']]) } })
   // Only Auth requests count here; the learning sync also asks for its catalogue.
   define('fetch', async (input: string) => {
     const { pathname, search } = new URL(input)
     if (!pathname.startsWith('/auth/')) return Response.json([])
     requests.push(pathname.slice('/auth/v1/'.length) + search)
-    return Response.json(pathname.endsWith('/user') ? user : pathname.endsWith('/token') ? auth : {})
+    return Response.json(/\/(?:user|signup)$/.test(pathname) ? user : pathname.endsWith('/token') ? auth : {})
   })
   server = await createServer({
     root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false },
@@ -101,7 +102,7 @@ beforeEach(() => { values = new Map(); full = false; lock = Promise.resolve(); r
 /** Each test takes another exercise, because unsaved text lives as long as the loaded module. */
 const nextScope = (): PracticeScope => {
   const index = exerciseIndex++, count = affine.exercises.length
-  return { releaseId: practiceRelease, exerciseId: affine.exercises[index % count].id, language: (['python', 'javascript'] as const)[Math.floor(index / count)] }
+  return { releaseId: practiceRelease, exerciseId: affine.exercises[index % count].id, language: (['python', 'javascript', 'rust'] as const)[Math.floor(index / count)] }
 }
 const settle = async (...roots: Root[]) => { for (let i = 0; i < 5; i++) { await new Promise(resolve => setImmediate(resolve)); for (const root of roots) root.render() } }
 function open(props: object) { return mount({ type: Panel, key: null, props }) }
@@ -210,6 +211,7 @@ test('a damaged record can be downloaded and replaced; the text in the editor is
   const root = openScope(scope)
   type(root, 'typed meanwhile'); await settle(root)
   assert.equal(values.get(key), '{broken', 'typing never replaces it')
+  assert.match(text(root.tree), /Прежний черновик, открытая помощь и ответы останутся только в этом файле/)
   full = true
   button(root, name).props.onClick(); await settle(root)
   assert.equal(values.get(key), '{broken'); assert.match(status(root), /хранилище недоступно или заполнено/)
@@ -223,6 +225,36 @@ test('a damaged record can be downloaded and replaced; the text in the editor is
   assert.equal(await resolveObjectURL(links[0].href)!.text(), '{broken')
   type(root, 'next'); await settle(root)
   assert.equal(store().read(scope).draft!.revision, 2)
+  values.set(key, '{broken'); type(root, 'damaged later'); await settle(root)
+  button(root, name).props.onClick(); await settle(root)
+  assert.deepEqual([store().read(scope).draft!.code, store().read(scope).draft!.revision], ['damaged later', 1])
+  root.unmount()
+})
+
+test('an editor of a damaged record continues when another tab has replaced the record', async () => {
+  for (const mine of ['', 'mine']) {
+    const scope = nextScope(), key = practiceStorageKey(scope)
+    values.set(key, '{broken')
+    const root = openScope(scope)
+    const replace = async (draft: object | null) => { values.set(key, JSON.stringify({ version: 1, draft, help: [], history: [] })); window.dispatchEvent(new Event('storage')); await settle(root) }
+    if (mine) { type(root, mine); await settle(root) } else { await replace(null); assert.equal(status(root), '') }
+    await replace({ code: 'other tab', revision: 1, updatedAt: '2026-10-13T08:00:00.000Z' })
+    assert.doesNotMatch(text(root.tree), /не читается|повреждён/)
+    assert.equal(editor(root).props.value, mine || 'other tab')
+    assert.equal(text(root.tree).includes('Другая сохранённая версия · 1'), Boolean(mine), 'only different text needs a decision')
+    if (!mine) { type(root, 'next'); await settle(root); assert.deepEqual([store().read(scope).draft!.code, status(root)], ['next', '']) }
+    root.unmount()
+  }
+})
+
+test('the note about a damaged record names what the account keeps, and that draft can be opened', async () => {
+  const scope: PracticeScope = { releaseId: practiceRelease, exerciseId: affine.exercises[0].id, language: 'python', ownerId: 'user-a' }
+  values.set(practiceStorageKey(scope), '{broken')
+  const root = openScope(scope, { ownerId: 'user-a', onLoadCloudDraft: async () => 'cloud text' })
+  assert.match(text(root.tree), /уже отправленные в аккаунт, вернутся при синхронизации/)
+  assert.doesNotMatch(text(root.tree), /Прежний черновик, открытая помощь и ответы останутся/)
+  button(root, 'Открыть облачный черновик').props.onClick(); await settle(root)
+  assert.ok(all(root, node => node.type === 'textarea').some(node => node.props.value === 'cloud text'))
   root.unmount()
 })
 
@@ -355,6 +387,9 @@ test('the panel shows short numbers, one word for a transfer and no outdated not
   const ssm = show('unit.advanced.ssm.guided')
   assert.ok(outputs(ssm).includes('[0.48,0.33,1.14]')); assert.ok(!text(ssm.tree).includes('0.33000000000000007'))
   ssm.unmount()
+  const entropy = show('concept.entropy.guided')
+  assert.ok(outputs(entropy).includes('0.69314718056'), 'only the noise after twelve digits is hidden')
+  entropy.unmount()
   const dense = show('unit.architecture.dense.guided')
   const options = all(dense, node => node.type === 'option').map(text)
   assert.ok(options.some(option => option.startsWith('Перенос A · '))); assert.ok(!options.some(option => option.startsWith('Перенос · Перенос')))
@@ -386,6 +421,21 @@ test('signing out ends as a guest and keeps the keyboard focus in the account pa
     assert.equal(headings, moved ? 0 : 1)
     root.unmount()
   }
+})
+
+test('signing up, asking for the letter again and signing in keep the keyboard focus in the account panel', { timeout: 10_000 }, async context => {
+  const root = openAccount(context)
+  let headings = 0
+  all(root, node => node.type === 'h2')[0].props.ref.current = { focus: () => { headings++ } }
+  await settle(root)
+  const submit = () => all(root, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {}, currentTarget: { elements: { namedItem: () => ({}) } } })
+  const act = async (run: () => void) => { requests = []; headings = 0; run(); root.render(); do await settle(root); while (all(root, node => node.props.className === 'practice-account-auth')[0].props['aria-busy']); return [requests.map(request => request.split('?')[0]), headings] }
+  button(root, 'Создать аккаунт').props.onClick(); root.render()
+  assert.deepEqual(await act(submit), [['signup'], 1])
+  assert.deepEqual(await act(() => button(root, 'Запросить письмо повторно').props.onClick()), [['resend'], 1])
+  button(root, 'Вернуться ко входу').props.onClick(); root.render()
+  assert.deepEqual(await act(submit), [['token'], 1])
+  assert.match(text(root.tree), /Вы вошли: a@example\.com/)
 })
 
 test('returning to the page offline is silent, and the session is checked when the network is back', async context => {

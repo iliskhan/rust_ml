@@ -91,10 +91,18 @@ test('an unreadable record is replaced only on request, a readable one never', a
   await assert.rejects(store.replaceDamaged(scope), (error: unknown) => error instanceof PracticeStorageError && error.kind === 'unavailable')
   assert.equal(storage.getItem(practiceStorageKey(scope)), '{broken')
   storage.quota = false
-  await store.replaceDamaged(scope)
+  assert.equal(await store.replaceDamaged(scope), true)
   assert.equal((await store.saveDraft(scope, 'new', 0)).revision, 1)
-  await store.replaceDamaged(scope)
+  assert.equal(await store.replaceDamaged(scope), false)
   assert.equal(store.read(scope).draft?.code, 'new')
+  const denied = new LocalPracticeStore({ getItem() { throw new Error('denied') }, setItem: (key, value) => storage.setItem(key, value) }, lock, at)
+  await assert.rejects(denied.replaceDamaged(scope), (error: unknown) => error instanceof PracticeStorageError && error.kind === 'unavailable')
+  assert.equal(store.read(scope).draft?.code, 'new', 'a record that cannot be read now is not a damaged one')
+  const good = storage.getItem(practiceStorageKey(scope))!
+  storage.setItem(practiceStorageKey(scope), '{broken')
+  const waiting = new LocalPracticeStore(storage, async (_name, action) => { storage.setItem(practiceStorageKey(scope), good); return action() }, at)
+  assert.equal(await waiting.replaceDamaged(scope), false)
+  assert.equal(storage.getItem(practiceStorageKey(scope)), good, 'another tab replaced it while this one waited for the lock')
 })
 
 test('quota failure preserves previously saved code and history', async () => {

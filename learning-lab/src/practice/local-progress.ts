@@ -5,7 +5,7 @@ export type PracticeScope = { releaseId: string; exerciseId: string; language: P
 export type PracticeDraft = { code: string; revision: number; updatedAt: string }
 export type HelpReceipt = { kind: string; openedAt: string }
 export type QuizReceipt = { answer: number; correct: boolean; at: string; draftRevision: number; syncId?: string }
-export type LocalPracticeRecord = { version: 1; draft: PracticeDraft | null; help: HelpReceipt[]; history: QuizReceipt[]; activityAt?: string }
+export type LocalPracticeRecord = { version: 1; draft: PracticeDraft | null; help: HelpReceipt[]; history: QuizReceipt[]; activityAt?: string; /** Set when this record took the place of a damaged one. */ replacedAt?: string }
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 export type PracticeLock = <T>(name: string, action: () => T | Promise<T>) => Promise<T>
 const languages: PracticeLanguage[] = ['python', 'javascript', 'rust']
@@ -35,7 +35,7 @@ function parseRecord(raw: string): LocalPracticeRecord {
     if (draft !== null && (!isObject(draft) || !validCode(draft.code) || !isRevision(draft.revision) || !validDate(draft.updatedAt))) throw new Error()
     if (!value.help.every(h => isObject(h) && typeof h.kind === 'string' && h.kind.length <= 100 && validDate(h.openedAt))) throw new Error()
     if (!value.history.every(h => isObject(h) && typeof h.answer === 'number' && Number.isSafeInteger(h.answer) && h.answer >= 0 && typeof h.correct === 'boolean' && validDate(h.at) && isRevision(h.draftRevision) && (h.syncId === undefined || typeof h.syncId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(h.syncId)))) throw new Error()
-    if (value.activityAt !== undefined && !validDate(value.activityAt)) throw new Error()
+    if ([value.activityAt, value.replacedAt].some(at => at !== undefined && !validDate(at))) throw new Error()
     return value as unknown as LocalPracticeRecord
   } catch { throw new PracticeStorageError('corrupt', 'Локальная запись повреждена. Она сохранена без изменений; скачайте свой код и проверьте хранилище браузера.') }
 }
@@ -76,13 +76,14 @@ export class LocalPracticeStore {
     return record
   }
 
-  /** Starts a new record in place of an unreadable one, only by the learner's explicit choice; a readable record stays. */
-  async replaceDamaged(scope: PracticeScope): Promise<void> {
-    await this.lock(practiceStorageKey(scope), () => {
-      try { this.read(scope) }
+  /** Starts a new record in place of an unreadable one, only by the learner's explicit choice; a readable record stays, and the result is false. */
+  replaceDamaged(scope: PracticeScope): Promise<boolean> {
+    return this.lock(practiceStorageKey(scope), () => {
+      try { this.read(scope); return false }
       catch (error) {
         if (!(error instanceof PracticeStorageError) || error.kind !== 'corrupt') throw error
-        this.put(scope, emptyRecord())
+        this.put(scope, { ...emptyRecord(), replacedAt: this.now() })
+        return true
       }
     })
   }

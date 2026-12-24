@@ -3,9 +3,9 @@ import type { CloudVariant, PracticeCloud } from './cloud.ts'
 import type { GradingSnapshot } from './grading.ts'
 import { solutionShown, type LocalPracticeStore, type PracticeScope, type StorageLike } from './local-progress.ts'
 
-type Known = { sessionId: string; revision: number }
+type Known = { sessionId: string; revision: number; record?: string }
 
-/** Cloud CAS for the editor. A confirmed revision survives a reload only while the device holds the same text. */
+/** Cloud CAS for the editor. A confirmed revision survives a reload only while the device holds the same text, and never outlives a damaged local record. */
 export function createCloudDrafts({ cloud, store, storage, topics }: {
   cloud: Pick<PracticeCloud, 'storageKey' | 'catalog' | 'startSession' | 'openHelp' | 'saveDraft'>
   store: Pick<LocalPracticeStore, 'read'>; storage: StorageLike; topics: () => Promise<readonly PracticeTopic[]>
@@ -22,7 +22,7 @@ export function createCloudDrafts({ cloud, store, storage, topics }: {
   const remember = (key: string, known: Known, durable: boolean) => {
     cache.set(key, known)
     // Without a local copy the editor shows older text after a reload; that text must be compared with the server again.
-    if (durable) try { storage.setItem(key, String(known.revision)) } catch { /* a full storage only costs one more comparison after a reload */ }
+    if (durable) try { storage.setItem(key, `${known.revision}${known.record ?? ''}`) } catch { /* a full storage only costs one more comparison after a reload */ }
   }
   const confirmed = (key: string) => { try { return storage.getItem(key) } catch { return null } }
   async function findVariant(scope: PracticeScope, signal?: AbortSignal): Promise<CloudVariant> {
@@ -41,14 +41,16 @@ export function createCloudDrafts({ cloud, store, storage, topics }: {
         const variant = await findVariant(scope, signal)
         assertOwner()
         const key = draftKey(scope.ownerId!, variant.id)
+        // A record started in place of a damaged one does not continue the versions confirmed for its predecessor.
+        const { replacedAt } = store.read(scope), record = replacedAt ? ` ${replacedAt}` : ''
         let known = cache.get(key)
-        if (!known) {
+        if (!known || (known.record ?? record) !== record) {
           const remote = await cloud.startSession(variant.id, signal)
           assertOwner()
-          if (remote.draft.source !== variant.starter_code && remote.draft.source !== source && String(remote.draft.revision) !== confirmed(key)) {
+          if (remote.draft.source !== variant.starter_code && remote.draft.source !== source && `${remote.draft.revision}${record}` !== confirmed(key)) {
             throw new Error('В аккаунте есть черновик, которого этот браузер ещё не видел. Ваш код остаётся в редакторе. Нажмите «Открыть облачный черновик», сравните версии и сохраните снова.')
           }
-          known = { sessionId: remote.id, revision: remote.draft.revision }
+          known = { sessionId: remote.id, revision: remote.draft.revision, record }
           cache.set(key, known)
         }
         const shown = solutionShown(store, await topics(), scope)
@@ -63,7 +65,7 @@ export function createCloudDrafts({ cloud, store, storage, topics }: {
         try { revision = await cloud.saveDraft(known.sessionId, known.revision, source, 'editor', signal) }
         catch (error) { cache.delete(key); throw error } // The next attempt compares with the server again.
         // The server has this revision even if the account changed meanwhile; the key contains the owner.
-        remember(key, { ...known, revision }, durable)
+        remember(key, { ...known, revision, record }, durable)
         assertOwner()
         return { sessionId: known.sessionId, variantId: variant.id, releaseId: variant.release_id, revision }
       })
