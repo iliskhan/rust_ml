@@ -3,7 +3,7 @@ import { createPracticeCloud, PracticeCloudError, type CloudAuthSession, type Pr
 import { PracticeAccountPanel, type PracticeAccountPanelProps } from './account/PracticeAccountPanel';
 import type { SaveCloudDraft, LoadCloudDraft, PracticeSelection } from './PracticePanel';
 import type { PracticeScope } from './local-progress';
-import { browserPracticeStore, browserStorage } from './local-progress';
+import { browserPracticeStore, browserStorage, hasStoredPractice } from './local-progress';
 import { useLearningSync } from './useLearningSync';
 import { createGrading, type GradeCode, type GradingSnapshot } from './grading';
 import { createCloudDrafts } from './cloud-drafts';
@@ -204,27 +204,36 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
   return <AccountContext.Provider value={{ cloud, emailAuthAvailable, learningSync, syncLearningNow, user, status, error, confirmationEmail, busy, signIn, signOut, signInWithPassword: (email, password) => passwordAuth(email, password, false), signUpWithPassword: (email, password) => passwordAuth(email, password, true), resendConfirmation, saveDraft: cloud && user ? saveDraft : undefined, loadDraft: cloud && user ? loadDraft : undefined, gradeCode: grading && user ? gradeCode : undefined, hasPendingGrade: grading ? scope => grading.hasPending(scope) : undefined }}>{children}</AccountContext.Provider>;
 }
 
-// After the first request the downloaded catalogue is shared, so later sections open without a placeholder.
-let practiceRequested = false;
 const practiceSpace = { minHeight: '24rem' };
+// The catalogue may arrive after the reader has scrolled away, so taking the focus must not move the page.
 const focusOnMount = (node: HTMLElement | null) => node?.focus({ preventScroll: true });
+// The button of the closed card stands lower than the pressed one and can be below the screen.
+const focusAndShow = (node: HTMLElement | null) => node?.focus();
+function storedWork(topicId?: string, ownerId?: string) {
+  // Reading window.localStorage itself can throw.
+  try { return hasStoredPractice(window.localStorage, topicId, ownerId); } catch { return false; }
+}
 
-export function PracticeSection({ lessonId, topicId, initialSelection }: { lessonId: string; topicId?: string; initialSelection?: PracticeSelection }) {
+/** Code practice stays closed until the reader opens it, unless this browser already holds work on the topic. */
+export function PracticeSection({ lessonId, topicId, initialSelection, defaultOpen }: { lessonId: string; topicId?: string; initialSelection?: PracticeSelection; defaultOpen?: boolean }) {
   const account = useContext(AccountContext);
-  const [near, setNear] = useState(() => practiceRequested || Boolean(initialSelection) || typeof IntersectionObserver === 'undefined');
-  const placeholder = useRef<HTMLDivElement>(null);
-  const hadFocus = useRef(false);
-  function open() { hadFocus.current = Boolean(placeholder.current?.contains(document.activeElement)); setNear(true); }
-  useEffect(() => {
-    if (near) { practiceRequested = true; return; }
-    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) open(); }, { rootMargin: '400px' });
-    observer.observe(placeholder.current!);
-    return () => observer.disconnect();
-  }, [near]);
-  if (!near) return <div ref={placeholder} className="panel" style={practiceSpace}><button type="button" onClick={open}>Открыть практику</button></div>;
+  const ownerId = account?.user?.id;
+  const scope = `${ownerId || 'guest'}/${topicId || lessonId}`;
+  const initial = () => ({ scope, opened: storedWork(topicId, ownerId), moveFocus: false });
+  const [state, setState] = useState(initial);
+  // A course keeps one mounted section for all its chapters.
+  if (state.scope !== scope) setState(initial());
+  const toggle = (opened: boolean) => setState({ scope, opened, moveFocus: true });
+  const alwaysOpen = Boolean(defaultOpen || initialSelection);
+  if (!alwaysOpen && !state.opened) return <section className="panel practice-closed">
+    <h3>Практика кодом — по желанию</h3>
+    <p className="note">Короткое задание на Python, JavaScript или Rust по этой теме. Урок можно пройти и без него.</p>
+    <div className="button-row"><button type="button" ref={state.moveFocus ? focusAndShow : undefined} onClick={() => toggle(true)}>Открыть практику</button></div>
+  </section>;
   return <SectionBoundary title="Практика"><Suspense fallback={<p role="status" style={practiceSpace}>Загружаем практику…</p>}>
-    {hadFocus.current && <p ref={focusOnMount} tabIndex={-1} className="note">Практика открыта.</p>}
-    <PracticePanel key={`${account?.user?.id || 'guest'}/${topicId || lessonId}`} ownerId={account?.user?.id} lessonId={lessonId} topicId={topicId} initialSelection={initialSelection} onSaveCloudDraft={account?.saveDraft} onLoadCloudDraft={account?.loadDraft} onGradeCode={account?.gradeCode} hasPendingGrade={account?.hasPendingGrade} />
+    {state.moveFocus && <p ref={focusOnMount} tabIndex={-1} className="note">Практика открыта.</p>}
+    {!alwaysOpen && <div className="button-row"><button type="button" className="quiet" onClick={() => toggle(false)}>Свернуть практику</button></div>}
+    <PracticePanel key={scope} ownerId={ownerId} lessonId={lessonId} topicId={topicId} initialSelection={initialSelection} onSaveCloudDraft={account?.saveDraft} onLoadCloudDraft={account?.loadDraft} onGradeCode={account?.gradeCode} hasPendingGrade={account?.hasPendingGrade} />
   </Suspense></SectionBoundary>;
 }
 

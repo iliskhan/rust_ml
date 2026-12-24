@@ -13,6 +13,7 @@ const samples = (min: number, max: number, fn: (x: number) => number) => Array.f
 const vectorText = (values: number[]) => `(${values.map(v => fmt(v)).join('; ')})`;
 
 export function ConceptLesson({ id }: { id: string }) {
+  const [practiceRequested, setPracticeRequested] = useState(false);
   const concept = getConcept(id);
   if (!concept) return <p>Такого понятия пока нет в учебнике. Вернитесь к предыдущему разбору.</p>;
   const source = conceptSources[concept.source];
@@ -25,7 +26,7 @@ export function ConceptLesson({ id }: { id: string }) {
     <details className="concept-formal"><summary>Точная запись и обозначения</summary><p>{concept.formal}</p></details>
     <aside className="concept-boundary"><strong>Где заканчивается этот пример</strong><p>{concept.limits}</p></aside>
     <p className="concept-source"><a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a></p>
-    <details className="concept-practice"><summary>Проверить себя: вопросы и код — по желанию</summary><PracticeSection lessonId="math" topicId={`concept.${id}`} /></details>
+    <details className="concept-practice" onToggle={() => setPracticeRequested(true)}><summary>Проверить себя: вопросы и код — по желанию</summary>{practiceRequested && <PracticeSection lessonId="math" topicId={`concept.${id}`} defaultOpen />}</details>
   </div></CurrentConcept>;
 }
 
