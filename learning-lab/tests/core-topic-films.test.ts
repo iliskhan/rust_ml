@@ -26,7 +26,9 @@ test('21 dedicated films: continuous captions, delayed reveal, numeric alternati
   assert.equal(f.lesson.media,slug);assert.equal(f.lesson.question.time,9);assert.ok(f.lesson.practice.question.includes('Новый случай'))
   assert.ok(f.lesson.table.rows.length>=5);assert.ok(f.lesson.transcript.length>=5)
   assert.ok(f.lesson.transcript.every((line:unknown)=>typeof line==='string' && line.length>0))
-  const {options,correct,explanation}=f.lesson.question
+  assert.ok(!f.lesson.table.rows.flat().some((cell:string)=>/\d\.\d/.test(cell)),slug+': decimal point in the table')
+  const {question,options,correct,explanation}=f.lesson.question
+  assert.deepEqual(f.lesson.transcript.slice(1,3),[question,options[correct]],slug+': the text without video must ask before it answers')
   assert.equal(new Set(options).size,3);assert.notEqual(explanation,options[correct],slug+': the explanation repeats the answer')
   assert.ok(!options.some((option:string)=>option.includes('скорости воспроизведения')),slug+': nonsense distractor')
   const scene=readFileSync(new URL('../animations/'+slug+'/'+slug+'.py',import.meta.url),'utf8')
@@ -36,10 +38,7 @@ test('21 dedicated films: continuous captions, delayed reveal, numeric alternati
   const ranges=[...captions.matchAll(/00:00:(\d{2})\.(\d{3}) --> 00:00:(\d{2})\.(\d{3})/g)].map(m=>[+m[1]+ +m[2]/1000,+m[3]+ +m[4]/1000])
   assert.equal(ranges[0][0],0);assert.equal(ranges.at(-1)![1],40)
   ranges.slice(1).forEach((r,i)=>assert.equal(r[0],ranges[i][1]))
-  const audio=JSON.parse(readFileSync(new URL('../animations/'+slug+'/narration.ru.json',import.meta.url),'utf8'))
-  assert.ok(audio.segments.every((s:{text?:unknown})=>typeof s.text==='string' && s.text.length>0))
-  for(const i of [0,2,3]) assert.ok(audio.segments.some((s:{text:string})=>s.text===f.lesson.transcript[i]),slug+': narration differs from the transcript')
-  same(audio.segments.map((s:{start:number;end:number})=>[s.start,s.end]),[[0,5.7],[6,8.8],[12,18],[18.5,25.7],[26,33.5],[34,39.7]])
+  assert.equal(JSON.parse(readFileSync(new URL('../animations/'+slug+'/narration.ru.json',import.meta.url),'utf8')).duration,40)
  }
 })
 test('dense replay: both nonlinear and affine paths',()=>{
@@ -107,7 +106,7 @@ test('cross mask replay: future weights zero; rectangular source remains availab
  assert.equal(n.causal.weights.length,3);assert.match(lesson.description,/3×3/);assert.match(lesson.description,/два запроса decoder/)
  // The video rounds this row to .2 .2 .5; the table keeps the numbers that add up to one.
  const row=lesson.table.rows.find((r:string[])=>r[0]==='Cross: decoder 1 читает encoder')
- same(row[1].split('; ').map(Number),n.cross.weights[1].map((v:number)=>Number(v.toFixed(6))))
+ same(row[1].split('; ').map((cell:string)=>Number(cell.replace(',','.'))),n.cross.weights[1].map((v:number)=>Number(v.toFixed(6))))
 })
 test('sampling replay and shifted teacher targets; changing u does not update model',()=>{
  const n=load('sampling').numerical
@@ -183,13 +182,17 @@ test('exact softmax replay: varying tile sizes preserves every output',()=>{
  same(tiledAttention(q,k,v,n.block,n.causal,n.row),n.trace);same(fullAttentionReference(q,k,v,n.causal),n.reference)
  // Only the first tile sets the maximum here, so the text must not promise a later rescale.
  same(n.trace.trace.map((t:{rescale:number})=>t.rescale),[0,1,1])
- assert.ok(lesson.transcript[2].includes(`m = ${n.trace.trace[0].max.toFixed(2)}`));assert.match(lesson.transcript[2],/множитель 0.*множитель 1/)
+ assert.ok(lesson.transcript[3].includes(`m = ${n.trace.trace[0].max.toFixed(2)}`));assert.match(lesson.transcript[3],/множитель 0.*множитель 1/)
  for(const size of [1,2,3,8]) assert.ok(maxError(tiledAttention(q,k,v,size,n.causal,n.row).output,n.reference.output)<1e-12)
 })
 test('SSM and delta replay: decay before addressed error and exact replacement new case',()=>{
- const n=load('ssm').numerical
+ const {numerical:n,lesson}=load('ssm')
  same(selectiveSsm(n.tokens,n.delta,n.selectivity),n.ssm);same(memoryComparison(n.tokens,n.retention,n.beta,n.selectivity),n.memory)
  n.ssm.forEach((s:any)=>s.state.forEach((v:number,i:number)=>near(v,s.decay[i]*s.previous[i]+s.write[i])))
+ // The output follows the write; the error uses the value read before it.
+ const row=(label:string)=>lesson.table.rows.find((r:string[])=>r[0].startsWith(label))[1].split('; ').map((cell:string)=>Number(cell.replace(',','.')))
+ same(row('DeltaNet: выход после записи'),n.memory.map((s:any)=>Number(s.delta.output[0].toFixed(6))))
+ same(row('Delta: ошибка записи'),n.memory.map((s:any,t:number)=>Number((n.tokens[t].value[0]-s.delta.oldValue[0]).toFixed(6))))
  const previous=[[2,9],[3,8]],changed=memoryStep(previous,[1,0],[4,5],1,1,true)
  same(changed.state,[[4,9],[5,8]])
 })

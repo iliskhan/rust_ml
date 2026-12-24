@@ -35,6 +35,13 @@ for (const slug of slugs) test(slug + ': timing, accessible alternative and geom
   const spans = [...vtt.matchAll(/00:(\d\d)\.(\d{3}) --> 00:(\d\d)\.(\d{3})/g)].map(m => [+m[1] + +m[2] / 1000, +m[3] + +m[4] / 1000]);
   assert.equal(spans[0][0], 0); assert.equal(spans.at(-1)![1], 40);
   spans.slice(1).forEach((span, i) => assert.equal(span[0], spans[i][1]));
+  const { question, options, correct, explanation } = f.lesson.question;
+  assert.equal(new Set(options).size, 3);
+  assert.doesNotMatch(options[correct], /^(Нет|Да)$/, 'the wording of the options must not give the answer away');
+  assert.ok(vtt.includes(question), 'captions ask another question');
+  assert.equal(f.lesson.transcript[1], question);
+  // This film explains the answer over two captions.
+  if (slug !== 'superposition') { assert.ok(vtt.includes(explanation)); assert.equal(f.lesson.transcript[2], explanation); }
 });
 
 test('film lists import only the fixture parts that the player shows', () => {

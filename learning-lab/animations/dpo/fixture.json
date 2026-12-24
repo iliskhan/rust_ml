@@ -255,13 +255,14 @@
       }
     ],
     "question": {
-      "question": "Reference тоже обучается?",
+      "question": "Чьи logits меняет шаг DPO?",
       "options": [
-        "Нет",
-        "Да"
+        "Только обучаемой policy",
+        "Только reference",
+        "Обеих моделей"
       ],
       "correct": 0,
-      "explanation": "Нет, градиент обновляет только logits policy.",
+      "explanation": "Reference заморожена. Градиент меняет logits только обучаемой policy.",
       "time": 9
     },
     "practice": {
@@ -275,8 +276,8 @@
     },
     "transcript": [
       "Предпочтительный ответ сравнивается относительно замороженной reference policy.",
-      "Reference тоже обучается?",
-      "Нет, градиент обновляет только logits policy.",
+      "Чьи logits меняет шаг DPO?",
+      "Reference заморожена. Градиент меняет logits только обучаемой policy.",
       "Малая категориальная policy; нет reward model и PPO.",
       "Примените числа ролика, измените условие, проверьте новый случай и верните настройки."
     ],

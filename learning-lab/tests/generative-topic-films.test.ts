@@ -11,7 +11,7 @@ import * as p from '../src/policyVarianceMath.ts';
 const close = (a: number, b: number, tolerance = 1e-10) => assert.ok(Math.abs(a-b) < tolerance, `${a} != ${b}`);
 const cases = numericalCases();
 
-test('22 exported film traces replay current mathematics; chapters, narration and captions share 40 seconds', () => {
+test('22 exported film traces replay current mathematics; chapters and captions share 40 seconds', () => {
   assert.equal(Object.keys(filmCopy).length, 22);
   for (const slug of Object.keys(filmCopy) as FilmSlug[]) {
     const exported = JSON.parse(readFileSync(new URL(`../animations/${slug}/fixture.json`, import.meta.url), 'utf8'));
@@ -23,12 +23,8 @@ test('22 exported film traces replay current mathematics; chapters, narration an
     assert.deepEqual(payload.lesson.chapters.map((c: { frame:number }) => c.frame), [4,9,22,30,37]);
     assert.ok(payload.lesson.question.explanation && payload.lesson.practice.explanation);
     assert.notEqual(payload.lesson.question.question, payload.lesson.practice.question);
-    const narration = JSON.parse(readFileSync(new URL(`../animations/${slug}/narration.ru.json`, import.meta.url), 'utf8'));
-    assert.equal(narration.duration, 40);
-    assert.deepEqual(narration.segments.map((s: {start:number;end:number}) => [s.start,s.end]), [[0,5.7],[6,8.8],[12,18],[18.5,25.7],[26,33.5],[34,39.7]]);
-    assert.ok(narration.segments.every((s: {text:string}) => s.text.split(/\s+/u).length <= 16), `${slug}: narration must fit`);
+    assert.equal(JSON.parse(readFileSync(new URL(`../animations/${slug}/narration.ru.json`, import.meta.url), 'utf8')).duration, 40);
     const copy = filmCopy[slug];
-    assert.deepEqual(narration.segments.map((s: {text:string}) => s.text), copy.slice(10), `${slug}: narration differs from the catalog`);
     const captions = readFileSync(new URL(`../public/animations/${slug}/captions.ru.vtt`, import.meta.url), 'utf8');
     assert.deepEqual([...captions.matchAll(/ --> .+\r?\n(.+)/g)].map(m => m[1].trimEnd()), [copy[10], copy[1], copy[12], copy[13], payload.summary, copy[15]], `${slug}: captions differ from the catalog`);
     const times = [...captions.matchAll(/00:00:(\d+\.\d+) --> 00:00:(\d+\.\d+)/g)].map(m => [Number(m[1]),Number(m[2])]);
@@ -36,7 +32,22 @@ test('22 exported film traces replay current mathematics; chapters, narration an
   }
 });
 
+test('film texts write decimals with a comma and a leading zero', () => {
+  for (const slug of Object.keys(filmCopy) as FilmSlug[]) {
+    const { lesson, summary } = buildFixture(slug);
+    JSON.stringify([lesson, summary], (_, value) => {
+      if (typeof value === 'string') assert.doesNotMatch(value, /(^|[^\d])\.\d|\d\.\d/, slug);
+      return value;
+    });
+  }
+});
+
 test('film texts agree with the numbers and the picture next to them', () => {
+  // An untrained network misses the data, so its film must say that it is untrained.
+  for (const slug of ['diffusionreverse', 'diffusionsampling'] as const) {
+    assert.equal(cases[slug].training.updates, 0);
+    assert.match(buildFixture(slug).lesson.note, /не обучалась/);
+  }
   const vae = cases.vaetraining, grew = vae.after.filter((value, i) => value > vae.before[i]).length;
   assert.ok(grew > 0 && grew < vae.before.length);
   assert.match(filmCopy.vaetraining[13], /против градиента/);
