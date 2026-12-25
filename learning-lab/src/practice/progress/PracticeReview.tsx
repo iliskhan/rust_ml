@@ -5,7 +5,7 @@ import { ExplanationLink, QuizQuestion } from '../QuizQuestion'
 import { knownAnswers, recordAnswer, type TopicWork } from './learning-progress'
 import { reviewQuestions, reviewSize, type ReviewQuestion } from './practice-navigation'
 
-/** `first` says whether the first answer of this round was right without the explanation; a skipped question has none. */
+/** `first` says whether the first answer of this round was right without the explanation; an explanation opened before any answer counts as «not right», a skipped question has none. */
 type Round = { questions: ReviewQuestion[]; at: number; first: (boolean | undefined)[] }
 
 function Question({ question, store, last, onAnswer, onNext }: { question: ReviewQuestion; store: LocalPracticeStore; last: boolean; onAnswer: (right: boolean) => void; onNext: () => void }) {
@@ -16,7 +16,7 @@ function Question({ question, store, last, onAnswer, onNext }: { question: Revie
   const skipped = answers === before && !explained
   return <>
     <details><summary>Условие задания</summary><p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div></details>
-    <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => setExplained(true)} onAnswer={(answer, right) => {
+    <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => { setExplained(true); onAnswer(false) }} onAnswer={(answer, right) => {
       setAnswers([...answers, right]); onAnswer(right && !explained)
       // A later entry of a history that already has an answer, so the first answer stays the first.
       return recordAnswer(store, scope, answers, answer, right)

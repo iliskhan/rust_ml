@@ -62,7 +62,7 @@ export function mount(element) {
 type Node = { type: string; props: Record<string, any> }
 type Root = { focused?: string; first: unknown; tree: unknown; render(): void; unmount(): void }
 type Component = { name: string }
-let server: ViteDevServer, mount: (element: unknown) => Root, Panel: Component, Progress: Component, Review: Component, Provider: Component, Account: Component, Section: Component
+let server: ViteDevServer, mount: (element: unknown) => Root, Panel: Component, Progress: Component, Review: Component, Provider: Component, Account: Component, Section: Component, knownAnswers: (scope: PracticeScope, stored: { correct: boolean }[]) => boolean[]
 let values: Map<string, string>, full = false, lock = Promise.resolve(), tick = () => {}, requests: string[] = [], links: { href: string; download: string }[] = [], address = ''
 const page = globalThis as unknown as Record<string, unknown>, originals = new Map<string, PropertyDescriptor | undefined>()
 const define = (name: string, value: unknown) => { originals.set(name, Object.getOwnPropertyDescriptor(page, name)); Object.defineProperty(page, name, { value, configurable: true, writable: true }) }
@@ -96,7 +96,9 @@ before(async () => {
     plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? hooks : undefined }],
   })
   mount = (await server.ssrLoadModule('react')).mount
-  Panel = (await server.ssrLoadModule('/src/practice/PracticePanel.tsx')).PracticePanel
+  Panel = (await server.ssrLoadModule('/src/practice/PracticePanel.tsx')).PracticePanel;
+  // The answers that storage refused live in the module that the panel loads.
+  ({ knownAnswers } = await server.ssrLoadModule('/src/practice/progress/learning-progress.ts'))
   Progress = (await server.ssrLoadModule('/src/practice/progress/PracticeProgress.tsx')).PracticeProgress
   Review = (await server.ssrLoadModule('/src/practice/progress/PracticeReview.tsx')).PracticeReview;
   ({ PracticeCloudProvider: Provider, PracticeAccount: Account, PracticeSection: Section } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx'))
@@ -692,8 +694,11 @@ test('answers that storage refused count until the page is closed', async () => 
     const { exercises } = practiceTopics.find(topic => topic.id === topicId)!
     full = true; storage.getItem = read
     try {
-      const root = show(exercises[0].id)
+      const root = show(exercises[0].id), lesson = show(exercises[0].id)
       await answerWith(root, exercises[0].id, false); await answerWith(root, exercises[0].id, false)
+      await settle(lesson); assert.ok(button(lesson, 'Показать разбор'), 'the same question in another open place knows both misses'); lesson.unmount()
+      const scope = { releaseId: practiceRelease, exerciseId: exercises[0].id, language: 'python' as const }
+      assert.deepEqual([knownAnswers(scope, []), knownAnswers({ ...scope, ownerId: 'ann' }, [])], [[false, false], []], 'the answers of a guest are not the answers of an account')
       pick(root, exercises[1].id); await answerWith(root, exercises[1].id, false); await answerWith(root, exercises[1].id, false); pick(root, exercises[0].id)
       await answerWith(root, exercises[0].id, true)
       assert.match(text(quiz(root)), /Верно с 3-й попытки\..*Ответ не записан/)
@@ -702,7 +707,8 @@ test('answers that storage refused count until the page is closed', async () => 
       assert.match(text(quiz(root)), /В этой теме вы ответили на все вопросы\./); assert.ok(!button(root, 'Ответить на вопрос задания'))
       root.unmount()
       full = false; storage.getItem = getItem
-      const freed = show(exercises[1].id); await answerWith(freed, exercises[1].id, true); assert.match(text(quiz(freed)), /Верно с 3-й попытки\./); freed.unmount()
+      const freed = show(exercises[1].id); await answerWith(freed, exercises[1].id, true); assert.match(text(quiz(freed)), /Верно с 3-й попытки\./)
+      assert.match(summary(freed), /Вопросы: 0 из 3 с первой попытки/, 'the count agrees with the message'); freed.unmount()
       const again = show(exercises[1].id); await answerWith(again, exercises[1].id, true)
       assert.match(text(quiz(again)), /Верно\. /, 'a stored answer after refused ones is the fourth, not the first'); again.unmount()
     } finally { full = false; storage.getItem = getItem }
@@ -865,6 +871,17 @@ test('the review asks three met questions, stores one answer for each and takes 
   await answerWith(missed, met[1], true); assert.match(text(quiz(missed)), /Верно, но уже после разбора/)
   for (const step of ['Следующий вопрос →', 'Пропустить вопрос →', 'Закончить повторение']) { button(missed, step).props.onClick(); await settle(missed) }
   assert.match(text(missed.tree), /Сразу верно: 0 из 1\..+ — к объяснениюНачать ещё раз$/, 'an answer after the explanation is not right at once'); missed.unmount()
+  values.set(practiceStorageKey(scopeOf(met[1])), JSON.stringify({ ...work, history: [1, 2].map(n => ({ answer: 1, correct: false, at: day(n), draftRevision: 0 })) }))
+  const read = openReview()
+  for (const step of ['Начать', 'Показать разбор', 'Следующий вопрос →', 'Пропустить вопрос →', 'Закончить повторение']) { button(read, step).props.onClick(); await settle(read) }
+  assert.match(text(read.tree), /Сразу верно: 0 из 1\..+ — к объяснениюНачать ещё раз$/, 'an explanation opened without an answer is not a skip'); read.unmount()
+  put(met[0], 4); put(met[2], 5); values.set(practiceStorageKey(scopeOf(met[1])), JSON.stringify({ ...work, history: [{ answer: 1, correct: false, at: day(1), draftRevision: 0 }] }))
+  full = true
+  for (const [right, said] of [[false, /Снова не совпало/], [true, /Верно с 3-й попытки/]] as const) {
+    const round = openReview(); button(round, 'Начать').props.onClick(); await settle(round)
+    await answerWith(round, met[1], right); assert.match(text(quiz(round)), said, 'a refused answer of an earlier round counts'); round.unmount()
+  }
+  full = false
   const blocked = mount({ type: Review, key: null, props: { topics: readLearningProgress(new LocalPracticeStore({ getItem() { throw new Error('blocked') }, setItem() {} }), practiceTopics, practiceRelease).topics, store: store() } })
   assert.equal(text(blocked.tree), '', 'nothing is promised where no answer can be kept'); blocked.unmount()
 })

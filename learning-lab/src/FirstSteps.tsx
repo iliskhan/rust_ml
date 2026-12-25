@@ -145,7 +145,8 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
     flushSync(() => setAnswer({ ...judged, check: answer.check + 1 }));
     // The choice comes after the fields and the roles, so its index is the first radio button.
     if (judged.unfinished.length) form.querySelectorAll<HTMLElement>('input, select')[judged.unfinished[0]].focus();
-    form.querySelector('.first-steps-gap')?.scrollIntoView({ block: 'nearest' });
+    // After the form stands the status line with the verdict.
+    (form.querySelector('.first-steps-gap') ?? form.nextElementSibling)?.scrollIntoView({ block: 'nearest' });
     setLeft(false);
   }
   // A long form hides the status line, so its message also stands at the first unfinished answer. The status line speaks it once; the answer refers to it only after the focus has left, so the same text does not come at once as a description and as a status.
@@ -154,7 +155,8 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
   const choiceIndex = fields.length + (roles?.length ?? 0);
   return <Step mission={id} step="case">
     <Blocks blocks={[...story, picture]} />
-    <form key={instance} className="first-steps-answers" noValidate onSubmit={check} onBlur={() => setLeft(true)}>
+    {/* The second click of a double click does nothing: a message may have moved an option under the pointer, and the same answer needs no second check. */}
+    <form key={instance} className="first-steps-answers" noValidate onSubmit={check} onBlur={() => setLeft(true)} onClick={event => { if (event.detail > 1) event.preventDefault(); }}>
       {fields.map((field, index) => <label key={field}>{field}{gap(index)}<input type="number" inputMode="numeric" step={1} min={0} autoComplete="off" aria-invalid={answer.unfinished.includes(index) || undefined} aria-describedby={reason(index)} /></label>)}
       {roles && <fieldset><legend>Что это? Выбери для каждой строки</legend>{roles.map((what, index) => <label key={what} className="first-steps-role">
         <span>{index + 1}. «{rich(what)}»</span>

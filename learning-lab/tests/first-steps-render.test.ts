@@ -145,7 +145,11 @@ test('the missions page', async t => {
       assert.match(source, /removeEventListener\('hashchange', apply\);\n  \}, \[mission\]\);/);
       assert.match(source, /if \(judged\.unfinished\.length\) form\.querySelectorAll<HTMLElement>\('input, select'\)\[judged\.unfinished\[0\]\]\.focus\(\);/);
       // The message of an unfinished answer also stands at that answer and is scrolled into view; the answer refers to it only after the focus has left.
-      assert.match(source, /form\.querySelector\('\.first-steps-gap'\)\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n    setLeft\(false\);/);
+      // Without one the status line with the verdict is, and that line follows the form.
+      assert.match(source, /\(form\.querySelector\('\.first-steps-gap'\) \?\? form\.nextElementSibling\)\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n    setLeft\(false\);/);
+      assert.match(source, /<\/form>\n(?: *\{\/\*[^\n]*\n)? *<p id=\{`\$\{id\}-message`\} role="status"/);
+      // The second click of a double click neither changes an option nor checks again.
+      assert.match(source, /<form key=\{instance\} [^\n]*onClick=\{event => \{ if \(event\.detail > 1\) event\.preventDefault\(\); \}\}>/);
       for (const place of ['{field}{gap(index)}<input', '</select>{gap(fields.length + index)}', '</label>)}{gap(choiceIndex)}</fieldset>']) assert.ok(source.includes(place), place);
       // An option that comes true by luck gets no verdict: «Прогноз подтвердился» would praise the wrong reason, and the other verdict would be false.
       // The pressed button wins over the status line when a low window cannot hold both.

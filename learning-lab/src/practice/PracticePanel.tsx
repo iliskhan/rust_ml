@@ -236,13 +236,13 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
 
   useEffect(() => {
     const update = () => {
+      // A lesson stays mounted while the same question is answered in #practice, in another tab or on another device. This comes first: it also works when storage cannot be read.
+      const stored = storedAnswers()
+      setAnswers(current => stored.length > current.length ? stored : current)
       try {
         const next = store.read(scope)
         setRecord(next)
         setVisibleHelp(current => [...new Set([...current, ...next.help.map(receipt => receipt.kind)])])
-        // A lesson stays mounted while the same question is answered in #practice, in another tab or on another device.
-        const stored = storedAnswers()
-        setAnswers(current => stored.length > current.length ? stored : current)
         // The damaged record was replaced, here or in another tab; the revisions of the new one start again.
         const replaced = edit.blocked && !edit.conflict
         if (replaced) { edit.revision = 0; edit.blocked = false; edit.error = '' }

@@ -91,13 +91,18 @@ export function knownAnswers(scope: PracticeScope, stored: readonly { correct: b
 export async function recordAnswer(store: LocalPracticeStore, scope: PracticeScope, known: readonly boolean[], answer: number, right: boolean) {
   const key = questionKey(scope), all = [...known, right]
   if (refused.has(key)) refused.set(key, all)
-  try { return await store.recordQuiz(scope, answer, right) } catch (error) { refused.set(key, all); throw error }
+  try { return await store.recordQuiz(scope, answer, right) } catch (error) {
+    refused.set(key, all)
+    // A stored answer tells the other open panels itself; a refused one has to be announced here.
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('rustml-practice-change'))
+    throw error
+  }
 }
 
-/** The one meaning of «с первой попытки»: the first stored answer was right. Questions that are easy to guess are left out. */
+/** The one meaning of «с первой попытки»: the first known answer was right. Questions that are easy to guess are left out. */
 export function countFirstTries(work: readonly Pick<ExerciseWork, 'exercise' | 'answers'>[]) {
   const counted = work.filter(({ exercise }) => !guessableQuiz(exercise)), answered = counted.filter(({ answers }) => answers.length)
-  return { right: answered.filter(({ answers }) => answers[0].correct).length, answered: answered.length, total: counted.length }
+  return { right: answered.filter(({ answers }) => knownAnswers(answers[0].scope, answers)[0]).length, answered: answered.length, total: counted.length }
 }
 
 export const helpNames = (kinds: readonly string[]) => [['hint-', 'намёк'], ['explanation', 'разбор'], ['solution', 'готовый код']].filter(([start]) => kinds.some(kind => kind.startsWith(start))).map(([, name]) => name).join(', ')
