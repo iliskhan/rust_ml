@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement as h, type ComponentType, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { lessonRoute, explanationHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace } from '../src/lesson-routing.ts';
+import { lessonRoute, explanationHref, conceptFromHash, conceptHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace } from '../src/lesson-routing.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
 import { practiceTopics } from '../src/practice/all-catalog.ts';
 
@@ -52,6 +52,25 @@ test('the last place keeps the lesson and its chapter, never a service page, and
   assert.equal(lastPlace(undefined, known), null);
 });
 
+test('an address names an open concept next to its lesson and chapter, and the last place forgets the concept', () => {
+  assert.equal(conceptHref('loss', undefined, 'softmax'), '#loss?concept=softmax');
+  assert.equal(conceptHref('loss', 'unit.loss.bce', 'softmax'), '#loss?topic=unit.loss.bce&concept=softmax');
+  for (const topicId of [null, 'unit.loss.bce']) {
+    const hash = conceptHref('loss', topicId, 'chain-rule');
+    assert.equal(conceptFromHash(hash), 'chain-rule');
+    assert.deepEqual(lessonRoute(hash), { lessonId: 'loss', topicId });
+  }
+  assert.equal(conceptFromHash('#loss?concept=softmax&topic=unit.loss.bce'), 'softmax');
+  for (const hash of ['', '#loss', '#concept=softmax', '#loss?topic=concept', '#loss?concept=', '#access_token=secret&concept=softmax']) assert.equal(conceptFromHash(hash), null, hash);
+  let stored = '';
+  const storage = { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; } };
+  for (const [hash, place] of [['#loss?concept=softmax', '#loss'], ['#loss?topic=unit.loss.bce&concept=softmax', '#loss?topic=unit.loss.bce'], ['#sources?concept=softmax', '#loss?topic=unit.loss.bce']]) {
+    rememberPlace(storage, hash);
+    assert.equal(stored, place, hash);
+  }
+  assert.equal(lastPlace(storage, ['loss']), '#loss?topic=unit.loss.bce');
+});
+
 // The project has no DOM library, so this drives the two real hooks with the few React functions they call.
 const hooks = `
 let cells = [], index = 0
@@ -62,6 +81,106 @@ export const useLayoutEffect = () => {}
 export const jsxDEV = () => null
 export const open = hook => { cells = []; return () => { index = 0; return hook() } }
 `;
+const providerHooks = `${hooks.replace('useLayoutEffect = () => {}', 'useLayoutEffect = (run, deps) => { layout = true; useEffect(run, deps); layout = false }').replace('jsxDEV = () => null', 'jsxDEV = (type, props) => props')}
+export const useReducer = (reduce, start, init) => { const [value, set] = useState(() => init(start)); return [value, action => set(state => reduce(state, action))] }
+export const createContext = () => ({})
+export let layout = false
+`;
+type Learning = { navigation: { path: string[] }; openConcept: (id: string, trigger: unknown) => void; back: () => void; jump: (index: number) => void; close: () => void };
+test('the address names the open concept: it opens with the page, follows the reader and comes back clean', async () => {
+  const page = globalThis as unknown as Record<string, unknown>, names = ['window', 'document', 'requestAnimationFrame', 'HTMLElement', 'HashChangeEvent'];
+  const originals = names.map(name => [name, Object.getOwnPropertyDescriptor(page, name)] as const);
+  let state: Record<string, unknown> | null = null, hash = '', entries = 0, replays = 0, focused = 0, early = false, arrive = () => {}, later = () => {};
+  const visit = (address: string, entry: typeof state = null) => { hash = address; state = entry; };
+  const values: Record<string, unknown> = {
+    window: {
+      location: { get hash() { return hash; } },
+      history: { get state() { return state; }, replaceState: (next: typeof state, _title: string, href: string) => { entries++; visit(href, next); } },
+      addEventListener: (_type: string, listener: typeof arrive) => { arrive = listener; early = react.layout; }, removeEventListener() {},
+      setTimeout: (run: typeof later) => { later = run; return 1; }, clearTimeout: () => { later = () => {}; }, dispatchEvent: () => { replays++; },
+    },
+    document: { activeElement: null, querySelector: () => ({ focus: () => { focused++; } }) },
+    requestAnimationFrame: (run: () => void) => { frame = run; return 1; }, HTMLElement: class {}, HashChangeEvent: Event,
+  };
+  let frame = () => {}, react: { layout: boolean; open: (hook: () => Learning) => () => Learning };
+  const server = await createServer({
+    root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false }, ssr: { noExternal: ['react'] },
+    plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? providerHooks : undefined }],
+  });
+  try {
+    for (const name of names) Object.defineProperty(page, name, { configurable: true, writable: true, value: values[name] });
+    react = await server.ssrLoadModule('react') as typeof react;
+    const { open } = react, { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const start = (address: string, entry: typeof state = null): (() => Learning) => { visit(address, entry); const render = open(() => LearningProvider({ children: null }).value); render(); return render; };
+    /** Runs one action of the reader and returns the address after it. */
+    const after = (learning: () => Learning, act: (value: Learning) => void) => { act(learning()); learning(); return hash; };
+
+    const button = { isConnected: true }, chapter = '#loss?topic=unit.loss.bce';
+    let learning = start(chapter, { tab: true });
+    assert.equal(after(learning, value => value.openConcept('softmax', button)), `${chapter}&concept=softmax`);
+    assert.equal(after(learning, value => value.openConcept('vector', button)), `${chapter}&concept=vector`);
+    assert.equal(after(learning, value => value.openConcept('nothing', button)), `${chapter}&concept=vector`);
+    assert.equal(after(learning, value => value.openConcept('gradient', button)), `${chapter}&concept=gradient`);
+    assert.equal(after(learning, value => value.back()), `${chapter}&concept=vector`);
+    assert.equal(after(learning, value => value.jump(0)), `${chapter}&concept=softmax`);
+    assert.equal(after(learning, value => value.close()), chapter);
+    assert.deepEqual(state, { tab: true }, 'the mark of a chapter tab stays, so Back still does not jump');
+    frame();
+    assert.deepEqual([focused, replays], [0, 0], 'the button that opened the concept gets the focus');
+
+    learning = start(`${chapter}&concept=softmax`);
+    assert.deepEqual([learning().navigation.path, hash], [['softmax'], `${chapter}&concept=softmax`]);
+    assert.equal(after(learning, value => value.close()), chapter);
+    frame();
+    assert.deepEqual([focused, replays], [1, 1], 'the link to the chapter moves to its heading only now');
+    learning = start(`${chapter}&concept=softmax`, { tab: true });
+    after(learning, value => value.close()); frame();
+    assert.deepEqual([focused, replays], [2, 1], 'a reload after a chapter tab does not move');
+
+    entries = 0;
+    for (const [address, clean] of [['#loss?concept=nothing', '#loss'], ['#loss?concept=__proto__', '#loss'], ['#access_token=secret&type=signup', '#access_token=secret&type=signup']]) {
+      learning = start(address);
+      assert.deepEqual([learning().navigation.path, hash], [[], clean], address);
+    }
+    assert.equal(entries, 2, 'an address without a concept is not rewritten');
+    learning = start('');
+    assert.equal(after(learning, value => value.openConcept('gradient', button)), '#map?concept=gradient');
+    assert.equal(after(learning, value => value.close()), '#map');
+
+    learning = start('#loss'); after(learning, value => value.openConcept('gradient', button));
+    visit('#advanced?concept=softmax'); arrive();
+    assert.equal(early, true, 'the listener is added before those of the shell and the courses, which change the address');
+    assert.deepEqual(learning().navigation.path, [], 'the shell sees a closed dialog when it changes the lesson');
+    visit('#advanced?topic=unit.advanced.lora', { tab: true }); later(); learning();
+    assert.equal(hash, '#advanced?topic=unit.advanced.lora&concept=softmax', 'a course wrote its open chapter in between');
+    assert.deepEqual([learning().navigation.path, state], [['softmax'], { tab: true }]);
+    frame = () => {}; after(learning, value => value.close()); frame();
+    assert.equal(focused, 3, 'the button in the lesson that was left does not count');
+    after(learning, value => value.openConcept('gradient', button));
+    visit('#advanced'); arrive();
+    assert.deepEqual([learning().navigation.path, hash], [[], '#advanced'], 'Back to an address without a concept closes it');
+  } finally {
+    for (const [name, descriptor] of originals) if (descriptor) Object.defineProperty(page, name, descriptor); else Reflect.deleteProperty(page, name);
+    await server.close();
+  }
+});
+
+test('the header of a concept is one row: lesson and path, a way back only when there is one, and close', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window, originalError = console.error;
+  // The server renderer warns about effects; browsers do not use this renderer.
+  console.error = () => {};
+  globalThis.window = { location: { hash: '#loss?concept=softmax' } } as unknown as Window & typeof globalThis;
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx'), { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx'), { KnowledgeExplorer } = await server.ssrLoadModule('/src/KnowledgeExplorer.tsx');
+    const html = renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(KnowledgeExplorer, { lessonTitle: 'Функции потерь' }))));
+    const header = html.match(/<header class="explorer-header">(.*?)<\/header>/s)![1];
+    assert.deepEqual([...header.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(match => match[1].replace(/<[^>]*aria-hidden="true"[^>]*>[^<]*<\/[^>]*>|<[^>]*>/g, '')), ['Функции потерь', 'Вернуться к уроку']);
+    assert.match(header, /<span aria-current="page"[^>]*>Softmax<\/span>/);
+    assert.match(html, /<h2 id="concept-heading-softmax" tabindex="-1">Softmax: /);
+  } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
+});
+
 test('a tab rewrites the address of its lesson without a jump, and a link still moves to the heading', async () => {
   const page = globalThis as unknown as Record<string, unknown>, names = ['window', 'document', 'requestAnimationFrame', 'cancelAnimationFrame', 'HTMLDetailsElement'];
   const originals = names.map(name => [name, Object.getOwnPropertyDescriptor(page, name)] as const);
