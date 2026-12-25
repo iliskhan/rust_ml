@@ -223,18 +223,28 @@ export function PracticeSection({ lessonId, topicId, initialSelection, defaultOp
   const [state, setState] = useState(initial);
   // A course keeps one mounted section for all its chapters.
   if (state.scope !== scope) setState(initial());
+  // A lesson stays mounted while the reader writes code in #practice or in another tab. A card that the reader closed stays closed.
+  useEffect(() => {
+    const update = () => setState(current => current.opened || current.moveFocus || !storedWork(topicId, ownerId) ? current : { ...current, opened: true });
+    window.addEventListener('rustml-practice-change', update);
+    window.addEventListener('storage', update);
+    return () => { window.removeEventListener('rustml-practice-change', update); window.removeEventListener('storage', update); };
+  }, [topicId, ownerId]);
   const toggle = (opened: boolean) => setState({ scope, opened, moveFocus: true });
   const alwaysOpen = Boolean(defaultOpen || initialSelection);
-  if (!alwaysOpen && !state.opened) return <section className="panel practice-closed">
+  const closed = <section className="panel practice-closed">
     <h3>Практика кодом — по желанию</h3>
     <p className="note">Короткое задание на Python, JavaScript или Rust по этой теме. Урок можно пройти и без него.</p>
     <div className="button-row"><button type="button" ref={state.moveFocus ? focusAndShow : undefined} onClick={() => toggle(true)}>Открыть практику</button></div>
   </section>;
-  return <SectionBoundary title="Практика"><Suspense fallback={<p role="status" style={practiceSpace}>Загружаем практику…</p>}>
+  const practice = <SectionBoundary title="Практика"><Suspense fallback={<p role="status" style={practiceSpace}>Загружаем практику…</p>}>
     {state.moveFocus && <p ref={focusOnMount} tabIndex={-1} className="note">Практика открыта.</p>}
     {!alwaysOpen && <div className="button-row"><button type="button" className="quiet" onClick={() => toggle(false)}>Свернуть практику</button></div>}
     <PracticePanel key={scope} ownerId={ownerId} lessonId={lessonId} topicId={topicId} initialSelection={initialSelection} onSaveCloudDraft={account?.saveDraft} onLoadCloudDraft={account?.loadDraft} onGradeCode={account?.gradeCode} hasPendingGrade={account?.hasPendingGrade} signInAvailable={Boolean(account?.cloud)} headingLevel={headingLevel ?? (alwaysOpen ? 2 : 3)} />
   </Suspense></SectionBoundary>;
+  // The browser keeps in place the first element on the screen that survives the change. Without this shared parent
+  // that is the text below the card, and the page moves past the practice that was just opened.
+  return alwaysOpen ? practice : <div>{state.opened ? practice : closed}</div>;
 }
 
 export function PracticeAccount() {

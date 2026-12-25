@@ -68,7 +68,7 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
   return <section className="practice-panel panel" id={`${id}-practice`} aria-labelledby={`${id}-title`}>
     <span className="eyebrow">Практика</span>
     <Heading id={`${id}-title`}>{topic?.title ?? 'Заданий пока нет'}</Heading>
-    <p>{ownerId ? 'Ответы и история помощи сохраняются в аккаунте.' : 'Ответы и код хранятся только в этом браузере.'} Вопрос проверяет понимание.</p>
+    <p>{ownerId ? 'Ответы и история помощи сохраняются в аккаунте.' : 'Без входа ответы и код не отправляются на сервер.'} Вопрос проверяет понимание.</p>
     {!topic || !exercise ? <p className="note">Для этого урока в текущем выпуске ещё нет практики. Чтение урока доступно без ограничений.</p> : <>
       <div className="practice-selectors">
         <label htmlFor={`${id}-topic`}>Тема<select id={`${id}-topic`} value={topic.id} disabled={saving} onChange={event => { setTopicId(event.target.value); setExerciseId('') }}>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
@@ -123,12 +123,24 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
   const [historyOpen, setHistoryOpen] = useState(false)
   const [answered, setAnswered] = useState(false)
   const [resultsShown, setResultsShown] = useState(false)
+  // An untouched starter is not work, an unreadable record is. Drafts in the other languages are named only in the table inside the code block.
+  const hasWork = (answers: boolean) => (Object.keys(languageLabels) as PracticeLanguage[]).some(language => {
+    try {
+      const { draft, help, history } = store.read({ ...scope, language })
+      return help.length > 0 || (answers && history.length > 0) || (draft !== null && draft.code !== exercise.starter[language])
+    } catch { return true }
+  })
   // The code starts open when it holds work or a message about it; a closed editor could not take the requested focus.
   const [codeOpen, setCodeOpen] = useState(() => {
-    const { draft, help, history } = initial.record
-    if (autoFocus || initial.error || edit.dirty || edit.conflict || help.length || history.length || (draft && draft.code !== exercise.starter[scope.language])) return true
+    if (autoFocus || initial.error || edit.dirty || edit.conflict || hasWork(true)) return true
     try { return Boolean(hasPendingGrade?.(scope)) } catch { return false } // The effect below reports this error.
   })
+  // Work can appear later in #practice or in another tab, while the lesson keeps this editor. An answer given here must not open the code.
+  const workShown = useRef(codeOpen)
+  const title = useRef<HTMLHeadingElement>(null)
+  // The requested focus goes to the reader's own text; without it, to the task, because the starter stands far below it.
+  const ownText = code !== exercise.starter[scope.language]
+  useEffect(() => { if (autoFocus && !ownText) title.current?.focus() }, [])
   const [cloudCode, setCloudCode] = useState<string | null>(null)
   const [gradeStatus, setGradeStatus] = useState('')
   const [gradingBusy, setGradingBusy] = useState(false)
@@ -178,6 +190,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
           edit.revision = next.draft.revision; edit.code = next.draft.code; edit.dirty = false; edit.status = edit.error = ''
         } else if (replaced && edit.dirty) persist(edit.code)
       } catch (error) { edit.error ||= errorMessage(error) }
+      if (!workShown.current && (edit.dirty || hasWork(false))) { workShown.current = true; setCodeOpen(true) }
       redraw(count => count + 1)
     }
     if (edit.dirty && !edit.views.size && !edit.error) edit.status = 'Есть несохранённый код из этой сессии. Сохраните или скачайте файл.'
@@ -270,7 +283,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
   </>
 
   return <div className="practice-editor">
-    <Title>{exercise.title}</Title>
+    <Title ref={title} tabIndex={-1}>{exercise.title}</Title>
     <p className="practice-mode">{exercise.evidenceScope === 'repeat' ? 'Повторение известных примеров: разбор и варианты A/B используют общий банк. Результаты сохраняются, но самостоятельный перенос этой темы пока не подтверждается.' : exercise.mode === 'transfer' ? 'Перенос на новые условия. Подсказки учитываются в каждом варианте отдельно, а открытое полное решение — во всех заданиях с таким же решением.' : 'Разберите правило и напишите небольшой фрагмент.'}</p>
     <div className="practice-statement">
       <p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div>
@@ -291,7 +304,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
     <details id={`${id}-details`} className="practice-code" open={codeOpen} onToggle={event => setCodeOpen(event.currentTarget.open)}>
       <summary>Написать код</summary>
       <label htmlFor={`${id}-code`}>Ваш код · {languageLabels[scope.language]}</label>
-      <textarea id={`${id}-code`} autoFocus={autoFocus} value={code} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" rows={16} aria-describedby={`${id}-save ${id}-execution`} onChange={event => persist(event.target.value)} />
+      <textarea id={`${id}-code`} autoFocus={autoFocus && ownText} value={code} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" rows={16} aria-describedby={`${id}-save ${id}-execution`} onChange={event => persist(event.target.value)} />
       <p id={`${id}-save`} className="note">{record.draft ? `На этом устройстве сохранена версия ${record.draft.revision}.` : code === exercise.starter[scope.language] ? 'Стартовый фрагмент. Дополните свою функцию.' : 'Этот код ещё не сохранён на устройстве.'}</p>
       <p className="note">{onSaveCloudDraft ? 'Автосохранение — в этом браузере. Чтобы перенести текущий код на другое устройство, нажмите «Сохранить в аккаунте».' : 'Чтобы перенести код на другое устройство, скачайте файл.'}{onGradeCode && ' Сохранение не проверяет код и не подтверждает освоение.'}</p>
       <div className="button-row">
@@ -314,8 +327,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
       <p id={`${id}-execution`} className="note">{onGradeCode ? 'Сервер сверяет код с открытыми примерами; сколько их проверено, показывает результат. Отклонение неверных входов он не проверяет.'
         : scope.ownerId ? 'Серверный исполнитель ещё не подключён. Вопрос выше — самопроверка понимания; он не запускает и не оценивает ваш код.'
         : signInAvailable ? 'Войдите, чтобы сохранять код в аккаунте. Вопрос на понимание работает без входа.'
-        : signInAvailable === false ? 'Вход на этом сайте пока выключен. Код хранится в этом браузере.'
-        : 'Код хранится в этом браузере. Вопрос на понимание работает без входа.'}</p>
+        : 'Вход сейчас недоступен. Вопрос на понимание работает без входа.'}</p>
       {codeOpen && messages}
       <section className="practice-help" aria-labelledby={`${id}-help`}>
         <HelpTitle id={`${id}-help`}>Помощь по шагам</HelpTitle>

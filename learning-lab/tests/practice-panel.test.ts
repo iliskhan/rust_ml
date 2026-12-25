@@ -37,6 +37,8 @@ export function mount(element) {
     if (Array.isArray(node)) return node.map((child, i) => expand(child, path + '/' + (child?.key ?? i)))
     if (!node || typeof node !== 'object') return node
     // The only class components are error boundaries: without an error they show their children.
+    // A host element that takes the focus while it mounts leaves its tag name; a test can put its own element into the ref later.
+    if (typeof node.type === 'string' && node.props.ref && typeof node.props.ref === 'object') node.props.ref.current ??= { focus: () => { root.focused = node.type } }
     if (typeof node.type !== 'function' || node.type.prototype instanceof Component) return { type: node.type, props: { ...node.props, children: expand(node.props.children, path + '.') } }
     const id = path + node.type.name + ':' + node.key
     if (!root.instances.has(id)) root.instances.set(id, { cells: [], root })
@@ -57,13 +59,13 @@ export function mount(element) {
 }
 `
 type Node = { type: string; props: Record<string, any> }
-type Root = { first: unknown; tree: unknown; render(): void; unmount(): void }
+type Root = { focused?: string; first: unknown; tree: unknown; render(): void; unmount(): void }
 type Component = { name: string }
 let server: ViteDevServer, mount: (element: unknown) => Root, Panel: Component, Progress: Component, Provider: Component, Account: Component, Section: Component
 let values: Map<string, string>, full = false, lock = Promise.resolve(), tick = () => {}, requests: string[] = [], links: { href: string; download: string }[] = [], address = ''
 const page = globalThis as unknown as Record<string, unknown>, originals = new Map<string, PropertyDescriptor | undefined>()
 const define = (name: string, value: unknown) => { originals.set(name, Object.getOwnPropertyDescriptor(page, name)); Object.defineProperty(page, name, { value, configurable: true, writable: true }) }
-const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { if (full) throw new Error('quota'); values.set(key, value) }, removeItem: (key: string) => { values.delete(key) } }
+const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { if (full) throw new Error('quota'); values.set(key, value) }, removeItem: (key: string) => { values.delete(key) }, get length() { return values.size }, key: (index: number) => [...values.keys()][index] ?? null }
 const network = { onLine: true, locks: { request: async (_name: string, action: () => unknown) => { await lock; return action() } } }
 const focused = { code: 0 }, body = {}
 const document = Object.assign(new EventTarget(), { visibilityState: 'visible', body, activeElement: body as object, getElementById: () => ({ focus: () => { focused.code++ } }), createElement: () => { const link = { href: '', download: '', click: () => { links.push(link) } }; return link } })
@@ -315,8 +317,9 @@ test('a cloud save says when newer edits are not part of it', async () => {
 })
 
 test('only the requested exercise takes focus, a later choice in a list does not', async () => {
-  const props = { lessonId: 'neuron', topicId: affine.id, initialSelection: { topicId: affine.id, scope: { releaseId: practiceRelease, exerciseId: affine.exercises[0].id, language: 'rust' } } }
-  const root = open(props)
+  const scope = { releaseId: practiceRelease, exerciseId: affine.exercises[0].id, language: 'rust' as const }
+  await store().saveDraft(scope, 'mine', 0)
+  const root = openScope(scope)
   assert.equal(editor({ ...root, tree: root.first }).props.autoFocus, true, 'autofocus acts on the first render')
   assert.equal(code({ ...root, tree: root.first }).props.open, true, 'a field in closed details cannot take the focus')
   const exercises = all(root, node => node.type === 'select')[1]
@@ -324,6 +327,25 @@ test('only the requested exercise takes focus, a later choice in a list does not
   assert.equal(all(root, node => node.type === 'select')[1].props.value, affine.exercises[1].id)
   assert.equal(editor(root).props.autoFocus, false)
   root.unmount()
+})
+
+test('a requested exercise without the reader\'s text takes the focus on its title, so the task is on the screen', async () => {
+  const id = 'unit.neuron.dense.guided', scope: PracticeScope = { releaseId: practiceRelease, exerciseId: id, language: 'python' }
+  const starter = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!.starter.python
+  for (const [draft, onTitle] of [[null, true], [starter, true], ['mine', false]] as const) {
+    values.clear()
+    if (draft !== null) await store().saveDraft(scope, draft, 0)
+    const root = show(id, {}, true), title = all({ ...root, tree: root.first } as Root, node => node.type === 'h3')[0]
+    assert.equal(title.props.tabIndex, -1)
+    assert.equal(root.focused, onTitle ? 'h3' : undefined, String(draft))
+    assert.equal(editor({ ...root, tree: root.first }).props.autoFocus, !onTitle)
+    assert.equal(code(root).props.open, true)
+    root.unmount()
+  }
+  values.clear()
+  const chosen = show(id)
+  assert.equal(chosen.focused, undefined, 'an exercise chosen in a list leaves the focus there')
+  chosen.unmount()
 })
 
 test('one checked answer is one record, and opened help keeps its button in the focus order', async () => {
@@ -430,9 +452,31 @@ test('the task and the question come before the code, which is closed until ther
     root.unmount()
   }
   values.clear()
+  const rust = practiceStorageKey({ releaseId: practiceRelease, exerciseId: id, language: 'rust' }), rustStarter = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!.starter.rust
+  for (const [record, expected] of [[JSON.stringify({ ...work, draft: { code: rustStarter, revision: 1, updatedAt: at } }), false], [JSON.stringify({ ...work, draft: { code: 'fn mine() {}', revision: 1, updatedAt: at } }), true], ['{broken', true]] as const) {
+    values.set(rust, record)
+    const root = show(id)
+    assert.equal(editor(root).props.value, starter); assert.equal(code(root).props.open, expected, `another language: ${record}`)
+    root.unmount()
+  }
+  values.clear()
   const pending = show(id, { ownerId: 'user-a', hasPendingGrade: () => true })
   assert.equal(code(pending).props.open, true, 'the result of a pending check appears there')
   pending.unmount()
+})
+
+test('work that another place adds opens the code, an answer given here does not', async () => {
+  const id = 'unit.neuron.dense.guided', rust: PracticeScope = { releaseId: practiceRelease, exerciseId: id, language: 'rust' }
+  const root = show(id)
+  all(root, node => node.type === 'input')[0].props.onChange(); root.render()
+  button(root, 'Проверить понимание').props.onClick(); await settle(root)
+  assert.match(visible(root.tree), /Ответ совпал|Попробуйте объяснить/); assert.equal(code(root).props.open, false)
+  await store().saveDraft(rust, 'fn mine() {}', 0); await settle(root)
+  assert.equal(code(root).props.open, true); assert.match(visible(root.tree), /Rustверсия 1/)
+  code(root).props.onToggle({ currentTarget: { open: false } }); root.render()
+  await store().saveDraft(rust, 'fn mine() { }', 1); await settle(root)
+  assert.equal(code(root).props.open, false, 'the reader closed it')
+  root.unmount()
 })
 
 test('closing the code hides no error, no conflict and no way to repair a damaged record', async () => {
@@ -491,7 +535,7 @@ test('an open example shows its result only on request, and not before a questio
 test('a reader sees only the buttons that can work, one line that says why, and texts for every description', () => {
   const id = 'unit.neuron.dense.guided', cloud = /Сохранить в аккаунте|Открыть облачный черновик|Проверить код на сервере/, action = async () => ''
   const lines = [
-    [{}, /Код хранится в этом браузере\. Вопрос на понимание работает без входа\./], [{ signInAvailable: false }, /Вход на этом сайте пока выключен\./],
+    [{ signInAvailable: false }, /Вход сейчас недоступен\./],
     [{ signInAvailable: true }, /Войдите, чтобы сохранять код в аккаунте\./], [{ ownerId: 'user-a' }, /Серверный исполнитель ещё не подключён\./],
     [{ ownerId: 'user-a', onSaveCloudDraft: action, onLoadCloudDraft: action, onGradeCode: action }, /Сервер сверяет код с открытыми примерами/],
   ] as const
@@ -499,7 +543,7 @@ test('a reader sees only the buttons that can work, one line that says why, and 
     const root = show(id, props), buttons = all(root, node => node.type === 'button').map(text).join('|')
     assert.deepEqual(lines.filter(([, other]) => other.test(text(root.tree))).map(([, other]) => other), [line])
     assert.equal(cloud.test(buttons), 'onGradeCode' in props)
-    assert.match(text(root.tree), 'ownerId' in props ? /история помощи сохраняются в аккаунте/ : /хранятся только в этом браузере/)
+    assert.match(text(root.tree), 'ownerId' in props ? /история помощи сохраняются в аккаунте/ : /Без входа ответы и код не отправляются на сервер\./)
     const known = new Set(all(root, node => node.props.id).filter(node => text(node)).map(node => node.props.id))
     for (const node of all(root, node => node.props['aria-describedby'])) for (const described of node.props['aria-describedby'].split(' ')) assert.ok(known.has(described), described)
     root.unmount()
@@ -525,6 +569,20 @@ test('a section gives its panel the heading rank of the place and says whether t
   assert.deepEqual([{}, { defaultOpen: true }, { initialSelection: {} }, { defaultOpen: true, headingLevel: 3 }].map(panel), [[3, true], [2, true], [2, true], [3, true]])
   page.practiceCloudUrl = undefined
   try { assert.deepEqual(panel({}), [3, false]) } finally { page.practiceCloudUrl = cloudUrl }
+})
+
+test('a closed card opens when work on its topic appears, unless the reader closed it', async context => {
+  const card = (topicId: string) => { const root = mount({ type: Provider, key: null, props: { children: { type: Section, key: null, props: { lessonId: 'neuron', topicId } } } }); context.after(root.unmount); return root }
+  const lesson = card(affine.id), collapsed = card(affine.id), otherTab = card('unit.neuron.activation'), untouched = card('unit.neuron.dense')
+  for (const name of ['Открыть практику', 'Свернуть практику']) { button(collapsed, name).props.onClick(); collapsed.render() }
+  const cards = [lesson, collapsed, otherTab, untouched], open = () => cards.map(root => all(root, node => node.type === 'lazy').length)
+  assert.deepEqual(open(), [0, 0, 0, 0])
+  await store().saveDraft({ releaseId: practiceRelease, exerciseId: affine.exercises[0].id, language: 'rust' }, 'mine', 0)
+  await settle(...cards)
+  assert.deepEqual(open(), [1, 0, 0, 0]); assert.doesNotMatch(text(lesson.tree), /Практика открыта/, 'the focus stays where the reader is')
+  values.set(practiceStorageKey({ releaseId: practiceRelease, exerciseId: 'unit.neuron.activation.guided', language: 'python' }), JSON.stringify(work))
+  window.dispatchEvent(new Event('storage')); await settle(...cards)
+  assert.deepEqual(open(), [1, 0, 1, 0])
 })
 
 test('an empty course does not hide that other courses have records in this language', async () => {
