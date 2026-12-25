@@ -41,7 +41,7 @@ function apply(record: FirstStepsRecord, { id, instance, event, at }: Step) {
   }
 }
 
-/** Events that the browser did not store. They count until the tab closes, so a hint is not forgotten when storage is blocked. */
+/** Events that the browser did not store. They count until the page is reloaded or closed, so a hint is not forgotten when storage is blocked. */
 const unsaved = new WeakMap<object, Step[]>();
 
 export function readFirstSteps(storage: Pick<Storage, 'getItem'> = browserStorage): { status: 'ok' | 'empty' | 'unreadable' | 'failed'; record: FirstStepsRecord } {
