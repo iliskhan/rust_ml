@@ -7,6 +7,8 @@ import { Scene3D } from './ThreeD'
 import { functionSurface, neuronHeight, mseHeight, snapToGrid } from './lessonSceneMath'
 import { LessonOutline, focusLessonSection } from './LessonOutline'
 import { ActionExercise } from './ActionExercise'
+import { PredictionExperiment } from './PredictionExperiment'
+import { readFirstSteps } from './firstStepsRecord'
 import { PracticeSection } from './practice/PracticeCloudProvider'
 import { NEURON_PRACTICE_START, MSE_PRACTICE_START, BACKPROP_PRACTICE_START, checkNeuronPractice, checkMsePractice, checkBackpropPractice } from './actionExerciseMath'
 import { BackpropAnimation } from './BackpropAnimation'
@@ -22,6 +24,40 @@ const activationNames: Record<Activation, string> = { relu: 'ReLU', sigmoid: 'С
 const partHeading = { className: 'lesson-anchor lesson-part', tabIndex: -1 }
 // A short formula inside a sentence moves to the next line as a whole.
 const unbroken = { display: 'inline-block' }
+
+const openedMissions = () => Object.keys(readFirstSteps().record.missions).length > 0
+
+function MissionsGreeting({ onBasket }: { onBasket: () => void }) {
+  const [open, setOpen] = useState(openedMissions)
+  const touched = useRef(false)
+  // The lesson stays in the page after the first visit, so a mission can be opened later in the same tab.
+  useEffect(() => {
+    const update = () => { if (!touched.current && openedMissions()) setOpen(true) }
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  // Closed, it is one line at 390 px, so the lesson itself stays on the first screen of other readers.
+  return <details className="panel" style={{ padding: '4px clamp(10px, 2vw, 26px)' }} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary style={{ fontSize: 'clamp(.8125rem, 2vw, .9375rem)' }} onClick={() => { touched.current = true }}>Пришли из «Первых шагов»? Здесь та же корзина</summary>
+    <p>В миссиях вы считали баллы за корзину. Нейрон считает так же. Меняются слова.</p>
+    <table className="data-table"><caption>Те же числа, другие слова</caption><thead><tr><th scope="col">В миссиях</th><th scope="col">Здесь</th><th scope="col">Короткая запись</th></tr></thead><tbody>
+      <tr><th scope="row">сколько штук</th><td>вход</td><td>x₁, x₂</td></tr>
+      <tr><th scope="row">баллы за одну штуку</th><td>вес</td><td>w₁, w₂</td></tr>
+      <tr><th scope="row">итог</th><td>взвешенная сумма</td><td>z</td></tr>
+    </tbody></table>
+    <p>Здесь есть одно новое число — смещение b. Его прибавляют один раз ко всему итогу.</p>
+    <p>Маленькая цифра внизу — это номер: x₁ — первый вход, x₂ — второй. Буква — просто короткое имя числа.</p>
+    <p><strong>Корзина для этого урока:</strong> 2 яблока по 2 балла, 3 груши по 1 баллу. Вклады: <span style={unbroken}>4 + 3 = 7.</span> Смещение 1: <span style={unbroken}>7 + 1 = 8.</span></p>
+    <div className="button-row"><button type="button" onClick={onBasket}>Поставить числа корзины в лабораторию ↓</button></div>
+    <p><strong>Что здесь новое — по одному:</strong></p>
+    <ol>
+      <li>Числа бывают дробными (0,8) и меньше нуля (−0,4). Вес меньше нуля уменьшает итог, а не увеличивает.</li>
+      <li>После суммы стоит ещё один шаг — активация. ReLU оставляет число как есть, если оно больше нуля, и превращает в ноль, если меньше. Для нашей корзины: было 8 — осталось 8.</li>
+      <li>Слова «вектор», «скалярное произведение» и «производная» можно пока пропустить. Блок «Практика кодом — по желанию» — про код; его можно пропустить.</li>
+    </ol>
+    <p><a href="#start" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Вернуться к миссиям</a></p>
+  </details>
+}
 
 export function NeuronLesson() {
   const animationVideo = useRef<HTMLVideoElement>(null)
@@ -47,12 +83,30 @@ export function NeuronLesson() {
   const batchZ = linear(batch, weights, [bias, 0.25]).map(row => row.map(snapToGrid))
 
   return <>
+    <MissionsGreeting onBasket={() => { filmExample.apply({ x1: 2, x2: 3, w1: 2, w2: 1, bias: 1, kind: 'relu' }); focusLessonSection('neuron-controls') }} />
     <p className="lesson-intro">Нейрон — это маленький расчёт. Он умножает каждое входное число на свой вес, складывает результаты и прибавляет ещё одно число — смещение. Пример: входы 1 и 2, веса 1 и −1, смещение 2. Считаем: <span style={unbroken}>1·1 + 2·(−1) + 2 = 1.</span> Последний шаг — активация: правило, которое решает, что выдать наружу. Правило ReLU пропускает число больше нуля, а остальные заменяет нулём. Здесь выход равен 1.</p>
     <p className="note">Точные названия, когда понадобятся: <ConceptLink concept="vector">вектор</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>, <ConceptLink concept="derivative">производная</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'neuron-part-1', label: '1. Один нейрон' }, { id: 'neuron-part-2', label: '2. Активация' }, { id: 'neuron-batch', label: '3. Несколько нейронов' }, { id: 'neuron-summary', label: 'Итог' }]} />
     <h3 id="neuron-part-1" {...partHeading}>Часть 1. Один нейрон</h3>
     <NeuronAnimation videoRef={animationVideo} z={z} output={output} activation={activationNames[kind]} example={filmExample} onPlayback={()=>activationVideo.current?.pause()} />
     <div onFocusCapture={() => {animationVideo.current?.pause();activationVideo.current?.pause()}} onPointerDownCapture={() => {animationVideo.current?.pause();activationVideo.current?.pause()}}>
+    <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
+      question="Опыт поставит x = [3; 1], w = [1; −2], ReLU. Смещение b вырастет с −2 до 1. Каким станет выход a?"
+      options={['Останется 0', 'Станет 1', 'Станет 2', 'Станет 3']}
+      run={prediction => {
+        const fixed = { x1: 3, x2: 1, w1: 1, w2: -2, kind: 'relu' as const }
+        const show = (b: number) => {
+          const [[sum]] = linear([[fixed.x1, fixed.x2]], [[fixed.w1, fixed.w2]], [b])
+          return `b = ${fmt(b)}: z = 3 − 2 ${b < 0 ? '−' : '+'} ${fmt(Math.abs(b))} = ${fmt(sum)}, a = ${fmt(activate(sum, fixed.kind))}`.replaceAll('-', '−')
+        }
+        filmExample.apply({ ...fixed, bias: 1 })
+        return { correct: prediction === 2, before: show(-2), after: show(1), explanation: [
+          'При b = 1 сумма уже больше нуля: z = 2. ReLU обнуляет только отрицательные суммы.',
+          '1 — это само смещение. К нему прибавляется сумма входов с весами: 3·1 + 1·(−2) = 1. Вместе 2.',
+          'Сумма z выросла с −1 до 2. ReLU пропускает положительную сумму без изменений.',
+          'b вырос на 3, но первая единица ушла на путь от −1 до 0: там выход ещё 0. Выше нуля осталось 2.',
+        ][prediction] ?? 'При b = −2 сумма 3 − 2 − 2 = −1, выход 0. При b = 1 сумма 3 − 2 + 1 = 2, и ReLU пропускает 2.' }
+      }} />
     <ActionExercise title="Включите ReLU одним смещением"
       goal="Изменяя только b, получите выход a > 0. Сохраните входы, веса и ReLU из начальных условий."
       startingConditions="x₁ = 2, x₂ = 1, w₁ = −1, w₂ = 1, b = 0; активация ReLU. Начальный выход a = 0."
@@ -60,6 +114,7 @@ export function NeuronLesson() {
       onStart={() => { const start = NEURON_PRACTICE_START; setX1(start.x1); setX2(start.x2); setW1(start.w1); setW2(start.w2); setBias(start.bias); setKind(start.kind) }}
       check={() => checkNeuronPractice({ x1, x2, w1, w2, bias, kind })}
       stateKey={JSON.stringify([x1, x2, w1, w2, bias, kind])} />
+    <p className="lesson-intro"><strong>Попробуйте.</strong> Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля.</p>
     <div className="lab-grid">
       <section className="panel">
         <h3 id="neuron-controls" className="lesson-anchor" tabIndex={-1}>Соберите один нейрон</h3>
@@ -164,12 +219,29 @@ export function LossLesson() {
     <h3 id="loss-part-1" {...partHeading}>Часть 1. MSE — потеря для чисел</h3>
     <TopicAnimation film={mseFilm.lesson} videoRef={mseVideo} example={mseExample} onPlayback={()=>bceVideo.current?.pause()} />
     <div onFocusCapture={pauseFilms} onPointerDownCapture={pauseFilms}>
+    <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
+      question="Цели y = [1; 2; 3]. Что даст большую MSE: один промах на 2 или три промаха на 1?"
+      options={['Один промах на 2', 'Три промаха на 1', 'Одинаково']}
+      run={prediction => {
+        const oneMiss = [1, 2, 1], small = mse([0, 3, 2], targets), big = mse(oneMiss, targets)
+        const sum = (terms: number[]) => terms.map(term => fmt(term)).join(' + ')
+        mseExample.apply(oneMiss)
+        return { correct: prediction === 0,
+          before: `ŷ = [0; 3; 2]: (${sum(small.terms)}) / 3 = ${fmt(small.loss)}`,
+          after: `ŷ = [1; 2; 1]: (${sum(big.terms)}) / 3 ≈ ${fmt(big.loss)}`,
+          explanation: [
+            'Квадрат делает большой промах дороже: 2² = 4 больше, чем 1 + 1 + 1 = 3.',
+            'Сумма промахов больше у трёх (3 против 2), но MSE складывает квадраты: 4 против 3.',
+            'Квадраты разные: 4 против 1 + 1 + 1 = 3.',
+          ][prediction] ?? 'Один промах на 2: 4 / 3 ≈ 1,333. Три промаха на 1: 3 / 3 = 1. Один большой промах дороже.' }
+      }} />
     <ActionExercise title="Снизьте MSE одним предсказанием"
       goal="Измените только ŷ₃, чтобы MSE стала меньше 0,2. Сохраните ŷ₁ = 0,5 и ŷ₂ = 2,5."
       startingConditions="ŷ = [0,5; 2,5; 2], цели y = [1; 2; 3]. Начальная MSE = 0,5."
       hint="У первых двух предсказаний квадраты ошибок по 0,25. Чтобы их сумма вместе с третьим вкладом была меньше 0,6, третий квадрат ошибки должен стать меньше 0,1."
       onStart={() => setPredictions([...MSE_PRACTICE_START])}
       check={() => checkMsePractice(predictions)} stateKey={JSON.stringify(predictions)} />
+    <p className="lesson-intro"><strong>Попробуйте.</strong> Двигайте только ŷ₃. Насколько вырастет MSE, если промах вырастет с 1 до 2?</p>
     <div className="lab-grid">
       <section className="panel">
         <h3 id="loss-mse-controls" className="lesson-anchor" tabIndex={-1}>MSE: насколько промахнулись числа</h3>
@@ -296,12 +368,28 @@ export function BackpropLesson() {
     <h3 id="backprop-part-1" {...partHeading}>Часть 1. Два пути к одной ошибке</h3>
     <BackpropAnimation videoRef={animationVideo} x={x} w={w} target={target} example={filmExample} />
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
+    <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
+      question="Опыт поставит x = 1,2, y = 1 и уменьшит вес w с 0,8 до 0,7. Что будет с потерей L?"
+      options={['Уменьшится', 'Увеличится', 'Не изменится']}
+      run={prediction => {
+        const show = (weight: number) => {
+          const { values } = sharedGraph(1.2, weight, 1)
+          return `w = ${fmt(weight)}: p = ${fmt(values.p)}, L = ${fmt(values.loss)}`
+        }
+        filmExample.apply({ x: 1.2, w: 0.7, target: 1, step: 0, epsilonPower })
+        return { correct: prediction === 0, before: show(0.8), after: show(0.7), explanation: [
+          'Градиент ∂L/∂w ≈ 3,09 положительный: меньше w — меньше L.',
+          'Знак градиента показывает, куда L растёт. Здесь он положительный (≈ 3,09), значит L растёт при росте w, а мы w уменьшили.',
+          'w входит в q = x·w, а q входит в оба пути к p. Изменение w доходит до L.',
+        ][prediction] ?? 'При w = 0,8 потеря 0,389, при w = 0,7 — 0,149. Она уменьшилась.' }
+      }} />
     <ActionExercise title="Уменьшите потерю и разберите оба пути"
       goal="Подберите только вес w так, чтобы L < 0,05 при x = 1,2 и y = 1. После изменения веса дойдите до шага 4 разбора графа."
       startingConditions="x = 1,2, w = 0,8, y = 1 и шаг 1. Начальная L ≈ 0,3886."
       hint="В начальной точке ∂L/∂w ≈ 3,0891 > 0: небольшой шаг против градиента уменьшает w. Затем используйте «Следующий шаг», чтобы увидеть сумму двух вкладов."
       onStart={() => { const start = BACKPROP_PRACTICE_START; setX(start.x); setW(start.w); setTarget(start.target); setStep(start.step) }}
       check={() => checkBackpropPractice({ x, w, target, step })} stateKey={JSON.stringify([x, w, target, step])} />
+    <p className="lesson-intro"><strong>Попробуйте.</strong> Двигайте только вес w. В какую сторону его вести, чтобы потеря L стала меньше?</p>
     <div className="lab-grid">
       <section className="panel">
         <h3>Один промежуточный узел, два пути</h3>
