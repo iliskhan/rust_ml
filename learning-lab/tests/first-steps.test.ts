@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { basketTotal, bonuses, checkMission, contributionPrediction, exampleBasket, exampleMachine, machineCases, missionTitles, newCases, rulePrediction, type Basket, type InstanceId, type MissionId } from '../src/firstStepsMath.ts';
-import { missions } from '../src/firstStepsMissions.ts';
+import { basketTotal, bonuses, checkMission, contributionPrediction, exampleBasket, exampleMachine, machineCases, misses, missExamples, missionTitles, newCases, roleNames, rulePairs, rulePrediction, searches, searchRows, totalMiss, type Basket, type Examples, type InstanceId, type MissionId } from '../src/firstStepsMath.ts';
+import { missions, searchTable } from '../src/firstStepsMissions.ts';
 import { decode, missionLabel, readFirstSteps, writeMission, type MissionEvent } from '../src/firstStepsRecord.ts';
 
 const parts = (items: Basket) => items.map(({ count, points }) => count * points);
@@ -41,7 +41,7 @@ test('mission 2: one more point for a thing adds the number of these things, one
   assert.deepEqual(change(A.before, [{ ...A.before[0], points: 3 }, A.before[1]]), [23, 5]);
   assert.deepEqual(change(B.before, B.after), [24, 3]);
   assert.deepEqual(change(B.before, [B.before[0], { ...B.before[1], points: 4 }]), [23, 2]);
-  assert.deepEqual(missionTitles, { m1: 'Собрать итог из частей', m2: 'Поменять правило', m3: 'Найти скрытое число', m4: 'Применить правило к новому', m5: 'Добавка один раз' });
+  assert.deepEqual(missionTitles, { m1: 'Собрать итог из частей', m2: 'Поменять правило', m3: 'Найти скрытое число', m4: 'Применить правило к новому', m5: 'Добавка один раз', m6: 'Сосчитать промах', m7: 'Что делает компьютер', m8: 'Не верить слишком рано' });
 });
 
 test('mission 1 names the mistake behind each wrong total', () => {
@@ -158,7 +158,94 @@ test('mission 5: the bonus is added once, and every other way gives its own numb
   }
 });
 
-test('the numbers of the experiments in missions 3-5 come out as the texts say', () => {
+/** Every message of a new case: wrong answers → text. The caller gives the right answers first. */
+function says(id: MissionId, instance: InstanceId, right: number[][], wrong: [answers: number[], message: string][]) {
+  for (const answers of right) assert.deepEqual(checkMission(id, instance, answers), { passed: true, message: '' }, `${id} ${instance}: ${answers}`);
+  for (const [answers, message] of wrong) assert.deepEqual(checkMission(id, instance, answers), { passed: false, message }, `${id} ${instance}: ${answers}`);
+}
+
+test('mission 6: misses are counted without a sign, no setting fits, and the worked example ends in a tie', () => {
+  const table = (examples: Examples, settings: number[]) => settings.map(setting => [...misses(setting, examples), totalMiss(setting, examples)]);
+  assert.deepEqual(table(missExamples.example, [1, 2, 3, 4]), [[1, 5, 6], [0, 2, 2], [1, 1, 2], [2, 4, 6]]);
+  assert.deepEqual(table(missExamples.A, [1, 2, 3]), [[2, 2, 4], [1, 1, 2], [0, 4, 4]]);
+  assert.deepEqual(table(missExamples.B, [2, 3, 4]), [[1, 4, 5], [1, 1, 2], [3, 2, 5]]);
+  for (const examples of Object.values(missExamples)) assert.deepEqual(fitting(examples), []);
+});
+
+test('mission 6 names the setting whose total miss is wrong, and a wrong choice does not send the learner back to right totals', () => {
+  const recount = (setting: number, things: string) => `Проверь общий промах настройки ${setting}: для каждого примера сосчитай, сколько ${things} не хватает или сколько лишних. Потом сложи два числа.`;
+  const half = (setting: number) => `Настройка ${setting}: 1 — это промах только в одном примере. Сложи промахи по обоим примерам.`;
+  const oneHit = 'Настройка 3 точно попала в первый пример. Но во втором она дала 9 вместо 5: лишних 4. Общий промах 0 + 4 = 4.', choice = 'Оба общих промаха верные, и они разные. Лучше та настройка, у которой общий промах меньше.';
+  says('m6', 'A', [[2, 4, 0]], [
+    [[0, 4, 0], 'Настройка 2: в первом примере не хватает 1 ореха, во втором 1 лишний. Они не гасят друг друга. Это два промаха: 1 + 1 = 2.'], [[1, 4, 0], half(2)], [[8, 0, 1], recount(2, 'орехов')],
+    [[2, 0, 1], oneHit], [[2, 1, 1], oneHit], [[2, 14, 0], recount(3, 'орехов')], [[2, 4, 1], choice], [[2, 4, 2], choice],
+  ]);
+  const short = 'Настройка 2 даёт 4 и 6. Нужно 5 и 10. Не хватает 1 и не хватает 4: всего 5.';
+  says('m6', 'B', [[5, 2, 0]], [
+    [[1, 2, 0], short], [[3, 2, 0], short], [[4, 2, 0], short], [[10, 0, 0], recount(2, 'скрепок')],
+    [[5, 0, 0], 'Настройка 3: в первом примере 1 скрепка лишняя, во втором 1 не хватает. Они не гасят друг друга. Это два промаха: 1 + 1 = 2.'], [[5, 1, 0], half(3)], [[5, 5, 0], recount(3, 'скрепок')], [[5, 2, 1], choice],
+  ]);
+  for (const [instance, best] of [['A', 2], ['B', 3]] as const) assert.equal(missions.m6.cases[instance].choice!.options[0], `Настройка ${best}`);
+});
+
+test('mission 7: the computer tries the settings in order and keeps the one with the smallest total miss', () => {
+  const run = (name: keyof typeof searches) => searchRows(searches[name]).map(({ setting, answers, misses: missed, total, best }) => [setting, ...answers, ...missed, total, best]);
+  assert.deepEqual(run('example'), [[1, 1, 2, 2, 4, 6, 1], [2, 2, 4, 1, 2, 3, 2], [3, 3, 6, 0, 0, 0, 3], [4, 4, 8, 1, 2, 3, 3]]);
+  // The first exact hit is setting 2 and the last tried is 4, but 3 wins without a perfect fit.
+  assert.deepEqual(run('prediction'), [[1, 1, 3, 1, 6, 7, 1], [2, 2, 6, 0, 3, 3, 2], [3, 3, 9, 1, 0, 1, 3], [4, 4, 12, 2, 3, 5, 3]]);
+  assert.deepEqual(run('A').map(row => row.slice(-2)), [[4, 1], [0, 2], [4, 2], [8, 2]]);
+  assert.deepEqual(run('B').map(row => row.slice(-2)), [[10, 2], [5, 3], [0, 4], [5, 4]]);
+  // A row that is not tried yet keeps its place and shows no numbers.
+  const rows = (tried?: number) => { const block = searchTable(searches.example, tried); return typeof block === 'object' && 'table' in block ? block.table.rows : []; };
+  assert.deepEqual(rows(), [[1, '1 и 2', '2 и 4', 6, 1], [2, '2 и 4', '1 и 2', 3, 2], [3, '3 и 6', '0 и 0', 0, 3], [4, '4 и 8', '1 и 2', 3, 3]]);
+  assert.deepEqual(rows(1), [[1, '1 и 2', '2 и 4', 6, 1], ...[2, 3, 4].map(setting => [setting, '…', '…', '…', '…'])]);
+});
+
+test('mission 7: three numbers, four roles and the choice are all needed, and the message names the wrong one', () => {
+  const roles = [0, 1, 2, 3], again = 'Настройка закреплена. Ответ — вход, умноженный на неё.', seen = 'Это ответ из примеров. Новый вход другой: применяй закреплённую настройку к нему.';
+  const chosen = 'Компьютер берёт настройку с самым маленьким общим промахом. Найди ту, которая подходит к обоим примерам точно.';
+  const row = (number: number, text: string) => `Числа верные. Проверь строку ${number} в списке «Что это?». ${text}`;
+  for (const [instance, right, miss, others, fromExamples] of [
+    ['A', [4, 2, 8], 'Настройка 3 даёт 3 и 9. Нужно 2 и 6. Лишний 1 и лишних 3: всего 4.', [0, 1, 3, 10], [2, 6]],
+    ['B', [5, 4, 20], 'Настройка 3 даёт 6 и 9. Нужно 8 и 12. Не хватает 2 и не хватает 3: всего 5.', [0, 2, 3, 15], [8, 12]],
+  ] as [InstanceId, number[], string, number[], number[]][]) {
+    const [total, setting, answer] = right;
+    says('m7', instance, [[...right, ...roles, 0]], [
+      ...others.map(wrong => [[wrong, setting, answer, ...roles, 0], miss] as [number[], string]),
+      [[total, 3, answer, ...roles, 0], chosen], [[total, 1, answer, ...roles, 0], chosen],
+      ...fromExamples.map(wrong => [[total, setting, wrong, ...roles, 0], seen] as [number[], string]), [[total, setting, 3 * answer / setting, ...roles, 0], again],
+      [[...right, 3, 1, 2, 0, 0], row(1, 'Это пары «вход → нужный ответ». По ним компьютер проверял настройки.')], [[...right, 0, 2, 1, 3, 0], row(2, 'Это число внутри правила. Его компьютер и подбирал.')],
+      [[...right, 0, 1, 1, 3, 0], row(3, 'По этому числу компьютер выбирал лучшую настройку.')], [[...right, 0, 1, 2, 0, 0], row(4, 'Этот вход дали автомату после перебора. Нужного ответа для него никто не записал.')],
+      ...[1, 2].map(choice => [[...right, ...roles, choice], 'Во время применения настройка закреплена. Она менялась, пока компьютер перебирал варианты.'] as [number[], string]),
+    ]);
+    assert.equal(missions.m7.cases[instance].roles!.length, roleNames.length);
+    assert.equal(missions.m7.cases[instance].choice!.options[0], 'Только во время обучения');
+  }
+  assert.deepEqual(roleNames, ['примеры для обучения', 'настройка', 'мерка для сравнения', 'новый случай']);
+});
+
+test('mission 8: the rules agree on the examples and differ where the texts say', () => {
+  const answers = (name: keyof typeof rulePairs) => rulePairs[name].map(rule => [1, 2, 3, 4, 5, 6].map(rule));
+  assert.deepEqual(answers('example'), [[2, 4, 6, 8, 10, 12], [2, 4, 6, 9, 11, 13]]);
+  assert.deepEqual(answers('A'), [[3, 6, 9, 12, 15, 18], [3, 6, 9, 9, 9, 9]]);
+  assert.deepEqual(answers('B'), [[5, 6, 7, 8, 9, 10], [2, 4, 6, 8, 10, 12]]);
+});
+
+test('mission 8 accepts every input that tells the rules apart, and names what is wrong', () => {
+  const same = 'На этом входе оба правила дают одно и то же: предел 9 ещё не мешает. Нужен вход, где правило В даёт больше 9.', range = 'Нужен вход от 1 до 6.', limit = 'Правило Г не даёт больше 9 наклеек. Если по счёту выходит больше — ответ 9.';
+  says('m8', 'A', [[4, 12, 9, 0], [5, 15, 9, 0], [6, 18, 9, 0]], [
+    [[0, 0, 0, 0], range], [[7, 21, 9, 0], range], [[1, 3, 3, 0], same], [[2, 6, 6, 0], same], [[3, 9, 9, 0], same],
+    [[4, 9, 9, 0], 'Вход подходит. Проверь правило В: вход умножить на 3.'], [[4, 12, 12, 0], limit], [[5, 15, 15, 0], limit], [[4, 12, 9, 1], 'Оба правила дают на этих примерах одно и то же. По ним правила не различить.'],
+  ]);
+  const helps = (input: number, first: number, second: number) => `На входе ${input} правила дают разные ответы: ${first} и ${second}. Значит, он как раз помогает. Ищи вход, где ответы одинаковые.`;
+  says('m8', 'B', [[9, 10, 4, 0]], [
+    [[10, 9, 4, 0], 'Правило П: к входу прибавить 4.'], [[9, 7, 4, 0], 'Правило У: вход умножить на 2.'], [[9, 10, 5, 0], helps(5, 9, 10)], [[9, 10, 1, 0], helps(1, 5, 2)],
+    [[9, 10, 0, 0], range], [[9, 10, 8, 0], range], [[9, 10, 4, 1], 'Оба правила дают на этом примере одно и то же. По нему правила не различить.'],
+  ]);
+  for (const instance of ['A', 'B'] as const) assert.deepEqual(missions.m8.cases[instance].choice!.options, ['Нельзя', 'Можно']);
+});
+
+test('the numbers of the experiments in missions 3-8 come out as the texts say', () => {
   const words = (id: MissionId, ...values: number[]) => missions[id].predict.lab!.view(...values).map(block => typeof block === 'string' ? block : JSON.stringify(block)).join(' ');
   for (const [setting, answers, fits] of [[1, [1, 2], false], [2, [2, 4], false], [3, [3, 6], true], [5, [5, 10], false]] as const) {
     const text = words('m3', setting), verdict = fits ? 'да' : 'нет';
@@ -167,6 +254,10 @@ test('the numbers of the experiments in missions 3-5 come out as the texts say',
   }
   assert.equal(words('m4', 6), 'Вход 6 → ответ 3 × 6 = 18. Настройка 3 не менялась.');
   assert.equal(words('m5', 0, 5), 'Вклад яблок: 6. Вклад груш: 4 × 5 = 20. Добавка: 0. Итог: 6 + 20 + 0 = 26.');
+  for (const [setting, rows, total] of [[1, [[1, 2, 1, '1 (не хватает)'], [3, 8, 3, '5 (не хватает)']], 6], [2, [[1, 2, 2, '0 (совпало)'], [3, 8, 6, '2 (не хватает)']], 2], [3, [[1, 2, 3, '1 (лишняя)'], [3, 8, 9, '1 (лишняя)']], 2], [4, [[1, 2, 4, '2 (лишние)'], [3, 8, 12, '4 (лишние)']], 6]] as const)
+    assert.ok(words('m6', setting).includes(`"rows":${JSON.stringify(rows)},"total":["Общий промах",${total}]`), words('m6', setting));
+  assert.equal(words('m8', 3), 'Вход 3: А — 6, Б — 6. Ответы одинаковые. Этот вход ничего нового не сказал: его мы уже видели.');
+  assert.equal(words('m8', 4), 'Вход 4: А — 8, Б — 9. Ответы разные.');
   for (const { predict: { options, explanations, lab } } of Object.values(missions)) {
     assert.equal(explanations.length, options.length);
     for (const { min, max, from, to } of lab?.ranges ?? []) assert.ok(min <= from && from <= max && min <= to && to <= max);

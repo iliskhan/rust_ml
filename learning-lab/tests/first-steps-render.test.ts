@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { basketTotal, machineCases, newCases, type InstanceId, type MissionId } from '../src/firstStepsMath.ts';
+import { basketTotal, machineCases, missExamples, newCases, searches, type InstanceId, type MissionId } from '../src/firstStepsMath.ts';
 import { missions } from '../src/firstStepsMissions.ts';
 import type { Instance, Mission, Result } from '../src/firstStepsRecord.ts';
 
@@ -22,16 +22,16 @@ test('the missions page', async t => {
     const missionIds = Object.keys(missions) as MissionId[];
     const render = (hash: string) => { location.hash = hash; const html = renderToStaticMarkup(h(FirstSteps)); return { html, text: html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') }; };
 
-    await t.test('the five missions keep the promise of this release and use «ты»', () => {
-      for (const [hash, titles] of [['#start', /<h2[^>]*>Собрать итог из частей<\/h2>/], ['#start?topic=m2', /<h2[^>]*>Поменять правило<\/h2>/], ['#start?topic=m3', /<h2[^>]*>Найти скрытое число<\/h2>/], ['#start?topic=m4', /<h2[^>]*>Применить правило к новому<\/h2>/], ['#start?topic=m5', /<h2[^>]*>Добавка один раз<\/h2>/], ['#start?topic=m6', /<h2[^>]*>Собрать итог из частей<\/h2>/]] as const) {
+    await t.test('the eight missions keep the promise of this release and use «ты»', () => {
+      for (const [hash, titles] of [['#start', /<h2[^>]*>Собрать итог из частей<\/h2>/], ['#start?topic=m2', /<h2[^>]*>Поменять правило<\/h2>/], ['#start?topic=m3', /<h2[^>]*>Найти скрытое число<\/h2>/], ['#start?topic=m4', /<h2[^>]*>Применить правило к новому<\/h2>/], ['#start?topic=m5', /<h2[^>]*>Добавка один раз<\/h2>/], ['#start?topic=m6', /<h2[^>]*>Сосчитать промах<\/h2>/], ['#start?topic=m7', /<h2[^>]*>Что делает компьютер<\/h2>/], ['#start?topic=m8', /<h2[^>]*>Не верить слишком рано<\/h2>/], ['#start?topic=m9', /<h2[^>]*>Собрать итог из частей<\/h2>/]] as const) {
         const { html, text } = render(hash);
         assert.match(html, titles);
         assert.ok(text.length > 100);
         assert.doesNotMatch(text, /\bNaN\b|\bundefined\b|\[object Object\]/);
-        assert.doesNotMatch(text, /восем|восьми|из 8|миссии 7|Подсказка 3/i);
+        assert.doesNotMatch(text, /пять коротких|пяти миссий|из 5 ·|Подсказка 3/i);
         assert.doesNotMatch(text, /(?<![а-яё])(?:ваш|вы(?![а-яё]))/i);
-        for (const id of [1, 2, 3, 4, 5]) assert.ok(text.includes(`Миссия ${id} из 5 · шаг 4 из 4`));
-        assert.match(text, /Здесь пять коротких миссий\./);
+        for (const id of [1, 2, 3, 4, 5, 6, 7, 8]) assert.ok(text.includes(`Миссия ${id} из 8 · шаг 4 из 4`));
+        assert.match(text, /Здесь восемь коротких миссий\..*После восьми миссий ты будешь понимать.*В миссии 7 это сделает компьютер\./);
         for (const [header] of html.matchAll(/<th\b[^>]*>/g)) assert.match(header, /scope="/);
         const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
         assert.equal(new Set(ids).size, ids.length);
@@ -58,13 +58,33 @@ test('the missions page', async t => {
       const { html, text } = render('#start?topic=m3');
       for (const part of ['<label>Настройка: сколько скрепок за один жетон<input', '<label>Сколько скрепок выдаст автомат<input', '<legend>Что ты менял, когда считал ответ?</legend>', '<label>Итог за пустой ящик, баллов<input', 'Наклеек за один жетон', 'Настройка: 3 — закреплена, не меняется.', 'Добавка за корзину', '<b>+5 за корзину</b>'])
         assert.ok(html.includes(part), part);
-      assert.equal(html.match(/<fieldset class="first-steps-setting" disabled="">/g)!.length, 4);
+      assert.equal(html.match(/<fieldset class="first-steps-setting" disabled="">/g)!.length, 6);
       assert.equal(html.match(/<input type="radio" name="m4-choice"/g)!.length, 3);
       assert.match(text, /Ползунок станет свободным после прогноза\./);
       assert.doesNotMatch(text, /Петя|Вася|Настройка 3 подходит|Вход 4 → ответ|Добавка: 7|Что отличает новый случай/);
       // Each mission leads to the next one, and the last one to the neuron lesson.
-      assert.deepEqual([...text.matchAll(/Следующая миссия: «([^»]+)» →/g)].map(match => match[1]), ['Поменять правило', 'Найти скрытое число', 'Применить правило к новому', 'Добавка один раз']);
-      assert.ok(html.indexOf('href="#neuron"') > html.indexOf('id="m5-summary"') && html.split('href="#neuron"').length === 2);
+      assert.deepEqual([...text.matchAll(/Следующая миссия: «([^»]+)» →/g)].map(match => match[1]), ['Поменять правило', 'Найти скрытое число', 'Применить правило к новому', 'Добавка один раз', 'Сосчитать промах', 'Что делает компьютер', 'Не верить слишком рано']);
+      assert.ok(html.indexOf('href="#neuron"') > html.indexOf('id="m8-summary"') && html.split('href="#neuron"').length === 2);
+    });
+
+    await t.test('missions 6-8 show their pictures, menus and search, and what gives the prediction away waits for it', () => {
+      const { html, text } = render('#start?topic=m7');
+      for (const part of ['<label>Общий промах настройки 2<input', '<legend>Какая настройка лучше по общему промаху?</legend>', '<strong>Автомат: настройка 2 или 3</strong>', '<label>Вход от 1 до 6, где ответы разные<input', '<caption>Ответы двух закрытых автоматов</caption>'])
+        assert.ok(html.includes(part), part);
+      // Three squares of the lower bar have a pair, five have none.
+      assert.ok(html.includes(`<div>${'<span></span>'.repeat(3)}${'<span class="unpaired"></span>'.repeat(5)}</div>`));
+      const menus = html.match(/<label class="first-steps-role">.*?<\/label>/g)!;
+      assert.deepEqual(menus.map(menu => menu.match(/«.*»/)![0]), missions.m7.cases.A.roles!.map(role => `«${role}»`).map(role => role.replace(/([\d]) (?=[а-яё])/g, '$1\u00a0')));
+      for (const menu of menus) {
+        // Nothing is chosen at the start, and the options do not follow the order of the rows.
+        assert.match(menu, /<option value="" disabled="" selected="">выбери<\/option>/);
+        assert.deepEqual([...menu.matchAll(/<option value="(\d)">([^<]+)</g)].map(match => match.slice(1)), [['1', 'настройка'], ['3', 'новый случай'], ['0', 'примеры для обучения'], ['2', 'мерка для сравнения']]);
+      }
+      // The search has not started: its rows are empty and only «Сначала» has nothing to do.
+      assert.match(text, /Следующая настройка Запустить Сначала .* 1 … … … … 2 … … … … 3 … … … … 4 … … … … Пока не проверена ни одна настройка\./);
+      assert.match(html, />Следующая настройка<\/button><button type="button">Запустить<\/button><button type="button" aria-disabled="true">Сначала<\/button>/);
+      assert.doesNotMatch(text, /Настройка 3 закреплена\. Новый вход|Перебор закончен|Ни одна настройка не подошла|Осталась настройка|Мы договорились|Открываем крышки|правило Б: удвоить|0 \+ 2 = 2/);
+      assert.match(text, /Что это\? Выбери для каждой строки/);
     });
 
     const item = (result: Result | null, change: Partial<Instance> = {}): Instance => ({ contentVersion: 1, hints: 0, attempts: 1, shown: false, result, at: 1, ...change });
@@ -97,7 +117,7 @@ test('the missions page', async t => {
       const events: string[] = [];
       const say = (answers: number[], before: Result | null, after: Result | null) => judge('m2', 'A', answers, before, (event: string) => { events.push(event); return after; });
       for (const [answers, unfinished, field] of [[[NaN, NaN], [0, 1], 'Новый итог'], [[20, NaN], [1], 'Итог вырос на'], [[19.5, 2], [0], 'Новый итог']] as [number[], number[], string][])
-        assert.deepEqual(say(answers, null, null), { passed: false, text: `«${field}»: введи целое число, например 12.`, unfinished });
+        assert.deepEqual(say(answers, null, null), { passed: false, text: `«${field}»: введи целое число цифрами.`, unfinished });
       assert.deepEqual(events, []);
       assert.equal(say([19, 1], null, null).text, 'Ты прибавил 1 один раз. Но тыкв две, и дороже стала каждая.');
       assert.equal(say([20, 2], null, 'alone').text, 'Верно. Ты решил это сам, с первой попытки.');
@@ -108,14 +128,24 @@ test('the missions page', async t => {
       assert.deepEqual(events, ['wrong', 'right', 'right', 'right', 'right', 'right']);
       // The choice of mission 4 follows its field. A right number without the choice is not an attempt.
       assert.deepEqual(judge('m4', 'A', [30, NaN], null, () => assert.fail('stored')), { passed: false, text: '«Что ты менял, когда считал ответ?» — выбери один ответ.', unfinished: [1] });
+      // The roles of mission 7 stand between its three numbers and its choice.
+      const role = judge('m7', 'A', [4, 2, 8, 0, NaN, 2, 3, NaN], null, () => assert.fail('stored'));
+      assert.deepEqual(role, { passed: false, text: '«сколько орехов за один жетон» — выбери, что это.', unfinished: [4, 7] });
+      assert.equal(judge('m7', 'A', [4, 2, 8, 0, 1, 2, 3, NaN], null, () => assert.fail('stored')).text, '«Когда менялась настройка?» — выбери один ответ.');
     });
 
-    // No DOM in these tests: both were seen in a browser at 1280 and 390 px.
+    // No DOM in these tests: these were seen in a browser at 1280 and 390 px.
     await t.test('a plain link keeps the address of the open mission, and an unfinished answer gets the focus', () => {
       const source = readFileSync(new URL('../src/FirstSteps.tsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
       assert.match(source, /if \(window\.location\.hash === '#start' && mission !== 'm1'\) keepAddress\(mission\);/);
       assert.match(source, /removeEventListener\('hashchange', apply\);\n  \}, \[mission\]\);/);
-      assert.match(source, /if \(judged\.unfinished\.length\) form\.querySelectorAll\('input'\)\[judged\.unfinished\[0\]\]\.focus\(\);/);
+      assert.match(source, /if \(judged\.unfinished\.length\) form\.querySelectorAll<HTMLElement>\('input, select'\)\[judged\.unfinished\[0\]\]\.focus\(\);/);
+      // An option that comes true by luck gets no verdict: «Прогноз подтвердился» would praise the wrong reason, and the other verdict would be false.
+      assert.match(source, /status\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);/);
+      assert.match(source, /correct: choice === lucky \? null : choice === correct/);
+      assert.equal(missions.m8.predict.options[missions.m8.predict.lucky!], 'Нет, точно');
+      // An empty menu is an unfinished answer, not role 0.
+      assert.match(source, /value === '' \? NaN : Number\(value\)/);
     });
 
     await t.test('the texts of a case hold its numbers, and only the solution names the answer', () => {
@@ -134,6 +164,17 @@ test('the missions page', async t => {
         assert.deepEqual(numbers(story.join(' ')), id === 'm3' ? examples.flat() : id === 'm4' ? [setting, ...examples.flat(), input] : [first.points, second.points, bonus, first.count, second.count]);
         assert.ok(numbers(worked).includes(answer), `${id} ${instance}: no ${answer} in the solution`);
         for (const text of [...story, ...hints]) assert.ok(!numbers(text).includes(answer), `${id} ${instance}: «${text}» names the answer`);
+      }
+      const numbers = (text: string) => (text.match(/\d+/g) ?? []).map(Number);
+      for (const [id, instance, inStory, inSolution] of [
+        ['m6', 'A', [...missExamples.A.flat(), 2, 3], ['общий промах 2', 'общий промах 4', 'Лучше настройка 2.']], ['m6', 'B', [...missExamples.B.flat(), 2, 3], ['общий промах 5', 'общий промах 2', 'Лучше настройка 3.']],
+        ['m7', 'A', [...searches.A.examples.flat(), ...searches.A.settings, searches.A.input], ['4, 0, 4, 8', 'Выбрана настройка 2', '4 × 2 = 8']], ['m7', 'B', [...searches.B.examples.flat(), ...searches.B.settings, searches.B.input], ['10, 5, 0, 5', 'Выбрана настройка 4', '5 × 4 = 20']],
+        ['m8', 'A', [3, 3, 9, 1, 3, 2, 6, 3, 9, 1, 6], ['4 × 3 = 12', 'правило Г даёт 9', 'не различить']], ['m8', 'B', [4, 8, 4, 5], ['5 + 4 = 9', '5 × 2 = 10', 'Вход 4 не помогает: оба дают 8']],
+      ] as [MissionId, InstanceId, number[], string[]][]) {
+        const { story, hints, solution: worked } = missions[id].cases[instance];
+        assert.deepEqual(numbers(story.join(' ')), inStory, `${id} ${instance}`);
+        for (const part of inSolution) assert.ok(worked.includes(part), `${id} ${instance}: ${part}`);
+        for (const text of [...story, ...hints]) for (const part of [...inSolution, /[Лл]учше настройка|[Вв]ыбран|[Оо]бщий промах \d|= (?:12|15|18|10)\b/]) assert.ok(typeof part === 'string' ? !text.includes(part) : !part.test(text), `${id} ${instance}: «${text}» names the answer`);
       }
     });
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
