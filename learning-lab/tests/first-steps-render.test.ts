@@ -107,9 +107,12 @@ test('the missions page', async t => {
       raw = null;
       const fresh = list(render('#start').html);
       assert.equal(fresh.length, 9);
+      assert.ok(render('#start').text.includes('После миссий — один маленький проект о данных.'));
       assert.deepEqual(fresh.slice(-2), ['8. Не верить слишком рано не открыта', 'Проект: сколько часов светит фонарик не открыт']);
       const label = (instances: Mission['instances']) => { raw = JSON.stringify({ version: 1, missions: { p1: { openedAt: 1, instances } } }); const page = render('#start?topic=p1'); return { ...page, last: list(page.html).at(-1)!.replace('Проект: сколько часов светит фонарик ', '') }; };
       assert.deepEqual([label({}).last, label({ A: item('hinted', { hints: 1 }) }).last], ['открыт', 'решено с подсказкой']);
+      // Opening the page writes an entry without cases; that is not work on a case, so the steps still wait.
+      assert.ok(label({}).text.includes('Итог откроется после прогноза.'));
       const { html, text } = label({ A: item(null, { hints: 1 }) });
       assert.match(html, /<h2[^>]*>Проект: сколько часов светит фонарик<\/h2>/);
       for (const part of ['Проект после восьми миссий · шаг 4 из 4', 'Миссия 8 из 8 · шаг 4 из 4', ...missions.p1.cases.A.fields.map(field => field.replace(/\s/g, ' ')), 'Показать решение', 'Запомни одно: правило знает только свой вход.']) assert.ok(text.includes(part), part);
@@ -182,6 +185,13 @@ test('the missions page', async t => {
       assert.match(source, /<\/form>\n(?: *\{\/\*[^\n]*\n)? *<p id=\{`\$\{id\}-message`\} role="status"/);
       // The second click of a double click neither changes an option nor checks again.
       assert.match(source, /<form key=\{instance\} [^\n]*onClick=\{event => \{ if \(event\.detail > 1\) event\.preventDefault\(\); \}\}>/);
+      // Its press does not take the focus from the unfinished answer, but in a field it selects the number.
+      assert.match(source, /onMouseDown=\{event => \{ if \(event\.detail > 1 && !\(event\.target as Element\)\.closest\('input, select'\)\) event\.preventDefault\(\); \}\}/);
+      // New help is scrolled into view, and a double click opens one help only.
+      assert.match(source, /if \(index !== opened \|\| detail > 1\) return;\n    flushSync\([^\n]*\n    help\.current\?\.children\[index\]\.scrollIntoView\(\{ block: 'nearest' \}\);/);
+      assert.match(source, /<div ref=\{help\} aria-live="polite">\n      \{\[\.\.\.hints, solution\]/);
+      // Shift+Tab stops at a field with its label in view.
+      assert.match(readFileSync(new URL('../src/first-steps.css', import.meta.url), 'utf8'), /\.first-steps-answers :is\(input,select\)\{scroll-margin-block:3\.75rem\}/);
       for (const place of ['{field}{gap(index)}<input', '</select>{gap(fields.length + index)}', '</label>)}{gap(choiceIndex)}</fieldset>']) assert.ok(source.includes(place), place);
       // An option that comes true by luck gets no verdict: «Прогноз подтвердился» would praise the wrong reason, and the other verdict would be false.
       // The pressed button wins over the status line when a low window cannot hold both.
@@ -221,9 +231,10 @@ test('the missions page', async t => {
         for (const text of [...story, ...hints]) for (const part of [...inSolution, /[Лл]учше настройка|[Вв]ыбран|[Оо]бщий промах \d|= (?:12|15|18|10)\b/]) assert.ok(typeof part === 'string' ? !text.includes(part) : !part.test(text), `${id} ${instance}: «${text}» names the answer`);
       }
       for (const [instance, inSolution] of [['A', ['2 × 3 = 6', '0 + 2 = 2']], ['B', ['3 × 3 = 9', '0 + 4 = 4']]] as const) {
-        const { story, hints, solution: worked } = missions.p1.cases[instance];
+        const { story, hints, choice, solution: worked } = missions.p1.cases[instance];
         for (const part of inSolution) assert.ok(worked.includes(part), `p1 ${instance}: ${part}`);
         for (const text of [...story, ...hints]) assert.doesNotMatch(text, /(?:отвечает|промах|=) \d/, `p1 ${instance}: «${text}» names the answer`);
+        for (const option of choice!.options) assert.doesNotMatch(option, /\d|посередине/, `p1 ${instance}: «${option}» names the answer`);
       }
     });
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }

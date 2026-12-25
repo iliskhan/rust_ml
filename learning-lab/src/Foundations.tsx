@@ -49,7 +49,7 @@ function MissionsGreeting({ onBasket }: { onBasket: () => void }) {
       <li>После суммы стоит ещё один шаг — активация. ReLU оставляет число как есть, если оно больше нуля, и превращает в ноль, если меньше. Для нашей корзины: было 8 — осталось 8.</li>
       <li>Слова «вектор», «скалярное произведение» и «производная» можно пока пропустить. Блок «Практика кодом — по желанию» — про код; его можно пропустить.</li>
     </ol>
-    <p><a href="#start" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Вернуться к миссиям</a></p>
+    <p><a href="#start" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Вернуться к «Первым шагам»</a></p>
   </details>
 }
 

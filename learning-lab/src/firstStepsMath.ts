@@ -194,7 +194,7 @@ const roleHints = ['Это пары «вход → нужный ответ». П
 
 /**
  * The project. `card`: a recorded number instead of the answer of the rule; `added`: the setting is added; `rule`: any other answer. A wrong total miss of the rule — `cancel`: 0, `half`: one flashlight only, `recount`: any other.
- * A wrong total miss of each record as the answer — `exact`: 0, `other`: any other. `middle`: the option about the middle answer.
+ * A wrong total miss of each record as the answer — `exact`: 0, `other`: any other. `middle`: the option that calls the answer of the rule, the middle one, the only best.
  */
 const cardMistakes: Record<InstanceId, { card: string; added?: string; rule: string; cancel: string; half: string; recount: string; exact: [string, string]; other: [string, string]; middle: string }> = {
   A: {

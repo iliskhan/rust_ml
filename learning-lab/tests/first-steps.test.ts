@@ -325,7 +325,8 @@ test('project: the batteries fit with setting 3 and the stickers fit with none, 
   // One best setting for each feature, and the frozen one is the best for the batteries.
   for (const list of [totals(train.batteries), totals(train.stickers)]) assert.equal(list.filter(total => total === Math.min(...list)).length, 1);
   assert.equal(totalMiss(setting, train.batteries), Math.min(...totals(train.batteries)));
-  const { outcome, after } = missions.p1.predict;
+  const { outcome, after, options, correct } = missions.p1.predict;
+  assert.equal(options[correct], 'С числом батареек');
   assert.deepEqual(rowsOf(outcome[0]), [[1, 36, 39], [2, 18, 30], [3, 0, 33], [4, 18, 48]]);
   assert.equal(after, 'Батарейки: лучшая настройка 3, общий промах 0. Наклейки: лучшая настройка 2, общий промах 30.');
   assert.deepEqual(rowsOf(missions.p1.example[3]), [['№ 1', 1, 4, 3], ['№ 2', 4, 5, 12], ['№ 3', 6, 7, 18], ['№ 4', 7, 1, 21]]);
@@ -350,6 +351,7 @@ test('project: no answer hits both records, every answer between them ties, and 
       assert.ok(total > 0, `${instance}: ${answer}`);
       assert.ok(answer < low || answer > high ? total > high - low : total === high - low, `${instance}: ${answer} → ${total}`);
     }
+    assert.ok(missions.p1.cases[instance].solution.includes(`А ответ ${low - 1} или ${high + 1} дал бы ${answerMiss(low - 1, hours)}.`));
     const known = rowsOf(missions.p1.cases[instance].picture).filter(row => row.at(-1) !== '?').map(row => row[1]);
     assert.equal(known.length, 1);
     for (const input of [...known, ...project.train.batteries.map(([batteries]) => batteries)]) for (const { input: open } of Object.values(project.cards)) assert.notEqual(input, open, `${instance}: a third record with ${open} batteries`);

@@ -133,6 +133,7 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
   const [instance, setInstance] = useState<InstanceId>('A');
   const [answer, setAnswer] = useState<ReturnType<typeof judge> & { check: number }>({ passed: false, text: '', unfinished: [], check: 0 });
   const [left, setLeft] = useState(false);
+  const help = useRef<HTMLDivElement>(null);
   const { story, picture, fields, roles, choice, hints, solution } = missions[id].cases[instance];
   const item = entry?.instances[instance], result = item?.result ?? null, shown = item?.shown ?? false;
   const opened = shown ? 3 : Math.min(item?.hints ?? 0, 2);
@@ -149,14 +150,20 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
     (form.querySelector('.first-steps-gap') ?? form.nextElementSibling)?.scrollIntoView({ block: 'nearest' });
     setLeft(false);
   }
+  // A click with `detail` above 1 belongs to a double click: the first click has moved the page, so another button can be under the pointer.
+  function openHelp(index: number, { detail }: { detail: number }) {
+    if (index !== opened || detail > 1) return;
+    flushSync(() => { write(instance, index < 2 ? 'hint' : 'show'); });
+    help.current?.children[index].scrollIntoView({ block: 'nearest' });
+  }
   // A long form hides the status line, so its message also stands at the first unfinished answer. The status line speaks it once; the answer refers to it only after the focus has left, so the same text does not come at once as a description and as a status.
   const gap = (index: number) => answer.unfinished[0] === index && <span className="feedback-retry first-steps-gap" aria-hidden="true">{answer.text}</span>;
   const reason = (index: number) => left && answer.unfinished[0] === index ? `${id}-message` : undefined;
   const choiceIndex = fields.length + (roles?.length ?? 0);
   return <Step mission={id} step="case">
     <Blocks blocks={[...story, picture]} />
-    {/* The second click of a double click does nothing: a message may have moved an option under the pointer, and the same answer needs no second check. */}
-    <form key={instance} className="first-steps-answers" noValidate onSubmit={check} onBlur={() => setLeft(true)} onClick={event => { if (event.detail > 1) event.preventDefault(); }}>
+    {/* The second click of a double click does nothing: a message may have moved an option or plain text under the pointer, and the same answer needs no second check. Its press would take the focus from the unfinished answer; in a field it still selects the number. */}
+    <form key={instance} className="first-steps-answers" noValidate onSubmit={check} onBlur={() => setLeft(true)} onMouseDown={event => { if (event.detail > 1 && !(event.target as Element).closest('input, select')) event.preventDefault(); }} onClick={event => { if (event.detail > 1) event.preventDefault(); }}>
       {fields.map((field, index) => <label key={field}>{field}{gap(index)}<input type="number" inputMode="numeric" step={1} min={0} autoComplete="off" aria-invalid={answer.unfinished.includes(index) || undefined} aria-describedby={reason(index)} /></label>)}
       {roles && <fieldset><legend>Что это? Выбери для каждой строки</legend>{roles.map((what, index) => <label key={what} className="first-steps-role">
         <span>{index + 1}. «{rich(what)}»</span>
@@ -168,9 +175,9 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
     {/* The key makes the same text a new message, so a screen reader reads it again. */}
     <p id={`${id}-message`} role="status" className={answer.unfinished.length ? 'first-steps-spoken' : answer.passed ? 'feedback-correct' : 'feedback-retry'}><span key={answer.check}>{answer.text}</span></p>
     <div className="button-row">{helpButtons.map((label, index) => <button key={label} type="button" aria-disabled={index !== opened || undefined}
-      onClick={() => { if (index === opened) write(instance, index < 2 ? 'hint' : 'show'); }}>{label}</button>)}</div>
+      onClick={event => openHelp(index, event)}>{label}</button>)}</div>
     {opened === 0 && <p className="note">Подсказки открываются по порядку.</p>}
-    <div aria-live="polite">
+    <div ref={help} aria-live="polite">
       {[...hints, solution].slice(0, opened).map((text, index) => <p key={index}>{text}</p>)}
       {shown && <p className="note">Решение показано. {result ? 'Отметка остаётся прежней.' : 'Этот случай уже не считается самостоятельным.'}</p>}
     </div>
