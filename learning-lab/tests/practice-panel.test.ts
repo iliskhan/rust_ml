@@ -653,7 +653,7 @@ test('a miss shows no answer, and only the first answer counts as the first try'
   root = show(discussion.id)
   assert.match(text(quiz(root)), /^Вопрос для обсуждения/)
   // No text for the chosen option: the common one.
-  await answerWith(root, discussion.id, false); assert.equal(verdict(root), 'Не совпало. Ответ пока не показываем: пересчитайте и выберите снова.')
+  await answerWith(root, discussion.id, false); assert.equal(verdict(root), 'Не совпало. Ответ пока не показываем: подумайте ещё раз и выберите снова.')
   await answerWith(root, discussion.id, false, 1); assert.equal(verdict(root), 'Снова не совпало.')
   await answerWith(root, discussion.id, true)
   assert.match(verdict(root), /^Верно\. .*объясните вслух, почему/); assert.match(summary(root), /^Вопросы: 0 из [12] с первой попытки\. Вопросы для обсуждения в счёт не входят\./)

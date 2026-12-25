@@ -38,7 +38,7 @@
 
 ## E. Question feedback (quiz in the panel and the new concept checks)
 - wrong, first try, per-option text exists: `Не совпало. {why выбранного варианта} Попробуйте ещё раз.`
-- wrong, first try, no per-option text: `Не совпало. Ответ пока не показываем: пересчитайте и выберите снова.`
+- wrong, first try, no per-option text: `Не совпало. Ответ пока не показываем: подумайте ещё раз и выберите снова.`
 - wrong, second try: `Снова не совпало.` + button `Показать разбор`
 - after `Показать разбор`: `Правильный ответ: «{option}». {explanation}`
 - right, first try: `Верно с первой попытки. {explanation}`

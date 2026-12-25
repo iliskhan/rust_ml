@@ -27,7 +27,7 @@ export function QuizQuestion({ exercise, answers, explained, onAnswer, onExplain
     setFeedback(right ? `${explained ? 'Верно, но уже после разбора. Это не считается ответом без помощи.'
       : discussion || answers.includes(true) ? 'Верно.' : answers.length < 2 ? `Верно ${answers.length ? 'со второй' : 'с первой'} попытки.` : `Верно с ${answers.length + 1}-й попытки.`} ${quiz.explanation}${discussion ? ' Проверьте себя: объясните вслух, почему. Здесь легко угадать, поэтому этот вопрос не входит в счёт «с первой попытки».' : ''}`
       : misses ? `Снова не совпало.${mistake ? ` ${mistake}` : ''}`
-      : mistake ? `Не совпало. ${mistake} Попробуйте ещё раз.` : 'Не совпало. Ответ пока не показываем: пересчитайте и выберите снова.')
+      : mistake ? `Не совпало. ${mistake} Попробуйте ещё раз.` : 'Не совпало. Ответ пока не показываем: подумайте ещё раз и выберите снова.')
     try { await onAnswer(answer, right) }
     catch { setFeedback(text => `${text} Ответ не записан: хранилище браузера его не приняло. Сам ответ проверен, но в истории его не будет.`) }
   }
