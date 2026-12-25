@@ -106,6 +106,8 @@ test('the greeting opens only after a mission and its basket gives 8', async () 
   stored = null;
   assert.match(attributes, /open=""/);
   assert.ok(html.replace(/<[^>]*>/g, '').includes('2 яблока по 2 балла, 3 груши по 1 баллу. Вклады: 4 + 3 = 7. Смещение 1: 7 + 1 = 8.'));
+  // The button leads to the task with the warning, not to the sliders below it, where the sticky row hides both.
+  assert.match(readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8'), /onBasket=.*focusLessonSection\('neuron-task'\)[^]*<p id="neuron-task"[^>]*tabIndex=\{-1\}><strong>Попробуйте/);
   const basket = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8').match(/onBasket=.*?apply\(\{ x1: (\d), x2: (\d), w1: (\d), w2: (\d), bias: (\d), kind: 'relu' \}\)/)!.slice(1).map(Number);
   assert.deepEqual(basket, [2, 3, 2, 1, 1]);
   assert.equal(linear([[2, 3]], [[2, 1]], [1])[0][0], 8);

@@ -82,6 +82,14 @@ function routePlace(lessonId: string) {
   };
 }
 
+/** Remembers the reading place by the last heading above it: practice that opens in a hidden lesson makes the text above longer. */
+function readingPlace(main: HTMLElement | null) {
+  const y = window.scrollY, topOf = (heading: Element) => heading.getClientRects()[0]?.top;
+  const heading = [...main?.querySelectorAll('h1, h2, h3') ?? []].filter(e => !e.closest('details') && topOf(e) <= 100).at(-1);
+  const offset = heading && topOf(heading);
+  return () => { const top = heading && topOf(heading); return top === undefined ? y : window.scrollY + top - offset!; };
+}
+
 export function App() {
   return <LearningProvider><PracticeCloudProvider><LearningShell /></PracticeCloudProvider></LearningProvider>;
 }
@@ -93,7 +101,7 @@ function LearningShell() {
   const info = lessonInfo.get(lesson.id)!;
   const [visited, setVisited] = useState(() => [getLesson().id]);
   const main = useRef<HTMLElement>(null);
-  const routePositions = useRef(new Map<string, number>());
+  const routePositions = useRef(new Map<string, () => number>());
   const previousRoute = useRef(lesson.id);
   const routeChanged = useRef(false);
   const [navOpen, setNavOpen] = useState(false);
@@ -118,7 +126,7 @@ function LearningShell() {
       remember();
       const next = getLesson();
       if (next.id === previousRoute.current) return;
-      routePositions.current.set(previousRoute.current, window.scrollY);
+      routePositions.current.set(previousRoute.current, readingPlace(main.current));
       previousRoute.current = next.id;
       routeChanged.current = true;
       closeExplorer.current();
@@ -140,10 +148,10 @@ function LearningShell() {
     if (!routeChanged.current) return;
     if (lessonRoute(window.location.hash).topicId && history.state?.tab !== true) { routeChanged.current = false; return; }
     main.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
-    const top = routePositions.current.get(lesson.id) ?? 0;
-    window.scrollTo({ top, behavior: 'instant' });
+    const restorePlace = () => window.scrollTo({ top: routePositions.current.get(lesson.id)?.() ?? 0, behavior: 'instant' });
+    restorePlace();
     let afterResize = 0;
-    const restore = requestAnimationFrame(() => { afterResize = requestAnimationFrame(() => window.scrollTo({ top, behavior: 'instant' })); });
+    const restore = requestAnimationFrame(() => { afterResize = requestAnimationFrame(restorePlace); });
     routeChanged.current = false;
     return () => { cancelAnimationFrame(restore); cancelAnimationFrame(afterResize); };
   }, [lesson.id]);
