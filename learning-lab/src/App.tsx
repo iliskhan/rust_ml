@@ -1,12 +1,15 @@
 import { useExplanationAnchor } from './useCourseSection';
-import { lastPlace, lessonRoute, rememberPlace } from './lesson-routing';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
+import { explanationHref, lastPlace, lessonRoute, rememberPlace } from './lesson-routing';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import { ConceptLink, LearningActivity, LearningProvider, useLearning } from './learning-context';
 import { ConceptSearch } from './ConceptSearch';
 import { PracticeCloudProvider } from './practice/PracticeCloudProvider';
 import { ExplorerLoading, SectionBoundary, SectionLoadError } from './SectionBoundary';
 import { lessonList, lessonTitle } from './lessonList';
+import { parseRoute, routeSteps, studyRoutes } from './curriculum';
+import { practiceChapterIds } from './practice/placement';
+import { plural } from './format';
 import { browserStorage } from './practice/local-progress';
 import './landing.css';
 
@@ -61,6 +64,24 @@ const storedNote = 'В этом браузере хранятся отметки
 function navigate(id: string) { window.location.hash = id; }
 function getLesson() { return lessons.find(l => l.id === lessonRoute(window.location.hash).lessonId) ?? lessons[0]; }
 
+/** The steps of the stored route that this lesson holds, and the step that comes after them. */
+function routePlace(lessonId: string) {
+  let stored: string | null = null;
+  try { stored = browserStorage.getItem('rustml-study-route'); } catch { /* Without storage no route is known. */ }
+  // parseRoute(null) is the beginner route, but nobody has chosen it yet.
+  if (!stored) return null;
+  const id = parseRoute(stored), steps = routeSteps(id), mine = steps.flatMap((step, i) => step.lesson === lessonId ? [i] : []);
+  if (!mine.length) return null;
+  const last = mine.at(-1)!, next = steps.findIndex((step, i) => i > mine[0] && step.lesson && step.lesson !== lessonId), step = steps[next];
+  // One lesson can hold steps 6 and 8 while step 7 is in another one.
+  const between = next >= 0 && next < last;
+  return {
+    line: `Маршрут «${studyRoutes.find(route => route.id === id)!.label}»: ${mine.length === 1 ? `шаг ${last + 1}` : `шаги ${between ? mine.map(i => i + 1).join(' и ') : `${mine[0] + 1}–${last + 1}`}`} из ${steps.length}`,
+    label: between ? `Шаг ${next + 1} маршрута — в другом уроке. Шаг ${last + 1} — здесь, он последний.` : step ? 'Следующий шаг маршрута' : 'Это последний шаг маршрута',
+    next: step && { href: step.chapter ? explanationHref(step.lesson!, step.chapter) : `#${step.lesson}`, title: lessonTitle(step.lesson!) },
+  };
+}
+
 export function App() {
   return <LearningProvider><PracticeCloudProvider><LearningShell /></PracticeCloudProvider></LearningProvider>;
 }
@@ -88,14 +109,6 @@ function LearningShell() {
   const { navigation, close, returnFocus } = useLearning();
   const closeExplorer = useRef(close);
   closeExplorer.current = close;
-  // ConceptSearch returns the focus to its own button. A reader who came from the entry on the first page goes back to that entry.
-  const searchEntry = useRef<HTMLElement | null>(null);
-  function openSearch(event: MouseEvent<HTMLElement>) { searchEntry.current = event.currentTarget; setSearchOpen(true); }
-  useLayoutEffect(() => {
-    if (searchOpen) return;
-    if (!navigation.path.length) searchEntry.current?.focus({ preventScroll: true });
-    searchEntry.current = null;
-  }, [searchOpen]);
   useEffect(() => {
     const originalScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
@@ -135,7 +148,9 @@ function LearningShell() {
     return () => { cancelAnimationFrame(restore); cancelAnimationFrame(afterResize); };
   }, [lesson.id]);
   useEffect(() => { document.title = `${info.title} · RustML`; }, [info]);
-  const index = lessons.indexOf(lesson);
+  const index = lessons.indexOf(lesson), topics = practiceChapterIds[lesson.id]?.length ?? 0;
+  const place = routePlace(lesson.id), neighbour = lessonList[index + 1];
+  const next = place ? place.next : neighbour && { href: `#${neighbour.id}`, title: neighbour.title };
   return <>
     <a className="skip-link" href="#content" onClick={e => { e.preventDefault(); main.current?.focus(); }}>Перейти к уроку</a>
     <header className="site-header"><a className="brand" href="#map" aria-label="RustML: начало"><span className="brand-mark">r<span>·</span></span><span>RustML<small>Лаборатория нейросетей</small></span></a><span className="header-note">Сначала понять. Затем посчитать.</span><div className="header-actions"><ConceptSearch open={searchOpen} onOpenChange={setSearchOpen} lessonId={lesson.id} /><a className="header-link" href="#sources">О проекте ↗</a></div></header>
@@ -145,9 +160,12 @@ function LearningShell() {
       if (l.id === lesson.id && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) event.preventDefault();
     }}><span className="nav-number" aria-hidden="true">{String(lessonList.indexOf(l) + 1).padStart(2, '0')}</span><span>{l.title}</span>{lesson.id === l.id && <span className="nav-arrow" aria-hidden="true">→</span>}</a>)}</div>)}</nav><div className="sidebar-note"><span className="status-dot" />Что запоминается<p>{storedNote}</p><a href="#curriculum">Выбрать маршрут →</a></div></aside>
     <main id="content" className="main-content" ref={main} tabIndex={-1}>
-      <div className="lesson-header"><span className="eyebrow">{index === 0 ? 'От первого нейрона до внимания' : info.group}</span><h1 tabIndex={-1}>{info.title}</h1><p className="lesson-subtitle">{info.hint}</p></div>
-      {visited.map(id => { const title = lessonTitle(id); const Component: ComponentType<{ openSearch: typeof openSearch }> = lessons.find(entry => entry.id === id)!.component; return <div key={id} className="lesson-body" data-lesson={id} hidden={id !== lesson.id}><LearningActivity active={id === lesson.id && !navigation.path.length && !searchOpen}><SectionBoundary title={title}><Suspense fallback={<section className="panel" role="status"><p>Загружаем раздел «{title}»…</p></section>}><Component openSearch={openSearch} /></Suspense></SectionBoundary></LearningActivity></div>; })}
-      {index > 0 && index < lessons.length - 1 && <div className="lesson-next"><span>Следующий раздел</span><a href={`#${lessons[index + 1].id}`}>{lessonTitle(lessons[index + 1].id)} →</a></div>}
+      <div className="lesson-header"><span className="eyebrow">{index === 0 ? 'От первого нейрона до внимания' : info.group}</span><h1 tabIndex={-1}>{info.title}</h1><p className="lesson-subtitle">{info.hint}</p>
+        {place && <p className="lesson-route">{place.line}</p>}
+        {(info.need || info.gain) && <details className="lesson-meta" key={lesson.id}><summary>Что нужно знать и чему научитесь{info.level && ` · ${info.level}`}</summary><dl><dt>Нужно знать</dt><dd>{info.need}</dd><dt>Научитесь</dt><dd>{info.gain}</dd>{topics > 0 && <><dt>В уроке</dt><dd>{topics} {plural(topics, 'тема', 'темы', 'тем')} с практикой</dd></>}</dl></details>}
+      </div>
+      {visited.map(id => { const title = lessonTitle(id); const Component: ComponentType<{ openSearch: () => void }> = lessons.find(entry => entry.id === id)!.component; return <div key={id} className="lesson-body" data-lesson={id} hidden={id !== lesson.id}><LearningActivity active={id === lesson.id && !navigation.path.length && !searchOpen}><SectionBoundary title={title}><Suspense fallback={<section className="panel" role="status"><p>Загружаем раздел «{title}»…</p></section>}><Component openSearch={() => setSearchOpen(true)} /></Suspense></SectionBoundary></LearningActivity></div>; })}
+      {index > 0 && info.group !== 'Справка' && <nav className="lesson-next" aria-label="Что дальше"><span>{place?.label ?? 'Следующий раздел'}</span>{next && <a className="lesson-next-step" href={next.href}>{next.title} →</a>}{place && <a href="#curriculum">Все шаги маршрута</a>}</nav>}
       <footer>RustML Learning Lab · расчёты в вашем браузере<p>{storedNote}</p></footer>
     </main></div>
     {!!navigation.visited.length && <SectionBoundary title="Разбор понятия" fallback={navigation.path.length ? <ExplorerLoading close={close} returnFocus={returnFocus}><SectionLoadError title="Разбор понятия" /></ExplorerLoading> : null}>
@@ -165,7 +183,7 @@ const pipeline = [
   { label: 'Шаг веса', symbol: 'W ← W + ΔW', id: 'optimizers', text: 'Оптимизатор использует градиент, чтобы изменить параметры. Потом сеть делает новый прямой проход, и цикл повторяется.', detail: 'Скорость обучения задаёт масштаб шага. Momentum хранит инерцию, Adam — средние градиента и его квадрата. Слишком крупный шаг может увеличить потерю.' },
 ];
 
-function Overview({ openSearch }: { openSearch: (event: MouseEvent<HTMLElement>) => void }) {
+function Overview({ openSearch }: { openSearch: () => void }) {
   const [selected, setSelected] = useState(1);
   const block = pipeline[selected];
   const place = lastPlace(browserStorage, lessons.map(lesson => lesson.id));

@@ -12,14 +12,19 @@ export function useCourseSection(lessonId: string, defaultSection = 0) {
   useEffect(() => {
     const apply = (event: Event) => {
       const route = lessonRoute(window.location.hash), next = topicChapter(lessonId, route.topicId);
-      if (route.lessonId !== lessonId || next < 0) return;
+      if (route.lessonId !== lessonId) return;
+      if (next < 0) {
+        // A plain link to a lesson that was open before shows its last chapter, so the address and the last place must name it.
+        if (!route.topicId && section !== defaultSection) choose(section);
+        return;
+      }
       setSection(next);
       // Back to an address that a tab wrote must not jump. openExplanation sends its own event for a link to the open chapter: that is a click, so it moves.
       if (window.history.state?.tab !== true || !event.isTrusted) setRequest(value => value + 1);
     };
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, [lessonId]);
+  }, [lessonId, section]);
   useLayoutEffect(() => {
     if (!request) return;
     const frame = requestAnimationFrame(() => {
