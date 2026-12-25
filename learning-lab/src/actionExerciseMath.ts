@@ -2,7 +2,7 @@ import { activate, mse, sharedGraph, type Activation } from './math.ts'
 
 export type ActionCheck = { passed: boolean; feedback: string }
 export type NeuronPracticeState = { x1: number; x2: number; w1: number; w2: number; bias: number; kind: Activation }
-export const NEURON_PRACTICE_START: NeuronPracticeState = { x1: 1, x2: 2, w1: 1, w2: -1, bias: 0, kind: 'relu' }
+export const NEURON_PRACTICE_START: NeuronPracticeState = { x1: 2, x2: 1, w1: -1, w2: 1, bias: 0, kind: 'relu' }
 export const MSE_PRACTICE_START = [0.5, 2.5, 2]
 export const BACKPROP_PRACTICE_START = { x: 1.2, w: 0.8, target: 1, step: 0 }
 
@@ -14,7 +14,7 @@ export function checkNeuronPractice(state: NeuronPracticeState): ActionCheck {
   if (![state.x1, state.x2, state.w1, state.w2, state.bias].every(Number.isFinite)) return result(false, 'Нужны конечные числа во всех параметрах нейрона.')
   const fixed = ['x1', 'x2', 'w1', 'w2', 'kind'] as const
   const changed = fixed.filter(key => state[key] !== NEURON_PRACTICE_START[key])
-  if (changed.length) return result(false, `Изменено: ${changed.map(key => labels[key]).join(', ')}. В этом задании меняется только b: верните x₁ = 1, x₂ = 2, w₁ = 1, w₂ = −1 и ReLU.`)
+  if (changed.length) return result(false, `Изменено: ${changed.map(key => labels[key]).join(', ')}. В этом задании меняется только b: верните x₁ = 2, x₂ = 1, w₁ = −1, w₂ = 1 и ReLU.`)
   const z = state.x1 * state.w1 + state.x2 * state.w2 + state.bias
   const output = activate(z, state.kind)
   return output > 0

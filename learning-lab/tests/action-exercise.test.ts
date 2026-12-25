@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { sharedGraph, mse } from '../src/math.ts'
 import { NEURON_PRACTICE_START, MSE_PRACTICE_START, BACKPROP_PRACTICE_START, checkNeuronPractice, checkMsePractice, checkBackpropPractice } from '../src/actionExerciseMath.ts'
 
@@ -18,10 +19,22 @@ test('ReLU needs strictly positive preactivation while only bias changes', () =>
 })
 
 test('positive neuron output from changed inputs, weights or activation is not the requested action', () => {
-  for (const override of [{ x1: 2 }, { x2: 1 }, { w1: 2 }, { w2: 0 }, { kind: 'sigmoid' as const }]) {
+  for (const override of [{ x1: 1 }, { x2: 2 }, { w1: 0 }, { w2: 2 }, { kind: 'sigmoid' as const }]) {
     assert.equal(checkNeuronPractice({ ...NEURON_PRACTICE_START, bias: 1.5, ...override }).passed, false)
   }
   assert.equal(checkNeuronPractice({ ...NEURON_PRACTICE_START, bias: NaN }).passed, false)
+})
+
+test('the neuron task differs from the solved film, and its texts name its own start', () => {
+  const film = JSON.parse(readFileSync(new URL('../animations/neuron/fixture.json', import.meta.url), 'utf8'))
+  const { x1, x2, w1, w2, bias } = NEURON_PRACTICE_START
+  assert.notDeepEqual([x1, x2], film.inputs)
+  assert.notDeepEqual([w1, w2], film.weights)
+  const start = `x₁ = ${x1}, x₂ = ${x2}, w₁ = ${w1}, w₂ = ${w2}`.replaceAll('-', '−')
+  assert.ok(checkNeuronPractice({ ...NEURON_PRACTICE_START, x1: 0 }).feedback.includes(`верните ${start} и ReLU`))
+  const lesson = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8')
+  assert.ok(lesson.includes(`startingConditions="${start}, b = ${bias}; активация ReLU. Начальный выход a = 0."`))
+  assert.ok(lesson.includes(`${x1}·(${w1}) + ${x2}·${w2} = ${x1 * w1 + x2 * w2}. Выход станет`.replaceAll('-', '−')))
 })
 
 test('MSE task accepts a near target third prediction, including exact target', () => {
@@ -78,7 +91,7 @@ test('backprop feedback names the direction of the current gradient step, also a
 })
 
 test('neuron feedback uses the names of the interface and puts a negative bias in parentheses', () => {
-  const changed = checkNeuronPractice({ ...NEURON_PRACTICE_START, x1: 2, kind: 'sigmoid' }).feedback
+  const changed = checkNeuronPractice({ ...NEURON_PRACTICE_START, x1: 1, kind: 'sigmoid' }).feedback
   assert.match(changed, /Изменено: x₁, активация\./)
   assert.doesNotMatch(changed, /kind|x1/)
   assert.ok(checkNeuronPractice({ ...NEURON_PRACTICE_START, bias: -1.5 }).feedback.includes('z = −1 + (−1,5) = −2,5'))
