@@ -66,6 +66,10 @@ const aliases: Record<string, string> = {
   reparameterization: 'трюк репараметризации',
   'markov-chain': 'цепь маркова',
   'discounted-return': 'дисконтирование',
+  'adversarial-game': 'discriminator',
+  likelihood: 'log likelihood',
+  elbo: 'log likelihood',
+  'kl-divergence': 'расхождение',
 };
 
 const index = concepts.map(concept => searchEntry(concept, [
@@ -115,8 +119,8 @@ const named = (hit: SearchHit, title: string, names = '', text: string[] = []) =
 
 const targets = [
   ...lessonList.map(({ id, title, hint }) => named({ kind: 'lesson', id, title, href: `#${id}`, note: hint }, title, placeAliases[id],
-    // A card without a chapter opens the lesson itself: it describes the lesson and is not one more result.
-    [hint, ...curriculum.filter(topic => topic.lesson === id && !topic.chapter).flatMap(topic => [topic.title, topic.summary])])),
+    // A card without a chapter opens the lesson itself: it describes the lesson and is not one more result. The hint of «Первые шаги» has no room for the names of its first missions.
+    [hint, id === 'start' ? 'Собрать итог из частей. Поменять правило' : '', ...curriculum.filter(topic => topic.lesson === id && !topic.chapter).flatMap(topic => [topic.title, topic.summary])])),
   ...namedChapters.map(({ lesson, chapter, title, names }) => named(chapterHit(chapter, title, lesson, chapter), title, names)),
   ...curriculum.flatMap(({ id, title, summary, lesson, chapter }) => lesson && chapter ? [named(chapterHit(id, title, lesson, chapter), title, placeAliases[id], [summary])] : []),
   ...concepts.map(concept => named(conceptHit(concept), concept.title, `${aliases[concept.id] ?? ''} ${concept.id}`)),
