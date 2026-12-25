@@ -8,7 +8,9 @@
 .practice-navigation p{overflow-wrap:anywhere}
 .practice-panel h2{font-size:1.4375rem;margin:8px 0 14px}
 .practice-panel h3{font-size:1.25rem;margin:24px 0 8px}
+.practice-panel>h3{margin:8px 0 14px}
 .practice-panel h4{font-size:1.0625rem;margin-bottom:10px}
+.practice-panel h5{font-size:1rem;margin-bottom:10px}
 .practice-panel p{margin:10px 0}
 .practice-selectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
 .practice-selectors label,.practice-code>label,.practice-help>label,.practice-conflict>label{display:block;font-size:.875rem;font-weight:600}

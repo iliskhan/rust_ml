@@ -26,7 +26,7 @@ export function ConceptLesson({ id }: { id: string }) {
     <details className="concept-formal"><summary>Точная запись и обозначения</summary><p>{concept.formal}</p></details>
     <aside className="concept-boundary"><strong>Где заканчивается этот пример</strong><p>{concept.limits}</p></aside>
     <p className="concept-source"><a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a></p>
-    <details className="concept-practice" onToggle={() => setPracticeRequested(true)}><summary>Проверить себя: вопросы и код — по желанию</summary>{practiceRequested && <PracticeSection lessonId="math" topicId={`concept.${id}`} defaultOpen />}</details>
+    <details className="concept-practice" onToggle={() => setPracticeRequested(true)}><summary>Проверить себя: вопросы и код — по желанию</summary>{practiceRequested && <PracticeSection lessonId="math" topicId={`concept.${id}`} defaultOpen headingLevel={3} />}</details>
   </div></CurrentConcept>;
 }
 
