@@ -291,7 +291,7 @@ export function FirstSteps() {
       <div role="group" aria-label="Миссии">{missionIds.map((id, index) => <button key={id} type="button" aria-pressed={id === mission} onClick={() => choose(id)}>
         <strong>{index + 1}. {missionTitles[id]}</strong> <span>{missionLabel(record.missions[id])}</span>
       </button>)}</div>
-      <p className="note">Отметки хранятся только в этом браузере. Это твои заметки о работе, а не оценка.</p>
+      <p className="note">Отметки никуда не отправляются. Это твои заметки о работе, а не оценка.</p>
       <div role="status">{storageNotes[status] && <p className="note">{storageNotes[status]}</p>}</div>
     </div>
     <h2 id="start-mission" className="lesson-anchor" tabIndex={-1}>{missionTitles[mission]}</h2>

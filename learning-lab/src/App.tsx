@@ -73,13 +73,11 @@ function routePlace(lessonId: string) {
   const id = parseRoute(stored), steps = routeSteps(id), mine = steps.flatMap((step, i) => step.lesson === lessonId ? [i] : []);
   if (!mine.length) return null;
   const last = mine.at(-1)!, next = steps.findIndex((step, i) => i > mine[0] && step.lesson && step.lesson !== lessonId), step = steps[next];
-  // One lesson can hold steps 6 and 8 while step 7 is in another one.
-  const between = next >= 0 && next < last;
   // A step without a lesson opens from the list of steps, so no card leads to it.
   const unseen = steps.findIndex((step, i) => i > mine[0] && i < next && !step.lesson);
   return {
     line: `Маршрут «${studyRoutes.find(route => route.id === id)!.label}»: ${mine.length === 1 ? `шаг ${last + 1}` : `шаги ${last - mine[0] < mine.length ? `${mine[0] + 1}–${last + 1}` : new Intl.ListFormat('ru').format(mine.map(i => String(i + 1)))}`} из ${steps.length}`,
-    label: between ? `Шаг ${next + 1} маршрута — в другом уроке. Шаг ${last + 1} — здесь, он последний.` : step ? `Следующий шаг маршрута${unseen < 0 ? '' : `. Шаг ${unseen + 1} — в списке «Все шаги маршрута».`}` : 'Это последний шаг маршрута',
+    label: step ? `Следующий шаг маршрута${unseen < 0 ? '' : `. Шаг ${unseen + 1} — в списке «Все шаги маршрута».`}` : 'Это последний шаг маршрута',
     next: step && { href: step.chapter ? explanationHref(step.lesson!, step.chapter) : `#${step.lesson}`, title: lessonTitle(step.lesson!) },
   };
 }
