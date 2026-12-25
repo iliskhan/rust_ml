@@ -5,12 +5,14 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { conv2d } from '../src/architectures.ts';
+import { conceptChecks } from '../src/conceptChecks.ts';
 import { fmt } from '../src/format.ts';
 import { lessonRoute } from '../src/lesson-routing.ts';
 import { lessonList } from '../src/lessonList.ts';
 import { activate, bceProbability, linear, mse } from '../src/math.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
-import { cardFeedback, refreshCards } from '../src/refreshCardList.ts';
+import { optionFeedback } from '../src/optionOrder.ts';
+import { refreshCards } from '../src/refreshCardList.ts';
 import { attentionTrace, temperatureSoftmax } from '../src/transformerMath.ts';
 
 const card = (id: string) => refreshCards.find(item => item.id === id)!;
@@ -91,14 +93,14 @@ test('the numbers of the cards follow from the functions of the lessons', async 
 });
 
 test('the feedback judges only an own answer and never shows the right option after a miss', () => {
-  for (const { id, options } of refreshCards) {
-    assert.deepEqual(cardFeedback(options, 0), { correct: true, text: `Верно. ${options[0].why}` });
-    assert.deepEqual(cardFeedback(options, -1), { correct: null, text: `Хорошо. Посмотрим вместе. ${options[0].why}` });
+  for (const { id, options } of [...refreshCards, ...conceptChecks]) {
+    assert.deepEqual(optionFeedback(options, 0), { correct: true, text: `Верно. ${options[0].why}` });
+    assert.deepEqual(optionFeedback(options, -1), { correct: null, text: `Хорошо. Посмотрим вместе. ${options[0].why}` });
     const answer = new RegExp(`(?<![\\d,])${options[0].text.replace(/[[\]]/g, '\\$&')}(?![\\d,])`);
     assert.match(options[0].text, answer);
     options.forEach(({ why }, choice) => {
       if (!choice) return;
-      const { correct, text } = cardFeedback(options, choice);
+      const { correct, text } = optionFeedback(options, choice);
       assert.deepEqual([correct, text], [false, `Не совпало. ${why}`]);
       assert.doesNotMatch(text, answer, id);
     });

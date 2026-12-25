@@ -1,0 +1,4 @@
+.concept-check{margin-block:22px}
+.concept-check>p{width:fit-content;font-size:.8125rem;color:#536c49}
+.concept-check :is(fieldset,legend){margin-inline:0;padding:0}
+.concept-check>.prediction-experiment{margin-block:6px 0}
