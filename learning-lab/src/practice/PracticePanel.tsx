@@ -6,9 +6,9 @@ import './practice.css'
 import type { CloudAttempt } from './cloud'
 import type { GradeCode } from './grading'
 import { hideExamplesUntilQuiz } from './practice-overlays'
-import { countFirstTries, helpNames, readTopicWork } from './progress/learning-progress'
+import { countFirstTries, helpNames, knownAnswers, readTopicWork, recordAnswer } from './progress/learning-progress'
 import { languagePreferenceKey } from './progress-sync'
-import { ExplanationLink, QuizQuestion } from './QuizQuestion'
+import { ExplanationLink, QuizQuestion, shownValue } from './QuizQuestion'
 
 const languageLabels: Record<PracticeLanguage, string> = { python: 'Python', javascript: 'JavaScript', rust: 'Rust' }
 const extensions: Record<PracticeLanguage, string> = { python: 'py', javascript: 'js', rust: 'rs' }
@@ -29,10 +29,6 @@ const scopeKey = (scope: PracticeScope) => JSON.stringify(scope)
 const outdatedNote = / (?:Публичные примеры и quiz служат самопроверкой, не серверным зачётом|Это открытая formative самопроверка; quiz\/fixture не создают server pass)\.$/
 // Twelve digits hide floating-point noise such as 0.33000000000000007 from the reader; grading compares the exact value.
 const readOutput = (json: string): unknown => JSON.parse(json, (_key, value) => typeof value === 'number' ? Number(value.toPrecision(12)) : value)
-/** «x = [1, 2]», one key per line, in the notation of the published statements above the table. */
-const shownValue = (value: unknown): string => value && typeof value === 'object' && !Array.isArray(value)
-  ? Object.entries(value).map(([key, item]) => `${key} = ${shownValue(item)}`).join('\n')
-  : JSON.stringify(value).replaceAll(',', ', ').replaceAll('-', '−')
 /** A number typed by hand, with a comma or a dot and either minus sign; null for any other text. */
 const typedNumber = (text: string) => /^[+−-]?(\d+([.,]\d+)?|[.,]\d+)$/.test(text) ? Number(text.replace('−', '-').replace(',', '.')) : null
 /** A long fraction may be rounded to two or more decimals. */
@@ -104,7 +100,7 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
         <span id={`${id}-exercises`}>Задание</span>
         <div className="button-row">{topic.exercises.map((e, index) => <button type="button" key={e.id} aria-pressed={e === exercise} disabled={saving} onClick={() => setExerciseId(e.id)}>{index + 1} · {exerciseKind(topic, e)}</button>)}</div>
       </div>
-      {exercise.evidenceScope === 'repeat' ? <p className="practice-mode">Это повторение: примеры похожи на разбор. Поэтому зачёт «сам» (код прошёл проверку без помощи) эта тема пока не даёт.</p>
+      {exercise.evidenceScope === 'repeat' ? <p className="practice-mode">Задания 2 и 3 — повторение: примеры в них те же, что в задании 1. Поэтому зачёт «сам» (код прошёл проверку без помощи) эта тема пока не даёт.</p>
         : exercise !== topic.exercises[0] && sameFunctionAsFirst(topic, exercise) && <p className="practice-mode">Функция та же, что в задании 1. Новое здесь — пример. Сначала посчитайте его руками.</p>}
       {hasExplanation && <p><ExplanationLink topic={topic}>{isConcept ? 'Разобрать основание' : 'Вернуться к объяснению'}: {topic.title}</ExplanationLink></p>}
       <p className="note">Предпосылки: {topic.prerequisites.map(prerequisiteTitle).join(', ') || 'достаточно текущего объяснения'}.</p>
@@ -135,12 +131,12 @@ function Example({ input, output, extra, column }: { input: string; output: stri
   const [message, setMessage] = useState('')
   const [misses, setMisses] = useState(0)
   const [shown, setShown] = useState(false)
-  const given = <td id={id}><code>{shownValue(JSON.parse(input))}</code>{extra && <div>дополнительный пример</div>}</td>
+  const given = <td id={id}><code>{shownValue(JSON.parse(input))}</code>{extra && <div>ещё пример</div>}</td>
   if (typeof expected !== 'number') return <tr>{given}<td><button type="button" aria-describedby={id} onClick={() => setShown(!shown)}>{shown ? 'Скрыть результат' : 'Показать результат'}</button>{shown && <code>{shownValue(expected)}</code>}</td></tr>
   function compare() {
     if (message) return // Nothing was changed since the last answer, so it is not a second mistake.
     const text = value.trim(), number = typedNumber(text)
-    if (number === null) return setMessage('Введите число, например 3 или −0,5.')
+    if (number === null) return setMessage('Введите число, например 6 или −0,5.')
     if (matches(text, number, expected as number)) return setMessage(`Совпало: ${shownValue(expected)}.`)
     setMisses(misses + 1)
     setMessage(misses ? `Не совпало. Ожидается ${shownValue(expected)}. Найдите шаг, где числа разошлись.` : `Не совпало. У вас ${text}. Пересчитайте по формуле выше и сверьте ещё раз.`)
@@ -174,8 +170,8 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   const [record, setRecord] = useState(initial.record)
   const [busy, setBusy] = useState(false)
   const readWork = () => readTopicWork(store, topic, scope.releaseId, scope.ownerId)
-  const storedAnswers = () => readWork().find(work => work.exercise === exercise)!.answers.map(entry => entry.correct)
-  // Whether each answer to this question was right, oldest first. An answer that storage refused counts while the exercise is open.
+  const storedAnswers = () => knownAnswers(scope, readWork().find(work => work.exercise === exercise)!.answers)
+  // Whether each answer to this question was right, oldest first.
   const [answers, setAnswers] = useState(storedAnswers)
   // Opening the explanation is not stored: the server accepts only the help steps below, and the first answer is already a miss.
   const [explained, setExplained] = useState(false)
@@ -321,7 +317,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
 
   const following = topic.exercises[topic.exercises.indexOf(exercise) + 1]
   // After the last exercise the only step left in the topic is a question without an answer.
-  const next = following ?? topicWork.find(work => work.exercise !== exercise && !work.answers.length)?.exercise
+  const next = following ?? topicWork.find(work => work.exercise !== exercise && !knownAnswers({ ...scope, exerciseId: work.exercise.id }, work.answers).length)?.exercise
   const nextStep = (correct: boolean) => (correct || explained) && <div className="practice-next">
     {!correct ? <p>{following ? 'Вернитесь к объяснению и попробуйте следующее задание: в нём другой вопрос.' : 'Вернитесь к объяснению, а потом выберите верный ответ.'}</p> : !next && <p>В этой теме вы ответили на все вопросы.</p>}
     <div className="button-row">{next && <button type="button" disabled={busy} onClick={() => onExercise(next.id)}>{following ? 'Следующее задание →' : `Ответить на вопрос задания ${topic.exercises.indexOf(next) + 1} →`}</button>}{explanation}</div>
@@ -342,7 +338,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   const examplesLast = hideExamplesUntilQuiz.has(exercise.id), fixtures = gradedFixtures(exercise), byHand = typeof readOutput(fixtures[0].output) === 'number'
   const examples = <div className="practice-examples">
     <PartTitle>Посчитайте сами</PartTitle>
-    {examplesLast && !explained && !answers.includes(true) ? <p className="note">Примеры откроются после верного ответа или разбора: в них есть ответ на вопрос.</p> : <>
+    {examplesLast && !explained && !answers.includes(true) ? <p className="note">Примеры откроются после верного ответа или кнопки «Показать разбор» (она появляется после второй ошибки): в них есть ответ на вопрос.</p> : <>
       <table className="data-table"><caption>Посчитайте пример сами, потом сверьте.</caption><thead><tr><th scope="col">Дано</th><th scope="col" id={`${id}-answer`}>{byHand ? 'Ваш ответ' : 'Результат'}</th></tr></thead>
         <tbody>{fixtures.map((fixture, index) => <Example key={index} input={fixture.input} output={fixture.output} extra={index >= exercise.fixtures.length} column={`${id}-answer`} />)}</tbody></table>
       <p className="note">{byHand && 'Длинную дробь можно округлить до сотых. '}Это проверка счёта руками. Код здесь не запускается.</p>
@@ -351,7 +347,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   const steps = [
     // A hint that repeats the formula shown above would only cost independence; the others keep their stored index.
     ...exercise.hints.flatMap((hint, index) => hint === exercise.formula ? [] : [{ kind: `hint-${index}`, name: index ? 'Ещё намёк' : 'Намёк', content: <p>{hint}</p> }]),
-    { kind: 'explanation', name: 'Разбор на числах', content: <p>{exercise.explanation.replace(outdatedNote, '')}</p> },
+    { kind: 'explanation', name: 'Разбор', content: <p>{exercise.explanation.replace(outdatedNote, '')}</p> },
     { kind: 'solution', name: 'Готовый код', content: <><label htmlFor={`${id}-solution`}>Эталон для разбора · {languageLabels[scope.language]}</label><textarea id={`${id}-solution`} readOnly value={exercise.solution[scope.language]} rows={10} wrap="off" /><p className="note">Сначала этот код проверяет входные данные. Формула темы — после этой проверки.</p></> },
   ]
   // Records made before the ladder may hold a later step without the earlier ones: those stay available.
@@ -387,7 +383,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
       {original && <details><summary>Исходное условие этой функции</summary><p>{original.prompt}</p>{original.contractNote && <p className="note">{original.contractNote}</p>}<div className="formula">{original.formula}</div></details>}
       {!examplesLast && examples}
     </div>
-    <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => setExplained(true)} onAnswer={async (answer, right) => { setAnswers([...answers, right]); setRecord(await store.recordQuiz(scope, answer, right)) }}>{nextStep}</QuizQuestion>
+    <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => setExplained(true)} onAnswer={async (answer, right) => { setAnswers([...answers, right]); setRecord(await recordAnswer(store, scope, answers, answer, right)) }}>{nextStep}</QuizQuestion>
     {examplesLast && examples}
     <details id={`${id}-details`} className="practice-code" open={codeOpen} onToggle={event => setCodeOpen(event.currentTarget.open)}>
       <summary>Написать код</summary>

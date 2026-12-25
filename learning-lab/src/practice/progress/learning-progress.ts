@@ -7,7 +7,7 @@ export type ExerciseLearningProgress = {
   scope: PracticeScope; topicId: string; title: string; hasDraft: boolean; helpKinds: string[]
   quizAttempts: number; latestQuizCorrect: boolean | null; lastActivityAt: string | null; error: string | null
   history: LocalPracticeRecord['history']
-  /** Like `lastActivityAt`, but only the first answer to a question is work: a repeated one does not move the place to continue. */
+  /** Like `lastActivityAt`, but answers are work only up to the first right one: repeating a solved question does not move the place to continue. */
   lastWorkAt: string | null
 }
 /** What this browser holds about one exercise in all three languages of the code. Its question is the same in each, so the answers stand together, oldest first. */
@@ -51,7 +51,7 @@ export function readLearningProgress(store: LocalPracticeStore, topics: readonly
         const base: ExerciseLearningProgress = { scope, topicId: topic.id, title: exercise.title, hasDraft: false, helpKinds: [], quizAttempts: 0, latestQuizCorrect: null, lastActivityAt: null, error: null, history: [], lastWorkAt: null }
         try {
           const record = store.read(scope), work = [record.activityAt, record.draft?.updatedAt, ...record.help.map(h => h.openedAt)]
-          return { ...base, history: record.history, lastWorkAt: latest([...work, record.history[0]?.at]), hasDraft: record.draft !== null, helpKinds: record.help.map(h => h.kind), quizAttempts: record.history.length,
+          return { ...base, history: record.history, lastWorkAt: latest([...work, ...record.history.slice(0, record.history.findIndex(h => h.correct) + 1 || undefined).map(h => h.at)]), hasDraft: record.draft !== null, helpKinds: record.help.map(h => h.kind), quizAttempts: record.history.length,
             latestQuizCorrect: record.history.at(-1)?.correct ?? null,
             lastActivityAt: latest([...work, ...record.history.map(h => h.at)]) }
         } catch (error) { return { ...base, error: message(error) } }
@@ -80,13 +80,27 @@ export function readLearningProgress(store: LocalPracticeStore, topics: readonly
 
 export const readTopicWork = (store: LocalPracticeStore, topic: PracticeTopic, releaseId: string, ownerId?: string) => readLearningProgress(store, [topic], releaseId, ownerId).topics[0].exercises
 
+const refused = new Map<string, boolean[]>()
+const questionKey = ({ releaseId, exerciseId, ownerId }: PracticeScope) => JSON.stringify([releaseId, exerciseId, ownerId])
+/** Whether each answer to this question was right, oldest first. Answers that storage refused count until the page is closed, so a second one is not called the first. */
+export function knownAnswers(scope: PracticeScope, stored: readonly { correct: boolean }[]): boolean[] {
+  const kept = refused.get(questionKey(scope)) ?? []
+  return kept.length > stored.length ? kept : stored.map(({ correct }) => correct)
+}
+/** `known` holds the answers before this one. */
+export async function recordAnswer(store: LocalPracticeStore, scope: PracticeScope, known: readonly boolean[], answer: number, right: boolean) {
+  const key = questionKey(scope), all = [...known, right]
+  if (refused.has(key)) refused.set(key, all)
+  try { return await store.recordQuiz(scope, answer, right) } catch (error) { refused.set(key, all); throw error }
+}
+
 /** The one meaning of «с первой попытки»: the first stored answer was right. Questions that are easy to guess are left out. */
 export function countFirstTries(work: readonly Pick<ExerciseWork, 'exercise' | 'answers'>[]) {
   const counted = work.filter(({ exercise }) => !guessableQuiz(exercise)), answered = counted.filter(({ answers }) => answers.length)
   return { right: answered.filter(({ answers }) => answers[0].correct).length, answered: answered.length, total: counted.length }
 }
 
-export const helpNames = (kinds: readonly string[]) => [['hint-', 'намёк'], ['explanation', 'разбор на числах'], ['solution', 'готовый код']].filter(([start]) => kinds.some(kind => kind.startsWith(start))).map(([, name]) => name).join(', ')
+export const helpNames = (kinds: readonly string[]) => [['hint-', 'намёк'], ['explanation', 'разбор'], ['solution', 'готовый код']].filter(([start]) => kinds.some(kind => kind.startsWith(start))).map(([, name]) => name).join(', ')
 
 /** One line of stored facts about a topic. It never says that the topic is learned. */
 export function describeTopicWork({ topic, exercises }: TopicWork, account: readonly AccountTopicProgress[] = []) {
