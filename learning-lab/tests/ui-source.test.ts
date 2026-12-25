@@ -51,8 +51,8 @@ test('a container that scrolls a table can be focused from the keyboard', () => 
 test('only TableScroll makes a named Tab stop, so a table that fits its place is not one', () => {
   const wrong: string[] = [];
   visitJsx((_, attributes, where) => {
-    // A region with tabIndex={-1} only receives focus from a link. The explorer footer scrolls two hints, not a table.
-    if (attributes.get('role') === 'role="region"' && attributes.has('tabIndex') && attributes.get('tabIndex') !== 'tabIndex={-1}' && !attributes.get('className')?.includes('explorer-footer') && !where.startsWith('ui.tsx')) wrong.push(where);
+    // A region with tabIndex={-1} only receives focus from a link.
+    if (attributes.get('role') === 'role="region"' && attributes.has('tabIndex') && attributes.get('tabIndex') !== 'tabIndex={-1}' && !where.startsWith('ui.tsx')) wrong.push(where);
   });
   assert.deepEqual(wrong, [], 'use TableScroll from ui.tsx');
 });
