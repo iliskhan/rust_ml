@@ -55,7 +55,7 @@ const hooks = `
 let cells = [], index = 0
 export const useState = initial => { const cell = cells[index++] ??= { value: typeof initial === 'function' ? initial() : initial }; return [cell.value, next => { cell.value = typeof next === 'function' ? next(cell.value) : next }] }
 export const useRef = value => cells[index++] ??= { current: value }
-export const useEffect = run => { cells[index++] ??= { cleanup: run() } }
+export const useEffect = (run, deps) => { const cell = cells[index++] ??= {}; if (cell.deps?.every((value, i) => value === deps[i])) return; cell.cleanup?.(); cell.deps = deps; cell.cleanup = run() }
 export const useLayoutEffect = () => {}
 export const jsxDEV = () => null
 export const open = hook => { cells = []; return () => { index = 0; return hook() } }
@@ -96,6 +96,9 @@ test('a tab rewrites the address of its lesson without a jump, and a link still 
     assert.equal(course()[3], 1, 'openExplanation repeats the event for a link to the open chapter');
     visit('#advanced?topic=unit.advanced.lora'); arrive({ isTrusted: true });
     assert.deepEqual([course()[0], course()[3]], [3, 2], 'a link moves to the heading');
+    visit('#neuron'); arrive({ isTrusted: true }); visit('#advanced'); arrive({ isTrusted: true });
+    assert.deepEqual([course()[0], course()[3], hash, stored], [3, 2, '#advanced?topic=unit.advanced.lora', '#advanced?topic=unit.advanced.lora'], 'the plain link of the menu shows the last chapter, so the address names it');
+    assert.equal(state!.tab, true);
 
     visit('#advanced?topic=unit.advanced.vit', { tab: true });
     assert.deepEqual([start('advanced')()[0], start('advanced')()[3]], [4, 0], 'reload after a tab');
