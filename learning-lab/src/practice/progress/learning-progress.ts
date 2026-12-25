@@ -1,22 +1,33 @@
-import type { PracticeLanguage, PracticeTopic } from '../catalog.ts'
-import type { LocalPracticeStore, PracticeScope } from '../local-progress.ts'
+import { guessableQuiz, type PracticeExercise, type PracticeLanguage, type PracticeTopic } from '../all-catalog.ts'
+import type { LocalPracticeRecord, LocalPracticeStore, PracticeScope } from '../local-progress.ts'
 
 export const progressLanguages: PracticeLanguage[] = ['python', 'javascript', 'rust']
 export const progressLanguageLabels: Record<PracticeLanguage, string> = { python: 'Python', javascript: 'JavaScript', rust: 'Rust' }
 export type ExerciseLearningProgress = {
   scope: PracticeScope; topicId: string; title: string; hasDraft: boolean; helpKinds: string[]
   quizAttempts: number; latestQuizCorrect: boolean | null; lastActivityAt: string | null; error: string | null
+  history: LocalPracticeRecord['history']
+  /** Like `lastActivityAt`, but only the first answer to a question is work: a repeated one does not move the place to continue. */
+  lastWorkAt: string | null
 }
+/** What this browser holds about one exercise in all three languages of the code. Its question is the same in each, so the answers stand together, oldest first. */
+export type ExerciseWork = {
+  exercise: PracticeExercise; answers: { correct: boolean; at: string; scope: PracticeScope }[]; help: string[]; drafts: PracticeLanguage[]
+  unreadable: boolean; lastActivityAt: string | null
+  /** The record to open: a damaged one, else the newest one, else the empty one of the main language. */
+  scope: PracticeScope
+}
+export type TopicWork = { topic: PracticeTopic; exercises: ExerciseWork[]; lastActivityAt: string | null }
 export type LearningCounts = {
   exercisesTotal: number; drafts: number; helped: number; quizExercises: number
   latestCorrect: number; quizAttempts: number; unreadable: number
 }
 export type TopicLearningProgress = { id: string; lessonId: string; title: string; exercises: ExerciseLearningProgress[]; counts: LearningCounts }
 export type LanguageLearningProgress = { language: PracticeLanguage; topics: TopicLearningProgress[]; counts: LearningCounts; topicsStarted: number; continueWith: ExerciseLearningProgress | null }
-export type LearningProgress = { releaseId: string; ownerId?: string; primaryLanguage: PracticeLanguage; primaryError: string | null; languages: LanguageLearningProgress[] }
+export type LearningProgress = { releaseId: string; ownerId?: string; primaryLanguage: PracticeLanguage; primaryError: string | null; languages: LanguageLearningProgress[]; topics: TopicWork[] }
 
 const message = (error: unknown) => error instanceof Error ? error.message : 'Не удалось прочитать локальную запись.'
-const latest = (dates: string[]) => dates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null
+const latest = (dates: (string | null | undefined)[]) => dates.filter((at): at is string => !!at).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null
 export function countLearningExercises(exercises: ExerciseLearningProgress[]): LearningCounts {
   return {
     exercisesTotal: exercises.length,
@@ -37,12 +48,12 @@ export function readLearningProgress(store: LocalPracticeStore, topics: readonly
     const topicProgress = topics.map(topic => {
       const exercises = topic.exercises.map(exercise => {
         const scope = { releaseId, exerciseId: exercise.id, language, ownerId }
-        const base: ExerciseLearningProgress = { scope, topicId: topic.id, title: exercise.title, hasDraft: false, helpKinds: [], quizAttempts: 0, latestQuizCorrect: null, lastActivityAt: null, error: null }
+        const base: ExerciseLearningProgress = { scope, topicId: topic.id, title: exercise.title, hasDraft: false, helpKinds: [], quizAttempts: 0, latestQuizCorrect: null, lastActivityAt: null, error: null, history: [], lastWorkAt: null }
         try {
-          const record = store.read(scope)
-          return { ...base, hasDraft: record.draft !== null, helpKinds: record.help.map(h => h.kind), quizAttempts: record.history.length,
+          const record = store.read(scope), work = [record.activityAt, record.draft?.updatedAt, ...record.help.map(h => h.openedAt)]
+          return { ...base, history: record.history, lastWorkAt: latest([...work, record.history[0]?.at]), hasDraft: record.draft !== null, helpKinds: record.help.map(h => h.kind), quizAttempts: record.history.length,
             latestQuizCorrect: record.history.at(-1)?.correct ?? null,
-            lastActivityAt: latest([...(record.activityAt ? [record.activityAt] : []), ...(record.draft ? [record.draft.updatedAt] : []), ...record.help.map(h => h.openedAt), ...record.history.map(h => h.at)]) }
+            lastActivityAt: latest([...work, ...record.history.map(h => h.at)]) }
         } catch (error) { return { ...base, error: message(error) } }
       })
       return { id: topic.id, lessonId: topic.lessonId, title: topic.title, exercises, counts: countLearningExercises(exercises) }
@@ -50,9 +61,44 @@ export function readLearningProgress(store: LocalPracticeStore, topics: readonly
     const exercises = topicProgress.flatMap(t => t.exercises)
     return { language, topics: topicProgress, counts: countLearningExercises(exercises),
       topicsStarted: topicProgress.filter(t => t.exercises.some(e => e.lastActivityAt !== null)).length,
-      continueWith: exercises.filter(e => e.lastActivityAt !== null).sort((a, b) => Date.parse(b.lastActivityAt!) - Date.parse(a.lastActivityAt!))[0] ?? null }
+      continueWith: exercises.filter(e => e.lastWorkAt !== null).sort((a, b) => Date.parse(b.lastWorkAt!) - Date.parse(a.lastWorkAt!))[0] ?? null }
   })
-  return { releaseId, ownerId, primaryLanguage, primaryError, languages }
+  const work = topics.map((topic, t): TopicWork => {
+    const exercises = topic.exercises.map((exercise, e): ExerciseWork => {
+      const records = languages.map(({ topics }) => topics[t].exercises[e]), lastActivityAt = latest(records.map(record => record.lastActivityAt))
+      return {
+        exercise, lastActivityAt, help: [...new Set(records.flatMap(record => record.helpKinds))], unreadable: records.some(record => record.error !== null),
+        answers: records.flatMap(({ history, scope }) => history.map(({ correct, at }) => ({ correct, at, scope }))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+        drafts: records.filter(record => record.hasDraft).map(record => record.scope.language),
+        scope: (records.find(record => record.error !== null) ?? records.find(record => lastActivityAt !== null && record.lastActivityAt === lastActivityAt) ?? records.find(record => record.scope.language === primaryLanguage)!).scope,
+      }
+    })
+    return { topic, exercises, lastActivityAt: latest(exercises.map(exercise => exercise.lastActivityAt)) }
+  })
+  return { releaseId, ownerId, primaryLanguage, primaryError, languages, topics: work }
+}
+
+export const readTopicWork = (store: LocalPracticeStore, topic: PracticeTopic, releaseId: string, ownerId?: string) => readLearningProgress(store, [topic], releaseId, ownerId).topics[0].exercises
+
+/** The one meaning of «с первой попытки»: the first stored answer was right. Questions that are easy to guess are left out. */
+export function countFirstTries(work: readonly Pick<ExerciseWork, 'exercise' | 'answers'>[]) {
+  const counted = work.filter(({ exercise }) => !guessableQuiz(exercise)), answered = counted.filter(({ answers }) => answers.length)
+  return { right: answered.filter(({ answers }) => answers[0].correct).length, answered: answered.length, total: counted.length }
+}
+
+export const helpNames = (kinds: readonly string[]) => [['hint-', 'намёк'], ['explanation', 'разбор на числах'], ['solution', 'готовый код']].filter(([start]) => kinds.some(kind => kind.startsWith(start))).map(([, name]) => name).join(', ')
+
+/** One line of stored facts about a topic. It never says that the topic is learned. */
+export function describeTopicWork({ topic, exercises }: TopicWork, account: readonly AccountTopicProgress[] = []) {
+  const unreadable = exercises.some(work => work.unreadable)
+  const code = progressLanguages.flatMap(language => {
+    const label = progressLanguageLabels[language], server = account.find(row => row.topicId === topic.id && row.language === language && row.passed > 0)
+    if (!server) return exercises.some(work => work.drafts.includes(language)) ? [`черновик (${label})`] : []
+    // The server never calls the work of a repeat topic independent, so there the difference does not mean opened help.
+    const helped = server.completed < server.passed && !topic.exercises.some(exercise => exercise.evidenceScope === 'repeat')
+    return [`проверен ${helped ? 'с помощью' : 'сервером'} (${label}${server.passed < server.total ? `, требования: ${server.passed} из ${server.total}` : ''})`]
+  })
+  return `${topic.title} — ${unreadable ? 'часть записей не читается, поэтому счёта ответов нет' : `вопросы ${exercises.filter(work => work.answers.length).length} из ${exercises.length}; с первой попытки ${countFirstTries(exercises).right}`}; код: ${code.join(', ') || (unreadable ? 'нет сведений' : 'нет')}`
 }
 
 /** Public metadata must come from the selected release's authorized/public catalog, never guessed UUIDs. */

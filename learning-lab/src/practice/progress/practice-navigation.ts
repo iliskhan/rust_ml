@@ -1,6 +1,6 @@
 import { normalize } from '../../searchConcepts.ts'
-import type { PracticeTopic } from '../all-catalog.ts'
-import type { LearningProgress } from './learning-progress.ts'
+import { guessableQuiz, type PracticeTopic } from '../all-catalog.ts'
+import type { ExerciseWork, LearningProgress, TopicWork } from './learning-progress.ts'
 
 /**
  * Search public catalog text only; selecting a result never changes a draft.
@@ -23,5 +23,18 @@ export function findPracticeTopics(topics: readonly PracticeTopic[], query: stri
 /** Most recent recorded work across languages of this already scoped owner/release. */
 export function latestPracticeWork(progress: LearningProgress) {
   return progress.languages.flatMap(row => row.continueWith ? [row.continueWith] : [])
-    .sort((a, b) => Date.parse(b.lastActivityAt!) - Date.parse(a.lastActivityAt!))[0] ?? null
+    .sort((a, b) => Date.parse(b.lastWorkAt!) - Date.parse(a.lastWorkAt!))[0] ?? null
+}
+
+export type ReviewQuestion = ExerciseWork & { topic: PracticeTopic }
+export const reviewSize = 3
+/**
+ * Questions that the reader has already answered, one per topic: topics without activity for the longest time first, and in a topic the question answered longest ago.
+ * No date is due and nothing is counted: an answer is activity, so its topic simply moves to the end.
+ */
+export function reviewQuestions(topics: readonly TopicWork[]): ReviewQuestion[] {
+  const answeredAt = (work: ExerciseWork) => Date.parse(work.answers.at(-1)!.at)
+  return topics.filter(({ lastActivityAt }) => lastActivityAt !== null).sort((a, b) => Date.parse(a.lastActivityAt!) - Date.parse(b.lastActivityAt!)).flatMap(({ topic, exercises }) =>
+    exercises.filter(work => work.answers.length && !guessableQuiz(work.exercise)).sort((a, b) => answeredAt(a) - answeredAt(b)).slice(0, 1).map(work => ({ ...work, topic }))
+  ).slice(0, reviewSize)
 }
