@@ -38,7 +38,7 @@ Transformer читает текст как список чисел. В вось�
 
 ### word2vec — no change (the head already asks a question and has «Первый опыт»).
 
-## B. «Итог урока»: new `<section className="panel lesson-summary">` with `<h3>Итог урока</h3><ul>`, placed directly before the lesson's final `<Exercise>`; the Exercise gets the eyebrow «Проверьте себя»
+## B. «Итог урока»: new `<section className="panel lesson-summary">` with `<h3>Итог урока</h3><ul>`, placed directly after the lesson's final `<Exercise>`, because the summary holds its answer; the Exercise gets the eyebrow «Проверьте себя»
 
 ### neuron
 - Нейрон считает так: каждый вход умножить на вес, всё сложить, прибавить смещение.
@@ -100,6 +100,6 @@ Each part (1 to 3 per lesson), h2 «Часть N. …»:
 3. Попробуйте сами — ActionExercise (goal and «Начать задание») directly above the lab controls, then the lab panels.
 4. Closed, in this order: existing «точнее / формулы / почему» details → «3D: …» → «Практика кодом — по желанию».
 
-Lesson end, always open: «Итог урока» (3 or 4 lines, section B) → final Exercise with eyebrow «Проверьте себя» → the existing «Следующий раздел» link.
+Lesson end, always open: final Exercise with eyebrow «Проверьте себя» → «Итог урока» (3 or 4 lines, section B) → the existing «Следующий раздел» link.
 
 Target length with all details closed (measured heights minus the code panels): 4 to 7 screens at 1280×900, 5 to 9 at 390×844; network about 13 and 20.
