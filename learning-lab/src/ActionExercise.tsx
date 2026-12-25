@@ -1,32 +1,42 @@
-import { useId, useRef, useState } from 'react'
-import type { ActionCheck } from './actionExerciseMath'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { checkText, type ActionCheck } from './actionExerciseMath'
 import './action-exercise.css'
 
-export function ActionExercise({ title, goal, startingConditions, hint, onStart, check, stateKey }: {
-  title: string; goal: string; startingConditions: string; hint: string;
-  onStart: () => void; check: () => ActionCheck; stateKey: string;
+/** `children` is the lab of the task. The check stands after it and sticks to the bottom of the window, so it stays next to the slider that the learner moves. */
+export function ActionExercise({ title, goal, startingConditions, hint, task, onStart, check, stateKey, children }: {
+  title: string; goal: string; startingConditions: string; hint: string; task: string;
+  onStart: () => void; check: () => ActionCheck; stateKey: string; children?: ReactNode;
 }) {
   const id = useId()
   const startButton = useRef<HTMLButtonElement>(null)
   const [active, setActive] = useState(false)
-  const [checked, setChecked] = useState<{ stateKey: string; result: ActionCheck } | null>(null)
-  const current = checked?.stateKey === stateKey ? checked.result : null
-  return <section className="action-exercise" aria-labelledby={`${id}-title`}>
-    <span className="eyebrow">Практика с проверкой действий</span>
-    <h3 id={`${id}-title`}>{title}</h3>
-    <p>{goal}</p>
-    <p className="note">Кнопка «Начать задание» изменит параметры: {startingConditions} Затем работайте с обычными ползунками или точными значениями урока.</p>
-    <div className="button-row">
-      <button ref={startButton} type="button" onClick={() => { onStart(); setActive(true); setChecked(null) }}>{active ? 'Начать заново' : 'Начать задание'}</button>
-      {active && <>
-        <button type="button" onClick={() => setChecked({ stateKey, result: check() })}>Проверить действия</button>
-        <button type="button" onClick={() => { setActive(false); setChecked(null); startButton.current?.focus() }}>Завершить практику</button>
-      </>}
+  const [directed, setDirected] = useState(false)
+  const [checked, setChecked] = useState<{ stateKey: string; passed: boolean; text: string } | null>(null)
+  const current = checked?.stateKey === stateKey ? checked : null
+  function verify() {
+    const result = check()
+    setChecked({ stateKey, passed: result.passed, text: checkText(result, directed) })
+    if (result.direction) setDirected(true)
+  }
+  return <>
+    <section className="action-exercise" aria-labelledby={`${id}-title`}>
+      <span className="eyebrow">Практика с проверкой действий</span>
+      <h3 id={`${id}-title`}>{title}</h3>
+      <p>{goal}</p>
+      <p className="note">Кнопка ниже задаст начало: {startingConditions}</p>
+      <div className="button-row">
+        <button ref={startButton} type="button" onClick={() => { onStart(); setActive(true); setDirected(false); setChecked(null) }}>{active ? 'Начать заново' : 'Начать задание'}</button>
+        {active && <button type="button" onClick={() => { setActive(false); setChecked(null); startButton.current?.focus() }}>Завершить практику</button>}
+      </div>
+      <details><summary>Подсказка к действию</summary><p>{hint}</p></details>
+    </section>
+    {children}
+    {/* The live region is there before its first message, or a screen reader can miss it. */}
+    <div className={active ? 'action-check' : undefined}>
+      <p className={current ? (current.passed ? 'feedback-correct' : 'feedback-retry') : undefined} role="status" aria-atomic="true">
+        {active && (current ? `${current.passed ? 'Выполнено. ' : 'Пока не выполнено. '}${current.text}` : `Задание: ${task}`)}
+      </p>
+      {active && <button type="button" onClick={verify}>Проверить действия</button>}
     </div>
-    <p className={current ? (current.passed ? 'feedback-correct' : 'feedback-retry') : 'note'} role="status" aria-live="polite" aria-atomic="true">
-      {active ? current ? `${current.passed ? 'Выполнено. ' : 'Пока не выполнено. '}${current.feedback}` : checked ? 'Параметры изменились. Проверьте действия ещё раз.' : 'Задание начато. Измените параметры и проверьте результат.' : 'Практика не запущена. Можно свободно менять параметры урока.'}
-    </p>
-    <details><summary>Подсказка к действию</summary><p>{hint}</p></details>
-    {active && <p className="note">«Завершить практику» оставит текущие значения для свободного эксперимента. Для проверки должны сохраняться указанные фиксированные параметры.</p>}
-  </section>
+  </>
 }

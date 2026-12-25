@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exact, fmt, fmtVector, outOfRange, percent, plural, trainingStatus } from '../src/format.ts';
+import { exact, fmt, fmtPlain, fmtVector, outOfRange, percent, plural, trainingStatus } from '../src/format.ts';
 
 const plain = (text: string) => text.replace(/\s/g, ' ');
 
@@ -14,6 +14,12 @@ test('fmt never shows a small non-zero value as 0', () => {
   assert.deepEqual([5, 3].map(digits => fmt(.00019312, digits)), ['1,93e-4', '1,93e-4']);
   assert.equal(fmt(.04, 1), '0,04');
   assert.equal(fmt(.05, 1), '0,1');
+});
+
+test('fmtPlain writes a small number without an exponent', () => {
+  assert.deepEqual([.0008, -.00041, 2.06e-9, .389, 0, 1e-12, 1e-5].map(value => fmtPlain(value)), ['0,0008', '-0,00041', '0,0000000021', '0,389', '0', '≈0', '0,00001']);
+  assert.deepEqual([.00019312, .000019312].map(value => fmtPlain(value, 6)), ['0,000193', '0,000019']);
+  assert.equal(fmtPlain(NaN), 'не определено');
 });
 
 test('fmt shows large integers completely and never uses a decimal point', () => {

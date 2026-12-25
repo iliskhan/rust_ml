@@ -1,3 +1,4 @@
+// Draft with old numbers. The source is now learning-lab/src/conceptChecks.ts, checked by learning-lab/tests/concept-checks.test.ts.
 import assert from 'node:assert/strict';
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);

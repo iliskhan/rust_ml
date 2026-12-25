@@ -92,7 +92,7 @@ export function HeadsAnimation({ videoRef, example }: FilmProps) {
 
 export function GenerationAnimation({ videoRef, example }: FilmProps) {
   const before = generation.steps[generation.initialLength - 1], after = generation.steps[generation.nextLength - 1]
-  return <LessonAnimation videoRef={videoRef} example={example} media="generation" title="Генерация: сохранить K и V"
+  return <LessonAnimation videoRef={videoRef} example={example} media="generation" title="Память при генерации текста"
     label="Добавление позиции и совпадение KV-cache с полным causal attention" target="cache-controls" jumpLabel="Проверить свой KV-cache ↓"
     description={<>Фиксированный причинный attention, одна голова, RoPE включён: префикс из 3 заданных векторов растёт до 4. Это шаг attention с кэшем; выбор языкового токена разбирается отдельно в главе «Генерация».</>}
     chapters={transformerChapters(['Обработанный префикс', 'Сохранённые K/V', 'Предскажите ответ', 'Дописать новую строку', 'Сравнить с полным', 'Проверьте сами'], generation.chapters)}

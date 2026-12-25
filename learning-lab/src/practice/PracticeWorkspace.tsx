@@ -8,6 +8,7 @@ import { plural } from '../format';
 import { browserPracticeStore } from './local-progress';
 import { progressLanguageLabels, readLearningProgress } from './progress/learning-progress';
 import { findPracticeTopics, latestPracticeWork } from './progress/practice-navigation';
+import { PracticeReview } from './progress/PracticeReview';
 import './practice.css';
 const PracticeLearningProgress = lazy(() => import('./PracticeLearningProgress').then(module => ({ default: module.PracticeLearningProgress })));
 
@@ -51,6 +52,7 @@ export function PracticeWorkspace() {
       <p className="note">По записям на этом устройстве. Это не подтверждение освоения.</p>
     </section>}
     <PracticeAccount />
+    <PracticeReview key={ownerId ?? 'guest'} topics={progress.topics} store={store} />
     <section className="panel practice-navigation">
       <h2>Практика по темам</h2>
       <p>Выберите тему, разберите формулу и допишите небольшой фрагмент на своём языке. Задания также доступны после соответствующих уроков.</p>

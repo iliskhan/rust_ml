@@ -167,7 +167,7 @@ export function BpttLab() {
       </>}
       {lossHistory.length > 1 && <Chart xLabel="Шаг SGD" yLabel="L = ½(h − y)², h при t=T" xDomain={[0, lossHistory.length - 1]} series={[{ name: 'Текущий опыт', points: lossHistory.map((y, x) => ({ x, y })) }]} />}
     </section>
-    <ActionExercise title="Пройти цепочку и снизить ошибку" goal="Раскройте backward до t=1 и выполните один или несколько шагов SGD при η=0,05. Ошибка должна стать меньше начальной; входы, цель и h₀ сохраняйте."
+    <ActionExercise title="Пройти цепочку и снизить ошибку" task="раскройте backward до t=1 и снизьте L шагами SGD." goal="Раскройте backward до t=1 и выполните один или несколько шагов SGD при η=0,05. Ошибка должна стать меньше начальной; входы, цель и h₀ сохраняйте."
       startingConditions="T=4, x=[0,8; −0,4; 0,6; 0,1], Wx=0,8, Wh=0,7, b=0,1, h₀=0,1, y=−0,5, η=0,05."
       hint="Сначала нажмите «Следующий backward» до t=1 или раскройте всю цепочку. Затем нажмите «Один шаг SGD». Веса меняются по сумме вкладов всех четырёх времён."
       onStart={() => { change(initial()); setEta(0.05); }}

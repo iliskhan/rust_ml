@@ -12,7 +12,7 @@
 - under the picker, for exercise 2/3 when its starter equals the starter of exercise 1 (133 of 136 topics):
   `Функция та же, что в задании 1. Новое здесь — пример. Сначала посчитайте его руками.`
 - evidenceScope === 'repeat' (47 topics), instead of the long accounting sentence:
-  `Это повторение: примеры похожи на разбор. Зачёт «сам, на новом примере» эта тема пока не даёт.`
+  `Задания 2 и 3 — повторение: примеры в них те же, что в задании 1. Поэтому зачёт «сам» (код прошёл проверку без помощи) эта тема пока не даёт.`
 
 ## C. Order inside one exercise
 1. `Что тренируем: {exercise.title}` (strip the prefixes «Контроль A · », «Перенос B · », «Разбор · », «По шагам · », «Вычисление · »)
@@ -33,12 +33,12 @@
 - match: `Совпало: {output}.`
 - mismatch, first time: `Не совпало. У вас {value}. Пересчитайте по формуле выше и сверьте ещё раз.`
 - mismatch, second time: `Не совпало. Ожидается {output}. Найдите шаг, где числа разошлись.`
-- not a number: `Введите число, например 3 или −0,5.`
+- not a number: `Введите число, например 6 или −0,5.`
 - note: `Это проверка счёта руками. Код здесь не запускается.`
 
 ## E. Question feedback (quiz in the panel and the new concept checks)
 - wrong, first try, per-option text exists: `Не совпало. {why выбранного варианта} Попробуйте ещё раз.`
-- wrong, first try, no per-option text: `Не совпало. Ответ пока не показываем: пересчитайте и выберите снова.`
+- wrong, first try, no per-option text: `Не совпало. Ответ пока не показываем: подумайте ещё раз и выберите снова.`
 - wrong, second try: `Снова не совпало.` + button `Показать разбор`
 - after `Показать разбор`: `Правильный ответ: «{option}». {explanation}`
 - right, first try: `Верно с первой попытки. {explanation}`
@@ -76,7 +76,7 @@
 ## H. Help ladder (one vertical list, each step unlocks the next; the first is always enabled)
 - heading: `Нужна помощь`
 - one note instead of three: `Каждый открытый шаг запоминается. После шага 3 эта тема не даёт зачёт «сам».`
-- step buttons: `Шаг 1. Намёк` · `Шаг 2. Ещё намёк` (only if a second hint exists) · `Шаг {k}. Разбор на числах` · `Шаг {k+1}. Готовый код`
+- step buttons: `Шаг 1. Намёк` · `Шаг 2. Ещё намёк` (only if a second hint exists) · `Шаг {k}. Разбор` · `Шаг {k+1}. Готовый код`
 - opened mark: ` · открыт`
 - under the code solution: `В этом коде первые строки проверяют входные данные. Формула темы — в последней строке.` (show only when the solution has a `raise`/`throw`/`Err(` line)
 - state line: `Помощь не открывалась.` / `Открыто: {шаг 1 | шаги 1–2 | разбор | готовый код}.`

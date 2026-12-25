@@ -225,7 +225,12 @@ export function PracticeSection({ lessonId, topicId, initialSelection, defaultOp
   if (state.scope !== scope) setState(initial());
   // A lesson stays mounted while the reader writes code in #practice or in another tab. A card that the reader closed stays closed.
   useEffect(() => {
-    const update = () => setState(current => current.opened || current.moveFocus || !storedWork(topicId, ownerId) ? current : { ...current, opened: true });
+    const update = (event: Event) => {
+      // Code that storage refused leaves no record; the editor then names its exercise.
+      const { exerciseId = '', ownerId: owner } = (event as CustomEvent<{ exerciseId?: string; ownerId?: string } | undefined>).detail ?? {};
+      const unsaved = owner === ownerId && [`${topicId}.`, `${topicId}-`].some(start => exerciseId.startsWith(start));
+      setState(current => current.opened || current.moveFocus || !unsaved && !storedWork(topicId, ownerId) ? current : { ...current, opened: true });
+    };
     window.addEventListener('rustml-practice-change', update);
     window.addEventListener('storage', update);
     return () => { window.removeEventListener('rustml-practice-change', update); window.removeEventListener('storage', update); };

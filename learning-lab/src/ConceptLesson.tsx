@@ -1,12 +1,19 @@
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { CheckQuestion } from './CheckQuestion';
+import { conceptChecks } from './conceptChecks';
+import { LearningNote, type SavedLearning } from './LearningNote';
 import { ConceptLink, CurrentConcept } from './learning-context';
+import { questionHash, recordAnswer } from './learning-record';
 import { conceptSources, getConcept, type ConceptDemo } from './concepts';
 import { Chart, Range, TableScroll, fmt } from './ui';
 import { bernoulli, chainSquare, crossEntropyLogits, descent1D, dotProduct, finiteDifference, linear, mse, normalize, quadratic, regressionErrors, regressionPrediction, regressionTrain, regressionValidation, secant, sharedGraph, stableSoftmax } from './conceptMath';
 import './concept-lessons.css';
+import './concept-checks.css';
 import { Scene3D } from './ThreeD';
 import { functionSurface, quadraticHeight, quadraticTangent } from './lessonSceneMath';
-import { PracticeSection } from './practice/PracticeCloudProvider';
+import { browserStorage } from './practice/local-progress';
+import { PracticeSection, usePracticeAccount } from './practice/PracticeCloudProvider';
 const AdvancedConceptExperiment = lazy(() => import('./AdvancedConceptLesson').then(module => ({ default: module.AdvancedConceptExperiment })));
 
 const samples = (min: number, max: number, fn: (x: number) => number) => Array.from({ length: 101 }, (_, i) => { const x = min + (max - min) * i / 100; return { x, y: fn(x) }; });
@@ -14,6 +21,7 @@ const vectorText = (values: number[]) => `(${values.map(v => fmt(v)).join('; ')}
 
 export function ConceptLesson({ id }: { id: string }) {
   const [practiceRequested, setPracticeRequested] = useState(false);
+  const ownerId = usePracticeAccount()?.user?.id;
   const concept = getConcept(id);
   if (!concept) return <p>Такого понятия пока нет в учебнике. Вернитесь к предыдущему разбору.</p>;
   const source = conceptSources[concept.source];
@@ -23,11 +31,32 @@ export function ConceptLesson({ id }: { id: string }) {
     <section className="concept-example"><h3>Один конкретный пример</h3><p>{concept.example}</p></section>
     <p className="concept-action"><strong>Попробуйте.</strong> {concept.observe}</p>
     {concept.demo && <ConceptExperiment kind={concept.demo} />}
+    {/* A page that was opened stays mounted, and another account must not see the answers of this one. */}
+    <ConceptCheckBlock key={ownerId} concept={id} ownerId={ownerId} />
     <details className="concept-formal"><summary>Точная запись и обозначения</summary><p>{concept.formal}</p></details>
     <aside className="concept-boundary"><strong>Где заканчивается этот пример</strong><p>{concept.limits}</p></aside>
     <p className="concept-source"><a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a></p>
     <details className="concept-practice" onToggle={() => setPracticeRequested(true)}><summary>Проверить себя: вопросы и код — по желанию</summary>{practiceRequested && <PracticeSection lessonId="math" topicId={`concept.${id}`} defaultOpen headingLevel={3} />}</details>
   </div></CurrentConcept>;
+}
+
+function ConceptCheckBlock({ concept, ownerId }: { concept: string; ownerId?: string }) {
+  const checks = conceptChecks.filter(check => check.concept === concept);
+  const [index, setIndex] = useState(0), [saved, setSaved] = useState<SavedLearning | null>(null);
+  const place = useRef<HTMLParagraphElement>(null);
+  const check = checks[index];
+  if (!check) return null;
+  return <section className="concept-check" aria-label="Вопрос по понятию">
+    {checks.length > 1 && <p ref={place} tabIndex={-1}>Вопрос {index + 1} из {checks.length}</p>}
+    <CheckQuestion key={check.id} question={check.question} options={check.options} onAnswer={correct => setSaved(recordAnswer(browserStorage, ownerId, check.id, questionHash(check.question, check.options.map(option => option.text)), correct))}>
+      {saved && index + 1 < checks.length && <button type="button" onClick={() => {
+        flushSync(() => { setIndex(index + 1); setSaved(null); });
+        // The pressed button is gone, so the focus goes to the start of the new question.
+        place.current?.focus();
+      }}>Следующий вопрос</button>}
+    </CheckQuestion>
+    {saved && <LearningNote saved={saved} itemId={check.id} />}
+  </section>;
 }
 
 function ConceptExperiment({ kind }: { kind: ConceptDemo }) {

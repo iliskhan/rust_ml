@@ -11,14 +11,15 @@
 
 | Файл | Что внутри |
 |---|---|
-| [packages.md](packages.md) | 35 пакетов работ: файлы, тексты, тесты, приёмка |
+| [packages.md](packages.md) | 37 пакетов работ: файлы, тексты, тесты, приёмка |
 | [proposals.md](proposals.md) | Все 95 предложений и пакет, в который каждое вошло |
 | [missions.md](missions.md), [check-numbers.mjs](check-numbers.mjs) | Восемь миссий «Первые шаги» и проверка их чисел |
 | [lesson-order.md](lesson-order.md) | Порядок и названия разделов |
 | [lesson-texts.md](lesson-texts.md) | Начало и итог базовых уроков |
-| [openings.md](openings.md) | Вступления 16 глав о новых архитектурах |
+| [openings.md](openings.md) | Вступления 26 глав о новых архитектурах |
 | [lab-standard.md](lab-standard.md) | Общие правила для опытов и роликов |
 | [acceptance-r1.md](acceptance-r1.md) | Что увидели в браузере в выпуске 1, что открыто |
+| [acceptance-r2.md](acceptance-r2.md) | То же для выпуска 2 |
 | [ui-texts.md](ui-texts.md) | Тексты панели практики |
 | [concept-checks.ts.txt](concept-checks.ts.txt), [check-tasks.mjs](check-tasks.mjs) | 20 вопросов по понятиям без кода и проверка их чисел |
 | [refresh-cards.md](refresh-cards.md) | Карточки «Быстро вспомнить» |

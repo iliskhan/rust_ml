@@ -35,6 +35,7 @@ const withBonus = (name, n1, p1, n2, p2, b, expect) => { const ok = sum2(n1, p1,
 withBonus('M5 worked', 2, 3, 4, 2, 5, { ok: 19, perItem: 44, perKind: 24, forgot: 14 });
 assert.equal(2 * (3 + 5), 16); assert.equal(4 * (2 + 5), 28); assert.equal(5 * 6, 30); assert.equal(0 * 3 + 0 * 2 + 5, 5);
 assert.equal(sum2(2, 3, 4, 2) + 6, 20); assert.equal(sum2(2, 3, 4, 3) + 5, 23); // bonus 5->6: +1 ; pear 2->3: +4
+assert.equal(sum2(2, 3, 4, 2) + 7, 21); assert.equal((7 - 5) * 6, 12); // M5 prediction: bonus 5->7 gives +2, not +7 and not 2 for each of 6 fruits
 withBonus('M5 new A', 5, 2, 2, 4, 3, { ok: 21, perItem: 39, perKind: 24, forgot: 18 });
 withBonus('M5 new B', 3, 5, 2, 3, 4, { ok: 25, perItem: 41, perKind: 29, forgot: 21 });
 withBonus('M5 bridge basket', 2, 2, 3, 1, 1, { ok: 8, perItem: 12, perKind: 9, forgot: 7 });
@@ -47,7 +48,7 @@ table('M6 new B (2->5, 3->10)', [[2, 5], [3, 10]], [2, 3, 4], [[1, 4], [1, 1], [
 table('M7 worked (1->3, 2->6)', [[1, 3], [2, 6]], [1, 2, 3, 4], [[2, 4], [1, 2], [0, 0], [1, 2]], [6, 3, 0, 3]);
 table('M7 new A (1->2, 3->6)', [[1, 2], [3, 6]], [1, 2, 3, 4], [[1, 3], [0, 0], [1, 3], [2, 6]], [4, 0, 4, 8]);
 table('M7 new B (2->8, 3->12)', [[2, 8], [3, 12]], [2, 3, 4, 5], [[4, 6], [2, 3], [0, 0], [2, 3]], [10, 5, 0, 5]);
-table('M7 prediction (1->4, 2->8)', [[1, 4], [2, 8]], [2, 3, 4, 5], [[2, 4], [1, 2], [0, 0], [1, 2]], [6, 3, 0, 3]);
+table('M7 prediction (1->2, 3->9)', [[1, 2], [3, 9]], [1, 2, 3, 4], [[1, 6], [0, 3], [1, 0], [2, 3]], [7, 3, 1, 5]);
 assert.equal(3 * 4, 12); assert.equal(2 * 4, 8); assert.equal(4 * 5, 20); assert.equal(5 * 3, 15); // M4 worked 5->15
 // M8
 const A = x => 2 * x, B = x => 2 * x + (x > 3 ? 1 : 0), C = x => 3 * x, Dd = x => Math.min(3 * x, 9), P = x => x + 4, U = x => 2 * x;

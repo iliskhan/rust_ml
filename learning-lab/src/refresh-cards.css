@@ -1,0 +1,13 @@
+.refresh-card{margin-block:12px;padding-block:10px}
+.refresh-card>summary{width:auto;font-size:1.0625rem}
+.refresh-card legend{padding:0}
+.refresh-card .prediction-experiment{margin-top:0;border-top:0}
+/* The line separates the question from the rule. Without an answer there is no rule. */
+.refresh-card .prediction-experiment:last-child{margin-bottom:0;border-bottom:0}
+.refresh-card>dl{margin:14px 0;max-width:72ch}
+.refresh-card>dl>div{display:grid;grid-template-columns:minmax(3.5rem,max-content) minmax(0,1fr);gap:2px 16px;padding-block:4px}
+.refresh-card dt{font-weight:600}
+.refresh-card dd{margin:0;overflow-wrap:anywhere}
+.refresh-card a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+/* Nearer to its own cards than to the card above it. */
+.refresh-card+.section-heading{margin-top:30px}

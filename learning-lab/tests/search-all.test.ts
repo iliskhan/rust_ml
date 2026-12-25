@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { concepts } from '../src/concepts.ts';
 import { curriculum } from '../src/curriculum.ts';
-import { lessonList, lessonTitle } from '../src/lessonList.ts';
+import { lessonList, lessonTitle, missionTitles } from '../src/lessonList.ts';
 import { lessonRoute, topicChapter } from '../src/lesson-routing.ts';
 import { searchAll } from '../src/searchConcepts.ts';
 
@@ -36,6 +36,19 @@ test('every measured query finds something and the first hit is the expected one
 test('every title in the lesson list finds its own page, and a concept keeps its place in the list', () => {
   for (const { id, title } of lessonList) assert.equal(first(title), `#${id}`, title);
   for (const { id, title } of concepts) assert.ok(searchAll(title.split(':')[0]).hits.slice(0, 4).some(hit => hit.conceptId === id), title);
+});
+
+test('words that left a visible text still find their page', () => {
+  assert.equal(first('discriminator'), 'adversarial-game');
+  assert.equal(first('расхождение'), 'kl-divergence');
+  for (const query of ['likelihood', 'log likelihood']) assert.deepEqual(searchAll(query).hits.map(hit => hit.conceptId), ['likelihood', 'elbo'], query);
+  // Words that name another page do not lead to the missions.
+  for (const query of ['собрать итог', 'Собрать итог из частей', 'поменять правило', 'итог']) assert.equal(first(query), '#start', query);
+  assert.equal(first('правило'), 'chain-rule');
+});
+
+test('the name of every mission finds «Первые шаги»', () => {
+  for (const title of Object.values(missionTitles)) assert.equal(first(title), '#start', title);
 });
 
 test('a phrase leads to a lesson only as a whole', () => {

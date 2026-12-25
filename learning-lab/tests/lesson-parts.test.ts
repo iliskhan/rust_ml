@@ -53,6 +53,11 @@ test('the row keeps the focused button in view, returns to the marked one, and a
   assert.ok(padding && css.includes(`${scope} .lesson-outline button{scroll-margin-top:-${padding}}`));
 });
 
+// Seen in a browser at 320 and 390 px with real Shift+Tab keys and with a mouse press.
+test('the path of a concept dialog shows the link that a keyboard reader reaches', () => {
+  assert.match(readFileSync(new URL('../src/KnowledgeExplorer.tsx', import.meta.url), 'utf8'), /onFocus=\{event => \{ if \(event\.target\.matches\(':focus-visible'\)\) event\.target\.scrollIntoView\(\{ block: 'nearest', inline: 'nearest' \}\); \}\}/);
+});
+
 type Props = Parameters<Prediction['PredictionExperiment']>[0];
 const base: Props = { question: 'Что изменится?', options: ['Вырастет', 'Упадёт', 'Останется'], run: () => ({ correct: true, before: '1', after: '2', explanation: 'Объяснение.' }) };
 const labels = (html: string) => [...html.matchAll(/<input[^>]*type="radio"[^>]*\/>([^<]*)</g)].map(match => match[1]);

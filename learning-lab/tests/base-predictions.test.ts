@@ -98,6 +98,25 @@ test('the task line above the sliders has an answer inside their ranges', async 
   assert.match(await render('Foundations', 'BackpropLesson'), /Поставьте x = 1 и y = 2\. Двигайте только вес w и найдите два места, где потеря L равна нулю\./);
 });
 
+test('the check of an action task stands after its lab, and its live region is there before the first message', async () => {
+  for (const name of ['NeuronLesson', 'LossLesson', 'BackpropLesson'])
+    assert.match(await render('Foundations', name), /<section class="action-exercise"[^]*<div class="lab-grid">[^]*<div><p role="status" aria-atomic="true"><\/p><\/div>/, name);
+});
+
+test('the backprop graph shows the numbers of the forward pass, and the shown contributions add up exactly', async () => {
+  const [graph] = (await render('Foundations', 'BackpropLesson')).match(/<svg class="chart"[^]*?<\/svg>/)!;
+  assert.deepEqual([...graph.matchAll(/<tspan[^>]*>([^<]*)</g)].map(match => match[1]), ['1,2·0,8', '0,96', '0,922', '0,96', '1,882', '0,389']);
+  assert.match(graph, /aria-label="[^"]*p = 1,882 [^"]*L = 0,389\./);
+  // With three decimals every fourth sum on the slider grid is wrong in the last digit.
+  const digits = ['parts.square', 'parts.identity', 'gradients.q'].map(name => Number(readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8').split(`show(${name}, `)[1][0]));
+  assert.equal(new Set(digits).size, 1);
+  const shown = (value: number) => Number(value.toFixed(digits[0]));
+  for (let x = -20; x <= 20; x++) for (let w = -30; w <= 30; w++) for (const target of [-2, -.7, 1, 4]) {
+    const { qContributions, gradients } = sharedGraph(x / 10, w / 10, target);
+    assert.ok(Math.abs(shown(qContributions.square) + shown(qContributions.identity) - shown(gradients.q)) < 1e-9, `x ${x}, w ${w}`);
+  }
+});
+
 test('the greeting opens only after a mission and its basket gives 8', async () => {
   const greeting = async () => (await render('Foundations', 'NeuronLesson')).match(/^<details ([^>]*)><summary[^>]*>Пришли из «Первых шагов»\?[^]*?<\/details>/)!;
   assert.doesNotMatch((await greeting())[1], /open/);
@@ -105,7 +124,8 @@ test('the greeting opens only after a mission and its basket gives 8', async () 
   const [html, attributes] = await greeting();
   stored = null;
   assert.match(attributes, /open=""/);
-  assert.ok(html.replace(/<[^>]*>/g, '').includes('2 яблока по 2 балла, 3 груши по 1 баллу. Вклады: 4 + 3 = 7. Смещение 1: 7 + 1 = 8.'));
+  assert.ok(html.replace(/<[^>]*>/g, '').includes('2 яблока по 2 балла, 3 груши по 1 баллу, добавка 1. Итог: 2 × 2 + 3 × 1 + 1 = 8.'));
+  assert.match(html, /<tr><th scope="row">добавка<\/th><td>смещение<\/td><td>b<\/td><\/tr>/);
   // The button leads to the task with the warning, not to the sliders below it, where the sticky row hides both.
   assert.match(readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8'), /onBasket=.*focusLessonSection\('neuron-task'\)[^]*<p id="neuron-task"[^>]*tabIndex=\{-1\}><strong>Попробуйте/);
   const basket = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8').match(/onBasket=.*?apply\(\{ x1: (\d), x2: (\d), w1: (\d), w2: (\d), bias: (\d), kind: 'relu' \}\)/)!.slice(1).map(Number);

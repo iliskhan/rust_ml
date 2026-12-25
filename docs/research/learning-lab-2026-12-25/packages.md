@@ -607,3 +607,39 @@ Files: `PROGRESS.md`
 - **R05 / early B13: a small project with ambiguous data right after B04 (delivery-map stage B). Not one of the 95 proposals; named by the second critic as missing.** No researcher proposed content for it; it needs its own design and stays an open backlog item, recorded as open in PLAN.md by r1-w4.
 - **Remembered 'code practice open everywhere' preference (idea next to evidence-01).** Needs an observed learner to decide; R1 opens by click, by a requested exercise or when stored work exists (owner question 5).
 - **Cloud sync of mission and learning records.** No backend change allowed; migration 010 is not applied.
+
+## Added after release 1
+
+Two text packages that the plan had deferred. Their files are free in wave 1 of release 2.
+
+### r2-x-openings: Plain openings for the ten advanced and frontier chapters that have none
+
+Release 2, wave 1. IDs: B10, R01, U02, R04. Proposals: lessons-advanced-01, lessons-advanced-02.
+
+**Files.** learning-lab/src/chapterOpenings.ts, learning-lab/tests/chapter-openings.test.ts, docs/research/learning-lab-2026-12-25/openings.md
+
+**Spec.** Write the four fields `why`, `example`, `first`, `main` for the ten chapters of `advanced` and `frontiers` that have no entry in chapterOpenings.ts (ViT, MoE, U-Net and DiT, EGNN, neural fields, masked text, the training labs; the list comes from the test, not from this sentence). Same form, length and tone as the sixteen entries that exist. Read the lab component, its math module and its film question first. Rules: one everyday reason, one example that a reader can count without a calculator, one first action that names the real labels of the lab and that shows a visible change on the spot, one main idea. A field must not give the answer to the film question or to the closing question of the lab. No statement may be stronger than what the lab shows. A chapter that has a topic id only through `practiceChapter` keeps that id as its key; a chapter without a topic id is reported, not forced. openings.md gets the same ten entries.
+
+**Tests.** chapter-openings.test.ts: every chapter of both courses with a topic id has an opening; the existing checks of labels cover the new entries; every number of an example is recomputed in the test with the module of the lab.
+
+**Acceptance.** Every chapter of #advanced and #frontiers at 1280 and 390 px starts with the opening; the first action was carried out in the browser and did what the text says.
+
+**Risk.** New texts; no learner saw them.
+
+**Out of scope.** Moving or rewriting paragraphs inside the lab components.
+
+### r2-x-transformer: Openings and one main idea for the eight Transformer chapters
+
+Release 2, wave 1. IDs: B10, R01, R04, U02. Proposals: lessons-advanced-01, lessons-basic-05.
+
+**Files.** learning-lab/src/TransformerCourse.tsx, learning-lab/src/transformerOpenings.ts, learning-lab/src/transformer-course.css, learning-lab/tests/transformer-openings.test.ts
+
+**Spec.** The course has eight chapters. Each gets directly under its heading a short opening (why it is needed in everyday words, one example with small numbers) and, before the code practice, one line «Главное.». Reuse the look of `.chapter-opening` and `.chapter-main` (advanced-architectures.css); put no second copy of these rules into the project when one shared place is possible. Read each chapter, its film question and its closing question first: the opening must not answer them and must not repeat the paragraph that stands there today; if an existing paragraph already does the job, move it instead of writing a second one. tests/lesson-render.test.ts counts elements with the class `tc-idea`: neither add nor remove such elements.
+
+**Tests.** Every chapter has an opening; the numbers of the examples are recomputed in the test with transformerMath.ts or plain arithmetic.
+
+**Acceptance.** #transformer at 1280, 390 and 320 px: every chapter starts with a plain sentence and one counted example; a term is explained where it first appears.
+
+**Risk.** New texts; no learner saw them.
+
+**Out of scope.** Lab internals, films, chapter order.

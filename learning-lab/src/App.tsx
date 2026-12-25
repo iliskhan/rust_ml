@@ -20,6 +20,7 @@ const BackpropLesson = lazy(() => import('./Foundations').then(module => ({ defa
 const NetworkLesson = lazy(() => import('./Experiments').then(module => ({ default: module.NetworkLesson })));
 const OptimizerLesson = lazy(() => import('./Experiments').then(module => ({ default: module.OptimizerLesson })));
 const CurriculumView = lazy(() => import('./CurriculumView').then(module => ({ default: module.CurriculumView })));
+const RefreshCards = lazy(() => import('./RefreshCards').then(module => ({ default: module.RefreshCards })));
 const KnowledgeExplorer = lazy(() => import('./KnowledgeExplorer').then(module => ({ default: module.KnowledgeExplorer })));
 const PracticeWorkspace = lazy(() => import('./practice/PracticeWorkspace').then(module => ({ default: module.PracticeWorkspace })));
 
@@ -39,6 +40,7 @@ const lessons = [
   { id: 'map', component: Overview },
   { id: 'curriculum', component: CurriculumView },
   { id: 'start', component: FirstSteps },
+  { id: 'refresh', component: RefreshCards },
   { id: 'neuron', component: NeuronLesson },
   { id: 'loss', component: LossLesson },
   { id: 'backprop', component: BackpropLesson },
@@ -59,7 +61,7 @@ const lessons = [
 ];
 const lessonInfo = new Map(lessonList.map(lesson => [lesson.id, lesson]));
 const lessonGroups = [...new Set(lessonList.map(lesson => lesson.group))];
-const storedNote = 'Если браузер разрешает хранение, в нём остаются отметки миссий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
+const storedNote = 'Если браузер разрешает хранение, в нём остаются отметки миссий, ответы и напоминания в карточках, ответы на вопросы в разборах понятий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
 
 function navigate(id: string) { window.location.hash = id; }
 function getLesson() { return lessons.find(l => l.id === lessonRoute(window.location.hash).lessonId) ?? lessons[0]; }
@@ -120,7 +122,8 @@ function LearningShell() {
   useEffect(() => {
     const originalScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
-    const remember = () => { if (lessonInfo.has(lessonRoute(window.location.hash).lessonId)) rememberPlace(browserStorage, window.location.hash); };
+    // The cards are not a place in the course: «Продолжить» must still lead to the lesson that was open before them.
+    const remember = () => { const id = lessonRoute(window.location.hash).lessonId; if (id !== 'refresh' && lessonInfo.has(id)) rememberPlace(browserStorage, window.location.hash); };
     remember();
     const handle = () => {
       remember();
@@ -157,7 +160,7 @@ function LearningShell() {
   }, [lesson.id]);
   useEffect(() => { document.title = `${info.title} · RustML`; }, [info]);
   const index = lessons.indexOf(lesson), topics = practiceChapterIds[lesson.id]?.length ?? 0;
-  const place = routePlace(lesson.id), neighbour = lessonList[index + 1];
+  const place = routePlace(lesson.id), neighbour = lessonList.slice(index + 1).find(item => item.id !== 'refresh');
   const next = place ? place.next : neighbour && { href: `#${neighbour.id}`, title: neighbour.title };
   return <>
     <a className="skip-link" href="#content" onClick={e => { e.preventDefault(); main.current?.focus(); }}>Перейти к уроку</a>
@@ -173,7 +176,7 @@ function LearningShell() {
         {(info.need || info.gain) && <details className="lesson-meta" key={lesson.id}><summary>Что нужно знать и чему научитесь{info.level && ` · ${info.level}`}</summary><dl><dt>Нужно знать</dt><dd>{info.need}</dd><dt>Научитесь</dt><dd>{info.gain}</dd>{topics > 0 && <><dt>В уроке</dt><dd>{topics} {plural(topics, 'тема', 'темы', 'тем')} с практикой</dd></>}</dl></details>}
       </div>
       {visited.map(id => { const title = lessonTitle(id); const Component: ComponentType<{ openSearch: () => void }> = lessons.find(entry => entry.id === id)!.component; return <div key={id} className="lesson-body" data-lesson={id} hidden={id !== lesson.id}><LearningActivity active={id === lesson.id && !navigation.path.length && !searchOpen}><SectionBoundary title={title}><Suspense fallback={<section className="panel" role="status"><p>Загружаем раздел «{title}»…</p></section>}><Component openSearch={() => setSearchOpen(true)} /></Suspense></SectionBoundary></LearningActivity></div>; })}
-      {index > 0 && info.group !== 'Справка' && <nav className="lesson-next" aria-label="Что дальше"><span>{place?.label ?? 'Следующий раздел'}</span>{next && <a className="lesson-next-step" href={next.href}>{next.title} →</a>}{place && <a href="#curriculum">Все шаги маршрута</a>}</nav>}
+      {index > 0 && info.group !== 'Справка' && lesson.id !== 'refresh' && <nav className="lesson-next" aria-label="Что дальше"><span>{place?.label ?? 'Следующий раздел'}</span>{next && <a className="lesson-next-step" href={next.href}>{next.title} →</a>}{place && <a href="#curriculum">Все шаги маршрута</a>}</nav>}
       <footer>RustML Learning Lab · расчёты в вашем браузере<p>{storedNote}</p></footer>
     </main></div>
     {!!navigation.visited.length && <SectionBoundary title="Разбор понятия" fallback={navigation.path.length ? <ExplorerLoading close={close} returnFocus={returnFocus}><SectionLoadError title="Разбор понятия" /></ExplorerLoading> : null}>
@@ -198,9 +201,10 @@ function Overview({ openSearch }: { openSearch: () => void }) {
   return <>
     <section className="overview-hero"><div><span className="hero-kicker">Одна идея. Шесть связанных шагов.</span><h2>Нейросеть становится понятнее,<br />когда числа можно менять.</h2><p>Посмотрите, как вход превращается в предсказание, ошибка — в <ConceptLink concept="gradient">градиент</ConceptLink>, а градиент — в новый вес. Каждый график строится по настоящим вычислениям.</p></div><div className="hero-equation" role="img" aria-label="Пример: входы 1 и 2, веса 0,8 и минус 0,4, смещение 0,5 дают взвешенную сумму 0,5"><span className="equation-label">Заглянем внутрь</span><div className="hero-inputs"><span>1 <small>× 0,8</small></span><span>2 <small>× −0,4</small></span></div><span className="equation-arrow">↓ сумма + 0,5</span><strong>0,5</strong><span className="equation-caption">Первый нейрон уже посчитан</span></div></section>
     <nav className="landing-entries" aria-label="С чего начать">
-      <a href="#start"><strong>С нуля</strong><span>Две короткие миссии на целых числах, потом один нейрон.</span></a>
+      <a href="#start"><strong>С нуля</strong><span>Восемь коротких миссий на целых числах, потом один нейрон.</span></a>
       <button type="button" aria-haspopup="dialog" onClick={openSearch}><strong>Одна тема</strong><span>Найти раздел, главу или понятие по слову.</span></button>
       {place && <a href={place}><strong>Продолжить</strong><span>Последний открытый раздел: {lessonTitle(lessonRoute(place).lessonId)}</span></a>}
+      <a href="#refresh"><strong>Вспомнить</strong><span>Десять коротких карточек: сначала вопрос, потом правило.</span></a>
     </nav>
     <a className="hero-secondary" href="#curriculum">Все маршруты и карта тем →</a>
     <div className="learning-hint"><span aria-hidden="true">↳</span><p><strong>Незнакомое слово — точка входа.</strong> Нажмите на подчёркнутый термин, разберите его основы на любом уровне и вернитесь к тем же числам и месту в уроке.</p></div>
@@ -218,7 +222,7 @@ function Overview({ openSearch }: { openSearch: () => void }) {
 function Sources() {
   return <>
     <p className="lesson-intro">Здесь маленькие модели раскрывают механизм. TypeScript использует числа IEEE 754 двойной точности; расчёты не заменяют реализацию и проверку промышленного ML-фреймворка.</p>
-    <section className="panel"><h3>Как учиться и возвращаться к основам</h3><p>Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> связывает предпосылки и разделы учебника. Незнакомый термин открывается поверх текущего урока: например, <ConceptLink concept="gradient">градиент</ConceptLink> ведёт к <ConceptLink concept="derivative">производной</ConceptLink> и её основам. Внутри разбора можно идти глубже и возвращаться по пути.</p><p>{storedNote} При том же условии лаборатория границ хранит текущий опыт и сравнение A/B, а практика, кроме черновиков, — открытую помощь, историю самопроверок и основной язык. Опыт и сравнение можно перенести JSON-файлом. При настроенном Supabase после входа история ответов, открытая помощь, время работы и основной язык отправляются в аккаунт автоматически; код сохраняется в облако только по кнопке. После входа код можно отправить на серверную проверку, если она включена в этой сборке. Автоматические эксперименты при уходе из урока ставятся на паузу.</p></section>
+    <section className="panel"><h3>Как учиться и возвращаться к основам</h3><p>Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> связывает предпосылки и разделы учебника. Незнакомый термин открывается поверх текущего урока: например, <ConceptLink concept="gradient">градиент</ConceptLink> ведёт к <ConceptLink concept="derivative">производной</ConceptLink> и её основам. Внутри разбора можно идти глубже и возвращаться по пути.</p><p>{storedNote} При том же условии лаборатория границ хранит текущий опыт и сравнение A/B, а практика, кроме черновиков, — открытую помощь, историю самопроверок и основной язык. Опыт и сравнение можно перенести JSON-файлом. При настроенном Supabase после входа история ответов в практике, открытая помощь, время работы и основной язык отправляются в аккаунт автоматически; код сохраняется в облако только по кнопке. Отметки миссий, ответы в карточках и в разборах понятий в аккаунт не отправляются. После входа код можно отправить на серверную проверку, если она включена в этой сборке. Автоматические эксперименты при уходе из урока ставятся на паузу.</p></section>
     <section className="panel"><h3>Первичные источники</h3><ul className="source-list">
       <li><a href="https://docs.pytorch.org/docs/stable/notes/autograd.html" target="_blank" rel="noreferrer">PyTorch: Autograd mechanics ↗</a><p>Граф операций, накопление градиентов и соглашения в недифференцируемых точках.</p></li>
       <li><a href="https://docs.pytorch.org/docs/stable/notes/gradcheck.html" target="_blank" rel="noreferrer">PyTorch: Gradcheck mechanics ↗</a><p>Сравнение аналитической производной с численной оценкой.</p></li>
