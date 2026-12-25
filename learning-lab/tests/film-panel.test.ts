@@ -6,7 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-test('the film panel: caption line under the video, open new case, closed help, no end panel before the end', async () => {
+test('the film panel: caption line under the video, closed new case and help, no end panel before the end', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } })
   try {
     const { SharedTopicFilm } = await server.ssrLoadModule('/src/GenerativeTopicFilms.tsx')
@@ -18,8 +18,7 @@ test('the film panel: caption line under the video, open new case, closed help, 
     const order = ['<summary>Условия примера', '<video', 'class="film-caption"', '<nav class="lesson-animation-chapters"', '<summary>Текст и числа', '<summary>Новый случай', 'Применить числа ролика в лаборатории', 'Вернуть мои настройки', '<summary>Помощь с видео']
     assert.deepEqual(order.map(place), order.map(place).sort((a, b) => a - b))
 
-    assert.match(html, /<details open=""><summary>Новый случай/)
-    assert.equal(html.split('<details open').length, 2, 'only the new case is open')
+    assert.doesNotMatch(html, /<details open/, 'open details push the first control of the lab down')
     assert.match(html, /<span class="eyebrow">Новый случай<\/span>/)
     assert.match(renderToStaticMarkup(h(Exercise, { question: '?', options: ['1', '2'], correct: 0, explanation: '' })), /<span class="eyebrow">Предскажи → измени → проверь<\/span>/)
 
@@ -34,4 +33,13 @@ test('the end panel stands directly under the video, before the chapters', () =>
   const source = readFileSync(new URL('../src/LessonAnimation.tsx', import.meta.url), 'utf8');
   assert.ok(source.indexOf('className="film-end"') > source.indexOf('className="film-caption"'));
   assert.ok(source.indexOf('className="film-end"') < source.indexOf('className="lesson-animation-chapters"'));
+});
+
+// No DOM in these tests: both were seen in a browser at 1280 and 390 px, with a blocked mp4 and with a film played to its end.
+test('a film refused before the first render shows the message, and the end is reported once: by the focus or by the status', () => {
+  const source = readFileSync(new URL('../src/LessonAnimation.tsx', import.meta.url), 'utf8');
+  assert.match(source, /if \(videoRef\.current\?\.error\) \{ showFallback\(\); return \}/);
+  assert.match(source, /setEnded\(document\.activeElement === video \? 'focus' : 'status'\)/);
+  assert.match(source, /if \(ended === 'focus'\) endPanel\.current\?\.focus\(\)/);
+  assert.match(source, /\(playMessage \|\| ended === 'status'\) && <p>/);
 });

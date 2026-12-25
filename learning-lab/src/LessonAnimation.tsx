@@ -26,7 +26,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
   const [answer, setAnswer] = useState<number | null>(null)
   const [playMessage, setPlayMessage] = useState('')
   const [cue, setCue] = useState('')
-  const [ended, setEnded] = useState(false)
+  const [ended, setEnded] = useState<false | 'focus' | 'status'>(false)
   const [serviceOpen, setServiceOpen] = useState(false)
   const previousTime = useRef(0)
   const questionArmed = useRef(true)
@@ -72,10 +72,12 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
   }, [failed])
 
   useEffect(() => {
-    if (ended && document.activeElement === videoRef.current) endPanel.current?.focus()
-  }, [ended, videoRef])
+    if (ended === 'focus') endPanel.current?.focus()
+  }, [ended])
 
   useEffect(() => {
+    // A refused file can report its error before React listens to it.
+    if (videoRef.current?.error) { showFallback(); return }
     const tracks = videoRef.current?.textTracks
     const track = tracks?.[0]
     if (!tracks || !track) return
@@ -144,7 +146,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       }}
       onEnded={event => {
         const video = event.currentTarget
-        void leaveFullscreen(document, video).then(() => { if (video.ended) setEnded(true) })
+        void leaveFullscreen(document, video).then(() => { if (video.ended) setEnded(document.activeElement === video ? 'focus' : 'status') })
       }}>
       <track kind="captions" src={`${mediaBase}captions.ru.vtt`} srcLang="ru" label="Русские субтитры" />
       Ваш браузер не поддерживает видео. Прочитайте текст и таблицу ниже.
@@ -162,7 +164,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       <button type="button" onClick={continueVideo}>{answer === null ? 'Пропустить вопрос и продолжить' : 'Продолжить видео'}</button>
       <p className="note">Это пробный прогноз: он не меняет прогресс или оценки. Можно продолжить и без ответа.</p>
     </section>}
-    <div role="status">{(playMessage || ended) && <p>{playMessage || 'Ролик закончился. Что делать дальше — сразу под видео.'}</p>}</div>
+    <div role="status">{(playMessage || ended === 'status') && <p>{playMessage || 'Ролик закончился. Что делать дальше — сразу под видео.'}</p>}</div>
     <nav className="lesson-animation-chapters" aria-label="Шаги анимации">
       {chapters.map((item, index) => <button key={item.title} type="button" disabled={failed}
         aria-current={chapter === index ? 'step' : undefined}
@@ -180,7 +182,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       <summary>Текст и числа: тот же пример без видео</summary>
       {children}
     </details>
-    <details open onClick={() => videoRef.current?.pause()}>
+    <details onClick={() => videoRef.current?.pause()}>
       <summary>Новый случай: проверьте себя на других условиях</summary>
       <p className="note">Отдельный тренировочный пример после разбора. Ответ и объяснение появятся после вашего выбора; эта попытка не отправляется на сервер и не выдаёт зачёт.</p>
       <Exercise {...practice} eyebrow="Новый случай" />

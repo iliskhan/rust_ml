@@ -59,7 +59,7 @@ const lessons = [
 ];
 const lessonInfo = new Map(lessonList.map(lesson => [lesson.id, lesson]));
 const lessonGroups = [...new Set(lessonList.map(lesson => lesson.group))];
-const storedNote = 'В этом браузере хранятся отметки миссий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
+const storedNote = 'Если браузер разрешает хранение, в нём остаются отметки миссий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
 
 function navigate(id: string) { window.location.hash = id; }
 function getLesson() { return lessons.find(l => l.id === lessonRoute(window.location.hash).lessonId) ?? lessons[0]; }
@@ -75,9 +75,11 @@ function routePlace(lessonId: string) {
   const last = mine.at(-1)!, next = steps.findIndex((step, i) => i > mine[0] && step.lesson && step.lesson !== lessonId), step = steps[next];
   // One lesson can hold steps 6 and 8 while step 7 is in another one.
   const between = next >= 0 && next < last;
+  // A step without a lesson opens from the list of steps, so no card leads to it.
+  const unseen = steps.findIndex((step, i) => i > mine[0] && i < next && !step.lesson);
   return {
-    line: `Маршрут «${studyRoutes.find(route => route.id === id)!.label}»: ${mine.length === 1 ? `шаг ${last + 1}` : `шаги ${between ? mine.map(i => i + 1).join(' и ') : `${mine[0] + 1}–${last + 1}`}`} из ${steps.length}`,
-    label: between ? `Шаг ${next + 1} маршрута — в другом уроке. Шаг ${last + 1} — здесь, он последний.` : step ? 'Следующий шаг маршрута' : 'Это последний шаг маршрута',
+    line: `Маршрут «${studyRoutes.find(route => route.id === id)!.label}»: ${mine.length === 1 ? `шаг ${last + 1}` : `шаги ${last - mine[0] < mine.length ? `${mine[0] + 1}–${last + 1}` : new Intl.ListFormat('ru').format(mine.map(i => String(i + 1)))}`} из ${steps.length}`,
+    label: between ? `Шаг ${next + 1} маршрута — в другом уроке. Шаг ${last + 1} — здесь, он последний.` : step ? `Следующий шаг маршрута${unseen < 0 ? '' : `. Шаг ${unseen + 1} — в списке «Все шаги маршрута».`}` : 'Это последний шаг маршрута',
     next: step && { href: step.chapter ? explanationHref(step.lesson!, step.chapter) : `#${step.lesson}`, title: lessonTitle(step.lesson!) },
   };
 }
@@ -210,7 +212,7 @@ function Overview({ openSearch }: { openSearch: () => void }) {
 function Sources() {
   return <>
     <p className="lesson-intro">Здесь маленькие модели раскрывают механизм. TypeScript использует числа IEEE 754 двойной точности; расчёты не заменяют реализацию и проверку промышленного ML-фреймворка.</p>
-    <section className="panel"><h3>Как учиться и возвращаться к основам</h3><p>Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> связывает предпосылки и разделы учебника. Незнакомый термин открывается поверх текущего урока: например, <ConceptLink concept="gradient">градиент</ConceptLink> ведёт к <ConceptLink concept="derivative">производной</ConceptLink> и её основам. Внутри разбора можно идти глубже и возвращаться по пути.</p><p>{storedNote} Лаборатория границ хранит текущий опыт и сравнение A/B; JSON-файл позволяет перенести их. Кроме черновиков, практика хранит открытую помощь, историю самопроверок и основной язык. При настроенном Supabase после входа история ответов, открытая помощь, время работы и основной язык отправляются в аккаунт автоматически; код сохраняется в облако только по кнопке. После входа код можно отправить на серверную проверку, если она включена в этой сборке. Автоматические эксперименты при уходе из урока ставятся на паузу.</p></section>
+    <section className="panel"><h3>Как учиться и возвращаться к основам</h3><p>Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> связывает предпосылки и разделы учебника. Незнакомый термин открывается поверх текущего урока: например, <ConceptLink concept="gradient">градиент</ConceptLink> ведёт к <ConceptLink concept="derivative">производной</ConceptLink> и её основам. Внутри разбора можно идти глубже и возвращаться по пути.</p><p>{storedNote} При том же условии лаборатория границ хранит текущий опыт и сравнение A/B, а практика, кроме черновиков, — открытую помощь, историю самопроверок и основной язык. Опыт и сравнение можно перенести JSON-файлом. При настроенном Supabase после входа история ответов, открытая помощь, время работы и основной язык отправляются в аккаунт автоматически; код сохраняется в облако только по кнопке. После входа код можно отправить на серверную проверку, если она включена в этой сборке. Автоматические эксперименты при уходе из урока ставятся на паузу.</p></section>
     <section className="panel"><h3>Первичные источники</h3><ul className="source-list">
       <li><a href="https://docs.pytorch.org/docs/stable/notes/autograd.html" target="_blank" rel="noreferrer">PyTorch: Autograd mechanics ↗</a><p>Граф операций, накопление градиентов и соглашения в недифференцируемых точках.</p></li>
       <li><a href="https://docs.pytorch.org/docs/stable/notes/gradcheck.html" target="_blank" rel="noreferrer">PyTorch: Gradcheck mechanics ↗</a><p>Сравнение аналитической производной с численной оценкой.</p></li>
