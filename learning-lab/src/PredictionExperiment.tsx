@@ -24,7 +24,7 @@ export function PredictionExperiment({ question, options, unsure, run, disabled 
   }, [result]);
   const shown = result?.options ?? options;
   return <section className="prediction-experiment" aria-labelledby={`${id}-title`}>
-    <Heading id={`${id}-title`} ref={heading} tabIndex={-1}>Предскажи → измени → сравни</Heading>
+    <Heading id={`${id}-title`} ref={heading} tabIndex={-1}>Предскажи → проверь → сравни</Heading>
     <fieldset disabled={result !== null || disabled}><legend>{result?.question ?? question}</legend>
       {optionOrder(shown).map((index, position) => <label key={shown[index]}>
         <input ref={position === 0 ? firstRadio : undefined} type="radio" name={id} checked={choice === index} onChange={() => setChoice(index)} />{shown[index]}
@@ -43,9 +43,9 @@ export function PredictionExperiment({ question, options, unsure, run, disabled 
     <div role="status" aria-live="polite" aria-atomic="true">
       {result ? <>
         <p className={result.correct === null ? 'note' : result.correct ? 'feedback-correct' : 'feedback-retry'}>{result.correct === null ? 'Хорошо. Посмотрим вместе.' : result.correct ? 'Прогноз подтвердился.' : 'Результат отличается от прогноза.'} {result.explanation}</p>
-        <dl><dt>До действия</dt><dd>{result.before}</dd><dt>После действия</dt><dd>{result.after}</dd></dl>
-        <p className="note">Это снимок проведённого опыта. Последующие изменения ползунков его не меняют.</p>
-      </> : <p className="note">Сначала — прогноз. Кнопка выполнит описанное действие и сохранит сравнение чисел.</p>}
+        <dl><dt>В начале опыта</dt><dd>{result.before}</dd><dt>В конце опыта</dt><dd>{result.after}</dd></dl>
+        <p className="note">Это запись проведённого опыта: дальше её числа не меняются.</p>
+      </> : <p className="note">Сначала — прогноз. Потом кнопка проведёт опыт и покажет числа.</p>}
     </div>
   </section>;
 }

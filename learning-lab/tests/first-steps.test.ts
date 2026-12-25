@@ -82,7 +82,9 @@ test('mission 2 names the mistake behind a wrong new total or a wrong growth', (
     assert.deepEqual(say(total, growth), { passed: true, message: '' });
     for (const answers of [[total - growth + 1, 1], [total - growth + 1, growth], [total, 1]]) assert.deepEqual(say(...answers), { passed: false, message: once });
     for (const answers of [[otherTotal, otherGrowth], [total, otherGrowth]]) assert.deepEqual(say(...answers), { passed: false, message: otherText });
-    for (const answers of [[99, growth], [total, 99], [total - growth, 0]]) assert.deepEqual(say(...answers), { passed: false, message: recount });
+    // The new total is right, so the message must not send the learner back to it.
+    for (const wrong of [0, 99, total, total - growth]) assert.deepEqual(say(total, wrong), { passed: false, message: `Новый итог верный. Теперь сравни его с прежним: было ${total - growth}.` });
+    for (const answers of [[99, growth], [99, 99], [total - growth, 0]]) assert.deepEqual(say(...answers), { passed: false, message: recount });
   }
 });
 

@@ -64,7 +64,7 @@ export function OptimizerLesson() {
     <div id="optimizer-example" className="lesson-anchor" tabIndex={-1} role="group" aria-label="Пример"><DescentAnimation videoRef={animationVideo} example={filmExample} onPlayback={() => setRunning(false)} /></div>
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
     <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
-      question="Опыт поставит η = 0,30 и сделает один шаг SGD из точки (−3; 1,5). Сейчас L = 13,5. Что будет с L?"
+      question="Опыт поставит скорость обучения η = 0,30 и сделает один шаг SGD из точки (−3; 1,5). В этой точке потеря L = 13,5. Что будет с потерей?"
       options={['Вырастет', 'Уменьшится', 'Не изменится']}
       run={prediction => {
         const settings = { lr: .3, momentum, beta1, beta2 }, before = makeTracks(), after = nextTracks(before, settings);
@@ -113,6 +113,7 @@ export function OptimizerLesson() {
       <details><summary>Зачем Adam исправляет смещение оценок?</summary><p>Adam хранит экспоненциальные средние градиента m и его квадрата v. Они начинают с нуля; ранние оценки занижены. Деление на 1−β₁ᵗ и 1−β₂ᵗ исправляет это начальное смещение. Это «bias correction» оценок, отдельное понятие от bias нейрона.</p><p>Инерция здесь использует v = μv + g, как SGD без dampening и Nesterov. Здесь v — накопленная скорость; у Adam той же буквой обозначен средний квадрат градиента. Adam — без weight decay и AMSGrad. Быстрый прогресс на этом примере не гарантирует сходимость на любой задаче. Для этой поверхности SGD сходится при 0 &lt; η &lt; 0,25; это следует из множителя 1−8η по оси y.</p></details>
     </section>
     <PracticeSection lessonId="optimizers" topicId={`unit.optimizer.${selected}`} />
+    <Exercise eyebrow="Проверьте себя" question="У SGD градиент gₓ = −3, η = 0,1. Как изменится x?" options={['На −3', 'На +0,3', 'На −0,3']} correct={1} explanation="Обновление Δx = −ηgₓ = +0,3. Градиент указывает рост потери, шаг идёт в обратную сторону." />
     <section className="panel lesson-summary">
       <h3 id="optimizer-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
       <ul>
@@ -121,7 +122,6 @@ export function OptimizerLesson() {
         <li>Momentum помнит прошлые шаги. Adam ещё и подбирает длину шага отдельно для каждого числа.</li>
       </ul>
     </section>
-    <Exercise eyebrow="Проверьте себя" question="У SGD градиент gₓ = −3, η = 0,1. Как изменится x?" options={['На −3', 'На +0,3', 'На −0,3']} correct={1} explanation="Обновление Δx = −ηgₓ = +0,3. Градиент указывает рост потери, шаг идёт в обратную сторону." />
     </div>
   </>;
 }
@@ -175,7 +175,7 @@ export function NetworkLesson() {
     <p className="note">Один шаг обучения: сеть считает ответы, измеряет ошибку, проходит от ошибки назад и меняет свои числа. У сети XOR таких чисел 17. Точные названия, когда понадобятся: <ConceptLink concept="cross-entropy">бинарная кросс-энтропия</ConceptLink>, <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'network-xor', label: 'XOR по шагам' }, { id: 'boundary-example', label: 'Ролик о границе' }, { id: 'boundary-experiment', label: 'Граница и обучение' }, { id: 'network-representations', label: 'Скрытые представления' }, { id: 'boundary-final-evaluation', label: 'Итоговая проверка' }, { id: 'network-summary', label: 'Итог' }]} />
     <h3 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>Часть 1. Пошаговый пример: сеть XOR 2 → 4 → 1</h3>
-    <p className="note">Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
+    <p className="note">2 → 4 → 1 — это два входа, четыре нейрона посередине (скрытый слой) и один выход. Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
     <XorAnimation videoRef={animationVideo} example={filmExample} onPlayback={pauseTraining} />
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
     <details className="panel" onToggle={event => {

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { concepts, conceptSources, getConcept } from '../src/concepts.ts';
 import { curriculum, curriculumGroups, parseRoute, routeSteps, studyRoutes, topicsForRoute } from '../src/curriculum.ts';
 import { topicChapter } from '../src/lesson-routing.ts';
+import { lessonList } from '../src/lessonList.ts';
 import { MAX_CONCEPT_DEPTH } from '../src/learning-navigation.ts';
 
 test('required concepts exist and every advertised page has real content and an attributed source', () => {
@@ -136,6 +137,21 @@ test('steps, optional and before do not overlap', () => {
     const all = [...steps, ...optional, ...before];
     assert.equal(new Set(all).size, all.length, id);
   }
+});
+
+test('an ordered route opens every lesson that a later step says it needs', () => {
+  const byTitle = (title: string) => lessonList.find(lesson => lesson.title.startsWith(title))!.id;
+  for (const { id, steps, before } of studyRoutes) {
+    const lessons = (ids: string[]) => ids.map(topic => curriculum.find(item => item.id === topic)!.lesson), known = lessons(before);
+    for (const lesson of lessons(steps)) {
+      const need = lessonList.find(item => item.id === lesson)?.need ?? '';
+      for (const [, title] of need.matchAll(/«([^»]+)»/g)) assert.ok(known.includes(byTitle(title)), `${id}: ${lesson} needs «${title}»`);
+      known.push(lesson);
+    }
+  }
+  // The card of this step leads to the backward pass through a residual block.
+  const { steps } = studyRoutes.find(route => route.id === 'transformer')!;
+  assert.ok(steps.indexOf('automatic-differentiation') < steps.indexOf('residual'));
 });
 
 test('an ordered route drops no topic of the route by accident', () => {

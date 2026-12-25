@@ -29,18 +29,11 @@ const openedMissions = () => Object.keys(readFirstSteps().record.missions).lengt
 
 function MissionsGreeting({ onBasket }: { onBasket: () => void }) {
   const [open, setOpen] = useState(openedMissions)
-  const touched = useRef(false)
-  // The lesson stays in the page after the first visit, so a mission can be opened later in the same tab.
-  useEffect(() => {
-    const update = () => { if (!touched.current && openedMissions()) setOpen(true) }
-    window.addEventListener('hashchange', update)
-    return () => window.removeEventListener('hashchange', update)
-  }, [])
   // Closed, it is one line at 390 px, so the lesson itself stays on the first screen of other readers.
   return <details className="panel" style={{ padding: '4px clamp(10px, 2vw, 26px)' }} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary style={{ fontSize: 'clamp(.8125rem, 2vw, .9375rem)' }} onClick={() => { touched.current = true }}>Пришли из «Первых шагов»? Здесь та же корзина</summary>
+    <summary style={{ fontSize: 'clamp(.8125rem, 2vw, .9375rem)' }}>Пришли из «Первых шагов»? Здесь новая корзина</summary>
     <p>В миссиях вы считали баллы за корзину. Нейрон считает так же. Меняются слова.</p>
-    <table className="data-table"><caption>Те же числа, другие слова</caption><thead><tr><th scope="col">В миссиях</th><th scope="col">Здесь</th><th scope="col">Короткая запись</th></tr></thead><tbody>
+    <table className="data-table"><caption>Тот же расчёт, другие слова</caption><thead><tr><th scope="col">В миссиях</th><th scope="col">Здесь</th><th scope="col">Короткая запись</th></tr></thead><tbody>
       <tr><th scope="row">сколько штук</th><td>вход</td><td>x₁, x₂</td></tr>
       <tr><th scope="row">баллы за одну штуку</th><td>вес</td><td>w₁, w₂</td></tr>
       <tr><th scope="row">итог</th><td>взвешенная сумма</td><td>z</td></tr>
@@ -51,7 +44,7 @@ function MissionsGreeting({ onBasket }: { onBasket: () => void }) {
     <div className="button-row"><button type="button" onClick={onBasket}>Поставить числа корзины в лабораторию ↓</button></div>
     <p><strong>Что здесь новое — по одному:</strong></p>
     <ol>
-      <li>Числа бывают дробными (0,8) и меньше нуля (−0,4). Вес меньше нуля уменьшает итог, а не увеличивает.</li>
+      <li>Числа бывают дробными (0,8) и меньше нуля (−0,4). Если вход больше нуля, вес меньше нуля уменьшает итог, а не увеличивает.</li>
       <li>После суммы стоит ещё один шаг — активация. ReLU оставляет число как есть, если оно больше нуля, и превращает в ноль, если меньше. Для нашей корзины: было 8 — осталось 8.</li>
       <li>Слова «вектор», «скалярное произведение» и «производная» можно пока пропустить. Блок «Практика кодом — по желанию» — про код; его можно пропустить.</li>
     </ol>
@@ -91,7 +84,7 @@ export function NeuronLesson() {
     <NeuronAnimation videoRef={animationVideo} z={z} output={output} activation={activationNames[kind]} example={filmExample} onPlayback={()=>activationVideo.current?.pause()} />
     <div onFocusCapture={() => {animationVideo.current?.pause();activationVideo.current?.pause()}} onPointerDownCapture={() => {animationVideo.current?.pause();activationVideo.current?.pause()}}>
     <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
-      question="Опыт поставит x = [3; 1], w = [1; −2], ReLU. Смещение b вырастет с −2 до 1. Каким станет выход a?"
+      question="Опыт поставит входы x = [3; 1], веса w = [1; −2] и активацию ReLU. Смещение b вырастет с −2 до 1. Каким станет выход a?"
       options={['Останется 0', 'Станет 1', 'Станет 2', 'Станет 3']}
       run={prediction => {
         const fixed = { x1: 3, x2: 1, w1: 1, w2: -2, kind: 'relu' as const }
@@ -114,7 +107,7 @@ export function NeuronLesson() {
       onStart={() => { const start = NEURON_PRACTICE_START; setX1(start.x1); setX2(start.x2); setW1(start.w1); setW2(start.w2); setBias(start.bias); setKind(start.kind) }}
       check={() => checkNeuronPractice({ x1, x2, w1, w2, bias, kind })}
       stateKey={JSON.stringify([x1, x2, w1, w2, bias, kind])} />
-    <p className="lesson-intro"><strong>Попробуйте.</strong> Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля.</p>
+    <p className="lesson-intro"><strong>Попробуйте.</strong> Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля. С числами корзины из начала урока такого места нет: сначала поставьте вес w₁ = −2.</p>
     <div className="lab-grid">
       <section className="panel">
         <h3 id="neuron-controls" className="lesson-anchor" tabIndex={-1}>Соберите один нейрон</h3>
@@ -178,6 +171,7 @@ export function NeuronLesson() {
       <details><summary>Почему W транспонирована?</summary><p>У X размер [пакет, входы], у W — [выходы, входы]. Транспонирование Wᵀ меняет строки и столбцы, поэтому [2, 2] · [2, 2] даёт [пакет, выходы]. b прибавляется к каждой строке. Это соглашение о хранении весов нужно проверять при работе с API.</p></details>
     </section>
     <PracticeSection lessonId="neuron" topicId="unit.neuron.dense" />
+    <Exercise eyebrow="Проверьте себя" question="При z = −2 какой выход даёт ReLU?" options={['−2', '0', '2']} correct={1} explanation="ReLU оставляет положительную часть: max(0, −2) = 0. На отрицательной стороне её производная тоже равна 0." />
     <section className="panel lesson-summary">
       <h3 id="neuron-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
       <ul>
@@ -186,7 +180,6 @@ export function NeuronLesson() {
         <li>Слой — это несколько нейронов. Считают они одинаково, но у каждого свои веса.</li>
       </ul>
     </section>
-    <Exercise eyebrow="Проверьте себя" question="При z = −2 какой выход даёт ReLU?" options={['−2', '0', '2']} correct={1} explanation="ReLU оставляет положительную часть: max(0, −2) = 0. На отрицательной стороне её производная тоже равна 0." />
     </div>
   </>
 }
@@ -306,6 +299,7 @@ export function LossLesson() {
       </details>
     </section>
     <PracticeSection lessonId="loss" topicId="unit.loss.bce" />
+    <Exercise eyebrow="Проверьте себя" question="Почему BCE от логита удобна при большом |z|?" options={['Она всегда равна accuracy', 'Она считает устойчивую формулу без ln округлённой вероятности', 'Она не зависит от истинного класса']} correct={1} explanation="Формула через логит избегает ln(0) из-за округления сигмоиды. Она всё равно зависит от метки и уверенности предсказания." />
     <section className="panel lesson-summary">
       <h3 id="loss-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
       <ul>
@@ -314,7 +308,6 @@ export function LossLesson() {
         <li>BCE — для ответов «да или нет». Уверенная ошибка стоит дорого: поставить на верный ответ 1 % — потеря около 4,6; поставить 49 % — около 0,71.</li>
       </ul>
     </section>
-    <Exercise eyebrow="Проверьте себя" question="Почему BCE от логита удобна при большом |z|?" options={['Она всегда равна accuracy', 'Она считает устойчивую формулу без ln округлённой вероятности', 'Она не зависит от истинного класса']} correct={1} explanation="Формула через логит избегает ln(0) из-за округления сигмоиды. Она всё равно зависит от метки и уверенности предсказания." />
   </>
 }
 
@@ -369,7 +362,7 @@ export function BackpropLesson() {
     <BackpropAnimation videoRef={animationVideo} x={x} w={w} target={target} example={filmExample} />
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
     <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
-      question="Опыт поставит x = 1,2, y = 1 и уменьшит вес w с 0,8 до 0,7. Что будет с потерей L?"
+      question="Здесь q = x·w, p = q·q + q, а потеря L растёт, когда p уходит от цели y. Опыт поставит x = 1,2, y = 1 и уменьшит вес w с 0,8 до 0,7. Что будет с потерей L?"
       options={['Уменьшится', 'Увеличится', 'Не изменится']}
       run={prediction => {
         const show = (weight: number) => {
@@ -389,7 +382,7 @@ export function BackpropLesson() {
       hint="В начальной точке ∂L/∂w ≈ 3,0891 > 0: небольшой шаг против градиента уменьшает w. Затем используйте «Следующий шаг», чтобы увидеть сумму двух вкладов."
       onStart={() => { const start = BACKPROP_PRACTICE_START; setX(start.x); setW(start.w); setTarget(start.target); setStep(start.step) }}
       check={() => checkBackpropPractice({ x, w, target, step })} stateKey={JSON.stringify([x, w, target, step])} />
-    <p className="lesson-intro"><strong>Попробуйте.</strong> Двигайте только вес w. В какую сторону его вести, чтобы потеря L стала меньше?</p>
+    <p className="lesson-intro"><strong>Попробуйте.</strong> Поставьте x = 1 и y = 2. Двигайте только вес w и найдите два места, где потеря L равна нулю.</p>
     <div className="lab-grid">
       <section className="panel">
         <h3>Один промежуточный узел, два пути</h3>
@@ -455,6 +448,7 @@ export function BackpropLesson() {
       <p className="note">Маленькая разница подтверждает градиент в этой точке. Большое ε искажает наклон, слишком маленькое усиливает округление. Нулевой градиент в особой точке сам по себе не проверяет все ветви — сравните несколько x и w.</p>
     </section>
     <PracticeSection lessonId="backprop" topicId="unit.backprop.check" />
+    <Exercise eyebrow="Проверьте себя" question="У q две исходящие ветви. Что делать с градиентами, пришедшими назад?" options={['Оставить последний', 'Сложить вклады обеих ветвей', 'Всегда перемножить вклады']} correct={1} explanation="Градиенты складываются в общем узле. Для p = q² + q получаем ∂L/∂q = (p − y)·(2q + 1)." />
     <section className="panel lesson-summary">
       <h3 id="backprop-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
       <ul>
@@ -464,6 +458,5 @@ export function BackpropLesson() {
         <li>Проверка без формул: чуть изменить число и посмотреть, насколько изменилась ошибка.</li>
       </ul>
     </section>
-    <Exercise eyebrow="Проверьте себя" question="У q две исходящие ветви. Что делать с градиентами, пришедшими назад?" options={['Оставить последний', 'Сложить вклады обеих ветвей', 'Всегда перемножить вклады']} correct={1} explanation="Градиенты складываются в общем узле. Для p = q² + q получаем ∂L/∂q = (p − y)·(2q + 1)." />
   </>
 }

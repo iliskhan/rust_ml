@@ -24,7 +24,7 @@ export const newCases: Record<InstanceId, { before: Basket; after: Basket }> = {
 };
 
 const countsOnly = 'Это число предметов. А спрашивают баллы: каждый предмет приносит несколько баллов.';
-/** `total`: wrong total of mission 1 → text. `growth`: wrong growth of mission 2 → text; `recount`: any other answer there. */
+/** `total`: wrong total of mission 1 → text. `growth`: wrong growth of mission 2 → text; `recount`: any other answer there with a wrong new total. */
 const mistakes: Record<InstanceId, { total: Record<number, string>; growth: Record<number, string>; recount: string }> = {
   A: {
     total: {
@@ -70,7 +70,8 @@ export function checkMission(id: MissionId, instance: InstanceId, answers: numbe
     if (total !== old) return wrong('Пока не сходится. Найди вклад каждого вида отдельно, потом сложи два вклада.');
   } else {
     const [total, growth] = answers;
-    if (total !== basketTotal(after) || growth !== total - old) return wrong(text.growth[total - old] ?? text.growth[growth] ?? text.recount);
+    const right = total === basketTotal(after);
+    if (!right || growth !== total - old) return wrong(text.growth[total - old] ?? text.growth[growth] ?? (right ? `Новый итог верный. Теперь сравни его с прежним: было ${old}.` : text.recount));
   }
   return { passed: true, message: '' };
 }

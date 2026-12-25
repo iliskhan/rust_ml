@@ -72,6 +72,13 @@ function press(props: Props, answer: string) {
   return renderToStaticMarkup(h(Driver));
 }
 
+test('the fixed texts suit an experiment without a slider and without a change', () => {
+  const before = renderToStaticMarkup(h(prediction.PredictionExperiment, base)), after = press(base, 'Вырастет');
+  assert.match(before, /<p class="note">Сначала — прогноз\./);
+  assert.match(after, /<dt>В начале опыта<\/dt><dd>1<\/dd><dt>В конце опыта<\/dt><dd>2<\/dd>/);
+  for (const html of [before, after]) assert.doesNotMatch(html, /действи|ползун/i);
+});
+
 test('an answer without a guess runs the experiment with -1 and gets the explanation without a verdict', () => {
   const calls: number[] = [];
   const show = (answer: string, correct: boolean | null) => press({ ...base, unsure: 'Пока не знаю', run: choice => { calls.push(choice); return { ...base.run(choice), correct }; } }, answer);

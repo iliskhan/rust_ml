@@ -23,7 +23,7 @@ export function DescentAnimation({ videoRef, example, onPlayback }: FilmProps) {
       <li>Высота поверхности — реальная потеря L, две горизонтальные оси — веса x и y. Градиент [x; 8y] указывает рост потери, а шаг SGD равен −ηg.</li>
       <li>При η = 0,12 первый шаг переводит [−3; 1,5] в {fmtVector(descent.tracks.sgd[1].params)}. Потеря снижается с {fmt(descent.tracks.sgd[0].loss)} до {fmt(descent.tracks.sgd[1].loss, 5)}.</li>
       <li>SGD, momentum и Adam стартуют одинаково. Momentum хранит инерцию, Adam — оценки градиента и его квадрата. Этот один опыт не ранжирует методы для всех задач.</li>
-      <li>Для лаборатории: при η = 0,30 координата y каждый шаг умножается на −1,4: знак чередуется, модуль растёт. Для этой квадратичной функции SGD сходится при 0 &lt; η &lt; 0,25.</li>
+      <li>Для лаборатории: поставьте η = 0,30 и проверьте, изменится ли знак y.</li>
     </ol>
     <table className="data-table"><caption>После {descent.steps} шагов, η = 0,12, μ = 0,9, β₁ = 0,9, β₂ = 0,999</caption><thead><tr><th scope="col">Метод</th><th scope="col">[x; y]</th><th scope="col">Потеря</th></tr></thead><tbody>
       {(['sgd', 'momentum', 'adam'] as const).map(kind => { const state = descent.tracks[kind].at(-1)!; return <tr key={kind}><th scope="row">{kind}</th><td>{fmtVector(state.params)}</td><td>{fmt(state.loss, 6)}</td></tr> })}

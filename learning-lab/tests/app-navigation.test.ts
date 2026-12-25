@@ -61,20 +61,19 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
     assert.deepEqual([network.line, network.next], ['Маршрут «Начать с нуля»: шаги 5–8 из 9', href(routeSteps('beginner')[8]!)]);
     const last = page('#architectures', 'beginner');
     assert.deepEqual([last.line, last.label, last.next, last.back], ['Маршрут «Начать с нуля»: шаг 9 из 9', 'Это последний шаг маршрута', undefined, true]);
-    assert.equal(page('#transformer', 'transformer').next, href(routeSteps('transformer')[4]!));
-    const split = page('#advanced', 'transformer');
-    assert.deepEqual([split.line, split.label, split.next], ['Маршрут «Дойти до Transformer»: шаги 6 и 8 из 8', 'Шаг 7 маршрута — в другом уроке. Шаг 8 — здесь, он последний.', '#backprop']);
+    assert.equal(page('#transformer', 'transformer').next, href(routeSteps('transformer')[5]!));
+    const advanced = page('#advanced', 'transformer');
+    assert.deepEqual([advanced.line, advanced.label, advanced.next], ['Маршрут «Дойти до Transformer»: шаги 7–8 из 8', 'Это последний шаг маршрута', undefined]);
 
     for (const { id } of studyRoutes) {
       const steps = routeSteps(id as StudyRoute).filter(step => step.lesson);
       if (!steps.length) continue;
-      const opened = [href(steps[0]!)], end = href(steps.at(-1)!);
-      while (opened.at(-1) !== end && opened.length <= steps.length) {
-        const next = page(opened.at(-1)!, id).next!;
+      const opened = [href(steps[0]!)];
+      for (let next: string | undefined; (next = page(opened.at(-1)!, id).next) && opened.length <= steps.length;) {
         assert.notEqual(lessonRoute(next).lessonId, lessonRoute(opened.at(-1)!).lessonId, `${id}: the card of ${opened.at(-1)} leads to the open page`);
         opened.push(next);
       }
-      assert.equal(opened.at(-1), end, `${id}: ${opened.join(' → ')}`);
+      assert.equal(lessonRoute(opened.at(-1)!).lessonId, steps.at(-1)!.lesson, `${id}: ${opened.join(' → ')}`);
       assert.deepEqual(steps.filter(step => !opened.some(place => lessonRoute(place).lessonId === step.lesson)), [], `${id}: the cards pass by a lesson of the route`);
     }
 

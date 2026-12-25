@@ -59,7 +59,7 @@ const verdicts: Record<Result, string> = {
 /** `before` is the stored result; `write` stores the event and returns the result after it. An unfinished entry is not an attempt. */
 export function judge(id: MissionId, instance: InstanceId, answers: number[], before: Result | null, write: (event: 'right' | 'wrong') => Result | null) {
   const unfinished = answers.flatMap((answer, index) => Number.isInteger(answer) ? [] : [index]);
-  if (unfinished.length) return { passed: false, text: 'Введи целое число, например 12.', unfinished };
+  if (unfinished.length) return { passed: false, text: `«${caseTexts[id][instance].fields[unfinished[0]]}»: введи целое число, например 12.`, unfinished };
   const { passed, message } = checkMission(id, instance, answers), result = write(passed ? 'right' : 'wrong');
   const text = !passed ? message : before ? 'Верно. Отметка остаётся прежней.' : result ? verdicts[result] : 'Верно. Но решение уже показано, поэтому отметки нет.';
   return { passed, text, unfinished };
@@ -105,7 +105,9 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
   function check(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const answers = [...event.currentTarget.querySelectorAll('input')].map(input => input.valueAsNumber);
-    setAnswer({ ...judge(id, instance, answers, result, kind => write(instance, kind).instances[instance]?.result ?? null), check: answer.check + 1 });
+    const judged = judge(id, instance, answers, result, kind => write(instance, kind).instances[instance]?.result ?? null);
+    setAnswer({ ...judged, check: answer.check + 1 });
+    if (judged.unfinished.length) event.currentTarget.querySelectorAll('input')[judged.unfinished[0]].focus();
   }
   return <Step mission={id} step="case">
     {story.map(text => <p key={text}>{text}</p>)}
@@ -232,8 +234,8 @@ function ChangeRule({ newCase }: MissionProps) {
 
 const missionBodies: Record<MissionId, (props: MissionProps) => ReactNode> = { m1: CollectTotal, m2: ChangeRule };
 const storageNotes: Record<string, string> = {
-  failed: 'Не удалось сохранить отметку в этом браузере. Миссию можно пройти до конца, но отметка пропадёт, когда вкладка закроется.',
-  unreadable: 'Запись о занятиях не читается. Она оставлена без изменений.',
+  failed: 'Не удалось сохранить отметку в этом браузере. Миссию можно пройти до конца, но отметка пропадёт, если обновить страницу или закрыть вкладку.',
+  unreadable: 'Запись о занятиях не читается. Она оставлена без изменений. Новые отметки пропадут, если обновить страницу или закрыть вкладку.',
 };
 function missionInHash() {
   const { lessonId, topicId } = lessonRoute(window.location.hash);
@@ -245,34 +247,40 @@ export function FirstSteps() {
   // A link to a mission moves to its heading. An address that a mission button wrote is marked with `tab`, as in useCourseSection.
   const [request, setRequest] = useState(() => missionInHash() && window.history?.state?.tab !== true ? 1 : 0);
   const [{ status, record }, setSaved] = useState(readFirstSteps);
-  const Body = missionBodies[mission];
   useEffect(() => { setSaved(writeMission(browserStorage, mission, null, 'open')); }, [mission]);
   useEffect(() => {
     const apply = () => {
       const next = missionInHash();
-      if (!next) return;
+      if (!next) {
+        // A plain link to this page shows the mission that was open before, so the address and the last place must name it.
+        if (window.location.hash === '#start' && mission !== 'm1') keepAddress(mission);
+        return;
+      }
       setMission(next);
       if (window.history.state?.tab !== true) setRequest(value => value + 1);
     };
     window.addEventListener('hashchange', apply);
     return () => window.removeEventListener('hashchange', apply);
-  }, []);
+  }, [mission]);
   useEffect(() => {
     if (!request) return;
     const frame = requestAnimationFrame(() => focusLessonSection('start-mission'));
     return () => cancelAnimationFrame(frame);
   }, [request]);
-  function choose(next: MissionId) {
-    const href = explanationHref('start', next);
-    setMission(next);
-    setRequest(value => value + 1);
+  function keepAddress(id: MissionId) {
+    const href = explanationHref('start', id);
     window.history.replaceState({ ...window.history.state, tab: true }, '', href);
     rememberPlace(browserStorage, href);
   }
-  function write(instance: InstanceId, event: MissionEvent) {
-    const saved = writeMission(browserStorage, mission, instance, event);
+  function choose(next: MissionId) {
+    setMission(next);
+    setRequest(value => value + 1);
+    keepAddress(next);
+  }
+  function write(id: MissionId, instance: InstanceId, event: MissionEvent) {
+    const saved = writeMission(browserStorage, id, instance, event);
     setSaved(saved);
-    return saved.record.missions[mission];
+    return saved.record.missions[id];
   }
   return <>
     <div className="lesson-intro">
@@ -288,6 +296,10 @@ export function FirstSteps() {
     </div>
     <h2 id="start-mission" className="lesson-anchor" tabIndex={-1}>{missionTitles[mission]}</h2>
     <LessonOutline items={stepIds.map(step => ({ id: `${mission}-${step}`, label: steps[step] }))} />
-    <Body key={mission} next={choose} newCase={<NewCase id={mission} entry={record.missions[mission]} write={write} />} />
+    {/* The other mission stays in the page, so its prediction, slider and typed answers are there after a switch. */}
+    {missionIds.map(id => {
+      const Body = missionBodies[id];
+      return <div key={id} hidden={id !== mission}><Body next={choose} newCase={<NewCase id={id} entry={record.missions[id]} write={(instance, event) => write(id, instance, event)} />} /></div>;
+    })}
   </>;
 }

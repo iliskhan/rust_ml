@@ -76,9 +76,26 @@ test('the numbers in the explanations are true, and a wrong method does not give
   assert.deepEqual([loss, grad[1], +next.params[1].toFixed(9), +quadratic(next.params).loss.toFixed(9)], [13.5, 12, -2.1, 19.845]);
 });
 
-test('the lesson does not print the answer of the optimizer prediction', () => {
+test('no page prints the answer of the optimizer prediction before it', () => {
   const source = new URL('../src/', import.meta.url);
-  for (const file of readdirSync(source, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.tsx'))) assert.ok(!readFileSync(new URL(file.replaceAll('\\', '/'), source), 'utf8').includes('0,30: SGD'), file);
+  for (const file of readdirSync(source, { recursive: true, encoding: 'utf8' }).filter(name => /\.tsx?$/.test(name))) assert.doesNotMatch(readFileSync(new URL(file.replaceAll('\\', '/'), source), 'utf8'), /0,30: SGD|0,30 координата y|неустойчивость SGD/, file);
+});
+
+test('the final question stands above the summary, which holds its answer', async () => {
+  for (const [file, name] of [...lessons.map(({ file, name }) => [file, name]), ['Experiments', 'NetworkLesson'], ['ArchitectureLesson', 'ArchitectureLesson'], ['Word2vecLab', 'Word2vecLab']]) {
+    const html = await render(file, name), question = html.lastIndexOf('Проверьте себя'), summary = html.indexOf('lesson-summary');
+    assert.ok(question > 0 && summary > question, name);
+  }
+});
+
+test('the task line above the sliders has an answer inside their ranges', async () => {
+  const output = (w1: number, b: number) => activate(linear([[2, 3]], [[w1, 1]], [b])[0][0], 'relu');
+  assert.ok(output(2, -2) > 0, 'with the basket a is never zero, and the line says so');
+  assert.deepEqual([output(-2, 1), output(-2, 1.1) > 0], [0, true]);
+  assert.match(await render('Foundations', 'NeuronLesson'), /С числами корзины из начала урока такого места нет: сначала поставьте вес w₁ = −2\./);
+  const zeros = Array.from({ length: 61 }, (_, i) => (i - 30) / 10).filter(w => sharedGraph(1, w, 2).values.loss < 1e-12);
+  assert.deepEqual(zeros, [-2, 1]);
+  assert.match(await render('Foundations', 'BackpropLesson'), /Поставьте x = 1 и y = 2\. Двигайте только вес w и найдите два места, где потеря L равна нулю\./);
 });
 
 test('the greeting opens only after a mission and its basket gives 8', async () => {
@@ -92,4 +109,8 @@ test('the greeting opens only after a mission and its basket gives 8', async () 
   const basket = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8').match(/onBasket=.*?apply\(\{ x1: (\d), x2: (\d), w1: (\d), w2: (\d), bias: (\d), kind: 'relu' \}\)/)!.slice(1).map(Number);
   assert.deepEqual(basket, [2, 3, 2, 1, 1]);
   assert.equal(linear([[2, 3]], [[2, 1]], [1])[0][0], 8);
+  // The basket of the missions gives 14.
+  assert.doesNotMatch(html, /та же корзина|Те же числа/);
+  // A greeting that opens later moves the text under a reader who comes back to a place below it.
+  assert.doesNotMatch(readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8').match(/function MissionsGreeting[^]*?\n}/)![0], /useEffect/);
 });

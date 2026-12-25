@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -34,6 +35,15 @@ test('the missions page', async t => {
       }
     });
 
+    await t.test('the other mission stays in the page, but hidden, and the outline names only the open one', () => {
+      for (const [hash, open, other] of [['#start', 'm1', 'm2'], ['#start?topic=m2', 'm2', 'm1']]) {
+        const { html } = render(hash), block = (id: string) => `<section class="panel first-steps-step" aria-labelledby="${id}-example">`;
+        assert.ok(html.includes(`<div>${block(open)}`) && html.includes(`<div hidden="">${block(other)}`), hash);
+        assert.equal(html.split('<div hidden="">').length, 2);
+        assert.equal(html.match(/<nav class="lesson-outline".*?<\/nav>/s)![0].match(/<button/g)!.length, 4);
+      }
+    });
+
     await t.test('mission 2 has its table, fields and help, and does not give the prediction away', () => {
       const { html, text } = render('#start?topic=m2');
       for (const part of ['Поменять правило', '<caption>Та же корзина: что в ней лежит и что записано в правиле</caption>', 'Пока не знаю', '<label>Новый итог<input', '<label>Итог вырос на<input', 'Показать решение', 'href="#neuron"']) assert.ok(html.includes(part), part);
@@ -62,15 +72,16 @@ test('the missions page', async t => {
       raw = null;
       assert.doesNotMatch(render('#start').text, /Не удалось|не читается/);
       raw = 'не JSON';
-      assert.match(render('#start').text, /Запись о занятиях не читается\. Она оставлена без изменений\./);
+      assert.match(render('#start').text, /Запись о занятиях не читается\. Она оставлена без изменений\. Новые отметки пропадут, если обновить страницу/);
       Object.defineProperty(globalThis.window, 'localStorage', { get() { throw new Error('SecurityError'); } });
-      assert.match(render('#start').text, /Не удалось сохранить отметку в этом браузере\. Миссию можно пройти до конца/);
+      assert.match(render('#start').text, /Не удалось сохранить отметку в этом браузере\. Миссию можно пройти до конца, но отметка пропадёт, если обновить страницу или закрыть вкладку\./);
     });
 
     await t.test('an unfinished entry is not an attempt, and the verdict repeats the stored result', () => {
       const events: string[] = [];
       const say = (answers: number[], before: Result | null, after: Result | null) => judge('m2', 'A', answers, before, (event: string) => { events.push(event); return after; });
-      for (const [answers, unfinished] of [[[NaN, NaN], [0, 1]], [[20, NaN], [1]], [[19.5, 2], [0]]]) assert.deepEqual(say(answers, null, null), { passed: false, text: 'Введи целое число, например 12.', unfinished });
+      for (const [answers, unfinished, field] of [[[NaN, NaN], [0, 1], 'Новый итог'], [[20, NaN], [1], 'Итог вырос на'], [[19.5, 2], [0], 'Новый итог']] as [number[], number[], string][])
+        assert.deepEqual(say(answers, null, null), { passed: false, text: `«${field}»: введи целое число, например 12.`, unfinished });
       assert.deepEqual(events, []);
       assert.equal(say([19, 1], null, null).text, 'Ты прибавил 1 один раз. Но тыкв две, и дороже стала каждая.');
       assert.equal(say([20, 2], null, 'alone').text, 'Верно. Ты решил это сам, с первой попытки.');
@@ -79,6 +90,14 @@ test('the missions page', async t => {
       assert.equal(say([20, 2], null, null).text, 'Верно. Но решение уже показано, поэтому отметки нет.');
       assert.equal(say([20, 2], 'hinted', 'hinted').text, `Верно. ${same}`);
       assert.deepEqual(events, ['wrong', 'right', 'right', 'right', 'right', 'right']);
+    });
+
+    // No DOM in these tests: both were seen in a browser at 1280 and 390 px.
+    await t.test('a plain link keeps the address of the open mission, and an unfinished answer gets the focus', () => {
+      const source = readFileSync(new URL('../src/FirstSteps.tsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+      assert.match(source, /if \(window\.location\.hash === '#start' && mission !== 'm1'\) keepAddress\(mission\);/);
+      assert.match(source, /removeEventListener\('hashchange', apply\);\n  \}, \[mission\]\);/);
+      assert.match(source, /if \(judged\.unfinished\.length\) event\.currentTarget\.querySelectorAll\('input'\)\[judged\.unfinished\[0\]\]\.focus\(\);/);
     });
 
     await t.test('the texts of a case hold its numbers, and only the solution names the answer', () => {
