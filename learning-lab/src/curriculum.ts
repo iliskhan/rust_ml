@@ -79,7 +79,7 @@ export const curriculum: CurriculumTopic[] = [
     limit: 'Четыре примера используют целиком в каждом шаге. Это демонстрация обучения без отдельного test.', concepts: ['initialization', 'batches-epochs', 'backpropagation'], lesson: 'network', chapter: 'unit.network.xor', lessonLabel: 'Обучить XOR' },
   { id: 'dense-cnn', title: 'MLP и CNN: полные связи или локальные фильтры', group: 'families', routes: ['beginner', 'beyond'],
     summary: 'Dense объединяет все входы. CNN применяет общий локальный фильтр в разных местах сетки; pooling уменьшает пространственный размер.',
-    example: 'В лаборатории семейств выберите CNN: исследуйте stride и padding, затем переключитесь на обучение общего фильтра и сравните ошибку до и после шага.',
+    example: 'В уроке выберите CNN: исследуйте stride и padding, затем переключитесь на обучение общего фильтра и сравните ошибку до и после шага.',
     limit: 'Прямые проходы Dense/Conv2D и отдельное обучение одного фильтра 3×3. Conv1D/3D и большие обучаемые CNN здесь не реализованы.', concepts: ['matrix', 'tensor'], lesson: 'architectures', chapter: 'unit.architecture.dense', lessonLabel: 'Исследовать Dense / обучить CNN-фильтр' },
   { id: 'recurrent', title: 'RNN, LSTM, GRU: состояние через время', group: 'families', routes: ['transformer', 'beyond'],
     summary: 'RNN переносит скрытое состояние. LSTM разделяет память c и выход h; GRU смешивает прошлое состояние с кандидатом с помощью затворов.',

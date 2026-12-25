@@ -3,7 +3,7 @@ import { activate, mse, sharedGraph, type Activation } from './math.ts'
 export type ActionCheck = { passed: boolean; feedback: string }
 export type NeuronPracticeState = { x1: number; x2: number; w1: number; w2: number; bias: number; kind: Activation }
 export const NEURON_PRACTICE_START: NeuronPracticeState = { x1: 2, x2: 1, w1: -1, w2: 1, bias: 0, kind: 'relu' }
-export const MSE_PRACTICE_START = [0.5, 2.5, 2]
+export const MSE_PRACTICE_START = [1.5, 1.5, 4]
 export const BACKPROP_PRACTICE_START = { x: 1.2, w: 0.8, target: 1, step: 0 }
 
 const number = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 4 }).replace('-', '−')
@@ -24,7 +24,7 @@ export function checkNeuronPractice(state: NeuronPracticeState): ActionCheck {
 
 export function checkMsePractice(predictions: number[]): ActionCheck {
   if (predictions.length !== 3 || !predictions.every(Number.isFinite)) return result(false, 'Нужны три конечных предсказания.')
-  if (predictions[0] !== MSE_PRACTICE_START[0] || predictions[1] !== MSE_PRACTICE_START[1]) return result(false, `Сейчас ŷ₁ = ${number(predictions[0])}, ŷ₂ = ${number(predictions[1])}. Верните 0,5 и 2,5: меняется только ŷ₃.`)
+  if (predictions[0] !== MSE_PRACTICE_START[0] || predictions[1] !== MSE_PRACTICE_START[1]) return result(false, `Сейчас ŷ₁ = ${number(predictions[0])}, ŷ₂ = ${number(predictions[1])}. Верните 1,5 и 1,5: меняется только ŷ₃.`)
   const { loss, terms } = mse(predictions, [1, 2, 3])
   return result(loss < 0.2, `MSE = (0,25 + 0,25 + ${number(terms[2])}) / 3 = ${number(loss)} ${loss < 0.2 ? '< 0,2. Цель достигнута; первые два предсказания сохранены.' : '≥ 0,2. Приблизьте ŷ₃ к цели 3. Первые два вклада оставляют минимум MSE = 1/6 ≈ 0,1667.'}`)
 }
