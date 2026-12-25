@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { practiceTopics, practiceRelease } from '../src/practice/all-catalog.ts'
-import { practiceLessonLabels } from '../src/practice/placement.ts'
+import { formerPracticeLabels, practiceLessonLabels } from '../src/practice/placement.ts'
 import { LocalPracticeStore, practiceStorageKey } from '../src/practice/local-progress.ts'
 import { readLearningProgress } from '../src/practice/progress/learning-progress.ts'
 import { findPracticeTopics, latestPracticeWork } from '../src/practice/progress/practice-navigation.ts'
@@ -25,6 +25,14 @@ test('search treats е and ё as one letter, in the query and in the titles', ()
     assert.ok(ids(plain).length > 0, plain)
     assert.deepEqual(ids(plain), ids(dotted))
   }
+})
+
+test('the former lesson names still find their topics, and what they find stands first', () => {
+  const ids = (query: string, ...names: Record<string, string>[]) => findPracticeTopics(practiceTopics, query, ...names).map(row => row.topic.id)
+  const found = (query: string) => ids(query, formerPracticeLabels, practiceLessonLabels)
+  assert.deepEqual(['xor', 'transformer'].map(query => found(query)[0]), ['unit.network.xor', 'unit.transformer.tokens'])
+  assert.deepEqual(['новые архитектуры', 'семейства', 'новые механизмы', 'свежие идеи'].map(query => found(query).length), [10, 9, 16, 16])
+  for (const query of ['xor', 'cnn', 'сеть']) assert.deepEqual([...found(query)].sort(), [...new Set([...ids(query, formerPracticeLabels), ...ids(query, practiceLessonLabels)])].sort())
 })
 
 test('continuation returns newest work across languages, scoped to owner and release, without writing', async () => {

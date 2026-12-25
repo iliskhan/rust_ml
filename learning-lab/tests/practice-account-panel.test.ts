@@ -22,7 +22,7 @@ test('GitHub-only deployment renders its primary login, retains guest practice a
     const github = renderToStaticMarkup(createElement(PracticeCloudProvider, null, createElement(PracticeAccount)))
     assert.match(github, /class="primary"[^>]*>Войти через GitHub/)
     assert.match(github, /При первом входе аккаунт создаётся автоматически/)
-    assert.match(github, /Без входа задания/)
+    assert.match(github, /Задания доступны без входа\./)
     assert.doesNotMatch(github, /type="email"|type="password"|Создать аккаунт|Подтвердите email/)
 
     const props: PracticeAccountPanelProps = {

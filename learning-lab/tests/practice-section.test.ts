@@ -49,9 +49,11 @@ function shown(topicId: string, ...acts: Act[]) {
   }))
   return section
 }
-const isClosed = (section: ReactElement<any>) => section.type === 'section'
-const openButton = (section: ReactElement<any>) => section.props.children[2].props.children
-const opened = (section: ReactElement<any>) => { const [message, collapse] = section.props.children.props.children; return { message, collapse } }
+/** The card or the practice, without the parent that both share. */
+const content = (section: ReactElement<any>): ReactElement<any> => section.type === 'div' ? section.props.children : section
+const isClosed = (section: ReactElement<any>) => content(section).type === 'section'
+const openButton = (section: ReactElement<any>) => content(section).props.children[2].props.children
+const opened = (section: ReactElement<any>) => { const [message, collapse] = content(section).props.children.props.children; return { message, collapse } }
 
 test('the state of one mounted section follows the chapter', () => {
   useStorage({ localStorage: storage({ [key(started + '.transfer-a')]: '{damaged' }) })
@@ -60,6 +62,13 @@ test('the state of one mounted section follows the chapter', () => {
   assert.ok(isClosed(shown(untouched, section => openButton(section).props.onClick(), (_, go) => go('unit.neuron.activation'))))
   const reopened = shown(untouched, section => openButton(section).props.onClick(), (_, go) => go(started))
   assert.ok(!isClosed(reopened)); assert.ok(!opened(reopened).message, 'a change of the chapter does not take the focus')
+})
+
+test('the card and the opened practice share one parent, so the browser has something on the screen to hold in place', () => {
+  useStorage({ localStorage: storage({}) })
+  const card = shown(untouched), practice = shown(untouched, section => openButton(section).props.onClick())
+  assert.ok(isClosed(card) && !isClosed(practice))
+  assert.deepEqual([card, practice].map(section => section.type), ['div', 'div'])
 })
 
 test('opening and collapsing move the focus, and a section that is always open has no collapse button', () => {
