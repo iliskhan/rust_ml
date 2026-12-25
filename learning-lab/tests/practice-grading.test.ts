@@ -64,7 +64,7 @@ test('lost POST response persists key/revision, retries without saving newer edi
   await recovered.run(scope, 'code', prepare, new AbortController().signal, text => { message = text })
   assert.equal(message, gradeMessage(result))
   assert.deepEqual(state.posts[0], state.posts[1])
-  assert.match(gradeMessage(result), /открытой помощью/)
+  assert.match(gradeMessage(result), /Помощь открывалась/)
 })
 test('CAS conflict prevents submit; expired JWT refreshes inside cloud client; wrong owner rejected', async () => {
   const conflict = await setup(), controller = createGrading({ cloud: conflict.cloud, storage: conflict.storage, locks })
@@ -153,7 +153,7 @@ test('two tabs serialize read/prepare/write and share one pending key while poll
   let ready!: () => void
   const bothPolling = new Promise<void>(resolve => { ready = resolve })
   const update = (tab: number) => (message: string) => {
-    assert.match(message, /Ожидаем серверную проверку/)
+    assert.match(message, /Ждём проверку/)
     observed.add(tab)
     if (observed.size === 2) ready()
   }
@@ -253,15 +253,22 @@ test('catalogue/session/help/draft prepare requests accept the shared cancellati
   }
 })
 
-test('each kind of failure has its own message; a plain mismatch does not mention an execution error', async () => {
+test('each result of the check has its own message that names the next step', async () => {
   const { record } = await setup()
-  const message = (error_kind: string | null) => gradeMessage({ ...record, verdict: 'fail', passed_tests: 0, error_kind })
-  const messages = ['compile_error', 'runtime_error', 'time_limit', 'memory_limit', 'output_limit', null].map(message)
-  assert.equal(new Set(messages).size, messages.length)
-  assert.match(message('compile_error'), /не скомпилировался/)
-  assert.match(message(null), /не совпал с примерами/)
+  const message = (error_kind: string | null) => gradeMessage({ ...record, verdict: 'fail', passed_tests: 1, expected_tests: 2, error_kind })
+  assert.equal(message('compile_error'), 'Код не запустился: ошибка в записи. Проверьте скобки и отступы, а в Rust ещё и типы. Имя функции должно остаться таким, как в стартовом коде.')
+  assert.equal(message('runtime_error'), 'Код запустился и остановился с ошибкой. Частые причины: деление на ноль, выход за конец списка, другое имя функции.')
+  assert.equal(message('time_limit'), 'Код работал слишком долго. Проверьте, что цикл заканчивается.')
+  assert.equal(message('memory_limit'), 'Коду не хватило памяти. Проверьте, не растёт ли список без конца.')
+  assert.equal(message('output_limit'), 'Код напечатал слишком много. Уберите лишний print.')
+  assert.equal(message(null), 'Совпало 1 из 2 открытых примеров. Посчитайте каждый пример руками в блоке «Посчитайте сами» и сравните с тем, что возвращает ваш код.')
   assert.equal(message('future_kind'), message(null))
-  assert.match(gradeMessage({ ...record, assistance: 'none' }), /Без открытой помощи в этом задании на этом языке\./, 'help is counted per exercise and language')
+  assert.equal(gradeMessage({ ...record, assistance: 'none' }), 'Все открытые примеры совпали: 1 из 1. Помощь в этом задании на этом языке не открывалась. Сервер проверил только эти примеры, а не любые входы.')
+  for (const assistance of ['hint', 'solution'] as const) assert.equal(gradeMessage({ ...record, assistance }), 'Все открытые примеры совпали: 1 из 1. Помощь открывалась, поэтому зачёт «сам» не выдан.')
+  const waiting = { ...record, verdict: null, passed_tests: null }
+  assert.equal(gradeMessage({ ...waiting, status: 'queued' }), 'Код отправлен. Ждём проверку.')
+  assert.equal(gradeMessage({ ...waiting, status: 'running' }), 'Сервер запускает ваш код на открытых примерах.')
+  assert.equal(gradeMessage({ ...waiting, status: 'error' }), 'Проверка сейчас не работает. Код сохранён. Отправьте его позже ещё раз.')
 })
 
 test('a damaged saved submission or a missing attempt does not block later checks', async () => {
