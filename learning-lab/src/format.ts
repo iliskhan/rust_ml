@@ -15,6 +15,12 @@ export function fmt(value: number, digits = 3): string {
   return format.format(rounded);
 }
 
+/** fmt for a lesson whose readers do not know 8,00e-4: a small number stays a plain decimal, 0,0008. Below 0,000000001 nobody counts the zeros. */
+export function fmtPlain(value: number, digits = 3): string {
+  const text = fmt(value, digits);
+  return !text.includes('e-') ? text : Math.abs(value) < 1e-9 ? '≈0' : twoSignificant.format(value);
+}
+
 /** Every digit of a stored number, with the Russian decimal comma. */
 export const exact = (value: number): string => Object.is(value, -0) ? '-0' : String(value).replace('.', ',');
 

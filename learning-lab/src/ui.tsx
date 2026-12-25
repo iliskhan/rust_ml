@@ -6,7 +6,7 @@ import { optionOrder } from './optionOrder.ts';
 import './range-control.css';
 import './chart-data.css';
 
-export { exact, fmt, fmtVector, percent, plural, trainingStatus } from './format.ts';
+export { exact, fmt, fmtPlain, fmtVector, percent, plural, trainingStatus } from './format.ts';
 
 /** `slider={false}` leaves only the number field: a range such as all 32-bit seeds has more values than a slider has pixels. */
 export function Range({ label, value, min, max, step = 0.1, slider = true, onChange }: {
