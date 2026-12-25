@@ -25,9 +25,9 @@ export function KnowledgeExplorer({ lessonTitle }: { lessonTitle: string }) {
     } else if (!isOpen && element.open) {
       element.close();
       document.body.style.overflow = originalOverflow.current;
-      // A hash route change restores its own position; do not overwrite it with the previous lesson.
-      if (originLesson.current === lessonTitle) {
-        if (returnFocus.current?.isConnected) returnFocus.current.focus({ preventScroll: true });
+      // A hash route change restores its own position; do not overwrite it with the previous lesson. A concept opened from the address has no button to return to.
+      if (returnFocus.current && originLesson.current === lessonTitle) {
+        if (returnFocus.current.isConnected) returnFocus.current.focus({ preventScroll: true });
         window.scrollTo({ top: originScroll.current, behavior: 'instant' });
       }
     }
@@ -57,21 +57,23 @@ export function KnowledgeExplorer({ lessonTitle }: { lessonTitle: string }) {
   return <dialog ref={dialog} className="knowledge-explorer" aria-labelledby={current ? `concept-heading-${current}` : undefined}
     onCancel={event => { event.preventDefault(); close(); }} onClose={event => { if (!event.currentTarget.open && navigation.path.length) close(); }}>
     <header className="explorer-header">
-      <div className="explorer-topline"><div><span className="eyebrow">Разобраться в основе</span><span className="explorer-origin">Из урока «{lessonTitle}»</span></div><button type="button" className="explorer-close" onClick={close}>Вернуться к уроку <span aria-hidden="true">×</span></button></div>
-      <nav ref={breadcrumbs} className="explorer-breadcrumbs" aria-label="Путь разбора понятия"><ol>
-        <li><button type="button" onClick={close}>Урок</button></li>
-        {navigation.path.map((id, index) => { const title = getConcept(id)?.title ?? id; const short = title.split(':')[0]; return <li key={id}>{index === navigation.path.length - 1 ? <span aria-current="page" title={title}>{short}</span> : <button type="button" title={title} onClick={() => jump(index)}>{short}</button>}</li>; })}
-      </ol></nav>
-      <div className="explorer-toolbar">{navigation.path.length > 1 && <button type="button" onClick={back}>← На один уровень назад</button>}<span>Уровень {navigation.path.length} · настройки сохранены</span></div>
+      <div className="explorer-row">
+        {navigation.path.length > 1 && <button type="button" className="explorer-back" onClick={back}><span aria-hidden="true">←</span><span className="explorer-label">На один уровень назад</span></button>}
+        <nav ref={breadcrumbs} className="explorer-breadcrumbs" aria-label="Путь разбора понятия"><ol>
+          <li><button type="button" onClick={close}>{lessonTitle}</button></li>
+          {navigation.path.map((id, index) => { const title = getConcept(id)?.title ?? id; const short = title.split(':')[0]; return <li key={id}>{index === navigation.path.length - 1 ? <span aria-current="page" title={title}>{short}</span> : <button type="button" title={title} onClick={() => jump(index)}>{short}</button>}</li>; })}
+        </ol></nav>
+        <span className="explorer-level">Уровень {navigation.path.length}</span>
+        <button type="button" className="explorer-close" aria-keyshortcuts="Escape" onClick={close}><span className="explorer-label">Вернуться к уроку</span><kbd aria-hidden="true">Esc</kbd><span className="explorer-close-mark" aria-hidden="true">×</span></button>
+      </div>
       <p className="explorer-message" role="status">{navigation.message}</p>
     </header>
     <div className="explorer-viewport">{navigation.visited.map(id => <section key={id} ref={element => { if (element) frames.current.set(id, element); else frames.current.delete(id); }} hidden={id !== current} className="explorer-frame" aria-labelledby={`concept-heading-${id}`}>
       <LearningActivity active={id === current}>
-        <div className="explorer-title"><h2 id={`concept-heading-${id}`} tabIndex={-1}>{getConcept(id)?.title ?? id}</h2><p>Нажмите на незнакомое понятие, чтобы разобрать его глубже. Этот шаг останется на месте.</p></div>
+        <div className="explorer-title"><h2 id={`concept-heading-${id}`} tabIndex={-1}>{getConcept(id)?.title ?? id}</h2><p>Нажмите на незнакомое понятие, чтобы разобрать его глубже. Настройки этого шага сохранятся до перезагрузки страницы.</p></div>
         {snapshot && (id === snapshot.kind ? <><SnapshotAnalysis snapshot={snapshot} /><h3 className="snapshot-independent">Самостоятельный пример понятия</h3></> : <p className="snapshot-preserved">Числа из «{snapshot.origin}» сохранены. Вернитесь по пути к «{getConcept(snapshot.kind)?.title.split(':')[0]}», чтобы продолжить их разбор.</p>)}
         <ConceptLesson id={id} />
       </LearningActivity>
     </section>)}</div>
-    <div className="explorer-footer" tabIndex={0} role="region" aria-label="Подсказки к разбору понятия"><span>Настройки сохраняются в этой вкладке до перезагрузки.</span><span><kbd>Esc</kbd> — к уроку</span></div>
   </dialog>;
 }

@@ -7,6 +7,13 @@ export function lessonRoute(hash: string) {
 
 export const explanationHref = (lessonId: string, topicId: string) => `#${lessonId}?topic=${encodeURIComponent(topicId)}`;
 
+/** The concept that an address opens over its lesson. */
+export const conceptFromHash = (hash: string): string | null => new URLSearchParams(hash.split('?')[1]).get('concept') || null;
+
+export const placeHref = (lessonId: string, topicId: string | null | undefined) => topicId ? explanationHref(lessonId, topicId) : `#${lessonId}`;
+
+export const conceptHref = (lessonId: string, topicId: string | null | undefined, conceptId: string) => `${placeHref(lessonId, topicId)}${topicId ? '&' : '?'}concept=${encodeURIComponent(conceptId)}`;
+
 export function topicChapter(lessonId: string, topicId: string | null) {
   if (!topicId) return -1;
   const chapters = practiceChapterIds[lessonId] ?? [];
@@ -22,11 +29,11 @@ export const chapterTopic = (lessonId: string, index: number): string | null => 
 
 const placeKey = 'rustml-last-lesson';
 
-/** The clean address of a lesson; null for service pages and for a hash that is not a lesson id. */
+/** The clean address of a lesson, without an open concept; null for service pages and for a hash that is not a lesson id. */
 function placeHash(hash: string) {
   const { lessonId, topicId } = lessonRoute(hash);
   if (!/^[a-z0-9-]+$/.test(lessonId) || ['map', 'curriculum', 'practice', 'sources'].includes(lessonId)) return null;
-  return topicId ? explanationHref(lessonId, topicId) : `#${lessonId}`;
+  return placeHref(lessonId, topicId);
 }
 
 export function rememberPlace(storage: Pick<Storage, 'setItem'> | undefined, hash: string): void {

@@ -1,3 +1,15 @@
+/* The one header row of the concept dialog. styles.css holds the dialog itself and its look while this file loads. */
+.explorer-header{padding:11px 28px}
+.explorer-row{display:flex;align-items:center;gap:14px}
+.explorer-row button{min-width:44px}
+.explorer-row>button{flex:none;font-size:.8125rem;padding:8px 12px}
+.explorer-row>button:focus-visible{outline-offset:1px}
+.explorer-row .explorer-label{margin:0 8px;font-size:inherit;line-height:inherit;vertical-align:baseline}
+.explorer-row .explorer-breadcrumbs{flex:1;min-width:0;margin:0;padding:0}
+.explorer-level{font-size:.75rem;color:#5c7151;white-space:nowrap}
+.explorer-row .explorer-close-mark{display:none;margin:0}
+.explorer-message:not(:empty){margin:10px 0 0}
+@media(max-width:700px){.explorer-header{padding:6px 13px 6px 17px}.explorer-row{gap:8px}.explorer-row .explorer-label{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}.explorer-row .explorer-close-mark{display:inline}.explorer-level,.explorer-close kbd{display:none}}
 .concept-lesson{color:#304c38;font-size:.9375rem;line-height:1.8;min-width:0}
 .concept-idea{font-size:1.0625rem;line-height:1.8;color:#29452f}
 .concept-prerequisites{padding:14px 16px;margin:20px 0;border-radius:9px;background:#edf2e7;font-size:.8125rem}
