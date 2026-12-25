@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { practiceTopics, practiceRelease } from '../src/practice/all-catalog.ts'
+import { guessableQuiz, practiceTopics, practiceRelease } from '../src/practice/all-catalog.ts'
 import { LocalPracticeStore, practiceStorageKey, primaryLanguageKey, type PracticeScope, type StorageLike } from '../src/practice/local-progress.ts'
-import { readLearningProgress, readAccountProgress } from '../src/practice/progress/learning-progress.ts'
+import { countFirstTries, describeTopicWork, readLearningProgress, readAccountProgress } from '../src/practice/progress/learning-progress.ts'
+import { latestPracticeWork, reviewQuestions } from '../src/practice/progress/practice-navigation.ts'
 
 const subset = [{ ...practiceTopics[0], exercises: practiceTopics[0].exercises.slice(0, 2) }]
 const scope: PracticeScope = { releaseId: practiceRelease, exerciseId: subset[0].exercises[0].id, language: 'python' }
@@ -109,6 +110,47 @@ test('corrupt records and corrupt primary language remain unchanged and explicit
   assert.equal(result.languages[0].counts.drafts, 1)
   assert.match(result.languages[0].topics[0].exercises[0].error!, /повреждена/)
   assert.deepEqual([...values.entries()], before)
+})
+
+test('a topic row states stored facts of all languages, and the first try is the first answer in any of them', async () => {
+  const topic = practiceTopics.find(topic => topic.exercises.filter(guessableQuiz).length === 1 && topic.exercises.length === 3)!
+  const { store, values } = setup(), row = (...account: Parameters<typeof describeTopicWork>[1] & object[]) => describeTopicWork(readLearningProgress(store, [topic], practiceRelease).topics[0], account).slice(topic.title.length)
+  const at = (exercise: object, language: PracticeScope['language']) => ({ ...scope, exerciseId: (exercise as { id: string }).id, language })
+  const [first, second] = topic.exercises.filter(exercise => !guessableQuiz(exercise)), discussion = topic.exercises.find(guessableQuiz)!
+  assert.equal(row(), ' — вопросы 0 из 3; с первой попытки 0; код: нет')
+  await store.recordQuiz(at(first, 'rust'), 0, false); await store.recordQuiz(at(first, 'python'), 1, true)
+  assert.equal(row(), ' — вопросы 1 из 3; с первой попытки 0; код: нет', 'the question was first answered while the code was in Rust')
+  await store.recordQuiz(at(second, 'python'), 1, true); await store.recordQuiz(at(discussion, 'python'), 1, true)
+  await store.saveDraft(at(second, 'rust'), 'mine', 0)
+  assert.equal(row(), ' — вопросы 3 из 3; с первой попытки 1; код: черновик (Rust)', 'a question that is easy to guess is answered but not counted as a first try')
+  assert.deepEqual(countFirstTries(readLearningProgress(store, [topic], practiceRelease).topics[0].exercises), { right: 1, answered: 2, total: 2 })
+  const server = { topicId: topic.id, language: 'python' as const, isPrimary: true, total: 2, completed: 2, passed: 2 }
+  assert.match(row(server), /; код: проверен сервером \(Python\), черновик \(Rust\)$/)
+  assert.match(row({ ...server, completed: 1 }), /; код: проверен с помощью \(Python\), черновик \(Rust\)$/)
+  assert.match(row({ ...server, language: 'rust', completed: 1, passed: 1 }), /; код: проверен сервером \(Rust, требования: 1 из 2\)$/)
+  assert.match(row({ ...server, completed: 0, passed: 0 }, { ...server, topicId: 'another' }), /; код: черновик \(Rust\)$/)
+  const repeat = practiceTopics.find(topic => topic.exercises.some(exercise => exercise.evidenceScope === 'repeat'))!
+  assert.match(describeTopicWork(readLearningProgress(store, [repeat], practiceRelease).topics[0], [{ ...server, topicId: repeat.id, completed: 0 }]), /код: проверен сервером/, 'here the server withholds independence without any help')
+  values.set(practiceStorageKey(at(first, 'javascript')), '{broken')
+  assert.equal(row(), ' — часть записей не читается, поэтому счёта ответов нет; код: черновик (Rust)')
+})
+
+test('the review takes one met question per topic, the topic that rested longest first, and never a question that is easy to guess', async () => {
+  const { store } = setup(), read = () => readLearningProgress(store, practiceTopics, practiceRelease), ids = () => reviewQuestions(read().topics).map(question => question.exercise.id)
+  const guessable = practiceTopics.find(topic => guessableQuiz(topic.exercises[0]))!, at = (exerciseId: string, language: PracticeScope['language'] = 'rust') => ({ ...scope, exerciseId, language })
+  assert.deepEqual(ids(), [])
+  await store.recordQuiz(at(guessable.exercises[0].id), 0, true)
+  await store.saveDraft(at('unit.neuron.dense.guided'), 'code without an answer', 0)
+  await store.recordQuiz(at('unit.loss.mse.transfer-a'), 0, false); await store.recordQuiz(at('unit.loss.mse.guided'), 0, true)
+  for (const id of ['concept.dot-product.guided', 'unit.neuron.affine.guided', 'unit.optimizer.sgd.guided']) await store.recordQuiz(at(id), 0, true)
+  assert.deepEqual(ids(), ['unit.loss.mse.transfer-a', 'concept.dot-product.guided', 'unit.neuron.affine.guided'], 'at most three')
+  await store.saveDraft(at('concept.dot-product.transfer-b', 'python'), 'later work', 0)
+  assert.deepEqual(ids(), ['unit.loss.mse.transfer-a', 'unit.neuron.affine.guided', 'unit.optimizer.sgd.guided'], 'any work on a topic lets it rest')
+  const before = countFirstTries(read().topics.flatMap(topic => topic.exercises)), place = latestPracticeWork(read())!.scope
+  await store.recordQuiz(reviewQuestions(read().topics)[0].answers.at(-1)!.scope, 1, true)
+  assert.deepEqual(ids(), ['unit.neuron.affine.guided', 'unit.optimizer.sgd.guided', 'concept.dot-product.guided'], 'an answer moves the topic to the end')
+  assert.deepEqual(countFirstTries(read().topics.flatMap(topic => topic.exercises)), before, 'the first answers stay')
+  assert.deepEqual(latestPracticeWork(read())!.scope, place, 'a repeated question does not replace the work to continue')
 })
 
 test('denied storage yields visible read failures without writes or fabricated activity', () => {
