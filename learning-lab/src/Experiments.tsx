@@ -1,6 +1,6 @@
 import { useCourseSection } from './useCourseSection';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, quadratic, XOR_DATA, type OptimizerKind, type OptimizerState } from './math';
+import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, quadratic, XOR_DATA, type OptimizerKind, type OptimizerOptions, type OptimizerState } from './math';
 import { Chart, Exercise, Range, fmt } from './ui';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { Scene3D } from './ThreeD';
@@ -9,6 +9,7 @@ import { LessonOutline } from './LessonOutline';
 import { PracticeSection } from './practice/PracticeCloudProvider';
 import { DescentAnimation, XorAnimation } from './FilmExamples';
 import { useAnimationExample } from './useAnimationExample';
+import { PredictionExperiment } from './PredictionExperiment';
 
 const NetworkFlow3D = lazy(() => import('./NetworkFlow3D').then(module => ({ default: module.NetworkFlow3D })));
 const DecisionBoundaryLesson = lazy(() => import('./DecisionBoundaryLesson').then(module => ({ default: module.DecisionBoundaryLesson })));
@@ -20,6 +21,16 @@ const colors = { sgd: '#27694e', momentum: '#b75d24', adam: '#6a52a0' };
 type Track = { state: OptimizerState; path: { x: number; y: number }[]; grad: number[]; delta: number[]; stopped: boolean };
 function makeTracks(): Record<OptimizerKind, Track> {
   return Object.fromEntries(kinds.map(kind => [kind, { state: createOptimizerState([-3, 1.5]), path: [{ x: -3, y: 1.5 }], grad: [-3, 12], delta: [0, 0], stopped: false }])) as Record<OptimizerKind, Track>;
+}
+function nextTracks(tracks: Record<OptimizerKind, Track>, options: OptimizerOptions) {
+  return Object.fromEntries(kinds.map(kind => {
+    const t = tracks[kind];
+    if (t.stopped || t.state.step >= 160) return [kind, t];
+    const grad = quadratic(t.state.params).grad;
+    const next = optimizerStep(t.state, grad, kind, options);
+    const [x, y] = next.params;
+    return [kind, { state: next, path: [...t.path, { x, y }], grad, delta: next.params.map((p, i) => p - t.state.params[i]), stopped: Math.abs(x) > 50 || Math.abs(y) > 50 }];
+  })) as Record<OptimizerKind, Track>;
 }
 
 export function OptimizerLesson() {
@@ -35,16 +46,7 @@ export function OptimizerLesson() {
   const filmExample = useAnimationExample({ lr, momentum, beta1, beta2, tracks, selected }, value => {
     setRunning(false); setLr(value.lr); setMomentum(value.momentum); setBeta1(value.beta1); setBeta2(value.beta2); setTracks(value.tracks); setSelected(value.selected);
   }, { lr: .12, momentum: .9, beta1: .9, beta2: .999, tracks: makeTracks(), selected: 'sgd' });
-  function step() {
-    setTracks(previous => Object.fromEntries(kinds.map(kind => {
-      const t = previous[kind];
-      if (t.stopped || t.state.step >= 160) return [kind, t];
-      const grad = quadratic(t.state.params).grad;
-      const next = optimizerStep(t.state, grad, kind, { lr, momentum, beta1, beta2 });
-      const [x, y] = next.params;
-      return [kind, { state: next, path: [...t.path, { x, y }], grad, delta: next.params.map((p, i) => p - t.state.params[i]), stopped: Math.abs(x) > 50 || Math.abs(y) > 50 }];
-    })) as Record<OptimizerKind, Track>);
-  }
+  function step() { setTracks(previous => nextTracks(previous, { lr, momentum, beta1, beta2 })); }
   useEffect(() => {
     if (!running || !active) return;
     const timer = window.setInterval(step, 180);
@@ -61,6 +63,18 @@ export function OptimizerLesson() {
     <LessonOutline items={[{ id: 'optimizer-example', label: 'Пример' }, { id: 'optimizer-controls', label: 'Опыт' }, { id: 'optimizer-method', label: 'Градиент и шаг' }, { id: 'optimizer-summary', label: 'Итог' }]} />
     <div id="optimizer-example" className="lesson-anchor" tabIndex={-1} role="group" aria-label="Пример"><DescentAnimation videoRef={animationVideo} example={filmExample} onPlayback={() => setRunning(false)} /></div>
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
+    <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
+      question="Опыт поставит η = 0,30 и сделает один шаг SGD из точки (−3; 1,5). Сейчас L = 13,5. Что будет с L?"
+      options={['Вырастет', 'Уменьшится', 'Не изменится']}
+      run={prediction => {
+        const settings = { lr: .3, momentum, beta1, beta2 }, before = makeTracks(), after = nextTracks(before, settings);
+        const show = ({ sgd: { state } }: Record<OptimizerKind, Track>) => `Шаг ${state.step}: x = ${fmt(state.params[0])}, y = ${fmt(state.params[1])}, L = ${fmt(quadratic(state.params).loss)}`.replaceAll('-', '−');
+        filmExample.apply({ ...settings, tracks: after, selected: 'sgd' });
+        return { correct: prediction === 0, before: show(before), after: show(after), explanation: prediction < 0
+          ? 'По оси y шаг 0,30 · 12 = 3,6, а до минимума 1,5. Точка перелетела: y = −2,1, L выросла с 13,5 до 19,845.'
+          : 'По оси y шаг равен 0,30 · 12 = 3,6. До минимума было только 1,5. Точка перелетела минимум: y = 1,5 − 3,6 = −2,1, и оказалась дальше, чем была.' };
+      }} />
+    <p className="lesson-intro"><strong>Попробуйте.</strong> Нажмите «Один шаг» три раза и сравните столбец L у трёх методов.</p>
     <div className="lab-grid">
       <section className="panel"><h3 id="optimizer-controls" className="lesson-anchor" tabIndex={-1}>Общий эксперимент</h3>
         <Range label="Скорость обучения η" value={lr} min={.01} max={.4} step={.01} onChange={v => change(setLr, v)} />
@@ -71,7 +85,7 @@ export function OptimizerLesson() {
         </div></details>
         <div className="button-row"><button className="primary" onClick={() => { if (!running && !finished) step(); }} aria-disabled={running || finished}>Один шаг</button><button onClick={() => { if (running || !finished) setRunning(v => !v); }} aria-disabled={!running && finished}>{running ? 'Пауза' : 'Авто'}</button><button onClick={reset}>Сброс</button></div>
         <p className="note">Когда вы открываете понятие или другой урок, автоматические шаги останавливаются. Продолжить можно кнопкой «Авто».</p>
-        <p className="note">Изменение настройки перезапускает все траектории. Максимум 160 шагов. Попробуйте η = 0,30: SGD начнёт удаляться по крутой оси y.</p>
+        <p className="note">Изменение настройки перезапускает все траектории. Максимум 160 шагов.</p>
         <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmt(v)).join('; ')}</td><td>{fmt(quadratic(tracks[k].state.params).loss)}{tracks[k].stopped && ' · остановлен: уход за |50|'}</td></tr>)}</tbody></table>
       </section>
       <section className="panel"><h3>Траектории на поверхности потерь</h3>

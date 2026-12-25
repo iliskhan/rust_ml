@@ -1,0 +1,95 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createElement as h, type ComponentType } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer, type Plugin, type ViteDevServer } from 'vite';
+import { activate, linear, mse, optimizerStep, createOptimizerState, quadratic, sharedGraph } from '../src/math.ts';
+import type { PredictionResult } from '../src/PredictionExperiment.tsx';
+
+type Shown = { question: string; options: string[]; unsure?: string; headingLevel?: number; run: (prediction: number) => PredictionResult };
+const seen: { predictions: Shown[]; applied: unknown[] } = { predictions: [], applied: [] };
+Object.assign(globalThis, { basePredictionsTest: seen });
+/** The lessons get these two modules, so a test can run a prediction and see what it puts into the lab. */
+const stubs: Record<string, string> = {
+  './PredictionExperiment': 'export function PredictionExperiment(props) { basePredictionsTest.predictions.push(props); return "[prediction]"; }',
+  './useAnimationExample': 'export const useAnimationExample = () => ({ canRestore: false, onApply() {}, onRestore() {}, apply(value) { basePredictionsTest.applied.push(value); } });',
+};
+const plugin: Plugin = { name: 'stubs', enforce: 'pre', resolveId: id => id in stubs ? `\0${id}` : undefined, load: id => stubs[id.slice(1)] };
+
+let server: ViteDevServer, stored: string | null = null;
+const originalWindow = globalThis.window, originalError = console.error;
+before(async () => {
+  server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, plugins: [plugin], logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  globalThis.window = { location: { hash: '', origin: 'http://localhost', pathname: '/', search: '', href: 'http://localhost/' }, localStorage: { getItem: () => stored }, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) } as unknown as Window & typeof globalThis;
+  // The server renderer warns about effects; browsers do not use this renderer.
+  console.error = () => {};
+});
+after(async () => { globalThis.window = originalWindow; console.error = originalError; Reflect.deleteProperty(globalThis, 'basePredictionsTest'); await server.close(); });
+
+async function render(file: string, name: string) {
+  const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+  const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
+  const Lesson = (await server.ssrLoadModule(`/src/${file}.tsx`))[name] as ComponentType;
+  seen.predictions.length = seen.applied.length = 0;
+  return renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(Lesson))));
+}
+
+const lessons: { file: string; name: string; right: string; before: string; after: string; lab: (value: never) => number; shows: string }[] = [
+  { file: 'Foundations', name: 'NeuronLesson', right: 'Станет 2', before: 'b = −2: z = 3 − 2 − 2 = −1, a = 0', after: 'b = 1: z = 3 − 2 + 1 = 2, a = 2', shows: 'a = 2',
+    lab: ({ x1, x2, w1, w2, bias, kind }: { x1: number; x2: number; w1: number; w2: number; bias: number; kind: 'relu' }) => activate(linear([[x1, x2]], [[w1, w2]], [bias])[0][0], kind) },
+  { file: 'Foundations', name: 'LossLesson', right: 'Один промах на 2', before: 'ŷ = [0; 3; 2]: (1 + 1 + 1) / 3 = 1', after: 'ŷ = [1; 2; 1]: (0 + 0 + 4) / 3 ≈ 1,333', shows: '≈ 1,333',
+    lab: (predictions: number[]) => mse(predictions, [1, 2, 3]).loss },
+  { file: 'Foundations', name: 'BackpropLesson', right: 'Уменьшится', before: 'w = 0,8: p = 1,882, L = 0,389', after: 'w = 0,7: p = 1,546, L = 0,149', shows: 'L = 0,149',
+    lab: ({ x, w, target }: { x: number; w: number; target: number }) => sharedGraph(x, w, target).values.loss },
+  { file: 'Experiments', name: 'OptimizerLesson', right: 'Вырастет', before: 'Шаг 0: x = −3, y = 1,5, L = 13,5', after: 'Шаг 1: x = −2,1, y = −2,1, L = 19,845', shows: 'L = 19,845',
+    lab: ({ lr, tracks }: { lr: number; tracks: { sgd: { state: { params: number[] } } } }) => { assert.equal(lr, .3); return quadratic(tracks.sgd.state.params).loss; } },
+];
+
+for (const { file, name, right, before, after, lab, shows } of lessons) test(`${name}: one prediction before the independent work, and its numbers are the numbers of the lab`, async () => {
+  const html = await render(file, name);
+  assert.equal(seen.predictions.length, 1);
+  const { question, options, unsure, headingLevel, run } = seen.predictions[0];
+  assert.deepEqual([unsure, headingLevel], ['Пока не знаю', 3]);
+  // Prediction, then the task with a check (not in the optimizer lesson), then the task line and the sliders.
+  assert.match(html, file === 'Experiments' ? /\[prediction\]<p class="lesson-intro"><strong>Попробуйте\.<\/strong>/ : /\[prediction\]<section class="action-exercise"/);
+  assert.match(html, /<strong>Попробуйте\.<\/strong> [^<]+<\/p><div class="lab-grid">/);
+  const results = options.map((_, choice) => run(choice)), guess = run(-1);
+  assert.deepEqual(results.map(result => result.correct), options.map(option => option === right));
+  assert.deepEqual([...results, guess].filter(result => result.before !== before || result.after !== after), []);
+  assert.ok([...results, guess].every(result => result.explanation), question);
+  assert.ok(results.every(result => result.explanation !== guess.explanation));
+  if (name !== 'OptimizerLesson') assert.equal(new Set(results.map(result => result.explanation)).size, options.length, 'each wrong answer has its own explanation');
+  assert.equal(seen.applied.length, options.length + 1);
+  assert.ok(after.endsWith(shows) && shows.endsWith(String(+lab(seen.applied[0] as never).toFixed(3)).replace('.', ',')), 'the lab shows the result of the experiment');
+});
+
+test('the numbers in the explanations are true, and a wrong method does not give the right answer', () => {
+  const sum = (b: number) => linear([[3, 1]], [[1, -2]], [b])[0][0];
+  assert.deepEqual([sum(-2), sum(1), sum(0)], [-1, 2, 1]);
+  assert.notEqual(activate(sum(1), 'relu'), 1, 'the answer is not the new b');
+  assert.deepEqual([mse([0, 3, 2], [1, 2, 3]).loss, mse([1, 2, 1], [1, 2, 3]).loss], [1, 4 / 3]);
+  const before = sharedGraph(1.2, .8, 1), after = sharedGraph(1.2, .7, 1);
+  assert.deepEqual([before.values.loss, after.values.loss, before.gradients.w].map((value, i) => value.toFixed(i < 2 ? 3 : 2)), ['0.389', '0.149', '3.09']);
+  const start = createOptimizerState([-3, 1.5]), { loss, grad } = quadratic(start.params), next = optimizerStep(start, grad, 'sgd', { lr: .3 });
+  assert.deepEqual([loss, grad[1], +next.params[1].toFixed(9), +quadratic(next.params).loss.toFixed(9)], [13.5, 12, -2.1, 19.845]);
+});
+
+test('the lesson does not print the answer of the optimizer prediction', () => {
+  const source = new URL('../src/', import.meta.url);
+  for (const file of readdirSync(source, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.tsx'))) assert.ok(!readFileSync(new URL(file.replaceAll('\\', '/'), source), 'utf8').includes('0,30: SGD'), file);
+});
+
+test('the greeting opens only after a mission and its basket gives 8', async () => {
+  const greeting = async () => (await render('Foundations', 'NeuronLesson')).match(/^<details ([^>]*)><summary[^>]*>Пришли из «Первых шагов»\?[^]*?<\/details>/)!;
+  assert.doesNotMatch((await greeting())[1], /open/);
+  stored = JSON.stringify({ version: 1, missions: { m1: { openedAt: 1, instances: {} } } });
+  const [html, attributes] = await greeting();
+  stored = null;
+  assert.match(attributes, /open=""/);
+  assert.ok(html.replace(/<[^>]*>/g, '').includes('2 яблока по 2 балла, 3 груши по 1 баллу. Вклады: 4 + 3 = 7. Смещение 1: 7 + 1 = 8.'));
+  const basket = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8').match(/onBasket=.*?apply\(\{ x1: (\d), x2: (\d), w1: (\d), w2: (\d), bias: (\d), kind: 'relu' \}\)/)!.slice(1).map(Number);
+  assert.deepEqual(basket, [2, 3, 2, 1, 1]);
+  assert.equal(linear([[2, 3]], [[2, 1]], [1])[0][0], 8);
+});
