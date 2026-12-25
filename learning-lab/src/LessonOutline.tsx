@@ -48,7 +48,9 @@ export function LessonOutline({ items }: { items: { id: string; label: string }[
     const row = nav.current!;
     row.scrollLeft = button ? button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2 : 0;
   }
-  useLayoutEffect(() => show(nav.current!.querySelector<HTMLElement>('[aria-current]')), [current]);
-  return <nav ref={nav} className="lesson-outline" aria-label="В этом уроке"><span>В этом уроке</span>{items.map((item, i) => <button key={item.id} type="button" disabled={missing.split(' ').includes(item.id)} aria-current={current === i ? 'location' : undefined}
+  const marked = () => nav.current!.querySelector<HTMLElement>('[aria-current]');
+  // The focus of a keyboard reader can scroll the page and so change the part; the focused button stays in view, and the marked one returns when the focus leaves the row.
+  useLayoutEffect(() => show(nav.current!.querySelector<HTMLElement>(':focus-visible') ?? marked()), [current]);
+  return <nav ref={nav} className="lesson-outline" aria-label="В этом уроке" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) show(marked()); }}><span>В этом уроке</span>{items.map((item, i) => <button key={item.id} type="button" disabled={missing.split(' ').includes(item.id)} aria-current={current === i ? 'location' : undefined}
     onFocus={event => { if (event.currentTarget.matches(':focus-visible')) show(event.currentTarget); }} onClick={() => { focusLessonSection(item.id); setCurrent(i); }}>{item.label}</button>)}</nav>;
 }

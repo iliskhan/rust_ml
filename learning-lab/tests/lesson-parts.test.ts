@@ -1,5 +1,6 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement as h, type ComponentType, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -39,6 +40,17 @@ test('the outline is a named nav with one button per part and marks nothing befo
   assert.match(html, /^<nav [^>]*aria-label="[^"]+"/);
   assert.deepEqual([...html.matchAll(/<button type="button" disabled="">([^<]+)<\/button>/g)].map(match => match[1]), ['Первая', 'Вторая']);
   assert.doesNotMatch(html, /aria-current/);
+});
+
+// No DOM in these tests: the row was seen in a browser at 320, 390 and 1280 px with real Shift+Tab keys.
+test('the row keeps the focused button in view, returns to the marked one, and a focus in the stuck row does not scroll the page', () => {
+  const read = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8'), source = read('LessonOutline.tsx');
+  assert.match(source, /querySelector<HTMLElement>\(':focus-visible'\) \?\? marked\(\)\), \[current\]\)/);
+  assert.match(source, /onBlur=\{event => \{ if \(!event\.currentTarget\.contains\(event\.relatedTarget\)\) show\(marked\(\)\); \}\}/);
+  // The margin must cancel exactly the padding of the page, and only where that padding exists.
+  const css = read('learning-ux.css'), scope = 'html:has(.lesson-body:not([hidden])>.lesson-outline)';
+  const padding = css.split(`${scope}{scroll-padding-top:`)[1]?.split('}')[0];
+  assert.ok(padding && css.includes(`${scope} .lesson-outline button{scroll-margin-top:-${padding}}`));
 });
 
 type Props = Parameters<Prediction['PredictionExperiment']>[0];

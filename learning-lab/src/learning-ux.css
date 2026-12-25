@@ -22,6 +22,8 @@
   .lesson-anchor{scroll-margin-top:5rem}
   html:has(.lesson-body:not([hidden])>.lesson-outline){scroll-padding-top:5rem}
   html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-anchor{scroll-margin-top:0}
+  /* The buttons of the row lie inside this padding, so without it a focus on them scrolls the page. */
+  html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-outline button{scroll-margin-top:-5rem}
 }
 .neuron-live-result{margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:7px}
 .neuron-live-result p{font-size:.9375rem;font-variant-numeric:tabular-nums}

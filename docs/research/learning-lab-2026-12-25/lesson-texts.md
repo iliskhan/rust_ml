@@ -96,7 +96,7 @@ Lesson head, always open, at most about 80 words: h1 + hint (App.tsx) → plain 
 
 Each part (1 to 3 per lesson), h2 «Часть N. …»:
 1. Пример — the film panel (LessonAnimation), open. Under the video only: chapters, «Текст и числа: тот же пример без видео» (closed), the jump button. Everything else in one closed details «Видео и настройки».
-2. Новый случай — the film's `practice` Exercise, open, last item of the film panel. Eyebrow «Новый случай · без зачёта».
+2. Новый случай — the film's `practice` Exercise, closed by default (release 1: on a phone the first slider was too far down), last item of the film panel. Eyebrow «Новый случай · без зачёта».
 3. Попробуйте сами — ActionExercise (goal and «Начать задание») directly above the lab controls, then the lab panels.
 4. Closed, in this order: existing «точнее / формулы / почему» details → «3D: …» → «Практика кодом — по желанию».
 
