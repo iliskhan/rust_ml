@@ -4,6 +4,7 @@ import type { LearningProgress } from './learning-progress.ts'
 
 /**
  * Search public catalog text only; selecting a result never changes a draft.
+ * The id adds the short English names: «cnn» opens the CNN task, not the first task of a lesson with CNN in its name.
  * Topics found with an earlier set of lesson names stand first: «XOR» is now also the name of a whole lesson.
  */
 export function findPracticeTopics(topics: readonly PracticeTopic[], query: string, ...names: Readonly<Record<string, string>>[]) {
@@ -11,7 +12,7 @@ export function findPracticeTopics(topics: readonly PracticeTopic[], query: stri
   if (!words.length) return []
   const rows = names.flatMap(labels => topics.flatMap(topic => {
     const exercise = topic.exercises.find(exercise => {
-      const text = normalize(`${labels[topic.lessonId] ?? topic.lessonId} ${topic.title} ${exercise.title}`)
+      const text = normalize(`${labels[topic.lessonId] ?? topic.lessonId} ${topic.title} ${exercise.title} ${topic.id}`)
       return words.every(word => text.includes(word))
     })
     return exercise ? [{ topic, exercise }] : []

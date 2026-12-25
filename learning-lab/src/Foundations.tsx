@@ -76,7 +76,7 @@ export function NeuronLesson() {
   const batchZ = linear(batch, weights, [bias, 0.25]).map(row => row.map(snapToGrid))
 
   return <>
-    <MissionsGreeting onBasket={() => { filmExample.apply({ x1: 2, x2: 3, w1: 2, w2: 1, bias: 1, kind: 'relu' }); focusLessonSection('neuron-controls') }} />
+    <MissionsGreeting onBasket={() => { filmExample.apply({ x1: 2, x2: 3, w1: 2, w2: 1, bias: 1, kind: 'relu' }); focusLessonSection('neuron-task') }} />
     <p className="lesson-intro">Нейрон — это маленький расчёт. Он умножает каждое входное число на свой вес, складывает результаты и прибавляет ещё одно число — смещение. Пример: входы 1 и 2, веса 1 и −1, смещение 2. Считаем: <span style={unbroken}>1·1 + 2·(−1) + 2 = 1.</span> Последний шаг — активация: правило, которое решает, что выдать наружу. Правило ReLU пропускает число больше нуля, а остальные заменяет нулём. Здесь выход равен 1.</p>
     <p className="note">Точные названия, когда понадобятся: <ConceptLink concept="vector">вектор</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>, <ConceptLink concept="derivative">производная</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'neuron-part-1', label: '1. Один нейрон' }, { id: 'neuron-part-2', label: '2. Активация' }, { id: 'neuron-batch', label: '3. Несколько нейронов' }, { id: 'neuron-summary', label: 'Итог' }]} />
@@ -107,7 +107,7 @@ export function NeuronLesson() {
       onStart={() => { const start = NEURON_PRACTICE_START; setX1(start.x1); setX2(start.x2); setW1(start.w1); setW2(start.w2); setBias(start.bias); setKind(start.kind) }}
       check={() => checkNeuronPractice({ x1, x2, w1, w2, bias, kind })}
       stateKey={JSON.stringify([x1, x2, w1, w2, bias, kind])} />
-    <p className="lesson-intro"><strong>Попробуйте.</strong> Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля. С числами корзины из начала урока такого места нет: сначала поставьте вес w₁ = −2.</p>
+    <p id="neuron-task" className="lesson-intro lesson-anchor" tabIndex={-1}><strong>Попробуйте.</strong> Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля. С числами корзины из начала урока такого места нет: сначала поставьте вес w₁ = −2.</p>
     <div className="lab-grid">
       <section className="panel">
         <h3 id="neuron-controls" className="lesson-anchor" tabIndex={-1}>Соберите один нейрон</h3>

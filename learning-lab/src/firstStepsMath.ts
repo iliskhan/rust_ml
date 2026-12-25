@@ -67,7 +67,7 @@ export function checkMission(id: MissionId, instance: InstanceId, answers: numbe
     if (text.total[total]) return wrong(text.total[total]);
     if (parts.some((part, index) => part !== answers[index])) return wrong('Вклад — это число штук, умноженное на баллы за одну штуку.');
     if (parts.includes(total)) return wrong('Это вклад только одного вида. Итог — оба вклада вместе.');
-    if (total !== old) return wrong('Пока не сходится. Найди вклад каждого вида отдельно, потом сложи два вклада.');
+    if (total !== old) return wrong('Оба вклада верные. Сложи их ещё раз.');
   } else {
     const [total, growth] = answers;
     const right = total === basketTotal(after);

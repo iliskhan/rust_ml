@@ -30,7 +30,7 @@ test('search treats е and ё as one letter, in the query and in the titles', ()
 test('the former lesson names still find their topics, and what they find stands first', () => {
   const ids = (query: string, ...names: Record<string, string>[]) => findPracticeTopics(practiceTopics, query, ...names).map(row => row.topic.id)
   const found = (query: string) => ids(query, formerPracticeLabels, practiceLessonLabels)
-  assert.deepEqual(['xor', 'transformer'].map(query => found(query)[0]), ['unit.network.xor', 'unit.transformer.tokens'])
+  assert.deepEqual(['xor', 'transformer', 'cnn', 'rnn'].map(query => found(query)[0]), ['unit.network.xor', 'unit.transformer.tokens', 'unit.architecture.cnn', 'unit.architecture.rnn'])
   assert.deepEqual(['новые архитектуры', 'семейства', 'новые механизмы', 'свежие идеи'].map(query => found(query).length), [10, 9, 16, 16])
   for (const query of ['xor', 'cnn', 'сеть']) assert.deepEqual([...found(query)].sort(), [...new Set([...ids(query, formerPracticeLabels), ...ids(query, practiceLessonLabels)])].sort())
 })

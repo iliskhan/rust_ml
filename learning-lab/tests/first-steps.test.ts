@@ -64,7 +64,7 @@ test('mission 1 names the mistake behind each wrong total', () => {
     assert.deepEqual(say(first, second, first + second), { passed: true, message: '' });
     for (const method of ['addAll', 'countsOnly', 'pointsOnly', 'swapped'] as const) assert.deepEqual(say(first, second, wrong[method]), { passed: false, message: texts[instance][method] });
     for (const part of [first, second]) assert.deepEqual(say(first, second, part), { passed: false, message: 'Это вклад только одного вида. Итог — оба вклада вместе.' });
-    assert.deepEqual(say(first, second, 99), { passed: false, message: 'Пока не сходится. Найди вклад каждого вида отдельно, потом сложи два вклада.' });
+    assert.deepEqual(say(first, second, 99), { passed: false, message: 'Оба вклада верные. Сложи их ещё раз.' });
     // Two wrong contributions may add up to the right total or to the number of one kind.
     for (const answers of [[second, first, first + second], [first - 1, second + 1, first + second], [1, first - 1, first]]) assert.deepEqual(say(...answers), { passed: false, message: 'Вклад — это число штук, умноженное на баллы за одну штуку.' });
     assert.equal(say(first, second, NaN).passed, false);
