@@ -3,7 +3,12 @@ import { ConceptLink } from '../learning-context'
 import { explanationHref, openExplanation } from '../lesson-routing'
 import { optionOrder } from '../optionOrder'
 import { guessableQuiz, type PracticeExercise, type PracticeTopic } from './all-catalog'
-import { quizMistakes } from './practice-overlays'
+import { quizMistakes, quizNeedsExample } from './practice-overlays'
+
+/** «x = [1, 2]», one key per line, in the notation of the published statements. */
+export const shownValue = (value: unknown): string => value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.entries(value).map(([key, item]) => `${key} = ${shownValue(item)}`).join('\n')
+  : JSON.stringify(value).replaceAll(',', ', ').replaceAll('-', '−')
 
 export const ExplanationLink = ({ topic, children }: { topic: PracticeTopic; children?: ReactNode }) => topic.id.startsWith('concept.')
   ? <ConceptLink concept={topic.id.slice(8)}>{children ?? 'К объяснению'}</ConceptLink>
@@ -32,7 +37,7 @@ export function QuizQuestion({ exercise, answers, explained, onAnswer, onExplain
     catch { setFeedback(text => `${text} Ответ не записан: хранилище браузера его не приняло. Сам ответ проверен, но в истории его не будет.`) }
   }
   const showExplanation = () => { onExplain(); setFeedback(`Правильный ответ: «${quiz.options[quiz.correctIndex]}». ${quiz.explanation}`) }
-  return <fieldset className="practice-quiz"><legend>{discussion ? 'Вопрос для обсуждения' : 'Вопрос на понимание'}</legend><p>{quiz.question}</p>{optionOrder(quiz.options).map(index => <label key={index}><input type="radio" name={`${id}-quiz`} checked={answer === index} onChange={() => { setAnswer(index); setFeedback(''); setChecked(false) }} /><span>{quiz.options[index]}{checked && answer === index && <strong className={correct ? 'feedback-correct' : 'feedback-retry'}>{correct ? ' ✓ верно' : ' ✗ не совпало'}</strong>}</span></label>)}
+  return <fieldset className="practice-quiz"><legend>{discussion ? 'Вопрос для обсуждения' : 'Вопрос на понимание'}</legend><p>{quiz.question}</p>{quizNeedsExample.has(exercise.id) && <p className="note">Дано: <code>{shownValue(JSON.parse(exercise.fixtures[0].input)).replaceAll(' ', '\u00a0').replaceAll('\n', ', ')}</code></p>}{optionOrder(quiz.options).map(index => <label key={index}><input type="radio" name={`${id}-quiz`} checked={answer === index} onChange={() => { setAnswer(index); setFeedback(''); setChecked(false) }} /><span>{quiz.options[index]}{checked && answer === index && <strong className={correct ? 'feedback-correct' : 'feedback-retry'}>{correct ? ' ✓ верно' : ' ✗ не совпало'}</strong>}</span></label>)}
     <div className="button-row">
       <button type="button" disabled={answer === null} aria-disabled={checked} onClick={() => void checkAnswer()}>Проверить ответ</button>
       {misses > 1 && !correct && <button type="button" onClick={showExplanation}>Показать разбор</button>}

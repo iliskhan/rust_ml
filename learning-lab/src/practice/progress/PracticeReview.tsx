@@ -2,23 +2,24 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { plural } from '../../format'
 import type { LocalPracticeStore } from '../local-progress'
 import { ExplanationLink, QuizQuestion } from '../QuizQuestion'
-import type { TopicWork } from './learning-progress'
+import { knownAnswers, recordAnswer, type TopicWork } from './learning-progress'
 import { reviewQuestions, reviewSize, type ReviewQuestion } from './practice-navigation'
 
-/** `first` says whether the first answer of this round was right; a skipped question has none. */
+/** `first` says whether the first answer of this round was right without the explanation; a skipped question has none. */
 type Round = { questions: ReviewQuestion[]; at: number; first: (boolean | undefined)[] }
 
 function Question({ question, store, last, onAnswer, onNext }: { question: ReviewQuestion; store: LocalPracticeStore; last: boolean; onAnswer: (right: boolean) => void; onNext: () => void }) {
-  const { exercise } = question
-  const [answers, setAnswers] = useState(() => question.answers.map(entry => entry.correct))
+  const { exercise } = question, { scope } = question.answers.at(-1)!
+  const [before] = useState(() => knownAnswers(scope, question.answers))
+  const [answers, setAnswers] = useState(before)
   const [explained, setExplained] = useState(false)
-  const skipped = answers.length === question.answers.length && !explained
+  const skipped = answers === before && !explained
   return <>
     <details><summary>Условие задания</summary><p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div></details>
     <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => setExplained(true)} onAnswer={(answer, right) => {
-      setAnswers([...answers, right]); onAnswer(right)
-      // A later entry of a history that already has an answer: neither the first answer nor the place to continue changes.
-      return store.recordQuiz(question.answers.at(-1)!.scope, answer, right)
+      setAnswers([...answers, right]); onAnswer(right && !explained)
+      // A later entry of a history that already has an answer, so the first answer stays the first.
+      return recordAnswer(store, scope, answers, answer, right)
     }}>{correct => <div className="practice-next"><div className="button-row">
       <button type="button" onClick={onNext}>{last ? 'Закончить повторение' : skipped ? 'Пропустить вопрос →' : 'Следующий вопрос →'}</button>{(correct || explained) && <ExplanationLink topic={question.topic} />}
     </div></div>}</QuizQuestion>

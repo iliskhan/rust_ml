@@ -141,7 +141,7 @@ test('the review takes one met question per topic, the topic that rested longest
   assert.deepEqual(ids(), [])
   await store.recordQuiz(at(guessable.exercises[0].id), 0, true)
   await store.saveDraft(at('unit.neuron.dense.guided'), 'code without an answer', 0)
-  await store.recordQuiz(at('unit.loss.mse.transfer-a'), 0, false); await store.recordQuiz(at('unit.loss.mse.guided'), 0, true)
+  await store.recordQuiz(at('unit.loss.mse.transfer-a'), 0, false); await store.recordQuiz(at('unit.loss.mse.transfer-a'), 1, true); await store.recordQuiz(at('unit.loss.mse.guided'), 0, true)
   for (const id of ['concept.dot-product.guided', 'unit.neuron.affine.guided', 'unit.optimizer.sgd.guided']) await store.recordQuiz(at(id), 0, true)
   assert.deepEqual(ids(), ['unit.loss.mse.transfer-a', 'concept.dot-product.guided', 'unit.neuron.affine.guided'], 'at most three')
   await store.saveDraft(at('concept.dot-product.transfer-b', 'python'), 'later work', 0)
@@ -150,7 +150,10 @@ test('the review takes one met question per topic, the topic that rested longest
   await store.recordQuiz(reviewQuestions(read().topics)[0].answers.at(-1)!.scope, 1, true)
   assert.deepEqual(ids(), ['unit.neuron.affine.guided', 'unit.optimizer.sgd.guided', 'concept.dot-product.guided'], 'an answer moves the topic to the end')
   assert.deepEqual(countFirstTries(read().topics.flatMap(topic => topic.exercises)), before, 'the first answers stay')
-  assert.deepEqual(latestPracticeWork(read())!.scope, place, 'a repeated question does not replace the work to continue')
+  assert.deepEqual(latestPracticeWork(read())!.scope, place, 'a solved question that is repeated does not replace the work to continue')
+  const missed = at('unit.optimizer.momentum.guided')
+  await store.recordQuiz(missed, 0, false); await store.recordQuiz(at('unit.vae.idea.guided'), 0, true); await store.recordQuiz(missed, 1, true)
+  assert.deepEqual(latestPracticeWork(read())!.scope, { ...missed, ownerId: undefined }, 'a second try after a miss is work')
 })
 
 test('denied storage yields visible read failures without writes or fabricated activity', () => {

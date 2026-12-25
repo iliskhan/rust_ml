@@ -38,10 +38,17 @@ export const contractNotes: Record<string, string> = {
   'unit.advanced.lora.transfer-b': 'Уточнение: внешний градиент dL/dy равен 1. Случая a=b=0 в примерах нет: для [2,3,0,0,1] ответ [6,0,0].',
 };
 
-/** Задания, где открытый пример содержит ответ на вопрос: примеры открываются после верного ответа или разбора. */
+/** Задания, где открытый пример содержит ответ на вопрос: примеры открываются после верного ответа или кнопки «Показать разбор». */
 export const hideExamplesUntilQuiz = new Set([
   'unit.neuron.affine.transfer-a', 'unit.loss.bce.transfer-b', 'unit.backprop.check.transfer-b', 'unit.network.boundary.transfer-b',
   'unit.gan.diversity.guided', 'concept.function.guided', 'concept.gradient.transfer-a', 'concept.probability.guided',
+]);
+
+/** Вопросы о числах первого примера, которых нет ни в вопросе, ни в условии: данные этого примера, без результата, стоят рядом с вопросом. */
+export const quizNeedsExample = new Set([
+  'unit.vae.train.guided', 'unit.vae.train.transfer-b', 'unit.vae.limits.guided', 'unit.gan.diversity.guided',
+  'unit.diffusion.training.guided', 'unit.gnn.train.transfer-b', 'unit.rl.q-learning.guided', 'unit.rl.q-learning.transfer-a',
+  'unit.rl.policy.guided', 'unit.rl.policy.transfer-a', 'unit.rl.families.transfer-a', 'unit.rl.families.transfer-b',
 ]);
 
 /** По номерам вариантов из каталога: какая ошибка ведёт к неверному варианту. Текст не называет верный ответ. */
@@ -99,7 +106,7 @@ export const quizMistakes: Record<string, (string | undefined)[]> = {
   ],
   'unit.loss.mse.guided': [
     'Это среднее самих ошибок: (1 − 3) : 2 = −1. Плюс и минус гасят друг друга, поэтому сначала каждую ошибку возводят в квадрат.',
-    'Так выходит, если сначала сложить ошибки: (1 − 3)² = 4, или совсем забыть о квадратах: 1 + 3 = 4. Возводить в квадрат нужно каждую ошибку отдельно.',
+    'Так выходит, если сначала сложить ошибки: (1 − 3)² = 4, или сложить размеры ошибок без квадратов и без минуса: 1 + 3 = 4. Возводить в квадрат нужно каждую ошибку отдельно.',
     undefined,
     'Это сумма квадратов: 1 + 9 = 10. Среднее (mean) — это сумма, делённая на число ошибок.',
   ],
