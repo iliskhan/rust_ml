@@ -215,7 +215,7 @@ export function LossLesson() {
     : Array.from({ length: 161 }, (_, i) => -20 + i / 4)
 
   return <>
-    <p className="lesson-intro">Потеря — это одно число. Оно говорит, насколько ответ модели далёк от правильного. Чем оно больше, тем хуже. Пример: правильный ответ 3, модель сказала 5. Промах равен <span style={unbroken}>5 − 3 = 2.</span> Способ MSE возводит промах в квадрат: 2·2 = 4. Если промахов два, 3 и 1, то MSE — среднее их квадратов: <span style={unbroken}>(9 + 1) : 2 = 5.</span> В первой части урока — MSE для чисел. Во второй — BCE для ответов «да или нет».</p>
+    <p className="lesson-intro">Потеря — это одно число. Оно говорит, насколько ответ модели далёк от правильного. Чем оно больше, тем хуже. Пример: правильный ответ 3, модель сказала 5. Промах равен <span style={unbroken}>5 − 3 = 2.</span> Способ MSE возводит промах в квадрат: 2·2 = 4. Если промахов два, 4 и 2, то MSE — среднее их квадратов: <span style={unbroken}>(16 + 4) : 2 = 10.</span> В первой части урока — MSE для чисел. Во второй — BCE для ответов «да или нет».</p>
     <p className="note">Точные названия, когда понадобятся: <ConceptLink concept="loss">функция потерь</ConceptLink>, <ConceptLink concept="cross-entropy">бинарная кросс-энтропия</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'loss-part-1', label: '1. MSE для чисел' }, { id: 'loss-part-2', label: '2. BCE для «да или нет»' }, { id: 'loss-summary', label: 'Итог' }]} />
     <h3 id="loss-part-1" {...partHeading}>Часть 1. MSE — потеря для чисел</h3>
@@ -370,7 +370,7 @@ export function BackpropLesson() {
   function resetOnChange(setter: (value: number) => void, value: number) { setter(value); setStep(0) }
 
   return <>
-    <p className="lesson-intro">Обратный проход отвечает на вопрос: если чуть изменить одно число внутри расчёта, насколько изменится ошибка? Пример: <span style={unbroken}>p = q·q + q.</span> Число q участвует в расчёте дважды. При <span style={unbroken}>q = 2</span> получаем <span style={unbroken}>p = 2·2 + 2 = 6.</span> Увеличим q до 2,1: <span style={unbroken}>p = 2,1·2,1 + 2,1 = 6,51.</span> Число q выросло на 0,1, а p — на 0,51, примерно в 5 раз больше. Эта пятёрка складывается из двух путей: 4 даёт q·q и 1 даёт q. Главное правило урока: влияния по разным путям складываются.</p>
+    <p className="lesson-intro">Обратный проход отвечает на вопрос: если чуть изменить одно число внутри расчёта, насколько изменится ошибка? Пример: <span style={unbroken}>p = q·q + q.</span> Число q участвует в расчёте дважды. При <span style={unbroken}>q = 3</span> получаем <span style={unbroken}>p = 3·3 + 3 = 12.</span> Увеличим q до 3,1: <span style={unbroken}>p = 3,1·3,1 + 3,1 = 12,71.</span> Число q выросло на 0,1, а p — на 0,71, примерно в 7 раз больше. Эта семёрка складывается из двух путей: 6 даёт q·q и 1 даёт q. Главное правило урока: влияния по разным путям складываются.</p>
     <p className="note">Точные названия, когда понадобятся: <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>, <ConceptLink concept="gradient">градиент</ConceptLink>, <ConceptLink concept="chain-rule">правило цепочки</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'backprop-part-1', label: '1. Два пути' }, { id: 'backprop-check', label: '2. Проверка' }, { id: 'backprop-summary', label: 'Итог' }]} />
     <h3 id="backprop-part-1" {...partHeading}>Часть 1. Два пути к одной ошибке</h3>
@@ -474,7 +474,7 @@ export function BackpropLesson() {
       <ul>
         <li>Обратный проход идёт от ошибки назад и для каждого числа находит его влияние на ошибку.</li>
         <li>Вдоль одного пути влияния перемножаются.</li>
-        <li>Если число участвует в нескольких путях, влияния складываются. Для q·q + q при q = 2 это 4 + 1 = 5.</li>
+        <li>Если число участвует в нескольких путях, влияния складываются. Для q·q + q при q = 3 это 6 + 1 = 7.</li>
         <li>Проверка без формул: чуть изменить число и посмотреть, насколько изменилась ошибка.</li>
       </ul>
     </section>
