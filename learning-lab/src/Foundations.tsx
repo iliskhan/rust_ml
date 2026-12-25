@@ -32,7 +32,7 @@ function MissionsGreeting({ onBasket }: { onBasket: () => void }) {
   // Closed, it is one line at 390 px, so the lesson itself stays on the first screen of other readers.
   return <details className="panel" style={{ padding: '4px clamp(10px, 2vw, 26px)' }} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary style={{ fontSize: 'clamp(.8125rem, 2vw, .9375rem)' }}>Пришли из «Первых шагов»? Здесь новая корзина</summary>
-    <p>В миссиях вы считали баллы за корзину. Нейрон считает так же. Меняются только слова.</p>
+    <p>В миссиях вы считали баллы за корзину. Сумму нейрон считает так же, меняются слова.</p>
     <table className="data-table"><caption>Тот же расчёт, другие слова</caption><thead><tr><th scope="col">В миссиях</th><th scope="col">Здесь</th><th scope="col">Короткая запись</th></tr></thead><tbody>
       <tr><th scope="row">сколько штук</th><td>вход</td><td>x₁, x₂</td></tr>
       <tr><th scope="row">баллы за одну штуку</th><td>вес</td><td>w₁, w₂</td></tr>
