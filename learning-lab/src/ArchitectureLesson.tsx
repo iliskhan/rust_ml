@@ -181,16 +181,18 @@ function TransformerLab() {
     </section></div><Exercise eyebrow="Проверьте себя" question="Откуда берутся Q, K и V в cross-attention decoder?" options={['Все из исходных токенов encoder', 'Q из decoder; K и V из выхода encoder', 'Q и K — случайные числа, V — маска']} correct={1} explanation="Decoder формулирует запрос Q к памяти encoder. Её ключи K определяют веса, значения V смешиваются по этим весам." /></></CoreTopicFilm>;
 }
 
-function FamilyPanel({ family, routedTraining, shiftRequest, request }: { family: ArchitectureFamily; routedTraining: boolean; shiftRequest: number; request: number }) {
-  const [training, setTraining] = useState(false);
-  const [trainingVisited, setTrainingVisited] = useState(false);
-  const [seenRequest, setSeenRequest] = useState(0);
-  if (request && request !== seenRequest) { setSeenRequest(request); setTraining(routedTraining); if (routedTraining) setTrainingVisited(true); }
-  const canTrain = family === 'cnn' || family === 'rnn';
+const families: ArchitectureFamily[] = ['dense', 'cnn', 'cnn', 'cnn', 'rnn', 'rnn', 'lstm', 'gru', 'transformer'];
+
+function FamilyPanel({ family, chapter, onChapter, shiftRequest }: { family: ArchitectureFamily; chapter: number; onChapter: (next: number) => void; shiftRequest: number }) {
+  const canTrain = family === 'cnn' || family === 'rnn', forward = families.indexOf(family);
+  // The training of CNN and RNN is the chapter after the forward pass, so the address names the mode on the screen.
+  const training = canTrain && chapter === forward + 1;
+  const [trainingVisited, setTrainingVisited] = useState(training);
+  if (training && !trainingVisited) setTrainingVisited(true);
   return <>
     {canTrain && <div className="button-row" role="group" aria-label={`Режим ${family.toUpperCase()}`}>
-      <button aria-pressed={!training} onClick={() => setTraining(false)}>Прямой проход</button>
-      <button aria-pressed={training} onClick={() => { setTrainingVisited(true); setTraining(true); }}>{family === 'cnn' ? 'Обучить фильтр' : 'Обучить RNN: BPTT'}</button>
+      <button aria-pressed={!training} onClick={() => onChapter(forward)}>Прямой проход</button>
+      <button aria-pressed={training} onClick={() => onChapter(forward + 1)}>{family === 'cnn' ? 'Обучить фильтр' : 'Обучить RNN: BPTT'}</button>
     </div>}
     <div hidden={training}><LearningActivity active={!training}>
       {family === 'dense' ? <DenseLab /> : family === 'cnn' ? <CnnLab shiftRequest={shiftRequest} /> : family === 'transformer' ? <TransformerLab /> : <RecurrentLab family={family} />}
@@ -204,20 +206,16 @@ function FamilyPanel({ family, routedTraining, shiftRequest, request }: { family
 
 export function ArchitectureLesson() {
   const [chapter, setChapter, heading, request] = useCourseSection('architectures');
-  const families: ArchitectureFamily[] = ['dense', 'cnn', 'cnn', 'cnn', 'rnn', 'rnn', 'lstm', 'gru', 'transformer'];
   const family = families[chapter];
-  const [visited, setVisited] = useState<ArchitectureFamily[]>(['dense']);
-  function chooseFamily(next: ArchitectureFamily) {
-    setChapter(families.indexOf(next));
-    setVisited(current => current.includes(next) ? current : [...current, next]);
-  }
-  if (!visited.includes(family)) setVisited(current => [...current, family]);
+  // The chapter of every visited family: its panel stays in the page, and a return to it opens the same mode.
+  const [visited, setVisited] = useState<Partial<Record<ArchitectureFamily, number>>>({ dense: 0 });
+  if (visited[family] !== chapter) setVisited({ ...visited, [family]: chapter });
   const entry = architectureFamilies.find(f => f.id === family)!;
-  return <section aria-labelledby="architectures-title"><h2 id="architectures-title" ref={heading} tabIndex={-1}>Архитектуры: проследите путь числа</h2><p className="lesson-intro">Сети отличаются тем, как в них соединены числа. Dense соединяет каждый вход с каждым нейроном. CNN проходит по картинке маленьким окном. RNN читает ряд чисел по одному и помнит прошлое. Выберите семейство и проследите путь одного числа от входа к выходу.</p><div className="button-row" role="group" aria-label="Семейство архитектуры">{architectureFamilies.map(item => <button key={item.id} aria-pressed={family === item.id} onClick={() => chooseFamily(item.id)}>{item.name}</button>)}</div><p className="note">Состояния опытов сохраняются при смене семейства. Варианты, представленные только пояснением, отмечены отдельно.</p>
+  return <section aria-labelledby="architectures-title"><h2 id="architectures-title" ref={heading} tabIndex={-1}>Архитектуры: проследите путь числа</h2><p className="lesson-intro">Сети отличаются тем, как в них соединены числа. Dense соединяет каждый вход с каждым нейроном. CNN проходит по картинке маленьким окном. RNN читает ряд чисел по одному и помнит прошлое. Выберите семейство и проследите путь одного числа от входа к выходу.</p><div className="button-row" role="group" aria-label="Семейство архитектуры">{architectureFamilies.map(item => <button key={item.id} aria-pressed={family === item.id} onClick={() => setChapter(visited[item.id] ?? families.indexOf(item.id))}>{item.name}</button>)}</div><p className="note">Состояния опытов сохраняются при смене семейства. Варианты, представленные только пояснением, отмечены отдельно.</p>
     <p className="note"><strong>Вычисляется:</strong> {entry.supported}. <strong>Граница:</strong> {entry.schema}.</p>
     <p className="note">Нужные основы: <ConceptLink concept="tensor">тензоры и формы</ConceptLink>, <ConceptLink concept="matrix">матрицы</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>. Для внимания: <ConceptLink concept="softmax">softmax</ConceptLink> и <ConceptLink concept="normalization">нормализация</ConceptLink>.</p>
     {family === 'transformer' && <p><a href="#transformer">Transformer по шагам: от токена до генерации и вариантов →</a></p>}
-    {visited.map(id => <div key={id} hidden={family !== id} style={{ marginTop: 20 }}><LearningActivity active={family === id}><FamilyPanel family={id} routedTraining={chapter === 2 || chapter === 5} shiftRequest={family === id && chapter === 3 ? request : 0} request={family === id ? request : 0} /></LearningActivity></div>)}
+    {(Object.keys(visited) as ArchitectureFamily[]).map(id => <div key={id} hidden={family !== id} style={{ marginTop: 20 }}><LearningActivity active={family === id}><FamilyPanel family={id} chapter={visited[id]!} onChapter={setChapter} shiftRequest={family === id && chapter === 3 ? request + 1 : 0} /></LearningActivity></div>)}
     <section className="panel lesson-summary"><h3>Итог урока</h3><ul>
       <li>Dense: каждый вход связан с каждым нейроном.</li>
       <li>CNN: одно маленькое окно с одними и теми же весами проходит по всей картинке.</li>

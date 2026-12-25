@@ -47,7 +47,7 @@ export function explanationAnchor(lessonId: string, topicId: string | null) {
     neuron: ['neuron-result', 'neuron-activation', 'neuron-batch'],
     loss: ['loss-mse-controls', 'loss-bce-controls'],
     backprop: ['backprop-walkthrough', 'backprop-check'],
-    network: ['boundary-final-evaluation', 'boundary-experiment', 'network-representations', 'network-xor', 'boundary-lesson-diagnostics'],
+    network: ['boundary-experiment', 'boundary-experiment', 'network-representations', 'network-xor', 'boundary-lesson-diagnostics'],
   };
   return anchors[lessonId]?.[topicChapter(lessonId, topicId)];
 }

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createElement as h, type ComponentType, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { lessonRoute, explanationHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace } from '../src/lesson-routing.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
@@ -25,7 +27,7 @@ test('explanation links preserve the stable topic and every placed chapter resol
   assert.equal(topicChapter('advanced', 'unrelated'), -1);
   assert.deepEqual(lessonRoute('#advanced'), { lessonId: 'advanced', topicId: null });
   assert.equal(explanationAnchor('backprop', 'unit.backprop.check'), 'backprop-check');
-  assert.equal(explanationAnchor('network', 'unit.network.split'), 'boundary-final-evaluation');
+  assert.equal(explanationAnchor('network', 'unit.network.split'), 'boundary-experiment', 'a reader trains before the final check');
   assert.equal(explanationAnchor('network', 'unit.network.diagnostics'), 'boundary-lesson-diagnostics');
   assert.equal(chapterTopic('neuron', 99), null);
   assert.equal(chapterTopic('word2vec', 0), null);
@@ -120,6 +122,45 @@ test('a tab rewrites the address of its lesson without a jump, and a link still 
   }
   // Without this condition Back to a chapter that a tab opened loses the scroll position (seen in a browser).
   assert.match(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'), /lessonRoute\(window\.location\.hash\)\.topicId && history\.state\?\.tab !== true/);
+});
+
+test('in the CNN and RNN lesson the address and the mode on the screen always agree', async () => {
+  type Node = ReactElement<{ children?: unknown; onClick?: () => void; onChapter?: (next: number) => void }>;
+  const nodes = (node: unknown): Node[] => Array.isArray(node) ? node.flatMap(nodes) : node && typeof node === 'object' && 'props' in node ? [node as Node, ...nodes((node as Node).props.children)] : [];
+  const button = (all: Node[], label: string) => all.find(node => node.type === 'button' && node.props.children === label)!.props.onClick!();
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window, originalError = console.error;
+  // The server renderer warns about effects; browsers do not use this renderer.
+  console.error = () => {};
+  const location = { hash: '' }, history = { state: null as unknown, replaceState: (state: unknown, _title: string, href: string) => { history.state = state; location.hash = href; } };
+  globalThis.window = { location, history, addEventListener() {}, removeEventListener() {} } as unknown as Window & typeof globalThis;
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx'), { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
+    const { ArchitectureLesson } = await server.ssrLoadModule('/src/ArchitectureLesson.tsx') as { ArchitectureLesson: () => Node };
+    /** The server renderer repeats a render that changes its state, so every step gets the tree of the step before. */
+    const show = (component: () => Node, ...steps: ((all: Node[]) => void)[]) => renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h((() => { const tree = component(); steps.shift()?.(nodes(tree)); return tree; }) as ComponentType))));
+    const pressed = (html: string) => [...html.matchAll(/<button aria-pressed="true">(Прямой проход|Обучить [^<]+)</g)].map(match => match[1]);
+    const shift = /<details class="panel" open=""><summary>Опыт: сдвиг входа/;
+    // `tab` marks an address that the page wrote itself: a reload of it does not count as a link.
+    for (const [topic, mode] of [['cnn', 'Прямой проход'], ['cnn-training', 'Обучить фильтр'], ['cnn-shift', 'Прямой проход'], ['rnn', 'Прямой проход'], ['bptt', 'Обучить RNN: BPTT']]) for (const state of [null, { tab: true }]) {
+      history.replaceState(state, '', `#architectures?topic=unit.architecture.${topic}`);
+      const html = show(ArchitectureLesson);
+      assert.deepEqual(pressed(html), [mode], topic);
+      assert.equal(shift.test(html), topic === 'cnn-shift', topic);
+    }
+
+    history.replaceState(null, '', '#architectures');
+    const open = (all: Node[], next: number) => all.find(node => node.props.onChapter)!.props.onChapter!(next);
+    let Panel: (props: object) => Node;
+    const html = show(ArchitectureLesson, all => { Panel = all.find(node => node.props.onChapter)!.type as typeof Panel; button(all, 'CNN'); }, all => open(all, 2), all => button(all, 'RNN'), all => button(all, 'CNN'));
+    assert.equal(location.hash, '#architectures?topic=unit.architecture.cnn-training', 'a return to the family names the mode that it shows');
+    assert.deepEqual(pressed(html), ['Обучить фильтр', 'Прямой проход'], 'CNN and the hidden RNN');
+    for (const [family, chapter, label, next] of [['cnn', 1, 'Обучить фильтр', 2], ['cnn', 2, 'Прямой проход', 1], ['rnn', 4, 'Обучить RNN: BPTT', 5], ['rnn', 5, 'Прямой проход', 4]] as const) {
+      const calls: number[] = [];
+      show(() => Panel({ family, chapter, shiftRequest: 0, onChapter: (value: number) => calls.push(value) }), all => button(all, label));
+      assert.deepEqual(calls, [next], `${family}: ${label}`);
+    }
+  } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });
 
 test('returning to the same explanation explicitly replays navigation; modified clicks stay native', () => {

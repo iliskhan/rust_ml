@@ -58,7 +58,9 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
     const loss = page('#loss', 'beginner');
     assert.deepEqual([loss.line, loss.label, loss.next, loss.back], ['Маршрут «Начать с нуля»: шаг 2 из 9', 'Следующий шаг маршрута', '#backprop', true]);
     const network = page('#network', 'beginner');
-    assert.deepEqual([network.line, network.next], ['Маршрут «Начать с нуля»: шаги 5–8 из 9', href(routeSteps('beginner')[8]!)]);
+    assert.deepEqual([network.line, network.label, network.next], ['Маршрут «Начать с нуля»: шаги 5, 6 и 8 из 9', 'Следующий шаг маршрута. Шаг 7 — в списке «Все шаги маршрута».', href(routeSteps('beginner')[8]!)]);
+    const training = page('#network', 'training');
+    assert.deepEqual([training.line, training.label], ['Маршрут «Понять обучение»: шаги 3, 4, 5 и 7 из 9', 'Следующий шаг маршрута. Шаг 6 — в списке «Все шаги маршрута».']);
     const last = page('#architectures', 'beginner');
     assert.deepEqual([last.line, last.label, last.next, last.back], ['Маршрут «Начать с нуля»: шаг 9 из 9', 'Это последний шаг маршрута', undefined, true]);
     assert.equal(page('#transformer', 'transformer').next, href(routeSteps('transformer')[4]!));

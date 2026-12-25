@@ -42,7 +42,7 @@ test('the first page offers a start, a search and, only after a visit, the last 
     assert.match(first, /<summary>Чуть подробнее<\/summary><p>Обозначение: <code>W, b, a</);
     assert.doesNotMatch(closed, /[ŷ∂Δ]|<code>/, 'signs wait behind «Чуть подробнее»');
 
-    const stored = 'В этом браузере хранятся отметки миссий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
+    const stored = 'Если браузер разрешает хранение, в нём остаются отметки миссий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
     assert.equal(first.split(stored).length - 1, 2, 'sidebar and footer');
     assert.equal(page('#sources', null).split(stored).length - 1, 3, 'and the page about the limits');
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
