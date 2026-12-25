@@ -1,14 +1,16 @@
 // Numbers and answer checks of the missions in #start. No React here, so node tests can import it.
-import { missionTitles } from './lessonList.ts';
+import { missionTitles, projectTitle } from './lessonList.ts';
 
-export { missionTitles };
+export { missionTitles, projectTitle };
 export type Basket = { count: number; points: number }[];
 export type InstanceId = 'A' | 'B';
 
 /** Count × points for every kind, plus one extra for the whole basket. */
 export const basketTotal = (items: Basket, extra = 0): number => items.reduce((sum, { count, points }) => sum + count * points, extra);
 
-export type MissionId = keyof typeof missionTitles;
+/** Every page of #start: the eight missions, then the project. */
+export const pageTitles = { ...missionTitles, p1: projectTitle };
+export type MissionId = keyof typeof pageTitles;
 
 /** Worked example of missions 1, 2 and 5: apples, pears. */
 export const exampleBasket: Basket = [{ count: 2, points: 3 }, { count: 4, points: 2 }];
@@ -75,6 +77,21 @@ export const rulePairs: Record<'example' | InstanceId, [(input: number) => numbe
   // Rules П and У. They agree only on 4.
   B: [input => input + 4, input => 2 * input],
 };
+
+/**
+ * The project: hours of light of a flashlight. `train` gives the same four flashlights with each feature as the input.
+ * No known record may have the input of `cards`: a third record with that input breaks the tie that the case shows.
+ */
+export const project = {
+  settings: [1, 2, 3, 4],
+  train: { batteries: [[1, 3], [4, 12], [6, 18], [7, 21]], stickers: [[4, 3], [5, 12], [7, 18], [1, 21]] } satisfies Record<string, Examples>,
+  /** The frozen setting for the batteries. */
+  setting: 3,
+  /** Two checking flashlights with the same number of batteries and different hours. */
+  cards: { A: { input: 2, hours: [5, 7] }, B: { input: 3, hours: [7, 11] } } satisfies Record<InstanceId, { input: number; hours: number[] }>,
+};
+/** Total miss of one answer on the hours of several records. */
+export const answerMiss = (answer: number, hours: number[]): number => hours.reduce((sum, recorded) => sum + Math.abs(answer - recorded), 0);
 
 const countsOnly = 'Это число предметов. А спрашивают баллы: каждый предмет приносит несколько баллов.';
 /** `total`: wrong total of mission 1 → text. `growth`: wrong growth of mission 2 → text; `recount`: any other answer there with a wrong new total. */
@@ -176,9 +193,41 @@ const searchMiss: Record<InstanceId, string> = {
 const roleHints = ['Это пары «вход → нужный ответ». По ним компьютер проверял настройки.', 'Это число внутри правила. Его компьютер и подбирал.', 'По этому числу компьютер выбирал лучшую настройку.', 'Этот вход дали автомату после перебора. Нужного ответа для него никто не записал.'];
 
 /**
+ * The project. `card`: a recorded number instead of the answer of the rule; `added`: the setting is added; `rule`: any other answer. A wrong total miss of the rule — `cancel`: 0, `half`: one flashlight only, `recount`: any other.
+ * A wrong total miss of each record as the answer — `exact`: 0, `other`: any other. `middle`: the option about the middle answer.
+ */
+const cardMistakes: Record<InstanceId, { card: string; added?: string; rule: string; cancel: string; half: string; recount: string; exact: [string, string]; other: [string, string]; middle: string }> = {
+  A: {
+    card: 'Это число записано у фонарика. А спрашивают ответ правила: за каждую батарейку 3 часа, батареек 2.',
+    // «Прибавить 3» gives 5 here, the same number as a record, so `card` names the rule too.
+    rule: 'Настройка 3 закреплена. Ответ правила — число батареек, умноженное на 3.',
+    cancel: 'У фонарика № 6 правило дало на 1 час больше, у № 7 — на 1 час меньше. Они не гасят друг друга. Это два промаха: 1 + 1 = 2.',
+    half: '1 — это промах только у одного фонарика. Сложи промахи у обоих.',
+    recount: 'Правило отвечает 6. Сравни 6 с каждой записью: 5 часов и 7 часов. Потом сложи два промаха.',
+    exact: ['Ответ 5 точно попал в запись фонарика № 6. Но у № 7 записано 7: не хватает 2. Общий промах 0 + 2 = 2.', 'Ответ 7 точно попал в запись фонарика № 7. Но у № 6 записано 5: лишних 2. Общий промах 2 + 0 = 2.'],
+    other: ['Сравни ответ 5 с каждой записью: 5 часов и 7 часов. Потом сложи два промаха.', 'Сравни ответ 7 с каждой записью: 5 часов и 7 часов. Потом сложи два промаха.'],
+    middle: 'Числа верные. Посмотри на них: ответы 5, 6 и 7 дают один и тот же общий промах 2. По этой мерке 6 не лучше, чем 5 или 7.',
+  },
+  B: {
+    card: 'Это число записано у фонарика. А спрашивают ответ правила: за каждую батарейку 3 часа, батареек 3.',
+    added: 'Правило не «прибавить 3», а «по 3 часа за каждую батарейку».',
+    rule: 'Настройка 3 закреплена. Ответ правила — число батареек, умноженное на 3.',
+    cancel: 'У фонарика № 9 правило дало на 2 часа больше, у № 10 — на 2 часа меньше. Они не гасят друг друга. Это два промаха: 2 + 2 = 4.',
+    half: '2 — это промах только у одного фонарика. Сложи промахи у обоих.',
+    recount: 'Правило отвечает 9. Сравни 9 с каждой записью: 7 часов и 11 часов. Потом сложи два промаха.',
+    exact: ['Ответ 7 точно попал в запись фонарика № 9. Но у № 10 записано 11: не хватает 4. Общий промах 0 + 4 = 4.', 'Ответ 11 точно попал в запись фонарика № 10. Но у № 9 записано 7: лишних 4. Общий промах 4 + 0 = 4.'],
+    other: ['Сравни ответ 7 с каждой записью: 7 часов и 11 часов. Потом сложи два промаха.', 'Сравни ответ 11 с каждой записью: 7 часов и 11 часов. Потом сложи два промаха.'],
+    middle: 'Числа верные. Посмотри на них: ответы 7, 9 и 11 дают один и тот же общий промах 4. По этой мерке 9 не лучше, чем 7 или 11.',
+  },
+};
+/** The project: the option that names a cause and stops there. */
+const onlyGuess = 'Числа верные. Но двух фонариков мало, чтобы назвать причину. Может быть, это случайность. А может быть, ошибка в записи или отличие, которого нет в таблице. Сначала это надо выяснить.';
+
+/**
  * Answers in the order of the fields: m1 — contribution, contribution, total; m2 — new total, growth; m3 — setting, answer to the second example;
  * m4 — answer, chosen option (the first one is right); m5 — total, total of an empty basket; m6 — total miss of setting 2, of setting 3, chosen option;
- * m7 — total miss of setting 3, setting, answer, four roles, chosen option; m8 A — input, two answers, chosen option; m8 B — two answers for the input 5, input, chosen option.
+ * m7 — total miss of setting 3, setting, answer, four roles, chosen option; m8 A — input, two answers, chosen option; m8 B — two answers for the input 5, input, chosen option;
+ * p1 — answer of the rule, its total miss, total miss of the lower and of the higher record as the answer, chosen option (the first one is right).
  * The caller first makes sure that every field holds a whole number: an unfinished entry is not an attempt.
  * The message is empty when passed, because that text depends on the hints and attempts of the record.
  */
@@ -228,6 +277,13 @@ export function checkMission(id: MissionId, instance: InstanceId, answers: numbe
       if (first(input) !== second(input)) return wrong(`На входе ${input} правила дают разные ответы: ${first(input)} и ${second(input)}. Значит, он как раз помогает. Ищи вход, где ответы одинаковые.`);
       if (answers[3] !== 0) return wrong('Оба правила дают на этом примере одно и то же. По нему правила не различить.');
     }
+  } else if (id === 'p1') {
+    const { input, hours } = project.cards[instance], text = cardMistakes[instance], rule = project.setting * input, total = answerMiss(rule, hours);
+    if (answers[0] !== rule) return wrong(hours.includes(answers[0]) ? text.card : answers[0] === input + project.setting && text.added || text.rule);
+    if (answers[1] !== total) return wrong(answers[1] === 0 ? text.cancel : answers[1] === total / 2 ? text.half : text.recount);
+    for (const [index, recorded] of hours.entries())
+      if (answers[2 + index] !== answerMiss(recorded, hours)) return wrong(answers[2 + index] === 0 ? text.exact[index] : text.other[index]);
+    if (answers[4] !== 0) return wrong(answers[4] === 1 ? text.middle : onlyGuess);
   } else {
     const [first, second] = answers, { setting, examples: [, [, things]], input } = machineCases[instance], machine = machineMistakes[instance];
     if (id === 'm3') {

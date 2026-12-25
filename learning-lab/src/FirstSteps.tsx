@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { checkMission, missionTitles, roleNames, searchRows, type InstanceId, type MissionId } from './firstStepsMath';
+import { checkMission, missionTitles, pageTitles, roleNames, searchRows, type InstanceId, type MissionId } from './firstStepsMath';
 import { missions, searchTable, type Block, type Lab } from './firstStepsMissions';
 import { missionLabel, readFirstSteps, writeMission, type Mission, type MissionEvent, type Result } from './firstStepsRecord';
 import { explanationHref, lessonRoute, rememberPlace } from './lesson-routing';
@@ -11,7 +11,7 @@ import { PredictionExperiment } from './PredictionExperiment';
 import { Exercise, plural, Range, TableScroll } from './ui';
 import './first-steps.css';
 
-const missionIds = Object.keys(missionTitles) as MissionId[];
+const missionIds = Object.keys(missionTitles) as MissionId[], pageIds = Object.keys(pageTitles) as MissionId[];
 const steps = { example: 'Пример', predict: 'Прогноз и опыт', case: 'Новый случай', summary: 'Итог' };
 type StepId = keyof typeof steps;
 const stepIds = Object.keys(steps) as StepId[];
@@ -36,13 +36,13 @@ function Step({ mission, step, children }: { mission: MissionId; step: StepId; c
   const id = `${mission}-${step}`;
   return <section className="panel first-steps-step" aria-labelledby={id}>
     <h3 id={id} className="lesson-anchor" tabIndex={-1}>{steps[step]}</h3>
-    <p className="note first-steps-position">Миссия {missionIds.indexOf(mission) + 1} из {missionIds.length} · шаг {stepIds.indexOf(step) + 1} из {stepIds.length}</p>
+    <p className="note first-steps-position">{missionIds.includes(mission) ? `Миссия ${missionIds.indexOf(mission) + 1} из ${missionIds.length}` : 'Проект после восьми миссий'} · шаг {stepIds.indexOf(step) + 1} из {stepIds.length}</p>
     {children}
   </section>;
 }
 
-/** `**word**` is bold. A sum and a number with its noun stay on one line. */
-const rich = (text: string) => text.replace(/([\d)+×=]) (?=[а-яё\d(+×=])/g, '$1\u00a0').split('**').map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part);
+/** `**word**` is bold. A sum, a number with its noun and «№» with its number stay on one line. */
+const rich = (text: string) => text.replace(/([\d)+×=№]) (?=[а-яё\d(+×=])/g, '$1\u00a0').split('**').map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part);
 const cells = (count: number) => Array.from({ length: count }, (_, i) => <span key={i} />);
 
 function Picture({ block }: { block: Extract<Block, { label: string }> }) {
@@ -176,7 +176,7 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
     </div>
     {(result || shown) && (entry && otherItem && (otherItem.result || otherItem.shown)
       // The second sentence is true only when this case did not raise the label.
-      ? <p>Новых случаев для этой миссии пока нет.{missionLabel(entry) === missionLabel({ ...entry, instances: { [other]: otherItem } }) && ' Отметка остаётся прежней.'}</p>
+      ? <p>Новых случаев здесь пока нет.{missionLabel(entry) === missionLabel({ ...entry, instances: { [other]: otherItem } }) && ' Отметка остаётся прежней.'}</p>
       : <><p>{(result === 'hinted' || !result) && 'Хочешь проверить себя без подсказок? '}Есть ещё один случай с другими числами.</p>
         <button type="button" onClick={() => { setInstance(other); setAnswer({ passed: false, text: '', unfinished: [], check: 0 }); focusLessonSection(`${id}-case`); }}>Другой случай</button></>)}
   </Step>;
@@ -191,11 +191,14 @@ function Sliders({ lab: { legend, fixed, ranges, view }, values, free, onChange 
   </fieldset>;
 }
 
-function MissionBody({ id, newCase, next }: { id: MissionId; newCase: ReactNode; next: (id: MissionId) => void }) {
+/** `started`: the learner has already worked on a case of this page. */
+function MissionBody({ id, started, newCase, next }: { id: MissionId; started: boolean; newCase: ReactNode; next: (id: MissionId) => void }) {
   const { example, predict: { intro, question, options, correct, lucky, before, after, explanations, unsure, lab, outcome }, summary, bridge } = missions[id];
   const [done, setDone] = useState(false);
   const [values, setValues] = useState(() => lab?.ranges.map(({ from }) => from) ?? []);
-  const following = missionIds[missionIds.indexOf(id) + 1];
+  const following = pageIds[pageIds.indexOf(id) + 1];
+  // The project continues one story: its case and summary name the answer of the prediction, so they wait for it.
+  const closed = !missionIds.includes(id) && !done && !started;
   return <>
     <Step mission={id} step="example"><Blocks blocks={example} /></Step>
     <Step mission={id} step="predict">
@@ -208,23 +211,23 @@ function MissionBody({ id, newCase, next }: { id: MissionId; newCase: ReactNode;
       {lab && <Sliders lab={lab} values={values} free={done} onChange={setValues} />}
       {done && <Blocks blocks={outcome} />}
     </Step>
-    {newCase}
+    {closed ? <Step mission={id} step="case"><p>Этот шаг продолжает опыт. Сначала сделай прогноз в шаге «Прогноз и опыт». Можно выбрать «Пока не знаю».</p></Step> : newCase}
     <Step mission={id} step="summary">
-      <Blocks blocks={summary} />
+      {closed ? <p>Итог откроется после прогноза.</p> : <Blocks blocks={summary} />}
       <p>{bridge}</p>
-      {following ? <button type="button" className="primary" onClick={() => next(following)}>Следующая миссия: «{missionTitles[following]}» →</button>
+      {following ? <button type="button" className="primary" onClick={() => next(following)}>{missionIds.includes(following) ? 'Следующая миссия: ' : 'Дальше — '}«{pageTitles[following]}» →</button>
         : <p><a className="first-steps-bridge" href="#neuron">Дальше: один нейрон считает так же →</a></p>}
     </Step>
   </>;
 }
 
 const storageNotes: Record<string, string> = {
-  failed: 'Не удалось сохранить отметку в этом браузере. Миссию можно пройти до конца, но отметка пропадёт, если обновить страницу или закрыть вкладку.',
+  failed: 'Не удалось сохранить отметку в этом браузере. Дойти до конца можно, но отметка пропадёт, если обновить страницу или закрыть вкладку.',
   unreadable: 'Запись о занятиях не читается. Она оставлена без изменений. Новые отметки пропадут, если обновить страницу или закрыть вкладку.',
 };
 function missionInHash() {
   const { lessonId, topicId } = lessonRoute(window.location.hash);
-  return lessonId === 'start' ? missionIds.find(id => id === topicId) : undefined;
+  return lessonId === 'start' ? pageIds.find(id => id === topicId) : undefined;
 }
 
 export function FirstSteps() {
@@ -269,21 +272,22 @@ export function FirstSteps() {
   }
   return <>
     <div className="lesson-intro">
-      <p>Здесь восемь коротких миссий. Нужно уметь только складывать, вычитать и умножать небольшие числа. Букв вместо чисел, формул и кода не будет. Каждая миссия — одна мысль. Начать можно с любой.</p>
+      <p>Здесь восемь коротких миссий. Нужно уметь только складывать, вычитать и умножать небольшие числа. Букв вместо чисел, формул и кода не будет. Каждая миссия — одна мысль. Начать можно с любой. После миссий — один маленький проект о данных.</p>
       <p>После восьми миссий ты будешь понимать, что такое правило с настройками, как настройку подбирают по примерам и зачем проверять правило на новом. Это ещё не вся нейросеть. Дроби, числа меньше нуля, графики и то, как настоящая сеть подбирает настройки маленькими шагами, — в следующих уроках.</p>
     </div>
     <div className="first-steps-list">
-      <div role="group" aria-label="Миссии">{missionIds.map((id, index) => <button key={id} type="button" aria-pressed={id === mission} onClick={() => choose(id)}>
-        <strong>{index + 1}. {missionTitles[id]}</strong> <span>{missionLabel(record.missions[id])}</span>
+      <div role="group" aria-label="Миссии и проект">{pageIds.map((id, index) => <button key={id} type="button" aria-pressed={id === mission} onClick={() => choose(id)}>
+        {/* «Проект» is masculine, «миссия» is feminine. */}
+        <strong>{index < missionIds.length && `${index + 1}. `}{pageTitles[id]}</strong> <span>{index < missionIds.length ? missionLabel(record.missions[id]) : missionLabel(record.missions[id]).replace(/открыта$/, 'открыт')}</span>
       </button>)}</div>
       <p className="note">Отметки никуда не отправляются. Это твои заметки о работе, а не оценка.</p>
       <div role="status">{storageNotes[status] && <p className="note">{storageNotes[status]}</p>}</div>
     </div>
-    <h2 id="start-mission" className="lesson-anchor" tabIndex={-1}>{missionTitles[mission]}</h2>
+    <h2 id="start-mission" className="lesson-anchor" tabIndex={-1}>{pageTitles[mission]}</h2>
     <LessonOutline items={stepIds.map(step => ({ id: `${mission}-${step}`, label: steps[step] }))} />
     {/* The other missions stay in the page, so their predictions, sliders and typed answers are there after a switch. */}
-    {missionIds.map(id => <div key={id} hidden={id !== mission}>
-      <MissionBody id={id} next={choose} newCase={<NewCase id={id} entry={record.missions[id]} write={(instance, event) => write(id, instance, event)} />} />
+    {pageIds.map(id => <div key={id} hidden={id !== mission}>
+      <MissionBody id={id} started={Object.keys(record.missions[id]?.instances ?? {}).length > 0} next={choose} newCase={<NewCase id={id} entry={record.missions[id]} write={(instance, event) => write(id, instance, event)} />} />
     </div>)}
   </>;
 }

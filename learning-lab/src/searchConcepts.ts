@@ -1,7 +1,7 @@
 import { concepts } from './concepts.ts';
 import { curriculum } from './curriculum.ts';
 import { explanationHref } from './lesson-routing.ts';
-import { lessonList, lessonTitle, missionTitles } from './lessonList.ts';
+import { lessonList, lessonTitle, missionTitles, projectTitle } from './lessonList.ts';
 
 export const normalize = (text: string) => text.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
 
@@ -119,8 +119,8 @@ const named = (hit: SearchHit, title: string, names = '', text: string[] = []) =
 
 const targets = [
   ...lessonList.map(({ id, title, hint }) => named({ kind: 'lesson', id, title, href: `#${id}`, note: hint }, title, placeAliases[id],
-    // A card without a chapter opens the lesson itself: it describes the lesson and is not one more result. The hint of «Первые шаги» has no room for the names of its missions.
-    [hint, id === 'start' ? Object.values(missionTitles).join('. ') : '', ...curriculum.filter(topic => topic.lesson === id && !topic.chapter).flatMap(topic => [topic.title, topic.summary])])),
+    // A card without a chapter opens the lesson itself: it describes the lesson and is not one more result. The hint of «Первые шаги» has no room for the names of its missions and its project.
+    [hint, id === 'start' ? [...Object.values(missionTitles), projectTitle].join('. ') : '', ...curriculum.filter(topic => topic.lesson === id && !topic.chapter).flatMap(topic => [topic.title, topic.summary])])),
   ...namedChapters.map(({ lesson, chapter, title, names }) => named(chapterHit(chapter, title, lesson, chapter), title, names)),
   ...curriculum.flatMap(({ id, title, summary, lesson, chapter }) => lesson && chapter ? [named(chapterHit(id, title, lesson, chapter), title, placeAliases[id], [summary])] : []),
   ...concepts.map(concept => named(conceptHit(concept), concept.title, `${aliases[concept.id] ?? ''} ${concept.id}`)),
