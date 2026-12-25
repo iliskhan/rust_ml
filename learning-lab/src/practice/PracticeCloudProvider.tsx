@@ -215,7 +215,7 @@ function storedWork(topicId?: string, ownerId?: string) {
 }
 
 /** Code practice stays closed until the reader opens it, unless this browser already holds work on the topic. */
-export function PracticeSection({ lessonId, topicId, initialSelection, defaultOpen }: { lessonId: string; topicId?: string; initialSelection?: PracticeSelection; defaultOpen?: boolean }) {
+export function PracticeSection({ lessonId, topicId, initialSelection, defaultOpen, headingLevel }: { lessonId: string; topicId?: string; initialSelection?: PracticeSelection; defaultOpen?: boolean; headingLevel?: 2 | 3 }) {
   const account = useContext(AccountContext);
   const ownerId = account?.user?.id;
   const scope = `${ownerId || 'guest'}/${topicId || lessonId}`;
@@ -233,7 +233,7 @@ export function PracticeSection({ lessonId, topicId, initialSelection, defaultOp
   return <SectionBoundary title="Практика"><Suspense fallback={<p role="status" style={practiceSpace}>Загружаем практику…</p>}>
     {state.moveFocus && <p ref={focusOnMount} tabIndex={-1} className="note">Практика открыта.</p>}
     {!alwaysOpen && <div className="button-row"><button type="button" className="quiet" onClick={() => toggle(false)}>Свернуть практику</button></div>}
-    <PracticePanel key={scope} ownerId={ownerId} lessonId={lessonId} topicId={topicId} initialSelection={initialSelection} onSaveCloudDraft={account?.saveDraft} onLoadCloudDraft={account?.loadDraft} onGradeCode={account?.gradeCode} hasPendingGrade={account?.hasPendingGrade} />
+    <PracticePanel key={scope} ownerId={ownerId} lessonId={lessonId} topicId={topicId} initialSelection={initialSelection} onSaveCloudDraft={account?.saveDraft} onLoadCloudDraft={account?.loadDraft} onGradeCode={account?.gradeCode} hasPendingGrade={account?.hasPendingGrade} signInAvailable={Boolean(account?.cloud)} headingLevel={headingLevel ?? (alwaysOpen ? 2 : 3)} />
   </Suspense></SectionBoundary>;
 }
 

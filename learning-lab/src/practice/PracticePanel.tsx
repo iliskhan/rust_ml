@@ -32,8 +32,9 @@ const shownOutput = (json: string) => JSON.stringify(JSON.parse(json, (_key, val
 const blankRecord = (): LocalPracticeRecord => ({ version: 1, draft: null, help: [], history: [] })
 const prerequisiteTitle = (key: string) => practiceTopics.find(topic => topic.id === key)?.title ?? getConcept(key.replace(/^concept\./, ''))?.title ?? ({ 'concept.chain-rule': 'Правило цепочки', 'concept.partial-derivative': 'Частная производная' } as Record<string, string>)[key] ?? 'Основание из объяснения темы'
 
-export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initialSelection, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable }: { lessonId: string; topicId?: string; ownerId?: string; initialSelection?: PracticeSelection; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean }) {
+export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initialSelection, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable, headingLevel = 2 }: { lessonId: string; topicId?: string; ownerId?: string; initialSelection?: PracticeSelection; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean; headingLevel?: 2 | 3 }) {
   const id = useId()
+  const Heading = headingLevel === 3 ? 'h3' : 'h2'
   const [store] = useState(browserPracticeStore)
   const topics = practiceTopics.filter(topic => topic.lessonId === lessonId && (!chapterTopic || topic.id === chapterTopic || topic.id.startsWith(chapterTopic + '.') || topic.id.startsWith(chapterTopic + '-')))
   const selected = initialSelection && initialSelection.scope.ownerId === ownerId && initialSelection.scope.releaseId === practiceRelease ? initialSelection : undefined
@@ -66,7 +67,7 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
 
   return <section className="practice-panel panel" id={`${id}-practice`} aria-labelledby={`${id}-title`}>
     <span className="eyebrow">Практика</span>
-    <h2 id={`${id}-title`}>{topic?.title ?? 'Заданий пока нет'}</h2>
+    <Heading id={`${id}-title`}>{topic?.title ?? 'Заданий пока нет'}</Heading>
     <p>{ownerId ? 'Ответы и история помощи сохраняются в аккаунте.' : 'Ответы и код хранятся только в этом браузере.'} Вопрос проверяет понимание.</p>
     {!topic || !exercise ? <p className="note">Для этого урока в текущем выпуске ещё нет практики. Чтение урока доступно без ограничений.</p> : <>
       <div className="practice-selectors">
@@ -90,14 +91,15 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
         }}>Сделать {languageLabels[language]} основным</button></div>
         <p className="note">Версия заданий: {practiceRelease}.</p>
       </details>
-      <PracticeEditor key={`${ownerId || 'guest'}/${practiceRelease}/${exercise.id}/${language}`} exercise={exercise} original={originalExercise(topic, exercise)} scope={{ releaseId: practiceRelease, exerciseId: exercise.id, language, ownerId }} store={store} autoFocus={focusFirst.current} onSaving={setSaving} onSaveCloudDraft={onSaveCloudDraft} onLoadCloudDraft={onLoadCloudDraft} onGradeCode={onGradeCode} hasPendingGrade={hasPendingGrade} signInAvailable={signInAvailable} />
+      <PracticeEditor key={`${ownerId || 'guest'}/${practiceRelease}/${exercise.id}/${language}`} exercise={exercise} original={originalExercise(topic, exercise)} scope={{ releaseId: practiceRelease, exerciseId: exercise.id, language, ownerId }} store={store} autoFocus={focusFirst.current} onSaving={setSaving} onSaveCloudDraft={onSaveCloudDraft} onLoadCloudDraft={onLoadCloudDraft} onGradeCode={onGradeCode} hasPendingGrade={hasPendingGrade} signInAvailable={signInAvailable} headingLevel={headingLevel} />
     </>}
     {notice && <p role="status" aria-live="polite" className="practice-notice">{notice}</p>}
   </section>
 }
 
-function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable }: { exercise: PracticeExercise; original?: PracticeExercise; scope: PracticeScope; store: LocalPracticeStore; autoFocus: boolean; onSaving: (saving: boolean) => void; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean }) {
+function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable, headingLevel }: { exercise: PracticeExercise; original?: PracticeExercise; scope: PracticeScope; store: LocalPracticeStore; autoFocus: boolean; onSaving: (saving: boolean) => void; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean; headingLevel: 2 | 3 }) {
   const id = useId()
+  const Title = headingLevel === 3 ? 'h4' : 'h3', HelpTitle = headingLevel === 3 ? 'h5' : 'h4'
   const [initial] = useState(() => {
     try { return { record: store.read(scope), error: '', blocked: false } }
     catch (error) { return { record: blankRecord(), error: errorMessage(error), blocked: needsDecision(error) } }
@@ -268,7 +270,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
   </>
 
   return <div className="practice-editor">
-    <h3>{exercise.title}</h3>
+    <Title>{exercise.title}</Title>
     <p className="practice-mode">{exercise.evidenceScope === 'repeat' ? 'Повторение известных примеров: разбор и варианты A/B используют общий банк. Результаты сохраняются, но самостоятельный перенос этой темы пока не подтверждается.' : exercise.mode === 'transfer' ? 'Перенос на новые условия. Подсказки учитываются в каждом варианте отдельно, а открытое полное решение — во всех заданиях с таким же решением.' : 'Разберите правило и напишите небольшой фрагмент.'}</p>
     <div className="practice-statement">
       <p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div>
@@ -316,7 +318,7 @@ function PracticeEditor({ exercise, original, scope, store, autoFocus, onSaving,
         : 'Код хранится в этом браузере. Вопрос на понимание работает без входа.'}</p>
       {codeOpen && messages}
       <section className="practice-help" aria-labelledby={`${id}-help`}>
-        <h4 id={`${id}-help`}>Помощь по шагам</h4>
+        <HelpTitle id={`${id}-help`}>Помощь по шагам</HelpTitle>
         <p className="note">Открытие подсказки или решения записывается для этого задания и языка.</p>
         {/* A hint that repeats the formula shown above would only cost independence; the others keep their index. */}
         {exercise.hints.map((hint, index) => hint === exercise.formula ? null : <div key={index}><button type="button" disabled={index > 0 && !visibleHelp.includes(`hint-${index - 1}`)} aria-disabled={gradingBusy || helpBusy || visibleHelp.includes(`hint-${index}`)} onClick={() => void openHelp(`hint-${index}`, `Подсказка ${index + 1}`)}>Подсказка {index + 1}{visibleHelp.includes(`hint-${index}`) ? ' · открыта' : ''}</button>{visibleHelp.includes(`hint-${index}`) && <p>{hint}</p>}</div>)}

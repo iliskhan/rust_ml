@@ -59,7 +59,7 @@ export function mount(element) {
 type Node = { type: string; props: Record<string, any> }
 type Root = { first: unknown; tree: unknown; render(): void; unmount(): void }
 type Component = { name: string }
-let server: ViteDevServer, mount: (element: unknown) => Root, Panel: Component, Progress: Component, Provider: Component, Account: Component
+let server: ViteDevServer, mount: (element: unknown) => Root, Panel: Component, Progress: Component, Provider: Component, Account: Component, Section: Component
 let values: Map<string, string>, full = false, lock = Promise.resolve(), tick = () => {}, requests: string[] = [], links: { href: string; download: string }[] = [], address = ''
 const page = globalThis as unknown as Record<string, unknown>, originals = new Map<string, PropertyDescriptor | undefined>()
 const define = (name: string, value: unknown) => { originals.set(name, Object.getOwnPropertyDescriptor(page, name)); Object.defineProperty(page, name, { value, configurable: true, writable: true }) }
@@ -77,6 +77,7 @@ before(async () => {
     setTimeout, clearTimeout, setInterval: (run: () => void) => { tick = run; return 0 }, clearInterval: () => {},
   }))
   define('document', document); define('location', window.location); define('localStorage', storage); define('navigator', network); define('HashChangeEvent', class extends Event {})
+  define('practiceCloudUrl', cloudUrl)
   define('FormData', class extends Map<string, string> { constructor() { super([['email', 'a@example.com'], ['password', 'password-a']]) } })
   // Only Auth requests count here; the learning sync also asks for its catalogue.
   define('fetch', async (input: string) => {
@@ -88,13 +89,13 @@ before(async () => {
   server = await createServer({
     root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false },
     ssr: { noExternal: ['react'] },
-    define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(cloudUrl), 'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('sb_publishable_test') },
+    define: { 'import.meta.env.VITE_SUPABASE_URL': 'globalThis.practiceCloudUrl', 'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('sb_publishable_test') },
     plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? hooks : undefined }],
   })
   mount = (await server.ssrLoadModule('react')).mount
   Panel = (await server.ssrLoadModule('/src/practice/PracticePanel.tsx')).PracticePanel
   Progress = (await server.ssrLoadModule('/src/practice/progress/PracticeProgress.tsx')).PracticeProgress;
-  ({ PracticeCloudProvider: Provider, PracticeAccount: Account } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx'))
+  ({ PracticeCloudProvider: Provider, PracticeAccount: Account, PracticeSection: Section } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx'))
 })
 after(async () => { await server.close(); for (const [name, descriptor] of originals) descriptor ? Object.defineProperty(page, name, descriptor) : delete page[name] })
 
@@ -503,6 +504,27 @@ test('a reader sees only the buttons that can work, one line that says why, and 
     for (const node of all(root, node => node.props['aria-describedby'])) for (const described of node.props['aria-describedby'].split(' ')) assert.ok(known.has(described), described)
     root.unmount()
   }
+})
+
+test('the headings of the panel start at the rank that its place needs', () => {
+  const ranks = (props: object) => { const root = show('unit.neuron.dense.guided', props), found = all(root, node => /^h\d$/.test(node.type)); root.unmount(); return found.map(node => `${node.type} ${text(node)}`) }
+  const [topic, title, help] = ranks({}).map(heading => heading.slice(3))
+  assert.equal(help, 'Помощь по шагам')
+  assert.deepEqual(ranks({}), [`h2 ${topic}`, `h3 ${title}`, `h4 ${help}`])
+  assert.deepEqual(ranks({ headingLevel: 3 }), [`h3 ${topic}`, `h4 ${title}`, `h5 ${help}`])
+})
+
+test('a section gives its panel the heading rank of the place and says whether this build offers sign-in', context => {
+  const panel = (props: object) => {
+    const root = mount({ type: Provider, key: null, props: { children: { type: Section, key: null, props: { lessonId: 'neuron', topicId: affine.id, ...props } } } })
+    context.after(root.unmount)
+    button(root, 'Открыть практику')?.props.onClick(); root.render()
+    const { headingLevel, signInAvailable } = all(root, node => node.type === 'lazy')[0].props
+    return [headingLevel, signInAvailable]
+  }
+  assert.deepEqual([{}, { defaultOpen: true }, { initialSelection: {} }, { defaultOpen: true, headingLevel: 3 }].map(panel), [[3, true], [2, true], [2, true], [3, true]])
+  page.practiceCloudUrl = undefined
+  try { assert.deepEqual(panel({}), [3, false]) } finally { page.practiceCloudUrl = cloudUrl }
 })
 
 test('an empty course does not hide that other courses have records in this language', async () => {
