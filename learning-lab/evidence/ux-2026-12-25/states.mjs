@@ -6,7 +6,7 @@ const [base, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const scrollTo = (page, selector) => page.eval(`document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'start' }) ?? 1`);
 const states = {
-  'neuron-practice': async p => { await p.goto('#neuron'); await scrollTo(p, '[class*=practice-panel],.practice-shell,.practice'); },
+  'neuron-practice': async p => { await p.goto('#neuron'); await p.eval(`[...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Открыть практику')?.click() ?? 1`); await scrollTo(p, '[class*=practice-panel],.practice-shell,.practice'); },
   'neuron-film-question': async p => {
     await p.goto('#neuron');
     await p.eval(`const v = document.querySelector('main video'); v.scrollIntoView({ block: 'center' }); v.muted = true; await v.play(); const end = Date.now() + 25000; while (!v.paused && Date.now() < end) await new Promise(r => setTimeout(r, 200)); return v.currentTime`);
