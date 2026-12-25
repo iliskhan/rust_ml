@@ -9,3 +9,5 @@
 .refresh-card dt{font-weight:600}
 .refresh-card dd{margin:0;overflow-wrap:anywhere}
 .refresh-card a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+/* Nearer to its own cards than to the card above it. */
+.refresh-card+.section-heading{margin-top:30px}
