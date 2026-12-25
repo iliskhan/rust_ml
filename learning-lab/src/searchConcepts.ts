@@ -1,8 +1,7 @@
 import { concepts } from './concepts.ts';
 import { curriculum } from './curriculum.ts';
-import { missionTitles } from './firstStepsMath.ts';
 import { explanationHref } from './lesson-routing.ts';
-import { lessonList, lessonTitle } from './lessonList.ts';
+import { lessonList, lessonTitle, missionTitles } from './lessonList.ts';
 
 export const normalize = (text: string) => text.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
 

@@ -1,11 +1,13 @@
 // Numbers and answer checks of the missions in #start. No React here, so node tests can import it.
+import { missionTitles } from './lessonList.ts';
+
+export { missionTitles };
 export type Basket = { count: number; points: number }[];
 export type InstanceId = 'A' | 'B';
 
 /** Count × points for every kind, plus one extra for the whole basket. */
 export const basketTotal = (items: Basket, extra = 0): number => items.reduce((sum, { count, points }) => sum + count * points, extra);
 
-export const missionTitles = { m1: 'Собрать итог из частей', m2: 'Поменять правило', m3: 'Найти скрытое число', m4: 'Применить правило к новому', m5: 'Добавка один раз', m6: 'Сосчитать промах', m7: 'Что делает компьютер', m8: 'Не верить слишком рано' };
 export type MissionId = keyof typeof missionTitles;
 
 /** Worked example of missions 1, 2 and 5: apples, pears. */

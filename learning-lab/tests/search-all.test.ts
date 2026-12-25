@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { concepts } from '../src/concepts.ts';
 import { curriculum } from '../src/curriculum.ts';
-import { missionTitles } from '../src/firstStepsMath.ts';
-import { lessonList, lessonTitle } from '../src/lessonList.ts';
+import { lessonList, lessonTitle, missionTitles } from '../src/lessonList.ts';
 import { lessonRoute, topicChapter } from '../src/lesson-routing.ts';
 import { searchAll } from '../src/searchConcepts.ts';
 
