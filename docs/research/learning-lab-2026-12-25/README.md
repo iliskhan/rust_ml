@@ -21,6 +21,7 @@
 | [lab-standard.md](lab-standard.md) | Общие правила для опытов и роликов |
 | [acceptance-r1.md](acceptance-r1.md) | Что увидели в браузере в выпуске 1, что открыто |
 | [acceptance-r2.md](acceptance-r2.md) | То же для выпуска 2 |
+| [acceptance-r3.md](acceptance-r3.md) | То же для выпуска 3 — маленького проекта |
 | [ui-texts.md](ui-texts.md) | Тексты панели практики |
 | [concept-checks.ts.txt](concept-checks.ts.txt), [check-tasks.mjs](check-tasks.mjs) | 20 вопросов по понятиям без кода и проверка их чисел |
 | [refresh-cards.md](refresh-cards.md) | Карточки «Быстро вспомнить» |
