@@ -52,7 +52,7 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
           if (e.key === 'Escape' && (draft !== null || invalid)) { e.preventDefault(); e.stopPropagation(); setDraft(null); setInvalid(false); }
         }} />
     </div>
-    {invalid && <p id={`${id}-error`} className="range-control-error" role="alert">Введите число от {fmt(min, 4)} до {fmt(max, 4)} с шагом {fmt(step, 4)}. Esc — отменить.</p>}
+    {invalid && <p id={`${id}-error`} className="range-control-error" role="alert">Нужно число от {fmt(min, 4)} до {fmt(max, 4)} с шагом {fmt(step, 4)}. Esc — отменить.</p>}
   </div>;
 }
 

@@ -26,8 +26,8 @@
 .neuron-live-result{margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:7px}
 .neuron-live-result p{font-size:.9375rem;font-variant-numeric:tabular-nums}
 .neuron-live-result button{margin-top:8px;background:var(--paper)}
-.lesson-body .network-xor-heading{margin:36px 0 14px;padding-top:20px;border-top:2px solid var(--line)}
-.lesson-body .network-xor-heading+.note{margin:0 0 18px}
+.lesson-body .lesson-part{margin:36px 0 14px;font-size:1.5rem;padding-top:20px;border-top:2px solid var(--line)}
+.lesson-body .lesson-part+.note{margin:0 0 18px}
 @media(max-width:560px){
   .curriculum-view .curriculum-intro{padding:18px}
   .curriculum-view .curriculum-intro h2{font-size:1.3125rem}

@@ -160,7 +160,7 @@ export function NetworkLesson() {
     <p className="lesson-intro">Сеть — это несколько нейронов, которые вместе проводят границу между двумя группами точек. В уроке два отдельных опыта, у каждого свои веса. Первый: маленькая сеть учится правилу XOR. Ответ 1, когда два входа разные (0 и 1 или 1 и 0). Ответ 0, когда они одинаковые. Второй: лаборатория границ. Там вы выбираете данные и размер сети и смотрите, как линия между группами меняется при обучении.</p>
     <p className="note">Один шаг обучения: сеть считает ответы, измеряет ошибку, проходит от ошибки назад и меняет свои числа. У сети XOR таких чисел 17. Точные названия, когда понадобятся: <ConceptLink concept="cross-entropy">бинарная кросс-энтропия</ConceptLink>, <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'network-xor', label: 'XOR по шагам' }, { id: 'boundary-example', label: 'Ролик о границе' }, { id: 'boundary-experiment', label: 'Граница и обучение' }, { id: 'network-representations', label: 'Скрытые представления' }, { id: 'boundary-final-evaluation', label: 'Итоговая проверка' }, { id: 'network-summary', label: 'Итог' }]} />
-    <h3 id="network-xor" className="lesson-anchor network-xor-heading" tabIndex={-1}>Часть 1. Пошаговый пример: сеть XOR 2 → 4 → 1</h3>
+    <h3 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>Часть 1. Пошаговый пример: сеть XOR 2 → 4 → 1</h3>
     <p className="note">Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
     <XorAnimation videoRef={animationVideo} example={filmExample} onPlayback={pauseTraining} />
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
@@ -195,7 +195,7 @@ export function NetworkLesson() {
     <PracticeSection lessonId="network" topicId="unit.network.xor" />
     <Exercise eyebrow="Проверьте себя" question="После сброса с тем же seed и настройками что произойдёт?" options={['Другие начальные веса', 'Те же веса и траектория обучения', 'Потеря сразу станет нулевой']} correct={1} explanation="Seed воспроизводит начальные параметры. Данные, порядок и вычисления здесь тоже фиксированы, поэтому повторяется весь эксперимент." />
     </div>
-    <h3 id="boundary-example" className="lesson-anchor network-xor-heading" tabIndex={-1}>Часть 2. Лаборатория границ: свои данные и своя сеть</h3>
+    <h3 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1}>Часть 2. Лаборатория границ: свои данные и своя сеть</h3>
     <Suspense fallback={<section className="panel"><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground /></Suspense>
     <section className="panel lesson-summary">
       <h3 id="network-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>

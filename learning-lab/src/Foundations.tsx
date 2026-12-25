@@ -19,7 +19,7 @@ import bceFilm from '../animations/bce/fixture.json'
 
 const activationNames: Record<Activation, string> = { relu: 'ReLU', sigmoid: 'Сигмоида', tanh: 'tanh' }
 // Heading of a lesson part: larger than the headings of the panels below it.
-const partHeading = { className: 'lesson-anchor', tabIndex: -1, style: { margin: '36px 0 16px', fontSize: '1.5rem' } }
+const partHeading = { className: 'lesson-anchor lesson-part', tabIndex: -1 }
 // A short formula inside a sentence moves to the next line as a whole.
 const unbroken = { display: 'inline-block' }
 

@@ -84,7 +84,6 @@ p.formula{max-width:none}
 .section-heading h2{font-size:1.375rem}
 .section-heading>span{font-size:.75rem;color:#5c6e53}
 .pipeline button strong{font-size:.8125rem;white-space:normal}
-.pipeline button code{font-size:.75rem}
 .pipeline-index{font-size:.75rem;opacity:.75}
 .pipeline-detail{padding:23px 24px;gap:22px}
 .pipeline-detail p{font-size:.9375rem;line-height:1.8}
@@ -152,7 +151,6 @@ kbd{font:.75rem Consolas,monospace;padding:2px 5px;border:1px solid #c4cdbb;bord
 .explorer-close{flex-shrink:1;max-width:100%;overflow-wrap:anywhere}
 .explorer-footer{max-height:20%;overflow:auto;flex-wrap:wrap}
 .pipeline{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
-.pipeline button code{white-space:normal}
 .nav-number{flex:0 0 auto;white-space:nowrap}
 @media(max-height:560px){.knowledge-explorer{height:100dvh;max-height:100dvh}.explorer-header{padding-top:10px}.explorer-origin,.explorer-footer{display:none}.explorer-breadcrumbs{margin-top:5px}.explorer-toolbar{padding:5px 0 9px}.explorer-frame{padding-top:18px}.explorer-message:not(:empty){max-height:76px;overflow:auto}}
 

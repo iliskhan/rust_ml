@@ -45,7 +45,7 @@ export function PredictionExperiment({ question, options, unsure, run, disabled 
         <p className={result.correct === null ? 'note' : result.correct ? 'feedback-correct' : 'feedback-retry'}>{result.correct === null ? 'Хорошо. Посмотрим вместе.' : result.correct ? 'Прогноз подтвердился.' : 'Результат отличается от прогноза.'} {result.explanation}</p>
         <dl><dt>До действия</dt><dd>{result.before}</dd><dt>После действия</dt><dd>{result.after}</dd></dl>
         <p className="note">Это снимок проведённого опыта. Последующие изменения ползунков его не меняют.</p>
-      </> : <p className="note">Выберите прогноз. Кнопка выполнит описанное действие и сохранит сравнение чисел.</p>}
+      </> : <p className="note">Сначала — прогноз. Кнопка выполнит описанное действие и сохранит сравнение чисел.</p>}
     </div>
   </section>;
 }
