@@ -163,9 +163,10 @@ export function VAECourse() {
     </div>
 
     <div hidden={chapter !== 2}>
+      <p className="vg-idea">Модель видит 64 фиксированных числа вокруг 0,65; на каждом шаге получает 16 из них и воспроизводимые нормальные ε.</p>
       <SharedTopicFilm slug="vaetraining" example={filmExample} />
       <h3 id="vaetraining-lab" tabIndex={-1}>Ваш опыт</h3>
-      <p className="vg-idea">Нажатие кнопки действительно меняет веса. Модель видит 64 фиксированных числа вокруг 0,65; на каждом шаге получает 16 из них и воспроизводимые нормальные ε.</p>
+      <p className="vg-idea">Нажатие кнопки действительно меняет веса.</p>
       <p className="vg-prompt"><strong>Опыт.</strong> Сделайте 100 шагов. Сравните цену реконструкции и KL. Затем увеличьте β и продолжите: новая цель сильнее наказывает отклонение кодов от prior.</p>
       <div className="vg-columns"><section className="panel"><h3>Обучаем общие веса</h3>
         <Range label="Шаг обучения η" value={rate} min={0.005} max={0.06} step={0.005} onChange={setRate} />
@@ -189,9 +190,9 @@ export function VAECourse() {
     </div>
 
     <div hidden={chapter !== 3}>
-      <p className="vg-idea">Теперь энкодер не нужен: берём z из prior, передаём декодеру и получаем распределение нового x. Путь между кодами позволяет плавно менять результат.</p>
       <SharedTopicFilm slug="vaegeneration" example={filmExample} />
       <h3 id="vaegeneration-lab" tabIndex={-1}>Ваш опыт</h3>
+      <p className="vg-idea">Теперь энкодер не нужен: берём z из prior, передаём декодеру и получаем распределение нового x. Путь между кодами позволяет плавно менять результат.</p>
       <div className="vg-columns"><section className="panel"><h3>Сначала z, затем новый x</h3>
         <Range label="Выбранный код z из области prior" value={priorZ} min={-2.5} max={2.5} step={0.05} onChange={setPriorZ} />
         <Range label="Выходной шум ξ" value={outputNoise} min={-2.5} max={2.5} step={0.05} onChange={setOutputNoise} />
