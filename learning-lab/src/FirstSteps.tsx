@@ -81,19 +81,21 @@ function SearchBlock({ block: { search, applied } }: { block: Extract<Block, { a
     const timer = setTimeout(() => setTried(tried + 1), 1000);
     return () => clearTimeout(timer);
   }, [running, over, tried]);
-  function go(next: number) {
+  function go(next: number, button: HTMLElement) {
     if (over) return;
     // On a phone the buttons can stand at the lower edge, and the new row would appear out of sight. The new text can be a line longer, so it comes first. Rows that come by themselves do not move the page.
     flushSync(() => setTried(next));
     status.current?.scrollIntoView({ block: 'nearest' });
+    // In a low window both do not fit, and the pressed button is the one that must stay.
+    button.scrollIntoView({ block: 'nearest' });
   }
   return <div className="first-steps-search">
     <div className="button-row">
-      <button type="button" className="primary" aria-disabled={over || undefined} onClick={() => go(tried + 1)}>Следующая настройка</button>
-      <button type="button" aria-disabled={over || undefined} onClick={() => {
+      <button type="button" className="primary" aria-disabled={over || undefined} onClick={event => go(tried + 1, event.currentTarget)}>Следующая настройка</button>
+      <button type="button" aria-disabled={over || undefined} onClick={event => {
         if (over) return;
         setRunning(!running);
-        if (!running) go(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? rows.length : tried + 1);
+        if (!running) go(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? rows.length : tried + 1, event.currentTarget);
       }}>{running && !over ? 'Пауза' : 'Запустить'}</button>
       <button type="button" aria-disabled={!tried || undefined} onClick={() => { setTried(0); setRunning(false); }}>Сначала</button>
     </div>
@@ -130,6 +132,7 @@ const helpButtons = ['Подсказка 1: на что смотреть', 'По
 function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: (instance: InstanceId, event: MissionEvent) => Mission }) {
   const [instance, setInstance] = useState<InstanceId>('A');
   const [answer, setAnswer] = useState<ReturnType<typeof judge> & { check: number }>({ passed: false, text: '', unfinished: [], check: 0 });
+  const [left, setLeft] = useState(false);
   const { story, picture, fields, roles, choice, hints, solution } = missions[id].cases[instance];
   const item = entry?.instances[instance], result = item?.result ?? null, shown = item?.shown ?? false;
   const opened = shown ? 3 : Math.min(item?.hints ?? 0, 2);
@@ -139,23 +142,29 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
     const form = event.currentTarget, answers = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[type=number], select')].map(({ value }) => value === '' ? NaN : Number(value));
     if (choice) answers.push(Number(form.querySelector<HTMLInputElement>('input:checked')?.value ?? NaN));
     const judged = judge(id, instance, answers, result, kind => write(instance, kind).instances[instance]?.result ?? null);
-    setAnswer({ ...judged, check: answer.check + 1 });
+    flushSync(() => setAnswer({ ...judged, check: answer.check + 1 }));
     // The choice comes after the fields and the roles, so its index is the first radio button.
     if (judged.unfinished.length) form.querySelectorAll<HTMLElement>('input, select')[judged.unfinished[0]].focus();
+    form.querySelector('.first-steps-gap')?.scrollIntoView({ block: 'nearest' });
+    setLeft(false);
   }
+  // A long form hides the status line, so its message also stands at the first unfinished answer. The status line speaks it once; the answer refers to it only after the focus has left, so the same text does not come at once as a description and as a status.
+  const gap = (index: number) => answer.unfinished[0] === index && <span className="feedback-retry first-steps-gap" aria-hidden="true">{answer.text}</span>;
+  const reason = (index: number) => left && answer.unfinished[0] === index ? `${id}-message` : undefined;
+  const choiceIndex = fields.length + (roles?.length ?? 0);
   return <Step mission={id} step="case">
     <Blocks blocks={[...story, picture]} />
-    <form key={instance} className="first-steps-answers" noValidate onSubmit={check}>
-      {fields.map((field, index) => <label key={field}>{field}<input type="number" inputMode="numeric" step={1} min={0} autoComplete="off" aria-invalid={answer.unfinished.includes(index) || undefined} /></label>)}
+    <form key={instance} className="first-steps-answers" noValidate onSubmit={check} onBlur={() => setLeft(true)}>
+      {fields.map((field, index) => <label key={field}>{field}{gap(index)}<input type="number" inputMode="numeric" step={1} min={0} autoComplete="off" aria-invalid={answer.unfinished.includes(index) || undefined} aria-describedby={reason(index)} /></label>)}
       {roles && <fieldset><legend>Что это? Выбери для каждой строки</legend>{roles.map((what, index) => <label key={what} className="first-steps-role">
         <span>{index + 1}. «{rich(what)}»</span>
-        <select defaultValue="" aria-invalid={answer.unfinished.includes(fields.length + index) || undefined}><option value="" disabled>выбери</option>{roleOrder.map(role => <option key={role} value={role}>{roleNames[role]}</option>)}</select>
+        <select defaultValue="" aria-invalid={answer.unfinished.includes(fields.length + index) || undefined} aria-describedby={reason(fields.length + index)}><option value="" disabled>выбери</option>{roleOrder.map(role => <option key={role} value={role}>{roleNames[role]}</option>)}</select>{gap(fields.length + index)}
       </label>)}</fieldset>}
-      {choice && <fieldset><legend>{choice.question}</legend>{optionOrder(choice.options).map(index => <label key={index}><input type="radio" name={`${id}-choice`} value={index} />{choice.options[index]}</label>)}</fieldset>}
+      {choice && <fieldset aria-describedby={reason(choiceIndex)}><legend>{choice.question}</legend>{optionOrder(choice.options).map(index => <label key={index}><input type="radio" name={`${id}-choice`} value={index} />{choice.options[index]}</label>)}{gap(choiceIndex)}</fieldset>}
       <button className="primary">Проверить</button>
     </form>
     {/* The key makes the same text a new message, so a screen reader reads it again. */}
-    <p role="status" className={answer.passed ? 'feedback-correct' : 'feedback-retry'}><span key={answer.check}>{answer.text}</span></p>
+    <p id={`${id}-message`} role="status" className={answer.unfinished.length ? 'first-steps-spoken' : answer.passed ? 'feedback-correct' : 'feedback-retry'}><span key={answer.check}>{answer.text}</span></p>
     <div className="button-row">{helpButtons.map((label, index) => <button key={label} type="button" aria-disabled={index !== opened || undefined}
       onClick={() => { if (index === opened) write(instance, index < 2 ? 'hint' : 'show'); }}>{label}</button>)}</div>
     {opened === 0 && <p className="note">Подсказки открываются по порядку.</p>}

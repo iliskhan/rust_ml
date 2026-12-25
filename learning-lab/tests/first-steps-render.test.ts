@@ -47,6 +47,10 @@ test('the missions page', async t => {
       }
     });
 
+    await t.test('missions 6-8 explain the word «вход» before they use it, so any of them can be the first one', () => {
+      for (const id of ['m6', 'm7', 'm8'] as MissionId[]) assert.match(JSON.stringify(missions[id].example).replace(/^.*?(?=вход)/i, ''), /^Вход — это сколько жетонов положили\./, id);
+    });
+
     await t.test('mission 2 has its table, fields and help, and does not give the prediction away', () => {
       const { html, text } = render('#start?topic=m2');
       for (const part of ['Поменять правило', '<caption>Та же корзина: что в ней лежит и что записано в правиле</caption>', 'Пока не знаю', '<label>Новый итог<input', '<label>Итог вырос на<input', 'Показать решение', 'Следующая миссия: «Найти скрытое число» →']) assert.ok(html.includes(part), part);
@@ -140,8 +144,12 @@ test('the missions page', async t => {
       assert.match(source, /if \(window\.location\.hash === '#start' && mission !== 'm1'\) keepAddress\(mission\);/);
       assert.match(source, /removeEventListener\('hashchange', apply\);\n  \}, \[mission\]\);/);
       assert.match(source, /if \(judged\.unfinished\.length\) form\.querySelectorAll<HTMLElement>\('input, select'\)\[judged\.unfinished\[0\]\]\.focus\(\);/);
+      // The message of an unfinished answer also stands at that answer and is scrolled into view; the answer refers to it only after the focus has left.
+      assert.match(source, /form\.querySelector\('\.first-steps-gap'\)\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n    setLeft\(false\);/);
+      for (const place of ['{field}{gap(index)}<input', '</select>{gap(fields.length + index)}', '</label>)}{gap(choiceIndex)}</fieldset>']) assert.ok(source.includes(place), place);
       // An option that comes true by luck gets no verdict: «Прогноз подтвердился» would praise the wrong reason, and the other verdict would be false.
-      assert.match(source, /status\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);/);
+      // The pressed button wins over the status line when a low window cannot hold both.
+      assert.match(source, /status\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n[^\n]*\n    button\.scrollIntoView\(\{ block: 'nearest' \}\);/);
       assert.match(source, /correct: choice === lucky \? null : choice === correct/);
       assert.equal(missions.m8.predict.options[missions.m8.predict.lucky!], 'Нет, точно');
       // An empty menu is an unfinished answer, not role 0.
