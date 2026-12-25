@@ -13,6 +13,7 @@ const samples = (min: number, max: number, fn: (x: number) => number) => Array.f
 const vectorText = (values: number[]) => `(${values.map(v => fmt(v)).join('; ')})`;
 
 export function ConceptLesson({ id }: { id: string }) {
+  const [practiceRequested, setPracticeRequested] = useState(false);
   const concept = getConcept(id);
   if (!concept) return <p>Такого понятия пока нет в учебнике. Вернитесь к предыдущему разбору.</p>;
   const source = conceptSources[concept.source];
@@ -25,7 +26,7 @@ export function ConceptLesson({ id }: { id: string }) {
     <details className="concept-formal"><summary>Точная запись и обозначения</summary><p>{concept.formal}</p></details>
     <aside className="concept-boundary"><strong>Где заканчивается этот пример</strong><p>{concept.limits}</p></aside>
     <p className="concept-source"><a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a></p>
-    <details className="concept-practice"><summary>Проверить себя: вопросы и код — по желанию</summary><PracticeSection lessonId="math" topicId={`concept.${id}`} /></details>
+    <details className="concept-practice" onToggle={() => setPracticeRequested(true)}><summary>Проверить себя: вопросы и код — по желанию</summary>{practiceRequested && <PracticeSection lessonId="math" topicId={`concept.${id}`} defaultOpen headingLevel={3} />}</details>
   </div></CurrentConcept>;
 }
 
@@ -93,6 +94,8 @@ function GradientDemo() {
   const key = useId().replace(/:/g, ''), px = (v: number) => 170 + v * 45, py = (v: number) => 160 - v * 45;
   // The names of ∇L and the step continue their arrows; u is named beside its tip, on the side away from the nearer of these two.
   const beyond = norm > 0 ? [grad[0] / norm * 16, -grad[1] / norm * 16] : [0, 0], aside = (grad[0] * direction[1] - grad[1] * direction[0]) * slope < 0 ? -16 : 16;
+  // ∇L and the step stay on the side of the point, also at x = 0, so the fixed names go to the other side.
+  const side = x < 0 ? 1 : -1;
   return <section className="concept-experiment" aria-label="Градиент на контурах поверхности">
     <div className="concept-two"><Range label="Координата x" value={x} min={-2.5} max={2.5} step={.1} onChange={setX} /><Range label="Координата y" value={y} min={-2} max={2} step={.1} onChange={setY} /></div>
     <Range label="Размер шага η" value={eta} min={0} max={.3} step={.01} onChange={setEta} />
@@ -103,13 +106,12 @@ function GradientDemo() {
         <rect x="35" y="25" width="270" height="270" fill="#f5f8f2" />
         {[1, 3, 6, 12, 24, 36].reverse().map(level => <ellipse key={level} cx={170} cy={160} rx={Math.sqrt(2 * level) * 45} ry={Math.sqrt(level / 4) * 45} fill="none" stroke="#778c78" />)}
         <line x1="35" x2="305" y1="160" y2="160" stroke="#778c78" /><line x1="170" x2="170" y1="25" y2="295" stroke="#778c78" />
-        {[3, 6, 12, 24].map(level => <text key={level} {...planeLabel(170, 160 - Math.sqrt(level / 4) * 45)}>L={level}</text>)}
-        <line x1={px(x)} y1={py(y)} x2={px(next[0])} y2={py(next[1])} stroke="#27694e" strokeWidth="3" markerEnd={`url(#${key}-arrow)`} />
+        {[3, 6, 12, 24].map(level => <text key={level} {...planeLabel(170 + side * Math.sqrt(2 * level) * 45 * Math.sin(Math.PI / 12), 160 - Math.sqrt(level / 4) * 45 * Math.cos(Math.PI / 12))}>L={level}</text>)}
+        {eta * norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(next[0])} y2={py(next[1])} stroke="#27694e" strokeWidth="3" markerEnd={`url(#${key}-arrow)`} />}
         {norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(x + grad[0] / norm * .65)} y2={py(y + grad[1] / norm * .65)} stroke="#b75d24" strokeWidth="2.5" markerEnd={`url(#${key}-arrow)`} />}
         <line x1={px(x)} y1={py(y)} x2={px(x + direction[0] * .7)} y2={py(y + direction[1] * .7)} stroke="#6a52a0" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#${key}-arrow)`} />
         <circle cx={px(x)} cy={py(y)} r="5" fill="#203e31" /><circle cx={px(next[0])} cy={py(next[1])} r="5" fill="white" stroke="#27694e" strokeWidth="2" />
-        {/* The step from a point on the right ends on the right, so the name goes to the other side. */}
-        <text x={x < 0 ? 176 : 164} y="178" textAnchor={x < 0 ? 'start' : 'end'}>минимум</text>
+        <text x={170 + side * 18} y="178" textAnchor={x < 0 ? 'start' : 'end'}>минимум</text>
         {norm > 0 && <text {...planeLabel(px(x + grad[0] / norm * .65) + beyond[0], py(y + grad[1] / norm * .65) + beyond[1])} style={{ fill: '#9f4a19' }}>∇L</text>}
         {eta * norm * 45 >= 8 && <text {...planeLabel(px(next[0]) - beyond[0], py(next[1]) - beyond[1])} style={{ fill: '#27694e' }}>шаг</text>}
         <text {...planeLabel(px(x + direction[0] * .7) - direction[1] * aside, py(y + direction[1] * .7) - direction[0] * aside)} style={{ fill: '#6a52a0' }}>u</text>

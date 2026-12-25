@@ -108,9 +108,9 @@ export function VAECourse() {
     <div className="vg-heading"><span>Раздел {chapter + 1} из {SECTIONS.length}</span><h2 tabIndex={-1} ref={heading}>{SECTIONS[chapter][1]}</h2></div>
 
     <div hidden={chapter !== 0}>
+      <p className="vg-idea">Представьте прибор — энкодер (encoder), который описывает вкус яблока одним скрытым числом z. Для яблока x он выдаёт не единственный «верный код», а область возможных кодов. Декодер (decoder) пытается по выбранному коду восстановить x.</p>
       <SharedTopicFilm slug="vaeposterior" example={filmExample} />
       <h3 id="vaeposterior-lab" tabIndex={-1}>Ваш опыт</h3>
-      <p className="vg-idea">Представьте прибор — энкодер (encoder), который описывает вкус яблока одним скрытым числом z. Для яблока x он выдаёт не единственный «верный код», а область возможных кодов. Декодер (decoder) пытается по выбранному коду восстановить x.</p>
       <p className="vg-prompt"><strong>Предскажите.</strong> Если ε станет больше, куда сдвинется z? Подвигайте ε, сохраняя x: центр и ширина распределения останутся прежними.</p>
       <div className="vg-columns"><section className="panel"><h3>1. Вход → облако кодов → восстановление</h3>
         <Range label="Входное число x" value={x} min={-2} max={3} step={0.05} onChange={setX} />
@@ -132,9 +132,9 @@ export function VAECourse() {
     </div>
 
     <div hidden={chapter !== 1}>
+      <p className="vg-idea">У модели две заботы: объяснить пример и не унести его коды слишком далеко от prior. Для β=1 их сумма — отрицательная <ConceptLink concept="elbo">ELBO</ConceptLink>; её минимизируют.</p>
       <SharedTopicFilm slug="vaeelbo" example={filmExample} />
       <h3 id="vaeelbo-lab" tabIndex={-1}>Ваш опыт</h3>
-      <p className="vg-idea">У модели две заботы: объяснить пример и не унести его коды слишком далеко от prior. Для β=1 их сумма — отрицательная <ConceptLink concept="elbo">ELBO</ConceptLink>; её минимизируют.</p>
       <p className="vg-prompt"><strong>Попробуйте.</strong> Оставьте x прежним и измените ε. Реконструкция и её цена изменятся, а KL останется той же: KL сравнивает целые распределения.</p>
       <div className="vg-columns"><section className="panel"><h3>Один проход: реальные слагаемые</h3>
         <Range label="Вход x для расчёта" value={x} min={-2} max={3} step={0.05} onChange={setX} />
@@ -163,9 +163,10 @@ export function VAECourse() {
     </div>
 
     <div hidden={chapter !== 2}>
+      <p className="vg-idea">Модель видит 64 фиксированных числа вокруг 0,65; на каждом шаге получает 16 из них и воспроизводимые нормальные ε.</p>
       <SharedTopicFilm slug="vaetraining" example={filmExample} />
       <h3 id="vaetraining-lab" tabIndex={-1}>Ваш опыт</h3>
-      <p className="vg-idea">Нажатие кнопки действительно меняет веса. Модель видит 64 фиксированных числа вокруг 0,65; на каждом шаге получает 16 из них и воспроизводимые нормальные ε.</p>
+      <p className="vg-idea">Нажатие кнопки действительно меняет веса.</p>
       <p className="vg-prompt"><strong>Опыт.</strong> Сделайте 100 шагов. Сравните цену реконструкции и KL. Затем увеличьте β и продолжите: новая цель сильнее наказывает отклонение кодов от prior.</p>
       <div className="vg-columns"><section className="panel"><h3>Обучаем общие веса</h3>
         <Range label="Шаг обучения η" value={rate} min={0.005} max={0.06} step={0.005} onChange={setRate} />
@@ -238,7 +239,7 @@ export function VAECourse() {
       <Exercise question="Хорошее восстановление на учебных примерах при β=0 доказывает хорошую генерацию из prior?" options={['Да, это одно и то же', 'Нет: коды могут уйти в области, редко посещаемые prior', 'Да, если использовать больше случайного шума']} correct={1} explanation="Энкодер выбирает коды по x, а генерация берёт z из prior. Без связи между этими распределениями декодер может плохо работать на кодах, приходящих при генерации." />
     </div>
 
-    <PracticeSection lessonId="vae" topicId={practiceChapter('vae', chapter)} /><div className="vg-chapter-actions"><button disabled={chapter === 0} onClick={() => move(chapter - 1)}>← Предыдущий раздел</button><button disabled={chapter === SECTIONS.length - 1} onClick={() => move(chapter + 1)}>Следующий раздел →</button></div>
+    <PracticeSection lessonId="vae" topicId={practiceChapter('vae', chapter)} /><div className="vg-chapter-actions"><button disabled={chapter === 0} onClick={() => move(chapter - 1)}>{chapter > 0 ? `←\u00a0${SECTIONS[chapter - 1][0]}` : '← Предыдущий раздел'}</button><button disabled={chapter === SECTIONS.length - 1} onClick={() => move(chapter + 1)}>{chapter < SECTIONS.length - 1 ? `Дальше: ${SECTIONS[chapter + 1][0]}\u00a0→` : 'Следующий раздел →'}</button></div>
     <details className="vg-sources"><summary>Первичные источники и границы вычислений</summary><ul>
       <li><a href="https://arxiv.org/abs/1312.6114" target="_blank" rel="noreferrer">Kingma & Welling — Auto-Encoding Variational Bayes</a>: ELBO, reparameterization, Gaussian KL и вероятностные энкодер и декодер.</li>
       <li><a href="https://arxiv.org/abs/1906.02691" target="_blank" rel="noreferrer">Kingma & Welling — An Introduction to Variational Autoencoders</a>: вывод и расширения VAE.</li>

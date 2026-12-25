@@ -18,11 +18,13 @@
 | [lesson-texts.md](lesson-texts.md) | Начало и итог базовых уроков |
 | [openings.md](openings.md) | Вступления 16 глав о новых архитектурах |
 | [lab-standard.md](lab-standard.md) | Общие правила для опытов и роликов |
+| [acceptance-r1.md](acceptance-r1.md) | Что увидели в браузере в выпуске 1, что открыто |
 | [ui-texts.md](ui-texts.md) | Тексты панели практики |
 | [concept-checks.ts.txt](concept-checks.ts.txt), [check-tasks.mjs](check-tasks.mjs) | 20 вопросов по понятиям без кода и проверка их чисел |
 | [refresh-cards.md](refresh-cards.md) | Карточки «Быстро вспомнить» |
 | [search-and-record.md](search-and-record.md) | Поиск простыми словами и запись о пройденном |
 | [claims-and-sources.md](claims-and-sources.md) | Проверка утверждений об обучении по источникам |
+| [curriculum-coverage.md](curriculum-coverage.md) | 46 тем карты: что открывают, что нужно знать, шаги маршрутов, статус |
 | [mock.css.txt](mock.css.txt) | Черновик стилей |
 
 Замеры страниц до правок — в [evidence](../../../learning-lab/evidence/ux-2026-12-25/README.md).

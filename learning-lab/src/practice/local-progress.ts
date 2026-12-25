@@ -12,8 +12,22 @@ const languages: PracticeLanguage[] = ['python', 'javascript', 'rust']
 const emptyRecord = (): LocalPracticeRecord => ({ version: 1, draft: null, help: [], history: [] })
 // Storage events reach other tabs; this event refreshes summaries in the writing tab.
 function notifyPracticeChange(origin?: 'cloud') { if (typeof window !== 'undefined') window.dispatchEvent(origin ? new CustomEvent('rustml-practice-change', { detail: { origin } }) : new Event('rustml-practice-change')) }
+const recordPrefix = 'rustml-practice:v1:'
 // Existing three-part records remain guest data; an account never reads or sends them implicitly.
-export const practiceStorageKey = (scope: PracticeScope) => `rustml-practice:v1:${JSON.stringify(scope.ownerId ? [scope.releaseId, scope.exerciseId, scope.language, scope.ownerId] : [scope.releaseId, scope.exerciseId, scope.language])}`
+export const practiceStorageKey = (scope: PracticeScope) => `${recordPrefix}${JSON.stringify(scope.ownerId ? [scope.releaseId, scope.exerciseId, scope.language, scope.ownerId] : [scope.releaseId, scope.exerciseId, scope.language])}`
+/** Whether this browser holds a record of this owner on the topic. Values stay unread: a damaged record is also work that its owner must see. */
+export function hasStoredPractice(storage: Pick<Storage, 'length' | 'key'> | undefined, topicId: string | undefined, ownerId?: string): boolean {
+  if (!storage || !topicId) return false
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
+    if (!key?.startsWith(recordPrefix)) continue
+    try {
+      const [, exerciseId, , owner] = JSON.parse(key.slice(recordPrefix.length))
+      if (owner === ownerId && (exerciseId.startsWith(topicId + '.') || exerciseId.startsWith(topicId + '-'))) return true
+    } catch { /* This key was not written by practiceStorageKey. */ }
+  }
+  return false
+}
 export const primaryLanguageKey = (releaseId: string, ownerId?: string) => `rustml-practice:language:${ownerId ? JSON.stringify([releaseId, ownerId]) : releaseId}`
 
 export class PracticeStorageError extends Error {

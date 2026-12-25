@@ -25,10 +25,15 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
   const [questionOpen, setQuestionOpen] = useState(false)
   const [answer, setAnswer] = useState<number | null>(null)
   const [playMessage, setPlayMessage] = useState('')
+  const [cue, setCue] = useState('')
+  const [ended, setEnded] = useState<false | 'focus' | 'status'>(false)
+  const [serviceOpen, setServiceOpen] = useState(false)
   const previousTime = useRef(0)
   const questionArmed = useRef(true)
   const questionHeading = useRef<HTMLHeadingElement>(null)
   const fallbackButton = useRef<HTMLButtonElement>(null)
+  const focusFallback = useRef(false)
+  const endPanel = useRef<HTMLDivElement>(null)
   const mediaBase = `${import.meta.env.BASE_URL}animations/${media}/`
 
   function seeked(time: number) {
@@ -42,8 +47,10 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
 
   /** The question belongs to the playback, so it closes with the video; focus must not stay in the removed panel. */
   function showFallback() {
-    if (questionHeading.current?.parentElement?.contains(document.activeElement)) fallbackButton.current?.focus()
+    focusFallback.current = questionHeading.current?.parentElement?.contains(document.activeElement) ?? false
     setQuestionOpen(false)
+    setEnded(false)
+    setServiceOpen(true)
     setFailed(true)
   }
 
@@ -53,6 +60,39 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
     setPlayMessage('')
     videoRef.current?.play().catch(() => setPlayMessage('Продолжите кнопкой воспроизведения в самом видео.'))
   }
+
+  function playAgain() {
+    if (videoRef.current) videoRef.current.currentTime = 0
+    continueVideo()
+  }
+
+  // The button is inside a details element, which must be open before the button can take the focus.
+  useEffect(() => {
+    if (failed && focusFallback.current) fallbackButton.current?.focus()
+  }, [failed])
+
+  useEffect(() => {
+    if (ended === 'focus') endPanel.current?.focus()
+  }, [ended])
+
+  useEffect(() => {
+    // A refused file can report its error before React listens to it.
+    if (videoRef.current?.error) { showFallback(); return }
+    const tracks = videoRef.current?.textTracks
+    const track = tracks?.[0]
+    if (!tracks || !track) return
+    const showCue = () => setCue((track.activeCues?.[0] as VTTCue | undefined)?.text ?? '')
+    // «Off» in the captions menu of the player disables the track, and a disabled track has no active cue.
+    const keepReading = () => { if (track.mode === 'disabled') track.mode = 'hidden' }
+    keepReading()
+    showCue()
+    track.addEventListener('cuechange', showCue)
+    tracks.addEventListener('change', keepReading)
+    return () => {
+      track.removeEventListener('cuechange', showCue)
+      tracks.removeEventListener('change', keepReading)
+    }
+  }, [videoRef, failed])
 
   useEffect(() => {
     if (questionOpen) {
@@ -75,6 +115,9 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
     }
   }, [videoRef, failed])
 
+  const applyButton = <button type="button" onClick={() => { videoRef.current?.pause(); example.onApply(); focusLessonSection(target) }}>Применить числа ролика в лаборатории ↓</button>
+  const jumpButton = <button type="button" onClick={() => { videoRef.current?.pause(); focusLessonSection(target) }}>{jumpLabel}</button>
+
   return <section className={`panel lesson-animation ${className}`} aria-labelledby={`${id}-heading`}>
     <h3 id={`${id}-heading`}>{title}</h3>
     <details className="lesson-animation-context"><summary>Условия примера</summary><p id={`${id}-description`}>{description}</p></details>
@@ -87,8 +130,9 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
         if (event.currentTarget.currentTime < question.time && previousTime.current >= question.time) seeked(event.currentTarget.currentTime)
         previousTime.current = event.currentTarget.currentTime
         if (!active || document.hidden) event.currentTarget.pause()
-        else { setQuestionOpen(false); onPlayback?.() }
+        else { setQuestionOpen(false); setEnded(false); setPlayMessage(''); onPlayback?.() }
       }}
+      onSeeking={() => setEnded(false)}
       onSeeked={event => seeked(event.currentTarget.currentTime)}
       onTimeUpdate={event => {
         const video = event.currentTarget
@@ -99,10 +143,19 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
           void leaveFullscreen(document, video).then(() => { if (video.paused) setQuestionOpen(true) })
         }
         previousTime.current = video.currentTime
+      }}
+      onEnded={event => {
+        const video = event.currentTarget
+        void leaveFullscreen(document, video).then(() => { if (video.ended) setEnded(document.activeElement === video ? 'focus' : 'status') })
       }}>
       <track kind="captions" src={`${mediaBase}captions.ru.vtt`} srcLang="ru" label="Русские субтитры" />
       Ваш браузер не поддерживает видео. Прочитайте текст и таблицу ниже.
     </video>}
+    {!failed && <p className="film-caption" aria-hidden="true">{cue}</p>}
+    {ended && <div className="film-end" ref={endPanel} role="group" aria-labelledby={`${id}-end`} tabIndex={-1}>
+      <p id={`${id}-end`}>Ролик закончился. Что дальше:</p>
+      <div className="button-row">{applyButton}{jumpButton}<button type="button" onClick={playAgain}>Посмотреть ещё раз</button></div>
+    </div>}
     {questionOpen && <section className="lesson-animation-question" aria-labelledby={`${id}-question`}>
       <p className="eyebrow">Пауза перед объяснением</p>
       <h4 id={`${id}-question`} ref={questionHeading} tabIndex={-1}>{question.question}</h4>
@@ -111,7 +164,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       <button type="button" onClick={continueVideo}>{answer === null ? 'Пропустить вопрос и продолжить' : 'Продолжить видео'}</button>
       <p className="note">Это пробный прогноз: он не меняет прогресс или оценки. Можно продолжить и без ответа.</p>
     </section>}
-    <div role="status">{playMessage && <p>{playMessage}</p>}</div>
+    <div role="status">{(playMessage || ended === 'status') && <p>{playMessage || 'Ролик закончился. Что делать дальше — сразу под видео.'}</p>}</div>
     <nav className="lesson-animation-chapters" aria-label="Шаги анимации">
       {chapters.map((item, index) => <button key={item.title} type="button" disabled={failed}
         aria-current={chapter === index ? 'step' : undefined}
@@ -125,26 +178,25 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
           setChapter(index)
         }}>{index + 1}. {item.title}</button>)}
     </nav>
-    <button ref={fallbackButton} type="button" onClick={() => {
-      if (failed) { setChapter(0); seeked(0); setFailed(false) } else { videoRef.current?.pause(); showFallback() }
-    }}>{failed ? 'Повторить загрузку видео' : 'Видео не запускается?'}</button>
     <details onToggle={event => { if (event.currentTarget.open) videoRef.current?.pause() }}>
       <summary>Текст и числа: тот же пример без видео</summary>
       {children}
     </details>
-    <details onToggle={event => { if (event.currentTarget.open) videoRef.current?.pause() }}>
+    <details onClick={() => videoRef.current?.pause()}>
       <summary>Новый случай: проверьте себя на других условиях</summary>
       <p className="note">Отдельный тренировочный пример после разбора. Ответ и объяснение появятся после вашего выбора; эта попытка не отправляется на сервер и не выдаёт зачёт.</p>
-      <Exercise {...practice} />
+      <Exercise {...practice} eyebrow="Новый случай" />
     </details>
     <div className="button-row">
-      <button type="button" onClick={() => { videoRef.current?.pause(); example.onApply(); focusLessonSection(target) }}>Применить числа ролика в лаборатории ↓</button>
+      {applyButton}
       <button type="button" disabled={!example.canRestore} onClick={() => { videoRef.current?.pause(); example.onRestore(); focusLessonSection(target) }}>Вернуть мои настройки</button>
     </div>
-    <details><summary>Просмотр и возврат настроек</summary><p className="note">Видео без озвучки, субтитры включаются в плеере. Запуск вручную; главы открываются на паузе. Просмотр не засчитывает освоение. Первое применение сохраняет ваши настройки; повторное не перезаписывает копию. Возврат может отменить обучение, сделанное после применения, и оставляет автообучение на паузе.</p></details>
-    <div className="button-row"><button type="button" onClick={() => {
-      videoRef.current?.pause()
-      focusLessonSection(target)
-    }}>{jumpLabel}</button></div>
+    <details className="film-service" open={serviceOpen} onToggle={event => setServiceOpen(event.currentTarget.open)}><summary>Помощь с видео</summary>
+      <button ref={fallbackButton} type="button" onClick={() => {
+        if (failed) { setChapter(0); seeked(0); setFailed(false) } else { videoRef.current?.pause(); showFallback() }
+      }}>{failed ? 'Повторить загрузку видео' : 'Видео не запускается?'}</button>
+      <details><summary>Просмотр и возврат настроек</summary><p className="note">Видео без озвучки, субтитры включаются в плеере. Запуск вручную; главы открываются на паузе. Просмотр не засчитывает освоение. Первое применение сохраняет ваши настройки; повторное не перезаписывает копию. Возврат может отменить обучение, сделанное после применения, и оставляет автообучение на паузе.</p></details>
+    </details>
+    <div className="button-row">{jumpButton}</div>
   </section>
 }

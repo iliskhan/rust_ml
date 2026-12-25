@@ -1,6 +1,10 @@
 # Lab standard and exact changes (direction labs-films)
 
-Evidence files in this folder: inventory.json (controls per route, 1280 and 390), react-390.json / react-1280.json (what changes when a slider moves and whether it is on screen), films.txt (63 templated film fixtures), films-run.log (11 films played to the end), films/*.jpg, shots/*.jpg.
+**Status, 2026-12-25: section 1 is the adopted standard for new labs** and for every lab that is changed under B03 or B12 (proposal labs-films-11).
+It is a checklist for the author, not a wrapper component. Labs that nobody has changed since then may still follow another order.
+Section 2 names what release 1 built. Sections 3–5 are the proposals as they were written before release 1: they describe the old state, and [packages.md](packages.md) says which package takes each part.
+
+Evidence files of the study (they are not in the repository): inventory.json (controls per route, 1280 and 390), react-390.json / react-1280.json (what changes when a slider moves and whether it is on screen), films.txt (63 templated film fixtures), films-run.log (11 films played to the end), films/*.jpg, shots/*.jpg.
 
 ## 1. The six-step standard (U02/U04, R02, R06) — built only from present parts
 
@@ -13,26 +17,37 @@ Evidence files in this folder: inventory.json (controls per route, 1280 and 390)
 | 5 Explain | Feedback names the mistake with the learner's numbers | actionExerciseMath.ts check* functions (model), PredictionResult.explanation |
 | 6 New case | Different numbers than film and lab | LessonAnimation "Новый случай" (Exercise) |
 
-Order inside a lesson panel: film (optional, collapsed chrome) → Question line → controls + "Сейчас" line → PredictionExperiment → ActionExercise → new case.
+**Order on the page, as release 1 built it:** film → PredictionExperiment → ActionExercise, if the lesson has one → Question line → controls + "Сейчас" line.
+The prediction stands before the action task, because the task can give the answer away: in backprop its hint says that a step against the gradient makes w smaller, and the prediction asks what a smaller w does to L.
+The new case of step 6 is a part of the film block (LessonAnimation), so on the page it stands above the prediction. The numbers of the steps are not the order on the page.
+`learning-lab/tests/base-predictions.test.ts` checks the order from the prediction to the controls in the four lessons of section 2. The optimizer lesson has no ActionExercise. Of these four lessons only neuron has a "Сейчас" line; the prediction shows «В начале опыта» and «В конце опыта» in all of them.
 Rule for numbers: the prediction instance must differ from the film instance (R02). Film = worked, prediction = guided, ActionExercise = independent only if its numbers differ from the film.
 
-## 2. Exact additions for the four beginner lessons (0 PredictionExperiment today)
+## 2. Predictions of the four beginner lessons
 
-### neuron (Foundations.tsx NeuronLesson, after the controls panel, before ActionExercise)
+Built in release 1: exactly one PredictionExperiment in each lesson, before the action task and the controls. Each one also has the answer «Пока не знаю», which gets an explanation without a verdict.
+The source of truth is the code: `learning-lab/src/Foundations.tsx` (neuron, loss, backprop) and `learning-lab/src/Experiments.tsx` (optimizers).
+Questions, answers, numbers and explanations of loss, backprop and optimizers are built as written below. The neuron prediction uses other numbers than the first draft; the text below is the built one.
+
+### neuron (Foundations.tsx NeuronLesson, after the film, before ActionExercise)
 Question line above the sliders:
-«Попробуйте. Двигайте только смещение b и следите за строкой „Сейчас“. При каком b выход a перестаёт быть нулём?»
+«Попробуйте. Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля. С числами корзины из начала урока такого места нет: сначала поставьте вес w₁ = −2.»
+Checked: the basket is x = [2; 3], w = [2; 1], so z = 7 + b is never below 5. With w₁ = −2 the sum is −1 + b, and a changes at b = 1.
 PredictionExperiment
-- question: «Опыт поставит x = [2; 1], w = [1; −2], ReLU. Смещение b вырастет с −1 до 2. Каким станет выход a?»
-- options: «Останется 0» / «Станет 2» / «Станет 3»   (correct: «Станет 2»)
-- run: set x1=2, x2=1, w1=1, w2=−2, kind=relu, bias=2 (all inside slider ranges −3..3, −2..2, −2..2)
-- before: «b = −1: z = 2 − 2 − 1 = −1, a = 0»; after: «b = 2: z = 2 − 2 + 2 = 2, a = 2»
+- question: «Опыт поставит входы x = [3; 1], веса w = [1; −2] и активацию ReLU. Смещение b вырастет с −2 до 1. Каким станет выход a?»
+- options: «Останется 0» / «Станет 1» / «Станет 2» / «Станет 3»   (correct: «Станет 2»)
+- run: set x1=3, x2=1, w1=1, w2=−2, kind=relu, bias=1 (all inside slider ranges −3..3, −2..2, −2..2)
+- before: «b = −2: z = 3 − 2 − 2 = −1, a = 0»; after: «b = 1: z = 3 − 2 + 1 = 2, a = 2»
 - explanation by choice:
   - correct: «Сумма z выросла с −1 до 2. ReLU пропускает положительную сумму без изменений.»
-  - «Останется 0»: «При b = 2 сумма уже больше нуля: z = 2. ReLU обнуляет только отрицательные суммы.»
-  - «Станет 3»: «b вырос на 3, но первая единица ушла на путь от −1 до 0: там выход ещё равен 0. Выше нуля осталось 2.»
-Checked: 2·1 + 1·(−2) + (−1) = −1; 2·1 + 1·(−2) + 2 = 2.
+  - «Останется 0»: «При b = 1 сумма уже больше нуля: z = 2. ReLU обнуляет только отрицательные суммы.»
+  - «Станет 1»: «1 — это само смещение. К нему прибавляется сумма входов с весами: 3·1 + 1·(−2) = 1. Вместе 2.»
+  - «Станет 3»: «b вырос на 3, но первая единица ушла на путь от −1 до 0: там выход ещё 0. Выше нуля осталось 2.»
+  - «Пока не знаю»: «При b = −2 сумма 3 − 2 − 2 = −1, выход 0. При b = 1 сумма 3 − 2 + 1 = 2, и ReLU пропускает 2.»
+Checked: 3·1 + 1·(−2) + (−2) = −1; 3·1 + 1·(−2) + 1 = 2.
+Why not the first draft (x = [2; 1], w = [1; −2], b from −1 to 2): there 2·1 + 1·(−2) = 0, so a is equal to the new b, and the wrong rule «the answer is the new b» also gives the right answer. Rule for new predictions: a wrong method must not give the right answer.
 
-### loss / MSE (Foundations.tsx LossLesson, after the MSE chart)
+### loss / MSE (Foundations.tsx LossLesson, after the MSE film)
 Question line: «Попробуйте. Двигайте только ŷ₃. Насколько вырастет MSE, если промах вырастет с 1 до 2?» (answer visible in the table: вклад 1 → 4)
 PredictionExperiment
 - question: «Цели y = [1; 2; 3]. Что даст большую MSE: один промах на 2 или три промаха на 1?»
@@ -42,19 +57,21 @@ PredictionExperiment
 - explanation: correct «Квадрат делает большой промах дороже: 2² = 4 больше, чем 1 + 1 + 1 = 3.»; «Три промаха на 1»: «Сумма промахов больше у трёх (3 против 2), но MSE складывает квадраты: 4 против 3.»; «Одинаково»: «Квадраты разные: 4 против 1 + 1 + 1 = 3.»
 Checked: 4/3 = 1,333…; 3/3 = 1. Slider range −1..5 holds all values.
 
-### backprop (Foundations.tsx BackpropLesson, after the step walker)
-Question line: «Попробуйте. Двигайте только вес w. В какую сторону его вести, чтобы потеря L стала меньше?»
+### backprop (Foundations.tsx BackpropLesson, after the film)
+Question line: «Попробуйте. Поставьте x = 1 и y = 2. Двигайте только вес w и найдите два места, где потеря L равна нулю.» (w = 1 and w = −2: q² + q = 2 in both, so L = 0)
+The first text asked in which direction w must go. The prediction above it already gives that answer.
 PredictionExperiment
-- question: «Опыт поставит x = 1,2, y = 1 и уменьшит вес w с 0,8 до 0,7. Что будет с потерей L?»
+- question: «Здесь q = x·w, p = q·q + q, а потеря L растёт, когда p уходит от цели y. Опыт поставит x = 1,2, y = 1 и уменьшит вес w с 0,8 до 0,7. Что будет с потерей L?»
 - options: «Уменьшится» / «Увеличится» / «Не изменится»   (correct: «Уменьшится»)
 - before: «w = 0,8: p = 1,882, L = 0,389»; after: «w = 0,7: p = 1,546, L = 0,149»
 - explanation: correct «Градиент ∂L/∂w ≈ 3,09 положительный: меньше w — меньше L.»; «Увеличится»: «Знак градиента показывает, куда L растёт. Здесь он положительный (≈ 3,09), значит L растёт при росте w, а мы w уменьшили.»; «Не изменится»: «w входит в q = x·w, а q входит в оба пути к p. Изменение w доходит до L.»
 Checked: q=0,96, p=0,9216+0,96=1,8816, L=½·0,8816²=0,3886; ∂L/∂w = 0,8816·(2·0,96+1)·1,2 = 3,0891; w=0,7: q=0,84, p=1,5456, L=½·0,5456²=0,1488.
 
 ### optimizers (Experiments.tsx OptimizerLesson)
-Delete the spoiler sentence «Попробуйте η = 0,30: SGD начнёт удаляться по крутой оси y.» and add
+The sentence that gave the answer away («Попробуйте η = 0,30: SGD начнёт удаляться по крутой оси y.») is deleted.
+Question line above the controls: «Попробуйте. Нажмите «Один шаг» три раза и сравните столбец L у трёх методов.»
 PredictionExperiment
-- question: «Опыт поставит η = 0,30 и сделает один шаг SGD из точки (−3; 1,5). Сейчас L = 13,5. Что будет с L?»
+- question: «Опыт поставит скорость обучения η = 0,30 и сделает один шаг SGD из точки (−3; 1,5). В этой точке потеря L = 13,5. Что будет с потерей?»
 - options: «Вырастет» / «Уменьшится» / «Не изменится»   (correct: «Вырастет»)
 - before: «Шаг 0: x = −3, y = 1,5, L = 13,5»; after: «Шаг 1: x = −2,1, y = −2,1, L = 19,845»
 - explanation: correct/any: «По оси y шаг равен 0,30 · 12 = 3,6. До минимума было только 1,5. Точка перелетела минимум: y = 1,5 − 3,6 = −2,1, и оказалась дальше, чем была.»

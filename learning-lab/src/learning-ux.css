@@ -11,20 +11,31 @@
 .curriculum-search .curriculum-dictionary{margin:0;padding:0 18px 18px}
 .curriculum-search .curriculum-dictionary label{margin-top:12px}
 .curriculum-search .curriculum-dictionary-links>div>span{font-size:.75rem;color:var(--muted)}
-.lesson-outline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 24px;padding:12px 0;border-block:1px solid var(--line)}
-.lesson-outline>span{font-size:.8125rem;color:var(--muted);margin-right:6px}
-.lesson-outline button{min-height:44px;font-size:.8125rem;padding:8px 12px}
+.lesson-outline{display:flex;align-items:center;gap:8px;margin:16px -10px 24px;padding:8px 10px;overflow-x:auto;position:relative;scrollbar-width:thin;border-bottom:1px solid var(--line);background:var(--paper)}
+.lesson-outline>span{flex:none;font-size:.8125rem;color:var(--muted);margin-right:6px}
+.lesson-outline button{flex:none;white-space:nowrap;min-height:44px;font-size:.8125rem;padding:8px 12px}
+.lesson-outline button[aria-current]{background:var(--deep);color:var(--paper);border-color:var(--deep)}
 .lesson-anchor{scroll-margin-top:24px}
+/* A focused control and a heading stop below the row. Without :has() only the headings do. */
+@media(min-height:561px){
+  .lesson-body>.lesson-outline{position:sticky;top:0;z-index:2}
+  .lesson-anchor{scroll-margin-top:5rem}
+  html:has(.lesson-body:not([hidden])>.lesson-outline){scroll-padding-top:5rem}
+  html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-anchor{scroll-margin-top:0}
+  /* The buttons of the row lie inside this padding, so without it a focus on them scrolls the page. */
+  html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-outline button{scroll-margin-top:-5rem}
+}
 .neuron-live-result{margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:7px}
 .neuron-live-result p{font-size:.9375rem;font-variant-numeric:tabular-nums}
 .neuron-live-result button{margin-top:8px;background:var(--paper)}
-.lesson-body .network-xor-heading{margin-top:36px;padding-top:20px;border-top:2px solid var(--line)}
+.lesson-body .lesson-part{margin:36px 0 14px;font-size:1.5rem;padding-top:20px;border-top:2px solid var(--line)}
+.lesson-body .lesson-part+.note{margin:0 0 18px}
 @media(max-width:560px){
   .curriculum-view .curriculum-intro{padding:18px}
   .curriculum-view .curriculum-intro h2{font-size:1.3125rem}
   .route-start{display:block;padding:18px;margin-block:18px}
   .route-start-link{margin-top:14px}
-  .lesson-outline{gap:8px}
-  .lesson-outline>span{flex-basis:100%}
+  .lesson-outline{margin-inline:-18px;padding-inline:18px;scrollbar-width:none}
+  .lesson-outline>span{display:none}
   .neuron-live-result{padding:12px}
 }

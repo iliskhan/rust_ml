@@ -8,7 +8,7 @@ Nine Fable agents studied one direction each. Two Opus agents then tried to refu
 | evidence-02 | First lesson opening: 3 plain sentences and one worked number line instead of 7 terms | r1-w2-foundations |
 | evidence-03 | Show the new-case question under the film; fold the settings controls | r1-w1-film-panel |
 | evidence-04 | Put a control next to the activation chart | r2-w1-labs |
-| evidence-05 | End of lesson: three short questions, one per idea, instead of one | r1-w2-foundations |
+| evidence-05 | End of lesson: three short questions, one per idea, instead of one | not taken: each base lesson has a summary and one question, see [packages.md](packages.md) |
 | evidence-06 | Code workspace: 9 notices become 2, and no button that cannot work | r1-w1-practice-panel |
 | evidence-07 | Course map: words first, letters inside 'Чуть подробнее' | r1-w2-app |
 | evidence-08 | Rule for the future review feature: equal simple intervals, no streak, no expanding scheduler | r1-w4-docs-acceptance |

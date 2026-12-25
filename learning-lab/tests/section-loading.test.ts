@@ -30,7 +30,7 @@ test('a failed section keeps a reload recovery path and does not clear storage',
     // A failed practice chunk must stay inside the practice block and leave the lesson in place.
     const { PracticeSection } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
     let practice!: ReactElement<{ children: ReactElement }>;
-    renderToStaticMarkup(createElement(() => { practice = PracticeSection({ lessonId: 'neuron' }); return null; }));
+    renderToStaticMarkup(createElement(() => { practice = PracticeSection({ lessonId: 'neuron', defaultOpen: true }); return null; }));
     assert.equal(practice.type, SectionBoundary);
     assert.equal(practice.props.children.type, Suspense);
   } finally { globalThis.window = originalWindow; await server.close(); }
