@@ -16,7 +16,7 @@
 .diffusion-course .dc-heading { margin-block: 1.4rem .7rem; }
 .diffusion-course .dc-heading > span { font-size: .85rem; color: var(--dc-accent); }
 .diffusion-course .dc-heading h2 { font-size: clamp(1.3rem, 2vw, 1.6rem); margin-top: .3rem; scroll-margin-top: 1rem; }
-.diffusion-course .dc-idea { max-width: 84ch; font-size: 1.05rem; }
+.diffusion-course .dc-idea { max-width: 84ch; font-size: 1.05rem; margin-bottom: 1rem; }
 .diffusion-course .dc-prompt { padding: .85rem 1rem; margin-block: 1rem; border-left: 3px solid var(--dc-accent); border-radius: 0 .6rem .6rem 0; background: var(--dc-soft); color: var(--dc-ink); }
 .diffusion-course .dc-columns { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 1rem; align-items: start; margin-block: 1.2rem; }
 .diffusion-course .dc-columns > * { min-width: 0; }

@@ -7,7 +7,7 @@
 :is(.gnn-course, .rl-course) .gr-heading > span { font-size: .82rem; color: var(--gr-accent); }
 :is(.gnn-course, .rl-course) .gr-heading h2 { margin-top: .2rem; font-size: clamp(1.2rem, 2vw, 1.6rem); scroll-margin-top: 1rem; }
 :is(.gnn-course, .rl-course) p { line-height: 1.75; }
-:is(.gnn-course, .rl-course) .gr-idea { font-size: 1.05rem; max-width: 85ch; }
+:is(.gnn-course, .rl-course) .gr-idea { font-size: 1.05rem; max-width: 85ch; margin-bottom: 1rem; }
 :is(.gnn-course, .rl-course) .gr-prompt { margin-top: 1rem; padding: .8rem 1rem; border-left: 3px solid var(--gr-accent); background: var(--gr-soft); border-radius: 0 .5rem .5rem 0; }
 :is(.gnn-course, .rl-course) .gr-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; margin-block: 1.2rem; }
 :is(.gnn-course, .rl-course) .gr-columns > * { min-width: 0; }
