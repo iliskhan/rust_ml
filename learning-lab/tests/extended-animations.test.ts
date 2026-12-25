@@ -35,7 +35,7 @@ test('descent film distinguishes a stable SGD step, sign change and growing osci
 test('descent captions and the text without video give the same task for the lab', () => {
   const captions = readFileSync(new URL('../public/animations/descent/captions.ru.vtt', import.meta.url), 'utf8');
   assert.match(captions, /В лаборатории задайте η = 0,30\./);
-  assert.match(readFileSync(new URL('../src/FilmExamples.tsx', import.meta.url), 'utf8'), /Для лаборатории: при η = 0,30 /);
+  assert.match(readFileSync(new URL('../src/FilmExamples.tsx', import.meta.url), 'utf8'), /Для лаборатории: поставьте η = 0,30 /);
 });
 
 test('descent film replays every exported optimizer endpoint and true level set', () => {
