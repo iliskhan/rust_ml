@@ -18,17 +18,20 @@ export function validateGradeAttempt(attempt: CloudAttempt, pending: Pending): C
   return attempt
 }
 const failures: Record<string, string> = {
-  compile_error: 'Код не скомпилировался: проверьте синтаксис и типы.',
-  runtime_error: 'Код завершился с ошибкой: проверьте синтаксис, имя функции и работу с входными данными.',
-  time_limit: 'Код не уложился в отведённое время.',
-  memory_limit: 'Коду не хватило памяти.',
-  output_limit: 'Код вывел слишком много данных.',
+  compile_error: 'Код не запустился: ошибка в записи. Проверьте скобки и отступы, а в Rust ещё и типы. Имя функции должно остаться таким, как в стартовом коде.',
+  runtime_error: 'Код запустился и остановился с ошибкой. Частые причины: деление на ноль, выход за конец списка, другое имя функции.',
+  time_limit: 'Код работал слишком долго. Проверьте, что цикл заканчивается.',
+  memory_limit: 'Коду не хватило памяти. Проверьте, не растёт ли список без конца.',
+  output_limit: 'Код напечатал слишком много. Уберите лишний print.',
 }
 export function gradeMessage(attempt: CloudAttempt) {
-  if (attempt.status === 'queued') return 'Отправлено. Ожидаем серверную проверку.'
-  if (attempt.status === 'running') return 'Сервер проверяет открытые примеры.'
-  if (attempt.status === 'error') return 'Проверка сейчас недоступна. Код сохранён; отправьте его ещё раз позже.'
-  return `Облачная версия ${attempt.draft_revision}. Открытые примеры: ${attempt.passed_tests}/${attempt.expected_tests}. ${attempt.verdict === 'pass' ? 'Проверка пройдена.' : failures[attempt.error_kind ?? ''] ?? 'Результат не совпал с примерами.'} ${attempt.assistance === 'none' ? 'Без открытой помощи в этом задании на этом языке.' : 'С открытой помощью; самостоятельное подтверждение не выдано.'}`
+  if (attempt.status === 'queued') return 'Код отправлен. Ждём проверку.'
+  if (attempt.status === 'running') return 'Сервер запускает ваш код на открытых примерах.'
+  if (attempt.status === 'error') return 'Проверка сейчас не работает. Код сохранён. Отправьте его позже ещё раз.'
+  const count = `${attempt.passed_tests} из ${attempt.expected_tests}`
+  if (attempt.verdict !== 'pass') return failures[attempt.error_kind ?? ''] ?? `Совпало ${count} открытых примеров. Посчитайте каждый пример руками в блоке «Посчитайте сами» и сравните с тем, что возвращает ваш код.`
+  // The server counts every opened step of help, and it counts per exercise and language.
+  return `Все открытые примеры совпали: ${count}. ${attempt.assistance === 'none' ? 'Помощь в этом задании на этом языке не открывалась. Сервер проверил только эти примеры, а не любые входы.' : 'Помощь открывалась, поэтому зачёт «сам» не выдан.'}`
 }
 function pause(milliseconds: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
