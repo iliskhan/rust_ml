@@ -1,12 +1,12 @@
 # Chapter openings for #advanced and #frontiers (input for the builders)
 
 **The source of truth is [learning-lab/src/chapterOpenings.ts](../../../learning-lab/src/chapterOpenings.ts).** The lessons show the texts of that file, not of this one.
-While release 1 was built, ten fields changed there, because the draft named a label that the lab does not have, or said something less exactly than the lab does. The same ten fields are now changed here, so all 16 entries agree (compared with a script on 2026-12-25). No test compares the two files: change the code first, then this file.
+While release 1 was built, ten fields changed there, because the draft named a label that the lab does not have, or said something less exactly than the lab does. The same ten fields are now changed here. Release 2 added the ten chapters that had no opening, so all 26 entries agree (compared with a script on 2026-12-25). No test compares the two files: change the code first, then this file.
 
 Render in the course shell, directly under the chapter h2 and ABOVE the film. Three short parts:
 `why` (the problem, plain words), `example` (one number from this very lab), `first` (what to press first).
 Then one line `main` for the end-of-chapter block «Главное». Keys are the stable topic ids from practice/placement.json.
-Every number below was read from the running lab at its default state (build at 127.0.0.1:5197) or recomputed by hand; the check is in [brackets] and is not UI text.
+Every number below was read from the running lab at its default state or recomputed by hand; the check is in [brackets] and is not UI text. `learning-lab/tests/chapter-openings.test.ts` recomputes every number of an `example` with the math of the lab.
 
 ## unit.advanced.full-transformer
 why: До сих пор мы считали части Transformer по отдельности. Здесь маленькая модель учится целиком: на каждом шаге меняются все её веса.
@@ -36,6 +36,20 @@ first: Нажмите «+50 эпох» и сравните две ошибки: 
 main: Поправку легко хранить: одна большая модель и много маленьких поправок под разные задачи. Но маленькая поправка умеет не всё: выберите задачу «Ранг 3», обучите снова и увидите предел.
 [lab: «Обучаемых параметров: Full 24; LoRA r(8+3) = 11»; option «Ранг 3: ограничение ранга r=1 видно»]
 
+## unit.advanced.vit
+why: Внимание работает с рядом токенов. В тексте ряд уже есть, а картинка — это сетка пикселей. ViT (Vision Transformer) режет сетку на квадратики — патчи — и делает из каждого патча токен.
+example: Картинка 4 × 4 — это 16 пикселей. Её делят на 4 патча размером 2 × 2, в каждом 4 числа.
+first: Нажимайте «Патч 1», «Патч 2», «Патч 3», «Патч 4» и смотрите, какие четыре клетки подсвечиваются в таблице «Входные пиксели».
+main: Для внимания неважно, из чего сделан токен: кусок картинки оно обрабатывает так же, как слово. Но узнавать предметы этот блок не умеет: его веса заданы вручную.
+[buttons «Патч 1 · (1, 1)» … «Патч 4 · (3, 3)»; the marked cells move from rows 1–2, columns 1–2 to columns 3–4 and so on; lab limit: «распознавание объектов здесь не обучено»]
+
+## unit.advanced.moe
+why: Чем больше весов участвует в счёте, тем он дольше. MoE (Mixture of Experts, «смесь экспертов») держит несколько маленьких сетей — экспертов, но каждый токен отправляет только к некоторым. К каким, решает роутер — ещё одна часть сети.
+example: У каждого из 3 экспертов 17 весов, у роутера 9. Всего 9 + 17 + 17 + 17 = 60. Если токен идёт к одному эксперту, для него считают только 9 + 17 = 26.
+first: Посмотрите в таблице «Загрузка», сколько токенов идёт к каждому эксперту. Потом нажмите «Top-1», чтобы каждый токен выбирал одного эксперта, и сравните.
+main: В такой сети много весов, но для одного токена работает только часть из них. Токены делятся не поровну: к одному эксперту может прийти много, к другому мало.
+[lab: «Всего параметров: 60 = роутер 9 + 3 × FFN 17», «top-1 использует 26»; table «Загрузка»: 3; 1; 4 with Top-2, 2; 1; 1 with Top-1. At 390 px this table is about 1200 px below the button, so the text says to look at it first]
+
 ## unit.advanced.mla
 why: Когда модель пишет текст, она хранит для каждого прошлого токена запись, чтобы не считать её заново. При длинном тексте эти записи занимают много памяти.
 example: MLA хранит вместо полной записи короткий код и восстанавливает из него нужное. Здесь для 6 токенов получается 24 числа вместо 72 — в три раза меньше.
@@ -57,6 +71,13 @@ first: Двигайте «Базовое сохранение памяти α» 
 main: Такой памяти не нужно заново просматривать весь текст. Плата — старое забывается. Адресная запись меняет в памяти только одну запись; остальные лишь тускнеют.
 [0,8³ = 0,512; line «SSD-ядро» with the start signal «Импульс и затухание»: at t = 3 it is 0,512 at α = 0,8, 0,125 at 0,5, 0,008 at 0,2; the charts of part 1 do not depend on α]
 
+## unit.advanced.denoisers
+why: Картинку можно нарисовать так: взять случайный шум и понемногу его убирать. Для этого нужна сеть, которая называет шум в каждом пикселе. Здесь две такие сети с разным устройством: U-Net и DiT (Diffusion Transformer).
+example: Картинка 4 × 4 — это 16 клеток. U-Net сжимает сетку: 16 → 4 → 1, потом расширяет обратно: 1 → 4 → 16. DiT режет те же 16 клеток на 4 квадратика.
+first: Сдвиньте «Время шума t» до 1. Найдите таблицу «Общий вход xₜ: 4 × 4» и проверьте, можно ли узнать в ней «Чистое изображение x₀».
+main: Задача у обеих сетей одна: назвать шум в каждом пикселе. U-Net смотрит на картинку в разных масштабах, DiT — на её куски и связи между ними.
+[lab: «4 × 4 → pool 2 × 2 → pool 1 × 1 → up 2 × 2 → up 4 × 4»; the texts do not say that the weights are set by hand: that is the answer to the film question]
+
 ## unit.frontier.clip
 why: Как научить модель понимать, что картинка и подпись говорят об одном? CLIP превращает картинку в короткий список чисел, и подпись — в такой же список. Обучение делает списки верной пары похожими, а неверной — разными.
 example: Здесь 4 картинки и 4 подписи. Это 16 сочетаний, верных из них 4.
@@ -77,6 +98,20 @@ example: Здесь 5 признаков должны поместиться в 
 first: Нажмите «+200 SGD» при редких признаках. Потом увеличьте «Вероятность ненулевого признака p», снова нажмите «+200 SGD» и сравните ошибку L.
 main: Одно число внутри сети редко означает что-то одно. Догадку проверяют вмешательством: меняют число и смотрят, что изменилось на выходе.
 [lab: «Пять независимых разреженных признаков делят только две скрытые координаты»]
+
+## unit.frontier.egnn
+why: Молекулу можно повернуть, и она останется той же молекулой. Но координаты всех атомов станут другими. EGNN — сеть для точек в пространстве. Она отвечает стрелками, куда сдвинуть каждую точку, и при повороте точек стрелки поворачиваются вместе с ними.
+example: Стрелка [2; 0; 0] смотрит вдоль оси X. Повернём её на 90° вокруг оси Z — получится [0; 2; 0], вдоль оси Y. Числа другие, а стрелку только повернули.
+first: Двигайте «Поворот вокруг физической оси Z, °»: на сцене в части 2 поворачиваются зелёные точки. «Ошибка вектора Δx, м» в части 3 при этом почти ноль: так читается запись вроде 8,89e-17.
+main: Повороты здесь не выучены на примерах: их учитывает само устройство блока. С галочкой «Нарушить симметрию» в расчёт попадает сама координата x, и ошибка обычно вырастает.
+[turn of [2; 0; 0] by orthogonalVector; error 8,89e-17 at the start, below 3e-16 for every angle around Z, 0,216 at 120° with «Нарушить симметрию». The texts do not say what happens to the scalar output or after a shift: these are the questions of the film and of the lab]
+
+## unit.frontier.neural-fields
+why: Представьте, что вы спрашиваете сеть: что находится вот в этом месте комнаты? Сеть отвечает, какой там цвет и какая плотность, то есть пусто там или нет. Так вся сцена хранится в весах сети. Это и есть neural field, «нейронное поле».
+example: Картинка здесь 12 × 12, то есть 144 пикселя. Через каждый пиксель идёт свой луч, и вдоль луча сеть спрашивают в 32 местах.
+first: Нажмите «Обучить поле +500»: ошибка «Проверочная MSE» под кнопками станет меньше, а на картинке в части 2 проступят два цветных облака. Потом нажмите «Показывать эталон»: это цель обучения.
+main: Сцена хранится в весах сети, поэтому камеру можно переставить и получить новую картинку. Здесь сеть учили на готовых цветах и плотностях, а не на фотографиях.
+[12 × 12 pixels, «Образцов на луч» = 32; «Проверочная MSE» 0,098288 → 0,001565 after «Обучить поле +500»; the picture then shows a blue and a red cloud. The texts do not say what a higher or zero density does: these are the questions of the film and of the lab]
 
 ## unit.frontier.dpo
 why: Человеку трудно поставить ответу оценку, но легко сказать, какой из двух ответов лучше. DPO учит модель по таким парам: вероятность лучшего ответа растёт, худшего — падает.
@@ -113,6 +148,13 @@ first: Выберите закрытый кусок ползунком «Скр�
 main: Цель задаёт вторая сеть, которая меняется медленно. Есть и пустое решение: на любую картинку обе сети выдают одни и те же числа. Ошибка тогда ноль, а пользы нет.
 [lab: «context encoder видит три патча из четырёх», «два latent target encoder», EMA control. The lab collapses from the zero start with the slow network on (MSE 0, variance 0), so the text does not say that the slow network prevents it; the zero start is left to the prediction of the lab]
 
+## unit.frontier.masked-text
+why: Обычно языковая модель пишет текст слева направо, по одному токену. Можно иначе: закрыть токены масками и открывать их шаг за шагом. Маска здесь играет роль шума: сеть учится её убирать. Токен в этом опыте — одна буква.
+example: Модель учат на четырёх строках: АБВГ, БВГА, ВГАБ и ГАБВ. Закроем в одной из них вторую букву: А?ВГ. Подходит только Б.
+first: Нажмите «Обучить denoiser · 100 шагов» (denoiser убирает шум). Потом нажимайте «Восстановить шаг», пока не исчезнут все [MASK], и прочитайте строку.
+main: Текст можно собирать не слева направо, а начиная с мест, в которых модель уверена больше всего. Опыт показывает это на четырёх строках, а не на настоящем языке.
+[four training rows of the lab; after «Обучить denoiser · 100 шагов» three presses of «Восстановить шаг» give А · Б · В · Г. The texts do not say from which side the model takes its hint: that is the film question]
+
 ## unit.frontier.kan
 why: В обычной сети на каждой связи стоит одно число — вес, а изгиб задаёт одна и та же заранее выбранная функция. В KAN на каждой связи стоит своя маленькая кривая, и учится сама кривая.
 example: Кривая здесь — ломаная линия из нескольких точек. Обучение двигает эти точки вверх и вниз.
@@ -120,8 +162,36 @@ first: Нажмите «+200 SGD» и сравните ошибки KAN и об�
 main: Выученную кривую на связи можно нарисовать и рассмотреть. Одно сравнение на маленькой задаче не говорит, какая сеть лучше вообще.
 [lab: «обучаемый сплайн первой степени: линейная интерполяция значений в узлах»; button «+200 SGD»]
 
-# Chapters that already open in plain words (keep, only reorder above the film)
-unit.advanced.vit, unit.advanced.moe, unit.advanced.denoisers, unit.frontier.egnn, unit.frontier.neural-fields, unit.frontier.masked-text, the four training labs, and every chapter of #vae #gan #diffusion #gnn #rl (their first paragraph «Представьте…» / «Попробуйте.» is good; today it sits below the film).
+## unit.frontier.vit-training
+why: Откуда сеть знает, что нарисовано на картинке? Ей показывают картинки с правильными ответами и шаг за шагом меняют веса. Здесь вы сами обучите маленький ViT. Он режет картинку на куски (патчи) и сравнивает их вниманием.
+example: Ответов здесь два: полосы вертикальные или горизонтальные. До обучения сеть верно называет 4 проверочные картинки из 8. Это 50%, как если бы за сеть бросали монету.
+first: Нажмите «80 шагов SGD»: веса изменятся 80 раз. Сравните до и после ошибку «validation CE» (она считается на проверочных картинках) и строку «Точность train».
+main: Никто не задавал сети правило для полос: веса подобрались по картинкам с ответами. Но здесь всего 40 весов и два узора: это ещё не узнавание фотографий.
+[accuracy 50% → 100%, «validation CE» 0,69356 → 0,07123 after 80 steps; the texts do not name the weights that hardly change: that is the film question]
+
+## unit.frontier.moe-training
+why: Трудную задачу легче разделить между двумя помощниками. Но кто решит, кому что отдать? В MoE («смесь экспертов») учатся сразу все: и помощники — эксперты, и роутер, который распределяет между ними работу.
+example: Цель — число без знака, |x|: из −1 получается 1, из 0 — 0, из 1 — 1. Одна прямая через эти три точки не пройдёт, а две справятся: −x слева от нуля и x справа.
+first: Нажмите «200 шагов SGD»: веса изменятся 200 раз. Сравните ошибку «validation MSE» до и после. На графике с линией «|x|» посмотрите, куда наклонён каждый эксперт.
+main: После обучения один эксперт отвечает в основном за отрицательные x, другой — за положительные. Но для каждого x здесь считают обоих экспертов, поэтому экономии пока нет.
+[«validation MSE» 0,33598 → 0,00569 after 200 steps; the winner is expert 2 for negative x and expert 1 for positive x, already at the start, so the text does not say that training alone divided the work]
+
+## unit.frontier.ssm-training
+why: Представьте: вам назвали число, потом отвлекли разговором, а в конце спросили, какое это было число. SSM (state space model) читает числа по одному и хранит короткую запись о прошлом. Здесь вы учите её помнить начало ряда.
+example: Сеть получает 6 чисел подряд, например (округлённо) 0,64; 0,01; −0,01; 0; −0,04; 0,01. Первое — сигнал, остальные — случайные помехи. Правильный ответ в конце ряда — 0,64.
+first: Найдите строку «Цель на последнем шаге» и сравните в ней цель и ответ. Потом нажмите «100 шагов SGD» — веса изменятся 100 раз — и сравните снова.
+main: Числа, от которых зависит память (A, B и C), никто не подбирал вручную: их нашло обучение. Память неточная: помехи попадают в неё вместе с сигналом, поэтому и после обучения ответ близок к цели, но не равен ей.
+[first validation row 0,638; 0,0097; −0,0124; −0,0016; −0,0376; 0,0109; answer 0,0068 → 0,5916 after 100 steps, goal 0,638. «Главное.» stands right below the question of the lab, so it does not say what A does at each step]
+
+## unit.frontier.denoiser-training
+why: Как нарисовать картинку из случайных пятен? Понемногу убирать из них шум, пока не останется рисунок. Для этого нужна сеть, которая умеет угадывать шум. Здесь вы обучите такую сеть и посмотрите, что она рисует.
+example: Картинка здесь — 16 клеток: в 8 клетках стоит 0,6, в 8 других −0,6. Узоров всего два: различаются левая и правая половины или верхняя и нижняя.
+first: Нажмите «160 шагов SGD»: веса изменятся 160 раз. Сравните ошибку «validation MSE» до и после. Чистого узора в «Полученный x₀» ещё не будет, это нормально.
+main: Угадать шум один раз и нарисовать картинку с нуля — разные задачи. При рисовании сеть вызывают 8 раз подряд, и каждый раз она продолжает со своего прошлого результата.
+[«validation MSE» 1,01663 → 0,14104 after 160 steps of the small U-Net; lab: «после 160 шагов обе сети ещё дают шум вместо узора». The texts do not say what the network receives or what the loss compares: these are the questions of the film and of the lab]
+
+# Chapters without an entry here
+Every chapter of #vae #gan #diffusion #gnn #rl: their first paragraph «Представьте…» / «Попробуйте.» does this job.
 
 # Button labels quoted in `first`
 All were read from the lab text dumps in t1280/. This check is done: `learning-lab/tests/chapter-openings.test.ts` renders each lab and looks for every label of `first`. Where a label differs, change the opening, not the lab.
