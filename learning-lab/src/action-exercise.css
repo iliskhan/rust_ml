@@ -9,9 +9,30 @@
 }
 .action-exercise h3 { margin-block: .4rem .7rem; }
 .action-exercise .button-row { flex-wrap: wrap; }
-.action-exercise button { max-width: 100%; white-space: normal; }
+:is(.action-exercise, .action-check) button { max-width: 100%; white-space: normal; }
 .action-exercise summary { cursor: pointer; }
-.action-exercise :is(button, summary):focus-visible { outline: 3px solid var(--accent, #27694e); outline-offset: 3px; }
+:is(.action-exercise, .action-check) :is(button, summary):focus-visible { outline: 3px solid var(--accent, #27694e); outline-offset: 3px; }
+.action-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 1rem;
+  padding: 10px 1rem;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--green);
+  border-radius: 7px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.action-check p { flex: 1 1 18rem; max-width: 72ch; font-size: .9375rem; line-height: 1.5; }
+/* On a low window the check stays in its place after the lab and covers nothing. */
+@media (min-height: 480px) {
+  .action-check { position: sticky; bottom: 0; z-index: 1; }
+  /* A focused control stops above the check. The button of the check itself lies inside this padding. */
+  html:has(.lesson-body:not([hidden]) .action-check) { scroll-padding-bottom: 11rem; }
+  .action-check button { scroll-margin-bottom: -11rem; }
+}
 @media (max-width: 380px) {
   .action-exercise { padding: .8rem; }
   .action-exercise .button-row button { width: 100%; }

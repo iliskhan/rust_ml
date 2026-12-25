@@ -1,7 +1,7 @@
 import { useCourseSection } from './useCourseSection';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, quadratic, XOR_DATA, type OptimizerKind, type OptimizerOptions, type OptimizerState } from './math';
-import { Chart, Exercise, Range, fmt } from './ui';
+import { Chart, Exercise, Range, fmt, fmtPlain } from './ui';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { Scene3D } from './ThreeD';
 import { functionSurface, quadraticHeight, networkHeight } from './lessonSceneMath';
@@ -86,7 +86,7 @@ export function OptimizerLesson() {
         <div className="button-row"><button className="primary" onClick={() => { if (!running && !finished) step(); }} aria-disabled={running || finished}>Один шаг</button><button onClick={() => { if (running || !finished) setRunning(v => !v); }} aria-disabled={!running && finished}>{running ? 'Пауза' : 'Авто'}</button><button onClick={reset}>Сброс</button></div>
         <p className="note">Когда вы открываете понятие или другой урок, автоматические шаги останавливаются. Продолжить можно кнопкой «Авто».</p>
         <p className="note">Изменение настройки перезапускает все траектории. Максимум 160 шагов.</p>
-        <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmt(v)).join('; ')}</td><td>{fmt(quadratic(tracks[k].state.params).loss)}{tracks[k].stopped && ' · остановлен: уход за |50|'}</td></tr>)}</tbody></table>
+        <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmtPlain(v)).join('; ')}</td><td>{fmtPlain(quadratic(tracks[k].state.params).loss)}{tracks[k].stopped && ' · остановлен: уход за |50|'}</td></tr>)}</tbody></table>
       </section>
       <section className="panel"><h3>Траектории на поверхности потерь</h3>
         <div className="surface-plot"><svg viewBox="0 0 440 290" role="img" aria-label="Траектории SGD, momentum и Adam на эллиптических линиях уровня L. Общий старт: x минус 3, y 1,5.">
@@ -192,7 +192,7 @@ export function NetworkLesson() {
       <label>Оптимизатор<select value={kind} onChange={e => { setKind(e.target.value as OptimizerKind); reset(); }}>{kinds.map(k => <option value={k} key={k}>{names[k]}</option>)}</select></label>
       <Range label="Скорость обучения η" value={lr} min={.005} max={.1} step={.005} onChange={v => { setLr(v); reset(); }} /></div>
       <div className="button-row"><button className="primary" aria-disabled={blocked} onClick={() => { if (!blocked) train(100); }}>100 шагов</button><button aria-disabled={blocked} onClick={() => { if (!blocked) train(1); }}>Один шаг</button><button aria-disabled={!running && finished} onClick={() => { if (running || !finished) setRunning(v => !v); }}>{running ? 'Пауза' : 'Автообучение'}</button><button onClick={() => reset()}>Сброс</button></div>
-      <p className="result">Шаг {state.step} · BCE <strong>{fmt(result.loss, 5)}</strong> · верных классов {result.predictions.filter((v, i) => Number(v >= .5) === XOR_DATA[i].target).length}/4</p>
+      <p className="result">Шаг {state.step} · BCE <strong>{fmtPlain(result.loss, 5)}</strong> · верных классов {result.predictions.filter((v, i) => Number(v >= .5) === XOR_DATA[i].target).length}/4</p>
       <p className="note network-training-status" role="status">{state.step >= 4000 ? 'Достигнут предел: 4000 шагов. Сброс начинает новый опыт.' : running ? 'Автообучение XOR идёт.' : `Обучение XOR на паузе. Итоговый шаг: ${state.step}.`}</p>
       <p className="note">Одинаковый seed, метод и скорость дают тот же эксперимент после сброса. При Adam, η = 0,03 все предложенные seed решают XOR за 3000 шагов. Другие настройки могут обучаться медленнее.</p>
     </section><section className="panel"><h3>Потеря по мере обучения</h3><Chart series={[{ name: 'Средняя BCE', points: history }]} xLabel="Шаг оптимизатора" yLabel="Потеря L" xDomain={[0, Math.max(1, state.step)]} yDomain={[0, Math.max(...history.map(p => p.y)) * 1.05]} /><table className="data-table"><caption>Предсказания четырёх примеров · порог 0,5</caption><thead><tr><th scope="col">Вход</th><th scope="col">Цель</th><th scope="col">p(класс 1)</th><th scope="col">Класс</th></tr></thead><tbody>{XOR_DATA.map((d, i) => <tr key={i}><th scope="row">{d.input.join('; ')}</th><td>{d.target}</td><td>{fmt(result.predictions[i], 4)}</td><td>{Number(result.predictions[i] >= .5)} {Number(result.predictions[i] >= .5) === d.target ? '✓' : '×'}</td></tr>)}</tbody></table></section></div>

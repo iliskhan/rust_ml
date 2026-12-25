@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { sharedGraph, mse } from '../src/math.ts'
-import { NEURON_PRACTICE_START, MSE_PRACTICE_START, BACKPROP_PRACTICE_START, checkNeuronPractice, checkMsePractice, checkBackpropPractice } from '../src/actionExerciseMath.ts'
+import { NEURON_PRACTICE_START, MSE_PRACTICE_START, BACKPROP_PRACTICE_START, checkNeuronPractice, checkMsePractice, checkBackpropPractice, checkText } from '../src/actionExerciseMath.ts'
 
 test('all practice starts need an actual action before success', () => {
   assert.equal(checkNeuronPractice(NEURON_PRACTICE_START).passed, false)
@@ -10,6 +10,30 @@ test('all practice starts need an actual action before success', () => {
   assert.equal(checkBackpropPractice(BACKPROP_PRACTICE_START).passed, false)
   assert.equal(mse(MSE_PRACTICE_START, [1, 2, 3]).loss, 0.5)
   assert.ok(Math.abs(sharedGraph(1.2, 0.8, 1).values.loss - 0.38860928) < 1e-12)
+})
+
+test('the first failed check names the direction without the answer, the second one names the threshold', () => {
+  const neuron = checkNeuronPractice(NEURON_PRACTICE_START)
+  assert.equal(checkText(neuron, false), 'Сейчас z = −1, a = 0. Выход появится, когда z станет больше нуля. Увеличьте b.')
+  assert.match(checkText(neuron, true), /Нужно b > 1; при b = 1 выход ещё нулевой/)
+  const mse = checkMsePractice(MSE_PRACTICE_START)
+  assert.equal(checkText(mse, false), 'Сейчас ŷ₃ = 4, MSE = 0,5. Третье предсказание больше своей цели. Уменьшите ŷ₃.')
+  assert.match(checkText(mse, true), /Приблизьте ŷ₃ к цели 3/)
+  assert.match(checkText(checkMsePractice([1.5, 1.5, 2]), false), /меньше своей цели\. Увеличьте ŷ₃/)
+  assert.equal(checkText(checkBackpropPractice(BACKPROP_PRACTICE_START), false), 'Сейчас L = 0,3886. Градиент ∂L/∂w больше нуля: если немного увеличить w, потеря L вырастет. Уменьшите w.')
+  assert.match(checkText(checkBackpropPractice(BACKPROP_PRACTICE_START), true), /∂L\/∂w = 3,0891/)
+  assert.match(checkText(checkBackpropPractice({ ...BACKPROP_PRACTICE_START, w: 0.3 }), false), /меньше нуля: .* станет меньше\. Увеличьте w/)
+  // A success, a changed input and a skipped step have one text, so they do not use up the first level.
+  for (const only of [checkNeuronPractice({ ...NEURON_PRACTICE_START, bias: 2 }), checkNeuronPractice({ ...NEURON_PRACTICE_START, x1: 0 }), checkMsePractice([1, 1.5, 4]), checkBackpropPractice({ ...BACKPROP_PRACTICE_START, w: 0.5 })]) {
+    assert.equal(only.direction, undefined)
+    assert.equal(checkText(only, false), only.feedback)
+  }
+})
+
+test('the check of a task sticks to the bottom of the window, and a focused control stops above it', () => {
+  const css = readFileSync(new URL('../src/action-exercise.css', import.meta.url), 'utf8')
+  assert.match(css, /@media \(min-height: 480px\) \{\s+\.action-check \{ position: sticky; bottom: 0;/)
+  assert.match(css, /html:has\(\.lesson-body:not\(\[hidden\]\) \.action-check\) \{ scroll-padding-bottom: \d+rem; \}/)
 })
 
 test('ReLU needs strictly positive preactivation while only bias changes', () => {
