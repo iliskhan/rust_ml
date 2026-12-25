@@ -6,7 +6,7 @@ import { createServer, type ViteDevServer } from 'vite'
 import { gradedFixtures, guessableQuiz, originalExercise, practiceRelease, practiceTopics, type PracticeExercise } from '../src/practice/all-catalog.ts'
 import { optionOrder } from '../src/optionOrder.ts'
 import { LocalPracticeStore, practiceStorageKey, type PracticeScope } from '../src/practice/local-progress.ts'
-import { hideExamplesUntilQuiz } from '../src/practice/practice-overlays.ts'
+import { hideExamplesUntilQuiz, quizMistakes } from '../src/practice/practice-overlays.ts'
 import { readLearningProgress } from '../src/practice/progress/learning-progress.ts'
 
 // The project has no DOM library, so this file drives the real component with the few hooks it uses.
@@ -499,7 +499,7 @@ test('work that another place adds opens the code, an answer given here does not
   const id = 'unit.neuron.dense.guided', rust: PracticeScope = { releaseId: practiceRelease, exerciseId: id, language: 'rust' }
   const root = show(id)
   await answerWith(root, id, false)
-  assert.match(visible(root.tree), /Не совпало\. Ответ пока не показываем/); assert.equal(code(root).props.open, false)
+  assert.match(visible(root.tree), /Не совпало\. .+ Попробуйте ещё раз\./); assert.equal(code(root).props.open, false)
   await store().saveDraft(rust, 'fn mine() {}', 0); await settle(root)
   assert.equal(code(root).props.open, true); assert.match(visible(root.tree), /Rustверсия 1/)
   code(root).props.onToggle({ currentTarget: { open: false } }); root.render()
@@ -613,7 +613,7 @@ test('a hand answer is compared before the result is in the page', () => {
 })
 
 test('a miss shows no answer, and only the first answer counts as the first try', async () => {
-  const id = 'unit.neuron.affine.guided', { quiz: { options, correctIndex, explanation } } = affine.exercises[0], answer = options[correctIndex]
+  const id = 'unit.neuron.affine.guided', { quiz: { options, correctIndex, explanation } } = affine.exercises[0], answer = options[correctIndex], reasons = optionOrder(options).filter(index => index !== correctIndex).map(index => quizMistakes[id][index])
   const verdict = (root: Root) => text(all(root, node => node.props.role === 'status' && node.props['aria-live'] === 'polite' && !node.props.className)[0])
   let root = show(id)
   await answerWith(root, id, true)
@@ -625,7 +625,7 @@ test('a miss shows no answer, and only the first answer counts as the first try'
   root = show(id)
   assert.equal(summary(root), 'В этой теме пока нет записанных ответов. Код не проверялся. Все следующие темы открыты.')
   await answerWith(root, id, false)
-  assert.equal(verdict(root), 'Не совпало. Ответ пока не показываем: пересчитайте и выберите снова.')
+  assert.equal(verdict(root), `Не совпало. ${reasons[0]} Попробуйте ещё раз.`)
   assert.ok(!button(root, 'Показать разбор') && !button(root, 'Следующее задание') && !text(root.tree).includes(explanation))
   await answerWith(root, id, true)
   assert.equal(verdict(root), `Верно со второй попытки. ${explanation}`); assert.match(summary(root), /^Вопросы: 0 из 3/)
@@ -641,7 +641,7 @@ test('a miss shows no answer, and only the first answer counts as the first try'
 
   root = show(id)
   await answerWith(root, id, false); await answerWith(root, id, false, 1)
-  assert.equal(verdict(root), 'Снова не совпало.'); assert.ok(!text(root.tree).includes(explanation))
+  assert.equal(verdict(root), `Снова не совпало. ${reasons[1]}`); assert.ok(!text(root.tree).includes(explanation))
   button(root, 'Показать разбор').props.onClick(); root.render()
   assert.equal(verdict(root), `Правильный ответ: «${answer}». ${explanation}`)
   assert.ok(button(root, 'Показать разбор'), 'the pressed button stays, so the focus stays'); assert.ok(button(root, 'Следующее задание'))
@@ -652,6 +652,9 @@ test('a miss shows no answer, and only the first answer counts as the first try'
   const discussion = practiceTopics.flatMap(topic => topic.exercises).find(guessableQuiz)!
   root = show(discussion.id)
   assert.match(text(quiz(root)), /^Вопрос для обсуждения/)
+  // No text for the chosen option: the common one.
+  await answerWith(root, discussion.id, false); assert.equal(verdict(root), 'Не совпало. Ответ пока не показываем: пересчитайте и выберите снова.')
+  await answerWith(root, discussion.id, false, 1); assert.equal(verdict(root), 'Снова не совпало.')
   await answerWith(root, discussion.id, true)
   assert.match(verdict(root), /^Верно\. .*объясните вслух, почему/); assert.match(summary(root), /^Вопросы: 0 из [12] с первой попытки\. Вопросы для обсуждения в счёт не входят\./)
   root.unmount()
