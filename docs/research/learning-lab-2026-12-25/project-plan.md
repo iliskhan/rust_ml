@@ -13,7 +13,7 @@ A review of the build changed four more things:
 - The wrong option about the only best answer named the answer of the first field («Считать ответ 6…», «…ровно посередине…»). Now both cases have the same options without a number.
 - The bridge to `#neuron` said «вклады … вес». A weight is «баллы за одну штуку», so the text names that pair.
 - In a low window the new hint, the solution and the verdict of a prediction are scrolled into view (`FirstSteps.tsx`, `PredictionExperiment.tsx`), and `first-steps.css` keeps the label of a focused field in view. This holds for the missions too, and the verdict for every page with a prediction.
-- The second press of a double click no longer takes the focus from an unfinished answer, and the second click neither opens another hint nor clears the result of a prediction.
+- The second press of a double click no longer takes the focus from an unfinished answer or from a pressed button, and the second click neither opens another hint nor clears the result of a prediction.
 
 Design in one paragraph: the project is a ninth page of `#start` with the id `p1`. It is drawn by the existing mission shell from the same data shape (`MissionContent`), keeps the four step names, and is stored as one more entry of `missions` in the record `rustml-first-steps-v1`. It is not a mission: the list and the texts keep «восемь миссий», the position line says «Проект после восьми миссий». No new component, no new block type, no CSS, no change in `firstStepsRecord.ts`. One small shell extension (section 5.6 item 8): on the project page the steps «Новый случай» and «Итог» wait for the prediction, because they continue the same story and would name its answer.
 

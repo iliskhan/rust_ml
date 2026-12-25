@@ -12,7 +12,7 @@ The small project after mission 8 has its own section after section 9 and its ow
 Basis labels used in this file: **[measured]** = computed by the script or counted in the browser; **[judgment]** = my design choice, not observed with a learner.
 No text in this file was tried with a real 12-year-old.
 
-Sections 4–9 and «Проект после миссии 8» repeat the texts of `learning-lab/src/firstStepsMissions.ts` and the messages of `checkMission`: the missions as release 2 shows them, the last button of mission 8 and the project as release 3 shows them. When they differ, the code is right.
+Sections 4–9 and «Проект после миссии 8» repeat the texts of `learning-lab/src/firstStepsMissions.ts` and the messages of `checkMission`: the missions as release 2 shows them, the last button of mission 8 and the project as release 3 shows them. When they differ, the code is right. Section 1 is the design of release 1: the page has no button `Дальше` that reveals lines and no link `Мне это знакомо — к следующей миссии →`.
 
 ---
 
@@ -1327,6 +1327,8 @@ Body, exact:
 > | добавка | смещение | b |
 > | итог | взвешенная сумма | z |
 >
+> Добавка — это число, которое прибавляют один раз ко всему итогу.
+>
 > Маленькая цифра внизу — это номер: x₁ — первый вход, x₂ — второй. Буква — просто короткое имя числа.
 >
 > **Корзина для этого урока:** 2 яблока по 2 балла, 3 груши по 1 баллу, добавка 1. Итог: 2 × 2 + 3 × 1 + 1 = 8.
@@ -1336,7 +1338,7 @@ Body, exact:
 > **Что здесь новое — по одному:**
 > 1. Числа бывают дробными (0,8) и меньше нуля (−0,4). Если вход больше нуля, вес меньше нуля уменьшает итог, а не увеличивает.
 > 2. После суммы стоит ещё один шаг — активация. ReLU оставляет число как есть, если оно больше нуля, и превращает в ноль, если меньше. Для нашей корзины: было 8 — осталось 8.
-> 3. Слова «вектор», «скалярное произведение» и «производная» можно пока пропустить. Блок «Напишите свой фрагмент» — про код; он по желанию.
+> 3. Слова «вектор», «скалярное произведение» и «производная» можно пока пропустить. Блок «Практика кодом — по желанию» — про код; его можно пропустить.
 >
 > `Вернуться к «Первым шагам»` (`#start`)
 

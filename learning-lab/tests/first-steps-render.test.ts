@@ -187,6 +187,8 @@ test('the missions page', async t => {
       assert.match(source, /<form key=\{instance\} [^\n]*onClick=\{event => \{ if \(event\.detail > 1\) event\.preventDefault\(\); \}\}>/);
       // Its press does not take the focus from the unfinished answer, but in a field it selects the number.
       assert.match(source, /onMouseDown=\{event => \{ if \(event\.detail > 1 && !\(event\.target as Element\)\.closest\('input, select'\)\) event\.preventDefault\(\); \}\}/);
+      // The second press of a double click on a button that has moved away does not take its focus.
+      assert.match(source, /<section className="panel first-steps-step" [^\n]*onMouseDown=\{event => \{ if \(event\.detail > 1 && document\.activeElement\?\.matches\('button'\)\) event\.preventDefault\(\); \}\}>/);
       // New help is scrolled into view, and a double click opens one help only.
       assert.match(source, /if \(index !== opened \|\| detail > 1\) return;\n    flushSync\([^\n]*\n    help\.current\?\.children\[index\]\.scrollIntoView\(\{ block: 'nearest' \}\);/);
       assert.match(source, /<div ref=\{help\} aria-live="polite">\n      \{\[\.\.\.hints, solution\]/);

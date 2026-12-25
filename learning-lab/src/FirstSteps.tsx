@@ -34,7 +34,9 @@ export function judge(id: MissionId, instance: InstanceId, answers: number[], be
 
 function Step({ mission, step, children }: { mission: MissionId; step: StepId; children: ReactNode }) {
   const id = `${mission}-${step}`;
-  return <section className="panel first-steps-step" aria-labelledby={id}>
+  // The first click of a double click on a button can move the page, so the second press lands on plain text: it must not take the focus from the button.
+  // A double click on a word still selects it, because its first press has already moved the focus.
+  return <section className="panel first-steps-step" aria-labelledby={id} onMouseDown={event => { if (event.detail > 1 && document.activeElement?.matches('button')) event.preventDefault(); }}>
     <h3 id={id} className="lesson-anchor" tabIndex={-1}>{steps[step]}</h3>
     <p className="note first-steps-position">{missionIds.includes(mission) ? `Миссия ${missionIds.indexOf(mission) + 1} из ${missionIds.length}` : 'Проект после восьми миссий'} · шаг {stepIds.indexOf(step) + 1} из {stepIds.length}</p>
     {children}
