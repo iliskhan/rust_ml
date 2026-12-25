@@ -1,0 +1,32 @@
+.first-steps-list{margin-bottom:28px}
+.first-steps-list>[role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:9px}
+.first-steps-list button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left}
+.first-steps-list button strong{font-size:1rem;font-weight:650}
+.first-steps-list button span{font-weight:400}
+.first-steps-list .note{margin-top:12px;font-size:.875rem;color:var(--muted)}
+.first-steps-step :is(ol,ul){margin:14px 0;padding-left:1.4rem;max-width:72ch;line-height:1.7}
+.first-steps-step li+li{margin-top:6px}
+.first-steps-step .first-steps-position{margin:-8px 0 14px}
+.first-steps-step .data-table{font-size:.9375rem;overflow-wrap:normal}
+.first-steps-step .data-table :is(caption,thead th){font-size:.875rem}
+.first-steps-step .button-row button{font-size:.875rem}
+/* A circle and a square: the two kinds differ without colour. */
+.first-steps-things{display:flex;flex-wrap:wrap;gap:16px 28px;margin:16px 0;font-size:.9375rem}
+.first-steps-things>div>div{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.first-steps-things span{display:flex;align-items:center;justify-content:center;gap:.6rem;min-width:2.5rem;height:2.5rem;padding:0 6px;border:2px solid var(--green);border-radius:50%;font-weight:600}
+.first-steps-things>div:last-child span{border-radius:4px;border-color:var(--orange)}
+.first-steps-things s{font-weight:400;color:var(--muted);text-decoration-thickness:2px}
+.first-steps-bars{display:grid;gap:10px;margin:16px 0;font-size:.9375rem}
+.first-steps-bars>div>div{display:flex;gap:3px;margin-top:4px}
+.first-steps-bars span{width:1rem;height:1rem;border:2px solid var(--green)}
+.first-steps-bars>div:last-child span{border-color:var(--orange)}
+.first-steps-answers{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin:18px 0 12px}
+.first-steps-answers input{width:9rem;min-height:44px;padding:6px 10px;border:1px solid var(--field-border);border-radius:6px;background:var(--paper);color:var(--deep);font-size:1rem}
+.first-steps-answers input[aria-invalid=true]{border-color:#a14426}
+.first-steps-setting{min-width:0;margin:18px 0;padding:12px 16px 14px;border:1px solid var(--line);border-radius:8px}
+.first-steps-setting legend{padding:0 6px;font-weight:600}
+.first-steps-setting .range-control{margin-top:12px}
+.first-steps-scheme{display:grid;gap:4px;margin:16px 0;padding:14px 16px;background:var(--soft);border-radius:7px}
+.first-steps-step>div+p,.first-steps-step>p+button{margin-top:12px}
+.first-steps-bridge{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+@media(max-width:560px){.first-steps-answers label{flex:1 1 100%}}
