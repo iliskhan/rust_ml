@@ -105,13 +105,12 @@ console.log('flashlight 5: batteries rule', freshBat, 'stickers rule', freshStic
 if (process.argv[2]) {
   // ---- The order of the options on the page (FIT-2): the right one, index 0 in the data, is not the first radio button and not the longest text.
   const { optionOrder } = await import(pathToFileURL(`${process.argv[2]}/src/optionOrder.ts`).href);
-  const choice = n => ['Выяснить причину: ошибка в записи, пропущенный признак или другие условия', `Считать ответ ${n} единственным лучшим: он стоит ровно посередине между записями`, 'Записать, что причина — случайность, и больше ничего не выяснять'];
-  for (const n of [6, 9]) {
-    const options = choice(n), order = optionOrder(options);
-    assert.notEqual(order[0], 0, `case with ${n}: the right option is the first on the page`);
-    assert.ok(options[0].length < Math.max(...options.map(o => o.length)), 'the right option is the longest');
-    console.log(`choice with ${n}: page order ${order.join(' ')} | lengths ${options.map(o => o.length).join('/')}`);
-  }
+  // Both cases have the same options. None of them names the answer of the rule: the first field asks for it.
+  const options = ['Выяснить причину: ошибка в записи, пропущенный признак или другие условия', 'Считать ответ правила единственным лучшим: его общий промах самый маленький', 'Записать, что причина — случайность, и больше ничего не выяснять'], order = optionOrder(options);
+  assert.notEqual(order[0], 0, 'the right option is the first on the page');
+  assert.ok(options[0].length < Math.max(...options.map(o => o.length)), 'the right option is the longest');
+  for (const option of options) assert.doesNotMatch(option, /\d|посередине/);
+  console.log(`choice: page order ${order.join(' ')} | lengths ${options.map(o => o.length).join('/')}`);
   const predict = ['С числом батареек', 'С числом наклеек', 'Одинаково'];
   assert.notEqual(optionOrder(predict)[0], 0);
   console.log('prediction: page order', optionOrder(predict).map(i => predict[i]).join(' | '));

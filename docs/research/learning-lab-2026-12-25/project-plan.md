@@ -9,6 +9,12 @@ Revision 2: the plan after two critics. Every issue has one line in section 8.
 - `first-steps.css`: a long option of a choice has 6 px above and below it, and the radio button keeps its size. Without it the options of 4.3 ran together at 390 and 320 px. Options of one line look as before.
 - `FirstSteps.tsx`, `rich`: «№» stays on one line with its number. In the second field label of both cases a no-break space does the same.
 
+A review of the build changed four more things:
+- The wrong option about the only best answer named the answer of the first field («Считать ответ 6…», «…ровно посередине…»). Now both cases have the same options without a number.
+- The bridge to `#neuron` said «вклады … вес». A weight is «баллы за одну штуку», so the text names that pair.
+- In a low window the new hint, the solution and the verdict of a prediction are scrolled into view (`FirstSteps.tsx`, `PredictionExperiment.tsx`), and `first-steps.css` keeps the label of a focused field in view. This holds for the missions too, and the verdict for every page with a prediction.
+- The second press of a double click no longer takes the focus from an unfinished answer, and the second click neither opens another hint nor clears the result of a prediction.
+
 Design in one paragraph: the project is a ninth page of `#start` with the id `p1`. It is drawn by the existing mission shell from the same data shape (`MissionContent`), keeps the four step names, and is stored as one more entry of `missions` in the record `rustml-first-steps-v1`. It is not a mission: the list and the texts keep «восемь миссий», the position line says «Проект после восьми миссий». No new component, no new block type, no CSS, no change in `firstStepsRecord.ts`. One small shell extension (section 5.6 item 8): on the project page the steps «Новый случай» and «Итог» wait for the prediction, because they continue the same story and would name its answer.
 
 ---
@@ -95,8 +101,7 @@ case A: rule 6; totals for answers 4..8: 4 2 2 2 4 | right fields 6 2 2 2 | exac
 case B: rule 9; totals for answers 6..12: 6 4 4 4 4 4 6 | right fields 9 4 4 4 | exact № 8: 8 × 3 = 24
 batteries totals 36 18 0 18 → best 3 | stickers totals 39 30 33 48 → best 2
 flashlight 5: batteries rule 15 stickers rule 4 recorded 15
-choice with 6: page order 1 2 0 | lengths 73/77/64
-choice with 9: page order 1 2 0 | lengths 73/77/64
+choice: page order 2 0 1 | lengths 73/75/64
 prediction: page order Одинаково | С числом батареек | С числом наклеек
 record: the published firstStepsRecord.ts reads, labels and keeps missions.p1
 all assertions passed
@@ -107,7 +112,7 @@ Run in this folder: `node check-project.mjs ../../../learning-lab`. With the pat
 - no known record (training rows, № 5, № 8) has the input of the cards of case A or of case B; the mutation «one more record 2 batteries, 6 hours» gives the totals 3, 2, 3 for the answers 5, 6, 7;
 - flashlight № 5 for both rules; № 5 and № 8 are exact and have inputs that the training rows lack;
 - for A and B: no answer from 0 to 20 hits both cards, every answer between the records ties, every answer outside is worse; every distractor differs from the right number of its field; the «прибавить 3» collision in A and its absence in B;
-- the page order of the options of 4.3/4.4: the right option is not the first radio button and not the longest text; the right option of the prediction is not the first;
+- the page order of the options of 4.3/4.4: the right option is not the first radio button and not the longest text, and no option names the answer of the rule; the right option of the prediction is not the first;
 - the storage claims of section 5.4; an opened project without a case event has no `instances` (this keeps the case closed, 5.6 item 8); with blocked storage `writeMission` still returns the record with the result.
 
 ---
@@ -180,10 +185,10 @@ Before the prediction the step shows only (shell text, 5.6 item 8): «Этот �
   4. «Общий промах на них же, если бы правило ответило 7» → 2
 - `choice`: question «Представь, что эти записи настоящие. Что стоит сделать дальше?». Options in the data (index 0 is right):
   0. «Выяснить причину: ошибка в записи, пропущенный признак или другие условия»
-  1. «Считать ответ 6 единственным лучшим: он стоит ровно посередине между записями»
+  1. «Считать ответ правила единственным лучшим: его общий промах самый маленький»
   2. «Записать, что причина — случайность, и больше ничего не выяснять»
 
-  Page order from the real `optionOrder` (run): 1, 2, 0, so the right option is the third radio button. Lengths 73/77/64: the right one is not the longest.
+  Page order from the real `optionOrder` (run): 2, 0, 1, so the right option is the second radio button. Lengths 73/75/64: the right one is not the longest.
 - `hints` (they name no answer, as in the missions; only the solution does):
   1. «Ответ правила: число батареек умножь на настройку 3. Общий промах — это два промаха вместе: у фонарика № 6 и у фонарика № 7.»
   2. «Батареек 2, за каждую 3 часа. Сравни ответ правила с записью № 6 (5 часов) и с записью № 7 (7 часов): сколько часов не совпало у каждого? Так же посчитай для ответа 5 и для ответа 7.»
@@ -218,7 +223,7 @@ Unfinished entries, verdicts («Верно. Ты решил это сам, с п
   2. «Общий промах правила на фонариках № 9 и № 10» → 4
   3. «Общий промах на них же, если бы правило ответило 7» → 4
   4. «Общий промах на них же, если бы правило ответило 11» → 4
-- `choice`: the same question. Options: 0. «Выяснить причину: ошибка в записи, пропущенный признак или другие условия»; 1. «Считать ответ 9 единственным лучшим: он стоит ровно посередине между записями»; 2. «Записать, что причина — случайность, и больше ничего не выяснять». Page order (run): 1, 2, 0.
+- `choice`: the same question. Options: 0. «Выяснить причину: ошибка в записи, пропущенный признак или другие условия»; 1. «Считать ответ правила единственным лучшим: его общий промах самый маленький»; 2. «Записать, что причина — случайность, и больше ничего не выяснять». Page order (run): 2, 0, 1.
 - `hints`:
   1. «Ответ правила: число батареек умножь на настройку 3. Общий промах — это два промаха вместе: у фонарика № 9 и у фонарика № 10.»
   2. «Батареек 3, за каждую 3 часа. Сравни ответ правила с записью № 9 (7 часов) и с записью № 10 (11 часов): сколько часов не совпало у каждого? Так же посчитай для ответа 7 и для ответа 11.»
@@ -264,7 +269,7 @@ Before the prediction the step shows instead of the summary (shell text, 5.6 ite
 9. «**Чего здесь не было:**»
 10. List (`points`): «настоящих измерений: все числа придуманы;», «правил с двумя признаками сразу;», «других мерок, кроме общего промаха.»
 
-`bridge` (new text; the old bridge of mission 8 said «те же вклады и добавка», and nothing above it on the project page is called so): «В уроке «Нейрон и слои» — вклады и добавка из миссий 1 и 5, но слова другие: вес и смещение. Там появятся дробные числа и числа меньше нуля. Если станет трудно — возвращайся сюда.»
+`bridge` (new text; the old bridge of mission 8 said «те же вклады и добавка», and nothing above it on the project page is called so): «В уроке «Нейрон и слои» итог тоже складывают из вкладов и добавки, как в миссиях 1 и 5. Но слова там другие: баллы за одну штуку называют весом, а добавку — смещением. Там появятся дробные числа и числа меньше нуля. Если станет трудно — возвращайся сюда.»
 Then the existing link «Дальше: один нейрон считает так же →».
 
 ---
@@ -391,11 +396,11 @@ All in the existing files; `node --test tests/*.test.ts`. In `first-steps-render
 | 6 | `first-steps.test.ts` | Record: after `writeMission(storage, 'p1', 'A', 'right')` the raw value decodes with status `ok`, a later mission event leaves `missions.p1` equal, a release-2 record without `p1` reads unchanged, `missionLabel` of the entry is «решено самостоятельно»; after only `open` the entry has no instances. | Store the project under instance `'C'` or under a new top-level key with a changed `version`. |
 | 7 | `first-steps.test.ts` | `missionTitles` still has exactly the eight published names (existing assertion at line 44 stays); `pageTitles` has nine keys, the last is `p1`. | Add the project to `missionTitles`. |
 | 8 | `first-steps-render.test.ts` | `#start?topic=p1` with a stored record `missions.p1 = { openedAt: 1, instances: { A: item(null, { hints: 1 }) } }`: `h2` is the project title; text has «Проект после восьми миссий · шаг 4 из 4» and still «Миссия 8 из 8 · шаг 4 из 4»; caption «Записи о четырёх фонариках (придуманные)»; four field labels; 3 radio buttons `p1-choice`; «Показать решение»; «Запомни одно»; no «NaN», «undefined», «[object Object]», no «вы/ваш». | Draw the project outside `pageIds` (heading stays of mission 1); pass no `started`. |
-| 9 | `first-steps-render.test.ts` | Nothing gives the prediction away. With an empty record the whole text of `#start?topic=p1` has none of «за каждую батарейку 3 часа», «Выбор признака», «0 против 30», «Настройка 3 закреплена. Правило», «Вместе 30» (each checked: none of them stands in a visible text of missions 1–8; «лучшая настройка 3» does stand in the scheme of mission 7, so it is not in this list), and has «Сначала сделай прогноз в шаге «Прогноз и опыт»» and «Итог откроется после прогноза.»; no `p1-choice` radio button. | Move the outcome blocks into `example`; draw `newCase` or the summary without `closed`. |
+| 9 | `first-steps-render.test.ts` | Nothing gives the prediction away. With an empty record the whole text of `#start?topic=p1` has none of «за каждую батарейку 3 часа», «Выбор признака», «0 против 30», «Настройка 3 закреплена. Правило», «Вместе 30» (each checked: none of them stands in a visible text of missions 1–8; «лучшая настройка 3» does stand in the scheme of mission 7, so it is not in this list), and has «Сначала сделай прогноз в шаге «Прогноз и опыт»» and «Итог откроется после прогноза.»; no `p1-choice` radio button. | Move the outcome blocks into `example`; draw `newCase` or the summary without `closed`; count the entry of an opened page as `started` (caught by test 11). |
 | 10 | `first-steps-render.test.ts` (changed assertion at lines 69–71) | The seven «Следующая миссия» names stay; one button «Дальше — «Проект: сколько часов светит фонарик» →»; exactly one `href="#neuron"`, after `id="p1-summary"`, also with an empty record. | Leave the `#neuron` link in mission 8; hide the bridge link when `closed`. |
 | 11 | `first-steps-render.test.ts` | The list has 9 buttons; the ninth has no number and, with an empty record, the label «не открыт»; with a record «решено с подсказкой». The existing loop over `Object.keys(missions)` now also proves that the project body is hidden when another page is open. | Label «не открыта» for the project. |
 | 12 | `first-steps-render.test.ts`, `judge` | An empty field 3 of `p1` gives «…: введи целое число цифрами.» and no attempt; no chosen option gives «Представь, что эти записи настоящие. Что стоит сделать дальше?» — выбери один ответ. | Count an unfinished entry as `wrong`. |
-| 13 | `first-steps-render.test.ts` (test «the texts of a case hold its numbers, and only the solution names the answer») | For `p1` A and B: no text of `story` and `hints` contains «отвечает», «промах» or «=» followed by a space and a digit (three alternatives of one regular expression); the solution has «2 × 3 = 6» / «3 × 3 = 9» and «0 + 2 = 2» / «0 + 4 = 4». | Put «Правило отвечает 6» back into hint 2. |
+| 13 | `first-steps-render.test.ts` (test «the texts of a case hold its numbers, and only the solution names the answer») | For `p1` A and B: no text of `story` and `hints` contains «отвечает», «промах» or «=» followed by a space and a digit (three alternatives of one regular expression), and no option of the choice has a digit or «посередине»; the solution has «2 × 3 = 6» / «3 × 3 = 9» and «0 + 2 = 2» / «0 + 4 = 4». | Put «Правило отвечает 6» back into hint 2. |
 | 14 | `first-steps-render.test.ts` (changed constants) | `none` is «Новых случаев здесь пока нет.»; the blocked-storage note matches «Дойти до конца можно, но отметка пропадёт…». The source has neither old string. | Keep «для этой миссии» in `NewCase`. |
 | 15 | `search-all.test.ts` | `first(projectTitle)` and `first('фонарик')` are `#start`; the 66 measured queries keep their first hits (existing test). | Remove the title from the search text. |
 | 16 | `landing.test.ts` line 47 | The stored-data notice says «отметки миссий и проекта». | Keep the old notice in `App.tsx`. |
@@ -413,7 +418,7 @@ The standing script `check-project.mjs` is in this folder; tests 1–6 carry the
 4. Пример: the table fits or scrolls inside `TableScroll` at 320 px; the caption is visible.
 5. Before the prediction: «Новый случай» shows only the sentence of 4.3, «Итог» shows «Итог откроется после прогноза.», the bridge and the `#neuron` link; the page nowhere says which feature won. The outline links to both steps work.
 6. Прогноз: each of the three options and «Пока не знаю» gives its text; the table of totals shows 36/18/0/18 and 39/30/33/48; the case and the summary open; the focus stays in the prediction block.
-7. Новый случай A: `6, 2, 2, 2` + the option «Выяснить причину…» (third radio button) → «Верно. Ты решил это сам, с первой попытки.»; each row of the table in 4.3 gives its message; an empty field gives the focus and the «введи целое число» text; hints open in order and name no answer; after «Показать решение» no label is given. «Другой случай» opens B with `9, 4, 4, 4`. After both cases: «Новых случаев здесь пока нет.»
+7. Новый случай A: `6, 2, 2, 2` + the option «Выяснить причину…» (second radio button) → «Верно. Ты решил это сам, с первой попытки.»; each row of the table in 4.3 gives its message; an empty field gives the focus and the «введи целое число» text; hints open in order and name no answer; after «Показать решение» no label is given. «Другой случай» opens B with `9, 4, 4, 4`. After both cases: «Новых случаев здесь пока нет.»
 8. Labels in the list change to «открыт», «решено с подсказкой», «решено после исправления», «решено самостоятельно» and survive a reload. After a reload with a stored case the case and the summary are open without a new prediction. The right option is not marked by colour only (same radio buttons as mission 4).
 9. Итог: the summary, one `#neuron` link, it opens «Нейрон и слои».
 10. Blocked storage (browser setting or a private window that refuses `localStorage`): the page works to the end and shows «Не удалось сохранить отметку в этом браузере. Дойти до конца можно…».
@@ -454,7 +459,7 @@ Not to be marked done without observation: U00 browser baseline, accessibility c
 
 - **L1** — accepted. Training rows are now 1/4/3, 4/5/12, 6/7/18, 7/1/21; every 16 became 30; texts, worked line and tests 1–3 follow. Extended: № 8 of case B became 8 batteries / 24 h (the critic's fix left it equal to the new № 2), and the rule «no known record with input 2 or 3» covers both cases at once. Verified by `check-project.mjs`.
 - **L2** — accepted, the critic's text (4.5 item 1).
-- **L3** — accepted in content, other wording. The right option names the three R05 causes: «Выяснить причину: ошибка в записи, пропущенный признак или другие условия». The critic's text (87 characters against 50 and 42) was the longest option by far; both distractors were lengthened, so the lengths are 73/77/64. Solutions end with the critic's sentence.
+- **L3** — accepted in content, other wording. The right option names the three R05 causes: «Выяснить причину: ошибка в записи, пропущенный признак или другие условия». The critic's text (87 characters against 50 and 42) was the longest option by far; both distractors were lengthened, so the lengths are 73/75/64 (the review of the build changed the first distractor). Solutions end with the critic's sentence.
 - **L4** — accepted. The case and the summary of the project wait for the prediction (5.6 item 8), with `!missionIds.includes(id)` instead of the literal `'p1'` (the same test that the position line and the button use). Tests 8 and 9 follow.
 - **L5** — accepted, the critic's text (4.5 item 6). The script asserts that the setting comes from the training rows only.
 - **L6** — accepted, the critic's text (4.1 item 5).
@@ -465,10 +470,10 @@ Not to be marked done without observation: U00 browser baseline, accessibility c
 - **L11** — accepted, together with FIT-3 (5.6 item 9, test 14, missions.md lines 101 and 104).
 - **L12** — accepted, the critic's hints. Corrected proof: the published test lists m1–m8 by name, so it would not have failed for `p1`; test 13 adds the project to it.
 - **L13** — accepted: «Закрепляем», «Закрепление»; also in the README sentence of FIT-4. Verified: «иксац» occurs nowhere in the `#start` sources, tests or texts.
-- **L14** — accepted, the critic's text. Verified: missions 1 and 5 introduce «вклад» and «добавка».
+- **L14** — accepted, the critic's text. Verified: missions 1 and 5 introduce «вклад» and «добавка». The review of the build changed the pair of words to «баллы за одну штуку» and «вес».
 - **L15** — accepted (question of the choice, 4.5 item 2, test 12).
 - **FIT-1** — problem accepted, the proposed fix refused; L4 solves it. Verified reasons: (1) with the rows of L1 no sticker setting from 1 to 4 hits any record (asserted in the script), so the option «В одну» has no mistake behind it and its explanation is false; (2) the proposed short question «Какой признак ты взял бы как вход?» would still have its answer on the same page in the case text «за каждую батарейку 3 часа», because that fix leaves the shell as it is; (3) the choice of the feature, a step that R05 names, would become a question outside the prediction. The whole-page form of test 9 is taken from this issue.
-- **FIT-2** — accepted: page order 1, 2, 0 in A and B on the real `optionOrder`, the assertion stands in test 4 and in the script. The option text is that of L3, not «Проверить записи и сравнить эти два фонарика»: that text does not name the missing feature and the conditions.
+- **FIT-2** — accepted: page order 2, 0, 1 in A and B on the real `optionOrder`, the assertion stands in test 4 and in the script. The option text is that of L3, not «Проверить записи и сравнить эти два фонарика»: that text does not name the missing feature and the conditions.
 - **FIT-3** — accepted, both neutral texts (5.6 item 9, test 14).
 - **FIT-4** — accepted (5.7, test 16), with «закрепление» instead of «фиксация» in the README sentence.
 - **FIT-5** — accepted (section 3).
