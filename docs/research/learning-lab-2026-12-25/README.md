@@ -16,7 +16,7 @@
 | [missions.md](missions.md), [check-numbers.mjs](check-numbers.mjs) | Восемь миссий «Первые шаги» и проверка их чисел |
 | [lesson-order.md](lesson-order.md) | Порядок и названия разделов |
 | [lesson-texts.md](lesson-texts.md) | Начало и итог базовых уроков |
-| [openings.md](openings.md) | Вступления 16 глав о новых архитектурах |
+| [openings.md](openings.md) | Вступления 26 глав о новых архитектурах |
 | [lab-standard.md](lab-standard.md) | Общие правила для опытов и роликов |
 | [acceptance-r1.md](acceptance-r1.md) | Что увидели в браузере в выпуске 1, что открыто |
 | [ui-texts.md](ui-texts.md) | Тексты панели практики |

@@ -4,6 +4,13 @@
 .chapter-opening p:first-child { margin-top: 0; }
 .chapter-opening p:last-child { margin-bottom: 0; }
 .chapter-main { max-width: 72ch; margin-block: 1.5rem; }
+.chapter-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
+.chapter-main + .chapter-links { margin-bottom: 1.5rem; }
+.chapter-links :is(a, .concept-link) { display: inline-flex; align-items: center; min-width: 0; min-height: 44px; }
+.chapter-links .concept-link { border-bottom: 0; text-decoration: underline dashed; text-underline-offset: 4px; }
+.tc-chapter-group { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.tc-chapter-group > p { flex: 1 1 100%; margin: .35rem 0 0; font-size: .85rem; }
+@media (min-width: 1240px) { .tc-chapter-group > p { flex: 0 0 15rem; margin: 0; } }
 .advanced-architectures .ae-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: .5rem 1.2rem; }
 .advanced-architectures .ae-flow { display: flex; flex-wrap: wrap; gap: .8rem 2rem; padding-left: 1.5rem; }
 .advanced-architectures .ae-flow li { padding: .5rem .3rem; }

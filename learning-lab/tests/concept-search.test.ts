@@ -47,6 +47,8 @@ test('a query matches from the start of a word, so a short one does not find unr
   assert.equal(searchConcepts('предел')[0].id, 'limit');
   assert.ok(searchConcepts('предел').length < 10, 'not «определение» or «распределение»');
   assert.equal(searchConcepts('градиен')[0].id, 'gradient', 'an unfinished word');
+  // The words of the VAE and GAN lessons.
+  for (const [query, id] of [['ELBO', 'elbo'], ['энкодер', 'elbo'], ['декодер', 'elbo'], ['генератор', 'adversarial-game'], ['дискриминатор', 'adversarial-game']]) assert.ok(searchConcepts(query).some(item => item.id === id), query);
 });
 
 test('the same search works for other entries: an earlier field ranks higher', () => {

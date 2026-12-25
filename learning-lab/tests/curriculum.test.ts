@@ -41,6 +41,13 @@ test('every prerequisite chain fits the supported return stack', () => {
   for (const concept of concepts) assert.ok(depth(concept.id) <= MAX_CONCEPT_DEPTH, `Unreachable deepest prerequisite of ${concept.id}`);
 });
 
+test('a concept page sends the reader only to the foundations that its text uses', () => {
+  const depth = (id: string): number => 1 + Math.max(0, ...getConcept(id)!.prerequisites.map(depth));
+  const lists = { graph: [], 'markov-chain': ['probability'], 'bellman-equation': ['discounted-return', 'expectation'] };
+  for (const [id, list] of Object.entries(lists)) assert.deepEqual(getConcept(id)!.prerequisites, list, id);
+  assert.deepEqual(Object.keys(lists).map(depth), [1, 2, 4]);
+});
+
 test('rendered experiment references and demo kinds resolve', () => {
   const source = readFileSync(new URL('../src/ConceptLesson.tsx', import.meta.url), 'utf8');
   for (const match of source.matchAll(/concept="([a-z-]+)"/g)) assert.ok(getConcept(match[1]), `Broken concept link ${match[1]}`);

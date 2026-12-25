@@ -1,3 +1,4 @@
+// Draft with old numbers. The source is now learning-lab/src/conceptChecks.ts, checked by learning-lab/tests/concept-checks.test.ts.
 // Ready data for proposal practice-01. Every number is asserted in check-tasks.mjs (same folder; `node check-tasks.mjs` prints "all task numbers hold").
 // IDs are new (`check.*`): they never reuse a code-exercise ID and never produce a server pass.
 // options[0] is always the correct one in this file; the existing optionOrder() rotates them on screen.

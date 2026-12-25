@@ -1,3 +1,8 @@
+import { curriculum } from './curriculum.ts';
+import { explanationHref } from './lesson-routing.ts';
+import { lessonTitle } from './lessonList.ts';
+import { practiceChapterIds } from './practice/placement.ts';
+
 /** Plain text around a lab: the problem, one counted example, the first action, the main idea. Keys are topic ids. Labels in «» in `first` must exist in the lab. */
 export const chapterOpenings: Record<string, { why: string; example: string; first: string; main: string }> = {
   'unit.advanced.full-transformer': {
@@ -157,3 +162,51 @@ export const chapterOpenings: Record<string, { why: string; example: string; fir
     main: 'Угадать шум один раз и нарисовать картинку с нуля — разные задачи. При рисовании сеть вызывают 8 раз подряд, и каждый раз она продолжает со своего прошлого результата.',
   },
 };
+
+/** Concepts of a chapter whose card on the map lists others than the lab uses. */
+const ownConcepts: Record<string, string[]> = {
+  // The card is also about embeddings. The lab only counts pairs of tokens.
+  'unit.advanced.bpe': [],
+  // Both models of the lab are fixed tables of probabilities.
+  'unit.frontier.speculative': ['probability'],
+};
+
+/** The concepts that a chapter uses. The four training labs share one card, which names the chapter of the first. */
+export function chapterConcepts(topic: string): string[] {
+  const card = curriculum.find(item => item.chapter === topic) ?? curriculum.find(item => item.id === 'architecture-training')!;
+  return ownConcepts[topic] ?? card.concepts;
+}
+
+/** A lesson id, or the topic id of a chapter and its name in the lesson. */
+export type Place = [id: string, name?: string];
+
+/** Lessons and chapters that explain what a chapter builds on. */
+export const chapterBase: Record<string, Place[]> = {
+  'unit.advanced.mla': [['unit.transformer.cache', 'KV-cache']],
+  'unit.advanced.online-attention': [['unit.transformer.attention', 'Attention']],
+  'unit.advanced.denoisers': [['diffusion']],
+  'unit.frontier.flow': [['diffusion']],
+  'unit.frontier.egnn': [['gnn']],
+  'unit.frontier.dpo': [['rl']],
+  'unit.frontier.masked-text': [['diffusion']],
+  'unit.frontier.vit-training': [['unit.advanced.vit', 'ViT']],
+  'unit.frontier.moe-training': [['unit.advanced.moe', 'MoE']],
+  'unit.frontier.ssm-training': [['unit.advanced.ssm', 'SSM и DeltaNet']],
+  'unit.frontier.denoiser-training': [['unit.advanced.denoisers', 'U-Net и DiT'], ['diffusion']],
+};
+
+/** Where the reader trains a model like the one of the chapter. */
+export const chapterTraining: Record<string, Place> = {
+  'unit.advanced.vit': ['unit.frontier.vit-training', 'Обучение ViT'],
+  'unit.advanced.moe': ['unit.frontier.moe-training', 'Обучение MoE'],
+  'unit.advanced.ssm': ['unit.frontier.ssm-training', 'Обучение SSM'],
+  'unit.advanced.denoisers': ['unit.frontier.denoiser-training', 'Обучение U-Net / DiT'],
+};
+
+/** The number of a chapter is its place in the lesson, as the page shows it. */
+export function placeLink([id, name]: Place): { href: string; text: string } {
+  const lesson = Object.keys(practiceChapterIds).find(key => practiceChapterIds[key].includes(id));
+  if (!lesson) return { href: `#${id}`, text: `урок «${lessonTitle(id)}»` };
+  const kind = lesson === 'transformer' ? 'раздел' : 'лаборатория';
+  return { href: explanationHref(lesson, id), text: `${kind} ${practiceChapterIds[lesson].indexOf(id) + 1} «${name}» урока «${lessonTitle(lesson)}»` };
+}
