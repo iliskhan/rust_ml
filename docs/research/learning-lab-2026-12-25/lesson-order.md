@@ -47,12 +47,12 @@ Description (new): «Девять шагов: один нейрон → ошиб
 Below the steps, collapsed: «Математика по требованию» = `numbers-shapes`, `calculus`, `probability-language` (today they are the first three cards with 19 term chips).
 
 ### training — «Понять обучение»
-before: `neuron-layer`, `objectives`.
+before: `neuron-layer`, `objectives`, `attention-transformer` (step 9 opens «Вокруг Transformer», which needs «Transformer по шагам»).
 1. `automatic-differentiation` 2. `optimizer-path` 3. `full-network` 4. `data-split` 5. `training-practice` 6. `generalization` 7. `measure-quality` 8. `word2vec` 9. `full-transformer`
 optional: `normalization-data` (today card 4, it opens LayerNorm inside the Transformer block before the neuron), `kan`, `transfer`, `quantization`, `preference-dpo`, `long-context`, `architecture-training`, `contrastive-clip`, `flow-matching`, `neural-fields`, `jepa`. Math on demand: `calculus`, `probability-language`.
 
 ### transformer — «Дойти до Transformer»
-1. `neuron-layer` 2. `objectives` (ADD: missing today; Transformer practice «generation» needs `unit.loss.bce`) 3. `attention-transformer` → `#transformer` 4. `residual` → `#transformer?topic=unit.transformer.block` (merge with `normalization-data`: both cards open the same chapter) 5. `word2vec` 6. `text-representations` 7. `automatic-differentiation` (ADD: missing today; step 8 trains a whole block and its practice needs `concept.backpropagation`) 8. `full-transformer`
+1. `neuron-layer` 2. `objectives` (ADD: missing today; Transformer practice «generation» needs `unit.loss.bce`) 3. `automatic-differentiation` (ADD: missing today; steps 5, 6 and 8 need it: the residual card opens a backward pass, Word2Vec trains two tables, and step 8 trains a whole block and its practice needs `concept.backpropagation`) 4. `attention-transformer` → `#transformer` 5. `residual` → `#transformer?topic=unit.transformer.block` (merge with `normalization-data`: both cards open the same chapter) 6. `word2vec` 7. `text-representations` 8. `full-transformer`
 optional: `recurrent` (today card 6, opens BPTT right after the neuron; no Transformer practice topic depends on any `unit.architecture.*`), `gated-ffn`, `vit`, `moe`, `mla`, `online-attention`, `state-space`, `data-split`, `training-practice`, `measure-quality`, `causal-interpretability`, `preference-dpo`, `quantization`, `long-context`, `image-denoisers`, `speculative-decoding`, `masked-text`. Math on demand: `numbers-shapes`, `probability-language`.
 
 ### beyond — «После базового курса»
@@ -73,10 +73,10 @@ Three short lines under the subtitle of every lesson (one `<dl className="lesson
 | optimizers | с нуля | Урок «Обратный проход». | Делать один шаг обучения. Пример: вес 1, градиент −3, шаг 0,1. Новый вес: 1 − 0,1·(−3) = 1,3. |
 | network | с нуля | Четыре урока выше. | Обучать сеть из 17 чисел на задаче XOR и проверять сеть на примерах, которых она не видела. |
 | architectures | после основ | Урок «Нейрон и слои». Для обучения CNN и RNN — «Обратный проход». | Объяснять разницу: все связи, общий фильтр для картинки, память для последовательности. |
-| word2vec | после основ | Основы: уроки 03–07. | Объяснять, откуда берутся числа в таблице векторов слов. |
+| word2vec | после основ | Уроки «Нейрон и слои», «Функции потерь» и «Обратный проход». | Объяснять, откуда берутся числа в таблице векторов слов. |
 | transformer | после основ | Уроки «Нейрон и слои» и «Функции потерь». | Проходить путь от слова до следующего слова: номер → вектор → внимание → прогноз. |
 | advanced | продвинутое | Урок «Transformer по шагам». Для опыта 1 — «Обратный проход». | Десять независимых опытов. Начать можно с любого. |
-| vae | после основ | Основы: уроки 03–07. Вероятность и «колокол» открываются из текста. | Объяснять, как сеть сжимает пример в короткий код и создаёт новый пример из кода. |
+| vae | после основ | Основы: уроки 03–07. Нормальное распределение и математическое ожидание открываются из текста. | Объяснять, как сеть сжимает пример в короткий код и создаёт новый пример из кода. |
 | gan | после основ | Основы: уроки 03–07. | Объяснять, как две сети учат друг друга и почему это обучение бывает неустойчивым. |
 | diffusion | после основ | Основы: уроки 03–07. | Объяснять, как сеть учится убирать шум и шаг за шагом получает новый пример из шума. |
 | gnn | после основ | Уроки «Нейрон и слои» и «Функции потерь». | Считать, как узел графа собирает числа своих соседей. |
