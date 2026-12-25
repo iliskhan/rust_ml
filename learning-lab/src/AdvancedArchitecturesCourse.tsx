@@ -1,7 +1,7 @@
 import { useCourseSection } from './useCourseSection';
 import { PracticeSection } from './practice/PracticeCloudProvider';
 import { practiceChapter } from './practice/placement';
-import { chapterOpenings } from './chapterOpenings';
+import { ChapterMain, ChapterOpening } from './ChapterOpening';
 import { lessonTitle } from './lessonList';
 import { lazy, Suspense, useId, useState } from 'react';
 import { LearningActivity } from './learning-context';
@@ -34,7 +34,7 @@ const chapters = [
 
 export function AdvancedArchitecturesCourse() {
   const [chapter, setChapter, heading] = useCourseSection('advanced'), [visited, setVisited] = useState(() => [chapter]);
-  const selectId = useId(), opening = chapterOpenings[practiceChapter('advanced', chapter)];
+  const selectId = useId(), topic = practiceChapter('advanced', chapter);
   if (!visited.includes(chapter)) setVisited(current => [...current, chapter]);
   function choose(index: number, move = false) {
     setChapter(index); setVisited(old => old.includes(index) ? old : [...old, index]);
@@ -44,9 +44,9 @@ export function AdvancedArchitecturesCourse() {
     <nav className="tc-chapters" aria-label="Десять лабораторий">{chapters.map((item, i) => <button key={item.title} aria-label={`${i + 1}. ${item.title}`} aria-pressed={chapter === i} aria-current={chapter === i ? 'step' : undefined} onClick={() => choose(i)}><span>{i + 1}</span><strong>{item.title}</strong></button>)}</nav>
     <label className="tc-mobile-navigation" htmlFor={selectId}>Лаборатория<select id={selectId} value={chapter} onChange={e => choose(Number(e.target.value))}>{chapters.map((item, i) => <option key={item.title} value={i}>{i + 1}. {item.title}</option>)}</select></label>
     <div className="tc-chapter-heading"><span>Лаборатория {chapter + 1} из {chapters.length}</span><h2 ref={heading} tabIndex={-1}>{chapters[chapter].title}: {chapters[chapter].subtitle}</h2></div>
-    {opening && <section className="panel chapter-opening"><p>{opening.why}</p><p><strong>Пример.</strong> {opening.example}</p><p><strong>Сначала.</strong> {opening.first}</p></section>}
+    <ChapterOpening topic={topic} />
     {visited.map(i => { const Component = chapters[i].component; return <div key={i} hidden={chapter !== i} data-advanced-lab={i}><LearningActivity active={chapter === i}><Suspense fallback={<p role="status">Загружается лаборатория…</p>}><Component /></Suspense></LearningActivity></div>; })}
-    {opening && <p className="chapter-main"><strong>Главное.</strong> {opening.main}</p>}
-    <PracticeSection lessonId="advanced" topicId={practiceChapter('advanced', chapter)} /><div className="tc-chapter-actions"><button disabled={chapter === 0} onClick={() => choose(chapter - 1, true)}>← {chapter === 0 ? 'Предыдущая лаборатория' : chapters[chapter - 1].title}</button><button disabled={chapter === chapters.length - 1} onClick={() => choose(chapter + 1, true)}>{chapter === chapters.length - 1 ? 'Следующая лаборатория' : `Дальше: ${chapters[chapter + 1].title}`} →</button></div>
+    <ChapterMain topic={topic} />
+    <PracticeSection lessonId="advanced" topicId={topic} /><div className="tc-chapter-actions"><button disabled={chapter === 0} onClick={() => choose(chapter - 1, true)}>← {chapter === 0 ? 'Предыдущая лаборатория' : chapters[chapter - 1].title}</button><button disabled={chapter === chapters.length - 1} onClick={() => choose(chapter + 1, true)}>{chapter === chapters.length - 1 ? 'Следующая лаборатория' : `Дальше: ${chapters[chapter + 1].title}`} →</button></div>
   </section>;
 }
