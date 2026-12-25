@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { checkMission, missionTitles, type InstanceId, type MissionId } from './firstStepsMath';
-import { missions, type Block, type Lab } from './firstStepsMissions';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { checkMission, missionTitles, roleNames, searchRows, type InstanceId, type MissionId } from './firstStepsMath';
+import { missions, searchTable, type Block, type Lab } from './firstStepsMissions';
 import { missionLabel, readFirstSteps, writeMission, type Mission, type MissionEvent, type Result } from './firstStepsRecord';
 import { explanationHref, lessonRoute, rememberPlace } from './lesson-routing';
 import { focusLessonSection, LessonOutline } from './LessonOutline';
@@ -20,11 +21,12 @@ const verdicts: Record<Result, string> = {
   corrected: 'Теперь верно. Это решение после исправления.',
   hinted: 'Верно. Это решение с подсказкой.',
 };
-/** `answers` holds the fields and then the choice, if the case has one. `before` is the stored result; `write` stores the event and returns the result after it. An unfinished entry is not an attempt. */
+/** `answers` holds the fields, then the roles and the choice, if the case has them. `before` is the stored result; `write` stores the event and returns the result after it. An unfinished entry is not an attempt. */
 export function judge(id: MissionId, instance: InstanceId, answers: number[], before: Result | null, write: (event: 'right' | 'wrong') => Result | null) {
   const unfinished = answers.flatMap((answer, index) => Number.isInteger(answer) ? [] : [index]);
-  const { fields, choice } = missions[id].cases[instance];
-  if (unfinished.length) return { passed: false, text: fields[unfinished[0]] ? `«${fields[unfinished[0]]}»: введи целое число, например 12.` : `«${choice!.question}» — выбери один ответ.`, unfinished };
+  const { fields, roles = [], choice } = missions[id].cases[instance];
+  const [first] = unfinished, role = roles[first - fields.length];
+  if (unfinished.length) return { passed: false, text: fields[first] ? `«${fields[first]}»: введи целое число цифрами.` : role ? `«${role}» — выбери, что это.` : `«${choice!.question}» — выбери один ответ.`, unfinished };
   const { passed, message } = checkMission(id, instance, answers), result = write(passed ? 'right' : 'wrong');
   const text = !passed ? message : before ? 'Верно. Отметка остаётся прежней.' : result ? verdicts[result] : 'Верно. Но решение уже показано, поэтому отметки нет.';
   return { passed, text, unfinished };
@@ -45,9 +47,13 @@ const cells = (count: number) => Array.from({ length: count }, (_, i) => <span k
 
 function Picture({ block }: { block: Extract<Block, { label: string }> }) {
   if ('scheme' in block) return <div className="first-steps-scheme" role="img" aria-label={block.label}>{block.scheme.map(line => <span key={line}>{line}</span>)}</div>;
-  if ('bars' in block) return <div className="first-steps-bars" role="img" aria-label={block.label}>{block.bars.basket.map(({ count, points }, kind) => <div key={kind}>
-    Вклад {block.bars.names[kind]}: {count * points}<div>{cells(count * points)}</div>
-  </div>)}</div>;
+  // A square without a pair in the other bar is dashed.
+  if ('bars' in block) {
+    const pairs = Math.min(...block.bars.map(([, count]) => count));
+    return <div className="first-steps-bars" role="img" aria-label={block.label}>{block.bars.map(([title, count]) => <div key={title}>
+      {title}<div>{cells(count).map((cell, i) => i < pairs ? cell : <span key={i} className="unpaired" />)}</div>
+    </div>)}</div>;
+  }
   // One shape with its points for every thing. The two kinds differ by shape and by the word under them. `before` shows the old points crossed out.
   if ('things' in block) {
     const { basket, before = basket, names, tag } = block.things;
@@ -65,12 +71,45 @@ function Picture({ block }: { block: Extract<Block, { label: string }> }) {
   </div>;
 }
 
+/** The computer of mission 7. It adds one row per press or per second, and the empty rows keep their place. */
+function SearchBlock({ block: { search, applied } }: { block: Extract<Block, { applied: string }> }) {
+  const [tried, setTried] = useState(0), [running, setRunning] = useState(false);
+  const rows = searchRows(search), last = rows[tried - 1], over = tried === rows.length;
+  const status = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!running || over) return;
+    const timer = setTimeout(() => setTried(tried + 1), 1000);
+    return () => clearTimeout(timer);
+  }, [running, over, tried]);
+  function go(next: number) {
+    if (over) return;
+    // On a phone the buttons can stand at the lower edge, and the new row would appear out of sight. The new text can be a line longer, so it comes first. Rows that come by themselves do not move the page.
+    flushSync(() => setTried(next));
+    status.current?.scrollIntoView({ block: 'nearest' });
+  }
+  return <div className="first-steps-search">
+    <div className="button-row">
+      <button type="button" className="primary" aria-disabled={over || undefined} onClick={() => go(tried + 1)}>Следующая настройка</button>
+      <button type="button" aria-disabled={over || undefined} onClick={() => {
+        if (over) return;
+        setRunning(!running);
+        if (!running) go(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? rows.length : tried + 1);
+      }}>{running && !over ? 'Пауза' : 'Запустить'}</button>
+      <button type="button" aria-disabled={!tried || undefined} onClick={() => { setTried(0); setRunning(false); }}>Сначала</button>
+    </div>
+    <Blocks blocks={[searchTable(search, tried)]} />
+    <p ref={status} role="status">{last ? `Проверена настройка ${last.setting}. Общий промах ${last.total}. ${over ? `Перебор закончен. Выбрана настройка ${last.best}: её общий промах самый маленький.` : `Лучшая пока — ${last.best}.`}` : 'Пока не проверена ни одна настройка.'}</p>
+    <p>{over ? applied : 'Когда перебор закончится, компьютер применит выбранную настройку к новому входу.'}</p>
+  </div>;
+}
+
 function Blocks({ blocks }: { blocks: Block[] }) {
   return blocks.map((block, index) => {
     if (typeof block === 'string') return <p key={index}>{rich(block)}</p>;
     if ('steps' in block) return <ol key={index}>{block.steps.map(text => <li key={text}>{rich(text)}</li>)}</ol>;
     if ('points' in block) return <ul key={index}>{block.points.map(text => <li key={text}>{rich(text)}</li>)}</ul>;
     if ('question' in block) return <Exercise key={index} eyebrow="Короткий вопрос" {...block.question} />;
+    if ('search' in block) return <SearchBlock key={index} block={block} />;
     if (!('table' in block)) return <Picture key={index} block={block} />;
     const { caption, head, rows, total } = block.table;
     return <TableScroll key={index} label={caption} className="matrix-scroll"><table className="data-table">
@@ -84,28 +123,34 @@ function Blocks({ blocks }: { blocks: Block[] }) {
   });
 }
 
+/** The menus name the roles in another order than the rows. */
+const roleOrder = [1, 3, 0, 2];
 const helpButtons = ['Подсказка 1: на что смотреть', 'Подсказка 2: как считать', 'Показать решение'];
 /** What is open comes from the record, so after a reload the learner sees the hints that already count. */
 function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: (instance: InstanceId, event: MissionEvent) => Mission }) {
   const [instance, setInstance] = useState<InstanceId>('A');
   const [answer, setAnswer] = useState<ReturnType<typeof judge> & { check: number }>({ passed: false, text: '', unfinished: [], check: 0 });
-  const { story, picture, fields, choice, hints, solution } = missions[id].cases[instance];
+  const { story, picture, fields, roles, choice, hints, solution } = missions[id].cases[instance];
   const item = entry?.instances[instance], result = item?.result ?? null, shown = item?.shown ?? false;
   const opened = shown ? 3 : Math.min(item?.hints ?? 0, 2);
   const other = instance === 'A' ? 'B' : 'A', otherItem = entry?.instances[other];
   function check(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget, answers = [...form.querySelectorAll<HTMLInputElement>('input[type=number]')].map(input => input.valueAsNumber);
+    const form = event.currentTarget, answers = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[type=number], select')].map(({ value }) => value === '' ? NaN : Number(value));
     if (choice) answers.push(Number(form.querySelector<HTMLInputElement>('input:checked')?.value ?? NaN));
     const judged = judge(id, instance, answers, result, kind => write(instance, kind).instances[instance]?.result ?? null);
     setAnswer({ ...judged, check: answer.check + 1 });
-    // The choice comes after the fields, so its index is the first radio button.
-    if (judged.unfinished.length) form.querySelectorAll('input')[judged.unfinished[0]].focus();
+    // The choice comes after the fields and the roles, so its index is the first radio button.
+    if (judged.unfinished.length) form.querySelectorAll<HTMLElement>('input, select')[judged.unfinished[0]].focus();
   }
   return <Step mission={id} step="case">
     <Blocks blocks={[...story, picture]} />
     <form key={instance} className="first-steps-answers" noValidate onSubmit={check}>
       {fields.map((field, index) => <label key={field}>{field}<input type="number" inputMode="numeric" step={1} min={0} autoComplete="off" aria-invalid={answer.unfinished.includes(index) || undefined} /></label>)}
+      {roles && <fieldset><legend>Что это? Выбери для каждой строки</legend>{roles.map((what, index) => <label key={what} className="first-steps-role">
+        <span>{index + 1}. «{rich(what)}»</span>
+        <select defaultValue="" aria-invalid={answer.unfinished.includes(fields.length + index) || undefined}><option value="" disabled>выбери</option>{roleOrder.map(role => <option key={role} value={role}>{roleNames[role]}</option>)}</select>
+      </label>)}</fieldset>}
       {choice && <fieldset><legend>{choice.question}</legend>{optionOrder(choice.options).map(index => <label key={index}><input type="radio" name={`${id}-choice`} value={index} />{choice.options[index]}</label>)}</fieldset>}
       <button className="primary">Проверить</button>
     </form>
@@ -136,7 +181,7 @@ function Sliders({ lab: { legend, fixed, ranges, view }, values, free, onChange 
 }
 
 function MissionBody({ id, newCase, next }: { id: MissionId; newCase: ReactNode; next: (id: MissionId) => void }) {
-  const { example, predict: { intro, question, options, correct, before, after, explanations, unsure, lab, outcome }, summary, bridge } = missions[id];
+  const { example, predict: { intro, question, options, correct, lucky, before, after, explanations, unsure, lab, outcome }, summary, bridge } = missions[id];
   const [done, setDone] = useState(false);
   const [values, setValues] = useState(() => lab?.ranges.map(({ from }) => from) ?? []);
   const following = missionIds[missionIds.indexOf(id) + 1];
@@ -147,7 +192,7 @@ function MissionBody({ id, newCase, next }: { id: MissionId; newCase: ReactNode;
       <PredictionExperiment question={question} options={options} unsure="Пока не знаю" run={choice => {
         if (lab) setValues(lab.ranges.map(({ to }) => to));
         setDone(true);
-        return { correct: choice === correct, before, after, explanation: explanations[choice] ?? unsure };
+        return { correct: choice === lucky ? null : choice === correct, before, after, explanation: explanations[choice] ?? unsure };
       }} />
       {lab && <Sliders lab={lab} values={values} free={done} onChange={setValues} />}
       {done && <Blocks blocks={outcome} />}
@@ -213,8 +258,8 @@ export function FirstSteps() {
   }
   return <>
     <div className="lesson-intro">
-      <p>Здесь пять коротких миссий. Нужно уметь только складывать и умножать небольшие числа. Букв, формул и кода не будет.</p>
-      <p>После пяти миссий ты будешь понимать, из чего складывается итог, что меняется, когда меняют число в правиле, и как найти такое число по примерам. Это ещё не нейросеть: числа в правиле здесь подбирает человек, а не компьютер.</p>
+      <p>Здесь восемь коротких миссий. Нужно уметь только складывать, вычитать и умножать небольшие числа. Букв вместо чисел, формул и кода не будет. Каждая миссия — одна мысль. Начать можно с любой.</p>
+      <p>После восьми миссий ты будешь понимать, что такое правило с настройками, как настройку подбирают по примерам и зачем проверять правило на новом. Это ещё не вся нейросеть. Дроби, числа меньше нуля, графики и то, как настоящая сеть подбирает настройки маленькими шагами, — в следующих уроках.</p>
     </div>
     <div className="first-steps-list">
       <div role="group" aria-label="Миссии">{missionIds.map((id, index) => <button key={id} type="button" aria-pressed={id === mission} onClick={() => choose(id)}>

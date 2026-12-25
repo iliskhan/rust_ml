@@ -5,7 +5,7 @@ export type InstanceId = 'A' | 'B';
 /** Count × points for every kind, plus one extra for the whole basket. */
 export const basketTotal = (items: Basket, extra = 0): number => items.reduce((sum, { count, points }) => sum + count * points, extra);
 
-export const missionTitles = { m1: 'Собрать итог из частей', m2: 'Поменять правило', m3: 'Найти скрытое число', m4: 'Применить правило к новому', m5: 'Добавка один раз' };
+export const missionTitles = { m1: 'Собрать итог из частей', m2: 'Поменять правило', m3: 'Найти скрытое число', m4: 'Применить правило к новому', m5: 'Добавка один раз', m6: 'Сосчитать промах', m7: 'Что делает компьютер', m8: 'Не верить слишком рано' };
 export type MissionId = keyof typeof missionTitles;
 
 /** Worked example of missions 1, 2 and 5: apples, pears. */
@@ -24,7 +24,8 @@ export const newCases: Record<InstanceId, { before: Basket; after: Basket }> = {
 };
 
 /** A machine gives the same number of things, its setting, for every token. An example is a pair: tokens, things. */
-type Machine = { setting: number; examples: [tokens: number, things: number][] };
+export type Examples = [tokens: number, things: number][];
+type Machine = { setting: number; examples: Examples };
 /** Worked example and predictions of missions 3 and 4. */
 export const exampleMachine: Machine = { setting: 3, examples: [[1, 3], [2, 6]] };
 /** New cases. Mission 3 asks for the setting; mission 4 gives it and asks for the answer to `input`. */
@@ -36,6 +37,42 @@ export const machineCases: Record<InstanceId, Machine & { input: number }> = {
 };
 /** Mission 5: points that are added once. The prediction changes `example` into `changed`; A and B belong to `newCases`. */
 export const bonuses = { example: 5, changed: 7, A: 3, B: 4 };
+
+/** How many things are missing or extra at every example. */
+export const misses = (setting: number, examples: Examples): number[] => examples.map(([tokens, things]) => Math.abs(setting * tokens - things));
+export const totalMiss = (setting: number, examples: Examples): number => misses(setting, examples).reduce((sum, miss) => sum + miss, 0);
+/** Mission 6: what the owner of a machine wants. No setting fits both examples. The prediction, A and B compare the settings 2 and 3. */
+export const missExamples: Record<'example' | InstanceId, Examples> = { example: [[1, 2], [3, 8]], A: [[1, 3], [3, 5]], B: [[2, 5], [3, 10]] };
+
+/** Mission 7: the computer tries `settings` in this order. `input` comes after the search. */
+export type Search = { examples: Examples; settings: number[]; input: number };
+export const searches: Record<'example' | 'prediction' | InstanceId, Search> = {
+  example: { examples: exampleMachine.examples, settings: [1, 2, 3, 4], input: 4 },
+  // Setting 2 is the first exact hit, 4 is the last one tried, and 3 wins although no setting fits both examples.
+  prediction: { examples: [[1, 2], [3, 9]], settings: [1, 2, 3, 4], input: 4 },
+  A: { examples: [[1, 2], [3, 6]], settings: [1, 2, 3, 4], input: 4 },
+  B: { examples: [[2, 8], [3, 12]], settings: [2, 3, 4, 5], input: 5 },
+};
+/** One row for every tried setting. `best` is the setting that the computer keeps after this row. */
+export function searchRows({ examples, settings }: Search) {
+  let best = settings[0];
+  return settings.map(setting => {
+    if (totalMiss(setting, examples) < totalMiss(best, examples)) best = setting;
+    return { setting, answers: examples.map(([tokens]) => setting * tokens), misses: misses(setting, examples), total: totalMiss(setting, examples), best };
+  });
+}
+/** Roles of mission 7 in the order of the rows in its new case. */
+export const roleNames = ['примеры для обучения', 'настройка', 'мерка для сравнения', 'новый случай'];
+
+/** Mission 8: two rules that agree on the examples and differ on some input from 1 to 6. */
+export const rulePairs: Record<'example' | InstanceId, [(input: number) => number, (input: number) => number]> = {
+  // Machines А and Б.
+  example: [input => 2 * input, input => 2 * input + (input > 3 ? 1 : 0)],
+  // Rules В and Г.
+  A: [input => 3 * input, input => Math.min(3 * input, 9)],
+  // Rules П and У. They agree only on 4.
+  B: [input => input + 4, input => 2 * input],
+};
 
 const countsOnly = 'Это число предметов. А спрашивают баллы: каждый предмет приносит несколько баллов.';
 /** `total`: wrong total of mission 1 → text. `growth`: wrong growth of mission 2 → text; `recount`: any other answer there with a wrong new total. */
@@ -114,9 +151,32 @@ const bonusMistakes: Record<InstanceId, { total: Record<number, string>; recount
   },
 };
 
+const halfMiss = '1 — это промах только в одном примере. Сложи промахи по обоим примерам.';
+const oneHit = 'Настройка 3 точно попала в первый пример. Но во втором она дала 9 вместо 5: лишних 4. Общий промах 0 + 4 = 4.';
+const bothShort = 'Настройка 2 даёт 4 и 6. Нужно 5 и 10. Не хватает 1 и не хватает 4: всего 5.';
+/** Mission 6: setting → wrong total miss → text. */
+const missMistakes: Record<InstanceId, { things: string; totals: Record<number, Record<number, string>> }> = {
+  A: { things: 'орехов', totals: {
+    2: { 0: 'Настройка 2: в первом примере не хватает 1 ореха, во втором 1 лишний. Они не гасят друг друга. Это два промаха: 1 + 1 = 2.', 1: `Настройка 2: ${halfMiss}` },
+    3: { 0: oneHit, 1: oneHit },
+  } },
+  B: { things: 'скрепок', totals: {
+    2: { 1: bothShort, 3: bothShort, 4: bothShort },
+    3: { 0: 'Настройка 3: в первом примере 1 скрепка лишняя, во втором 1 не хватает. Они не гасят друг друга. Это два промаха: 1 + 1 = 2.', 1: `Настройка 3: ${halfMiss}` },
+  } },
+};
+/** Mission 7: a wrong total miss of setting 3. */
+const searchMiss: Record<InstanceId, string> = {
+  A: 'Настройка 3 даёт 3 и 9. Нужно 2 и 6. Лишний 1 и лишних 3: всего 4.',
+  B: 'Настройка 3 даёт 6 и 9. Нужно 8 и 12. Не хватает 2 и не хватает 3: всего 5.',
+};
+/** Mission 7: what the row of each role is, without the name of the role. */
+const roleHints = ['Это пары «вход → нужный ответ». По ним компьютер проверял настройки.', 'Это число внутри правила. Его компьютер и подбирал.', 'По этому числу компьютер выбирал лучшую настройку.', 'Этот вход дали автомату после перебора. Нужного ответа для него никто не записал.'];
+
 /**
  * Answers in the order of the fields: m1 — contribution, contribution, total; m2 — new total, growth; m3 — setting, answer to the second example;
- * m4 — answer, chosen option (the first one is right); m5 — total, total of an empty basket.
+ * m4 — answer, chosen option (the first one is right); m5 — total, total of an empty basket; m6 — total miss of setting 2, of setting 3, chosen option;
+ * m7 — total miss of setting 3, setting, answer, four roles, chosen option; m8 A — input, two answers, chosen option; m8 B — two answers for the input 5, input, chosen option.
  * The caller first makes sure that every field holds a whole number: an unfinished entry is not an attempt.
  * The message is empty when passed, because that text depends on the hints and attempts of the record.
  */
@@ -137,6 +197,35 @@ export function checkMission(id: MissionId, instance: InstanceId, answers: numbe
     const [total, empty] = answers, bonus = bonuses[instance], { total: known, recount, empty: onlyBonus } = bonusMistakes[instance];
     if (total !== old + bonus) return wrong(known[total] ?? recount);
     if (empty !== bonus) return wrong(onlyBonus);
+  } else if (id === 'm6') {
+    const { things, totals } = missMistakes[instance];
+    for (const [index, setting] of [2, 3].entries())
+      if (answers[index] !== totalMiss(setting, missExamples[instance]))
+        return wrong(totals[setting][answers[index]] ?? `Проверь общий промах настройки ${setting}: для каждого примера сосчитай, сколько ${things} не хватает или сколько лишних. Потом сложи два числа.`);
+    if (answers[2] !== 0) return wrong('Оба общих промаха верные, и они разные. Лучше та настройка, у которой общий промах меньше.');
+  } else if (id === 'm7') {
+    const [total, setting, answer, ...rest] = answers, { examples, input } = searches[instance], { best } = searchRows(searches[instance]).at(-1)!;
+    const row = roleNames.findIndex((_, role) => rest[role] !== role);
+    if (total !== totalMiss(3, examples)) return wrong(searchMiss[instance]);
+    if (setting !== best) return wrong('Компьютер берёт настройку с самым маленьким общим промахом. Найди ту, которая подходит к обоим примерам точно.');
+    if (answer !== best * input) return wrong(examples.some(([, things]) => things === answer) ? 'Это ответ из примеров. Новый вход другой: применяй закреплённую настройку к нему.' : 'Настройка закреплена. Ответ — вход, умноженный на неё.');
+    if (row >= 0) return wrong(`Числа верные. Проверь строку ${row + 1} в списке «Что это?». ${roleHints[row]}`);
+    if (rest[roleNames.length] !== 0) return wrong('Во время применения настройка закреплена. Она менялась, пока компьютер перебирал варианты.');
+  } else if (id === 'm8') {
+    const [first, second] = rulePairs[instance], input = answers[instance === 'A' ? 0 : 2], outside = input < 1 || input > 6 ? 'Нужен вход от 1 до 6.' : '';
+    if (instance === 'A') {
+      if (outside) return wrong(outside);
+      if (first(input) === second(input)) return wrong('На этом входе оба правила дают одно и то же: предел 9 ещё не мешает. Нужен вход, где правило В даёт больше 9.');
+      if (answers[1] !== first(input)) return wrong('Вход подходит. Проверь правило В: вход умножить на 3.');
+      if (answers[2] !== second(input)) return wrong('Правило Г не даёт больше 9 наклеек. Если по счёту выходит больше — ответ 9.');
+      if (answers[3] !== 0) return wrong('Оба правила дают на этих примерах одно и то же. По ним правила не различить.');
+    } else {
+      if (answers[0] !== first(5)) return wrong('Правило П: к входу прибавить 4.');
+      if (answers[1] !== second(5)) return wrong('Правило У: вход умножить на 2.');
+      if (outside) return wrong(outside);
+      if (first(input) !== second(input)) return wrong(`На входе ${input} правила дают разные ответы: ${first(input)} и ${second(input)}. Значит, он как раз помогает. Ищи вход, где ответы одинаковые.`);
+      if (answers[3] !== 0) return wrong('Оба правила дают на этом примере одно и то же. По нему правила не различить.');
+    }
   } else {
     const [first, second] = answers, { setting, examples: [, [, things]], input } = machineCases[instance], machine = machineMistakes[instance];
     if (id === 'm3') {
