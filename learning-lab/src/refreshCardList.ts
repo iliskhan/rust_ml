@@ -1,9 +1,11 @@
+import type { AnswerOption } from './optionOrder.ts';
+
 /**
  * Ten short cards of «Быстро вспомнить». options[0] is always the correct one; optionOrder() rotates them on screen.
  * `why` of a wrong option names the mistake without the answer. The question must be clear alone: the reader sees the rest only after an answer.
  */
 export type RefreshCard = {
-  id: string; title: string; question: string; options: { text: string; why: string }[];
+  id: string; title: string; question: string; options: AnswerOption[];
   rule: string; formula: string[]; symbols: [sign: string, meaning: string][]; example: string; mistake: string; href: string;
 };
 
@@ -119,9 +121,3 @@ export const refreshCards: RefreshCard[] = [
     example: 'Ряд [2; 2; 5; 5], фильтр [1; −1]. Места: 2 − 2 = 0, 2 − 5 = −3, 5 − 5 = 0. Выход [0; −3; 0]: фильтр откликается там, где числа меняются.',
     mistake: 'Ждать выход той же длины. Без нулей по краям фильтр длины 2 даёт из 4 чисел только 3: 4 − 2 + 1.' },
 ];
-
-/** Text after «Проверить». A choice of -1 is «Пока не знаю»: the reader gets the explanation and is not judged. */
-export function cardFeedback(options: RefreshCard['options'], choice: number): { correct: boolean | null; text: string } {
-  if (choice < 0) return { correct: null, text: `Хорошо. Посмотрим вместе. ${options[0].why}` };
-  return { correct: choice === 0, text: `${choice === 0 ? 'Верно.' : 'Не совпало.'} ${options[choice].why}` };
-}
