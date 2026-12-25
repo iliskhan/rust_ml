@@ -103,9 +103,7 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
     <label>Режим лаборатории<select value={mode} onChange={e => { save({ ...record, mode: e.target.value as BoundaryLessonMode }); setNotice(''); }}>
       <option value="free">Свободный опыт</option><option value="hidden">Зачем скрытый слой?</option><option value="threshold">Порог и обучение</option>
     </select></label>
-    <p className="note">Выбор вопроса сохраняет текущую сеть. Настройки и шаги выполняются существующими контролами ниже.</p>
-    {error ? <p role="alert" className="boundary-lesson-error">Учебный черновик доступен только в памяти страницы: {error} История самостоятельности не подтверждена. Модель и её JSON сохраняются отдельно.</p>
-      : <p className="note">{saving ? 'Сохранение учебного черновика…' : 'Черновик и история помощи хранятся локально в этом браузере'} · {scope === 'guest' ? 'гостевой профиль' : 'отдельный профиль аккаунта'}. В облако не отправляются. Очистка браузера удаляет эту историю.</p>}
+    {error && <p role="alert" className="boundary-lesson-error">Учебный черновик доступен только в памяти страницы: {error} История самостоятельности не подтверждена. Модель и её JSON сохраняются отдельно.</p>}
     {mode !== 'free' && <>
       <p className="boundary-lesson-goal"><strong>Цель:</strong> {form === 'hidden' ? 'связать форму границы с преобразованием входов, отличая возможность сети от успеха обучения.' : 'отличить решение по порогу, вычисление ответа и обучение параметров.'}</p>
       {form === 'hidden' ? <>

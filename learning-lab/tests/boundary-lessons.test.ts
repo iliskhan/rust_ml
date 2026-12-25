@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { BoundaryLessonStore, boundaryLessonStorageKey, createLessonRecord, currentLessonAttempt, decodeLessonRecord, newThresholdAttempt, type BoundaryLessonLock } from '../src/boundaryLessonStorage.ts';
 import { checkThresholdLesson, createLessonAttempt, hiddenComparisonMismatches, hiddenLessonMismatches, lessonEvidence, thresholdLessonQuestion, thresholdObservationMismatches, type LessonObservation } from '../src/boundaryLessonMath.ts';
@@ -17,6 +18,20 @@ const testLock: BoundaryLessonLock = <T>(name: string, action: () => T): Promise
 class TestStore extends BoundaryLessonStore {
   constructor(storage: Pick<Storage, 'getItem' | 'setItem'>, scope: string) { super(storage, scope, testLock); }
 }
+test('the outlines of #optimizers and #network name existing parts in page order, XOR before the boundary lab', () => {
+  const read = (name: string) => readFileSync(new URL(`../src/${name}.tsx`, import.meta.url), 'utf8');
+  const [, optimizers, network] = read('Experiments').split(/export function (?:Optimizer|Network)Lesson/);
+  const lab = read('BoundaryPlayground').replace('<BoundaryFinalEvaluation ', () => read('BoundaryFinalEvaluation'));
+  const outline = (page: string) => {
+    const ids = [...page.match(/<LessonOutline items=\{\[(.+?)\]\}/)![1].matchAll(/id: '([^']+)'/g)].map(match => match[1]);
+    const places = ids.map(id => page.indexOf(` id="${id}"`));
+    assert.ok(ids.length > 1 && places.every((place, i) => place > (places[i - 1] ?? 0)), `${ids.map((id, i) => `${id} ${places[i]}`)}`);
+    return ids;
+  };
+  outline(optimizers);
+  assert.equal(outline(network.replace('<BoundaryPlayground />', () => lab))[0], 'network-xor');
+});
+
 test('no-code roundtrip preserves identity, draft, prediction, answer exposure, help and scope separately from workspace', async () => {
   const storage = memory(), store = new TestStore(storage, 'guest');
   const record = createLessonRecord('guest');

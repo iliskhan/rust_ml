@@ -270,7 +270,7 @@ export function BoundaryPlayground() {
         <button onClick={() => void replaceDamagedRecord(damagedRecord)}>Скачать повреждённую запись и заменить её</button></>}</div>}
     <details className="boundary-saved">
       <summary>Сохранение, файлы и сравнение A/B<span>A: {slots.A ? `шаг ${slots.A.optimizer.step}` : 'пусто'} · B: {slots.B ? `шаг ${slots.B.optimizer.step}` : 'пусто'}</span></summary>
-      <p className="note">Автосохранение хранит настройки, точные веса и состояние оптимизатора, историю, порог и пробу только в этом браузере. Эта запись общая для всех, кто пользуется этим браузером, и не зависит от входа в аккаунт. JSON переносит текущий опыт и оба слота; импорт заменит их после проверки файла. Данные никуда не отправляются. Очистка данных браузера удалит локальную копию.</p>
+      <p className="note">Опыт, сравнение A/B, учебный черновик и история помощи хранятся только в этом браузере и никуда не отправляются. После перезагрузки обучение стоит на паузе. Опыт — это настройки, точные веса, состояние оптимизатора, история, порог и проба. Опыт и A/B общие для всех, кто пользуется этим браузером: вход в аккаунт их не меняет. Черновик и история помощи у каждого профиля свои; сейчас это {lessonScope === 'guest' ? 'гостевой профиль' : 'отдельный профиль аккаунта'}. JSON переносит опыт и A/B без черновика; импорт заменит их после проверки файла. Очистка данных браузера удалит все эти записи.</p>
       <div className="button-row"><button onClick={exportFile}>Экспорт JSON</button><button disabled={importing} onClick={() => importInput.current?.click()}>{importing ? 'Чтение файла…' : 'Импорт JSON'}</button></div>
       {beforeFilm && <><p className="note">В браузере есть копия вашего опыта до примера ролика, шаг {beforeFilm.run.optimizer.step}. Возврат заменит текущий опыт; A/B останутся прежними.</p>
         <div className="button-row"><button disabled={importing} onClick={() => { filmExample.onRestore(); returnCopy(beforeFilm); focusLessonSection('boundary-experiment'); }}>Вернуть опыт до примера ролика</button></div></>}
@@ -445,6 +445,6 @@ export function BoundaryPlayground() {
       <p className="note">Источники: <a href="https://www.deeplearningbook.org/contents/optimization.html" target="_blank" rel="noreferrer">Deep Learning, §8.1.3 · mini-batch</a>; <a href="https://en.d2l.ai/chapter_linear-regression/weight-decay.html" target="_blank" rel="noreferrer">Dive into Deep Learning, §3.7 · L2</a>.</p>
       <p>Порог τ применяется после расчёта вероятности и не входит в потерю. Измените его, чтобы увидеть разницу между уверенностью сети и правилом принятия решения.</p>
     </details>
-    <p className="boundary-xor-note">Ниже — отдельный пошаговый разбор XOR с фиксированной сетью 2 → 4 → 1. У него свои веса и обучение: его можно изучать независимо от этой лаборатории.</p>
+    <p className="boundary-xor-note">Пошаговый разбор XOR с фиксированной сетью 2 → 4 → 1 — в первой части урока. У него свои веса и обучение: его можно изучать независимо от этой лаборатории.</p>
   </section></>;
 }
