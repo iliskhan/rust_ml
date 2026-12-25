@@ -23,7 +23,7 @@ test('the missions page', async t => {
     const render = (hash: string) => { location.hash = hash; const html = renderToStaticMarkup(h(FirstSteps)); return { html, text: html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') }; };
 
     await t.test('the eight missions keep the promise of this release and use «ты»', () => {
-      for (const [hash, titles] of [['#start', /<h2[^>]*>Собрать итог из частей<\/h2>/], ['#start?topic=m2', /<h2[^>]*>Поменять правило<\/h2>/], ['#start?topic=m3', /<h2[^>]*>Найти скрытое число<\/h2>/], ['#start?topic=m4', /<h2[^>]*>Применить правило к новому<\/h2>/], ['#start?topic=m5', /<h2[^>]*>Добавка один раз<\/h2>/], ['#start?topic=m6', /<h2[^>]*>Сосчитать промах<\/h2>/], ['#start?topic=m7', /<h2[^>]*>Что делает компьютер<\/h2>/], ['#start?topic=m8', /<h2[^>]*>Не верить слишком рано<\/h2>/], ['#start?topic=m9', /<h2[^>]*>Собрать итог из частей<\/h2>/]] as const) {
+      for (const [hash, titles] of [['#start', /<h2[^>]*>Собрать итог из частей<\/h2>/], ['#start?topic=m2', /<h2[^>]*>Поменять правило<\/h2>/], ['#start?topic=m3', /<h2[^>]*>Найти скрытое число<\/h2>/], ['#start?topic=m4', /<h2[^>]*>Применить правило к новому<\/h2>/], ['#start?topic=m5', /<h2[^>]*>Добавка один раз<\/h2>/], ['#start?topic=m6', /<h2[^>]*>Сосчитать промах<\/h2>/], ['#start?topic=m7', /<h2[^>]*>Что делает компьютер<\/h2>/], ['#start?topic=m8', /<h2[^>]*>Не верить слишком рано<\/h2>/], ['#start?topic=p1', /<h2[^>]*>Проект: сколько часов светит фонарик<\/h2>/], ['#start?topic=m9', /<h2[^>]*>Собрать итог из частей<\/h2>/]] as const) {
         const { html, text } = render(hash);
         assert.match(html, titles);
         assert.ok(text.length > 100);
@@ -66,9 +66,18 @@ test('the missions page', async t => {
       assert.equal(html.match(/<input type="radio" name="m4-choice"/g)!.length, 3);
       assert.match(text, /Ползунок станет свободным после прогноза\./);
       assert.doesNotMatch(text, /Петя|Вася|Настройка 3 подходит|Вход 4 → ответ|Добавка: 7|Что отличает новый случай/);
-      // Each mission leads to the next one, and the last one to the neuron lesson.
+      // Each mission leads to the next one, the last one to the project, and the project to the neuron lesson, also before its prediction.
       assert.deepEqual([...text.matchAll(/Следующая миссия: «([^»]+)» →/g)].map(match => match[1]), ['Поменять правило', 'Найти скрытое число', 'Применить правило к новому', 'Добавка один раз', 'Сосчитать промах', 'Что делает компьютер', 'Не верить слишком рано']);
-      assert.ok(html.indexOf('href="#neuron"') > html.indexOf('id="m8-summary"') && html.split('href="#neuron"').length === 2);
+      assert.deepEqual([...text.matchAll(/Дальше — «[^»]+» →/g)].map(match => match[0]), ['Дальше — «Проект: сколько часов светит фонарик» →']);
+      assert.ok(html.indexOf('>Дальше — ') > html.indexOf('id="m8-summary"') && html.indexOf('>Дальше — ') < html.indexOf('id="p1-example"'));
+      assert.ok(html.indexOf('href="#neuron"') > html.indexOf('id="p1-summary"') && html.split('href="#neuron"').length === 2);
+    });
+
+    await t.test('the case and the summary of the project wait for its prediction, so nothing on the page gives it away', () => {
+      const { html, text } = render('#start?topic=p1');
+      for (const part of ['за каждую батарейку 3 часа', 'Выбор признака', '0 против 30', 'Настройка 3 закреплена. Правило', 'Вместе 30']) assert.ok(!text.includes(part), `not expected: ${part}`);
+      for (const part of ['Проект после восьми миссий · шаг 3 из 4 Этот шаг продолжает опыт. Сначала сделай прогноз в шаге «Прогноз и опыт». Можно выбрать «Пока не знаю».', 'Проект после восьми миссий · шаг 4 из 4 Итог откроется после прогноза.']) assert.ok(text.includes(part), part);
+      assert.doesNotMatch(html, /name="p1-choice"/);
     });
 
     await t.test('missions 6-8 show their pictures, menus and search, and what gives the prediction away waits for it', () => {
@@ -93,8 +102,30 @@ test('the missions page', async t => {
 
     const item = (result: Result | null, change: Partial<Instance> = {}): Instance => ({ contentVersion: 1, hints: 0, attempts: 1, shown: false, result, at: 1, ...change });
     const reopened = (instances: Mission['instances']) => { raw = JSON.stringify({ version: 1, missions: { m1: { openedAt: 1, instances } } }); return render('#start').text; };
+    await t.test('a project with a started case shows its texts, and the list names it last and without a number', () => {
+      const list = (html: string) => [...html.match(/<div role="group" aria-label="Миссии и проект">.*?<\/div>/s)![0].matchAll(/<button.*?<\/button>/g)].map(([button]) => button.replace(/<[^>]*>/g, ''));
+      raw = null;
+      const fresh = list(render('#start').html);
+      assert.equal(fresh.length, 9);
+      assert.ok(render('#start').text.includes('После миссий — один маленький проект о данных.'));
+      assert.deepEqual(fresh.slice(-2), ['8. Не верить слишком рано не открыта', 'Проект: сколько часов светит фонарик не открыт']);
+      const label = (instances: Mission['instances']) => { raw = JSON.stringify({ version: 1, missions: { p1: { openedAt: 1, instances } } }); const page = render('#start?topic=p1'); return { ...page, last: list(page.html).at(-1)!.replace('Проект: сколько часов светит фонарик ', '') }; };
+      assert.deepEqual([label({}).last, label({ A: item('hinted', { hints: 1 }) }).last], ['открыт', 'решено с подсказкой']);
+      // Opening the page writes an entry without cases; that is not work on a case, so the steps still wait.
+      assert.ok(label({}).text.includes('Итог откроется после прогноза.'));
+      const { html, text } = label({ A: item(null, { hints: 1 }) });
+      assert.match(html, /<h2[^>]*>Проект: сколько часов светит фонарик<\/h2>/);
+      for (const part of ['Проект после восьми миссий · шаг 4 из 4', 'Миссия 8 из 8 · шаг 4 из 4', ...missions.p1.cases.A.fields.map(field => field.replace(/\s/g, ' ')), 'Показать решение', 'Запомни одно: правило знает только свой вход.']) assert.ok(text.includes(part), part);
+      assert.ok(html.includes('<caption>Записи о четырёх фонариках (придуманные)</caption>'));
+      assert.ok(html.includes('А у фонариков №\u00a06\u00a0и №\u00a07\u00a0записано'), '«№» stays with its number');
+      assert.equal(html.match(/<input type="radio" name="p1-choice"/g)!.length, 3);
+      assert.doesNotMatch(text, /\bNaN\b|\bundefined\b|\[object Object\]|Итог откроется после прогноза/);
+      assert.doesNotMatch(text, /(?<![а-яё])(?:ваш|вы(?![а-яё]))/i);
+      raw = null;
+    });
+
     const hint = 'Сколько баллов принесли только морковки?', solution = 'Итог: 10 + 8 = 18.', lost = 'Этот случай уже не считается самостоятельным.';
-    const offer = 'Хочешь проверить себя без подсказок? Есть ещё один случай с другими числами.', none = 'Новых случаев для этой миссии пока нет.', same = 'Отметка остаётся прежней.';
+    const offer = 'Хочешь проверить себя без подсказок? Есть ещё один случай с другими числами.', none = 'Новых случаев здесь пока нет.', same = 'Отметка остаётся прежней.';
     await t.test('a reopened mission shows the help that already counts and offers the unseen case', () => {
       const has = (text: string, yes: string[], no: string[]) => { for (const part of yes) assert.ok(text.includes(part), part); for (const part of no) assert.ok(!text.includes(part), `not expected: ${part}`); };
       has(reopened({}), ['открыта', 'Подсказки открываются по порядку.'], [hint, offer, none]);
@@ -114,7 +145,9 @@ test('the missions page', async t => {
       raw = 'не JSON';
       assert.match(render('#start').text, /Запись о занятиях не читается\. Она оставлена без изменений\. Новые отметки пропадут, если обновить страницу/);
       Object.defineProperty(globalThis.window, 'localStorage', { get() { throw new Error('SecurityError'); } });
-      assert.match(render('#start').text, /Не удалось сохранить отметку в этом браузере\. Миссию можно пройти до конца, но отметка пропадёт, если обновить страницу или закрыть вкладку\./);
+      assert.match(render('#start').text, /Не удалось сохранить отметку в этом браузере\. Дойти до конца можно, но отметка пропадёт, если обновить страницу или закрыть вкладку\./);
+      // These two texts also stand on the page of the project.
+      assert.doesNotMatch(readFileSync(new URL('../src/FirstSteps.tsx', import.meta.url), 'utf8'), /для этой миссии пока нет|Миссию можно пройти до конца/);
     });
 
     await t.test('an unfinished entry is not an attempt, and the verdict repeats the stored result', () => {
@@ -136,6 +169,8 @@ test('the missions page', async t => {
       const role = judge('m7', 'A', [4, 2, 8, 0, NaN, 2, 3, NaN], null, () => assert.fail('stored'));
       assert.deepEqual(role, { passed: false, text: '«сколько орехов за один жетон» — выбери, что это.', unfinished: [4, 7] });
       assert.equal(judge('m7', 'A', [4, 2, 8, 0, 1, 2, 3, NaN], null, () => assert.fail('stored')).text, '«Когда менялась настройка?» — выбери один ответ.');
+      assert.deepEqual(judge('p1', 'A', [6, 2, NaN, 2, 0], null, () => assert.fail('stored')), { passed: false, text: '«Общий промах на них же, если бы правило ответило 5»: введи целое число цифрами.', unfinished: [2] });
+      assert.deepEqual(judge('p1', 'A', [6, 2, 2, 2, NaN], null, () => assert.fail('stored')), { passed: false, text: '«Представь, что эти записи настоящие. Что стоит сделать дальше?» — выбери один ответ.', unfinished: [4] });
     });
 
     // No DOM in these tests: these were seen in a browser at 1280 and 390 px.
@@ -150,6 +185,15 @@ test('the missions page', async t => {
       assert.match(source, /<\/form>\n(?: *\{\/\*[^\n]*\n)? *<p id=\{`\$\{id\}-message`\} role="status"/);
       // The second click of a double click neither changes an option nor checks again.
       assert.match(source, /<form key=\{instance\} [^\n]*onClick=\{event => \{ if \(event\.detail > 1\) event\.preventDefault\(\); \}\}>/);
+      // Its press does not take the focus from the unfinished answer, but in a field it selects the number.
+      assert.match(source, /onMouseDown=\{event => \{ if \(event\.detail > 1 && !\(event\.target as Element\)\.closest\('input, select'\)\) event\.preventDefault\(\); \}\}/);
+      // The second press of a double click on a button that has moved away does not take its focus.
+      assert.match(source, /<section className="panel first-steps-step" [^\n]*onMouseDown=\{event => \{ if \(event\.detail > 1 && document\.activeElement\?\.matches\('button'\)\) event\.preventDefault\(\); \}\}>/);
+      // New help is scrolled into view, and a double click opens one help only.
+      assert.match(source, /if \(index !== opened \|\| detail > 1\) return;\n    flushSync\([^\n]*\n    help\.current\?\.children\[index\]\.scrollIntoView\(\{ block: 'nearest' \}\);/);
+      assert.match(source, /<div ref=\{help\} aria-live="polite">\n      \{\[\.\.\.hints, solution\]/);
+      // Shift+Tab stops at a field with its label in view.
+      assert.match(readFileSync(new URL('../src/first-steps.css', import.meta.url), 'utf8'), /\.first-steps-answers :is\(input,select\)\{scroll-margin-block:3\.75rem\}/);
       for (const place of ['{field}{gap(index)}<input', '</select>{gap(fields.length + index)}', '</label>)}{gap(choiceIndex)}</fieldset>']) assert.ok(source.includes(place), place);
       // An option that comes true by luck gets no verdict: «Прогноз подтвердился» would praise the wrong reason, and the other verdict would be false.
       // The pressed button wins over the status line when a low window cannot hold both.
@@ -187,6 +231,12 @@ test('the missions page', async t => {
         assert.deepEqual(numbers(story.join(' ')), inStory, `${id} ${instance}`);
         for (const part of inSolution) assert.ok(worked.includes(part), `${id} ${instance}: ${part}`);
         for (const text of [...story, ...hints]) for (const part of [...inSolution, /[Лл]учше настройка|[Вв]ыбран|[Оо]бщий промах \d|= (?:12|15|18|10)\b/]) assert.ok(typeof part === 'string' ? !text.includes(part) : !part.test(text), `${id} ${instance}: «${text}» names the answer`);
+      }
+      for (const [instance, inSolution] of [['A', ['2 × 3 = 6', '0 + 2 = 2']], ['B', ['3 × 3 = 9', '0 + 4 = 4']]] as const) {
+        const { story, hints, choice, solution: worked } = missions.p1.cases[instance];
+        for (const part of inSolution) assert.ok(worked.includes(part), `p1 ${instance}: ${part}`);
+        for (const text of [...story, ...hints]) assert.doesNotMatch(text, /(?:отвечает|промах|=) \d/, `p1 ${instance}: «${text}» names the answer`);
+        for (const option of choice!.options) assert.doesNotMatch(option, /\d|посередине/, `p1 ${instance}: «${option}» names the answer`);
       }
     });
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }

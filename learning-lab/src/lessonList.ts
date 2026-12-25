@@ -64,3 +64,5 @@ export const lessonTitle = (id: string) => lessonList.find(lesson => lesson.id =
 
 /** The missions of «Первые шаги». The search needs the names on every page, so they stand here and not beside the numbers of the missions. */
 export const missionTitles = { m1: 'Собрать итог из частей', m2: 'Поменять правило', m3: 'Найти скрытое число', m4: 'Применить правило к новому', m5: 'Добавка один раз', m6: 'Сосчитать промах', m7: 'Что делает компьютер', m8: 'Не верить слишком рано' };
+/** The small project after the missions. It is not a mission: the texts keep «восемь миссий». */
+export const projectTitle = 'Проект: сколько часов светит фонарик';

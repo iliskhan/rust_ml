@@ -33,6 +33,8 @@
 .first-steps-bars .unpaired{border-style:dashed}
 .first-steps-answers{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin:18px 0 12px}
 .first-steps-answers input[type=number]{width:9rem;min-height:44px;padding:6px 10px;border:1px solid var(--field-border);border-radius:6px;background:var(--paper);color:var(--deep);font-size:1rem}
+/* The label stands above its field, so a focus that scrolls the page must show both. */
+.first-steps-answers :is(input,select){scroll-margin-block:3.75rem}
 .first-steps-answers :is(input,select)[aria-invalid=true]{border-color:#a14426;box-shadow:inset 0 0 0 2px #a14426}
 .first-steps-answers fieldset{flex:1 1 100%;min-width:0;margin:0;padding:0;border:0}
 .first-steps-answers legend{margin-bottom:4px;font-size:1rem;font-weight:600}
@@ -40,7 +42,9 @@
 .first-steps-answers fieldset .first-steps-role{flex-wrap:wrap;gap:4px 14px;max-width:44rem;margin-bottom:12px}
 .first-steps-role span{flex:1 1 15rem}
 .first-steps-role select{flex:0 1 16rem;min-width:0}
-.first-steps-answers input[type=radio]{width:1.1rem;height:1.1rem;margin:0}
+/* A long option takes several lines on a phone: the space keeps the options apart, and the circle keeps its size. */
+.first-steps-answers label:has(>[type=radio]){padding-block:6px}
+.first-steps-answers input[type=radio]{flex:none;width:1.1rem;height:1.1rem;margin:0}
 .first-steps-gap{display:block;max-width:18rem;font-size:.875rem}
 .first-steps-answers fieldset .first-steps-gap{flex:1 1 100%;max-width:none;font-size:1rem}
 .first-steps-spoken{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}

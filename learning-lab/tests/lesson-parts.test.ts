@@ -96,6 +96,14 @@ test('the fixed texts suit an experiment without a slider and without a change',
   for (const html of [before, after]) assert.doesNotMatch(html, /действи|ползун/i);
 });
 
+// No DOM in these tests: seen in a browser at 1280, 640, 390 and 320 px on #start, #neuron and #loss.
+test('the verdict is scrolled into view only after a press, the focused button stays, and a double click does not clear the result', () => {
+  const source = readFileSync(new URL('../src/PredictionExperiment.tsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  assert.match(source, /if \(!moved\.current\) return;[^]*?\.current\?\.focus\(\);\n[^\n]*\n    verdict\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n    again\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n  \}, \[result\]\);/);
+  assert.match(source, /<p ref=\{verdict\} className=/);
+  assert.match(source, /<button ref=\{again\} type="button" onClick=\{event => \{ if \(event\.detail > 1\) return;/);
+});
+
 test('an answer without a guess runs the experiment with -1 and gets the explanation without a verdict', () => {
   const calls: number[] = [];
   const show = (answer: string, correct: boolean | null) => press({ ...base, unsure: 'Пока не знаю', run: choice => { calls.push(choice); return { ...base.run(choice), correct }; } }, answer);

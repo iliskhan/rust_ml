@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { basketTotal, bonuses, checkMission, contributionPrediction, exampleBasket, exampleMachine, machineCases, misses, missExamples, missionTitles, newCases, roleNames, rulePairs, rulePrediction, searches, searchRows, totalMiss, type Basket, type Examples, type InstanceId, type MissionId } from '../src/firstStepsMath.ts';
+import { answerMiss, basketTotal, bonuses, checkMission, contributionPrediction, exampleBasket, exampleMachine, machineCases, misses, missExamples, missionTitles, newCases, pageTitles, project, projectTitle, roleNames, rulePairs, rulePrediction, searches, searchRows, totalMiss, type Basket, type Examples, type InstanceId, type MissionId } from '../src/firstStepsMath.ts';
 import { missions, searchTable } from '../src/firstStepsMissions.ts';
+import { optionOrder } from '../src/optionOrder.ts';
 import { decode, missionLabel, readFirstSteps, writeMission, type MissionEvent } from '../src/firstStepsRecord.ts';
 
 const parts = (items: Basket) => items.map(({ count, points }) => count * points);
@@ -42,6 +43,8 @@ test('mission 2: one more point for a thing adds the number of these things, one
   assert.deepEqual(change(B.before, B.after), [24, 3]);
   assert.deepEqual(change(B.before, [B.before[0], { ...B.before[1], points: 4 }]), [23, 2]);
   assert.deepEqual(missionTitles, { m1: 'Собрать итог из частей', m2: 'Поменять правило', m3: 'Найти скрытое число', m4: 'Применить правило к новому', m5: 'Добавка один раз', m6: 'Сосчитать промах', m7: 'Что делает компьютер', m8: 'Не верить слишком рано' });
+  // The project is the last page and not a ninth mission.
+  assert.deepEqual(Object.entries(pageTitles), [...Object.entries(missionTitles), ['p1', projectTitle]]);
 });
 
 test('mission 1 names the mistake behind each wrong total', () => {
@@ -312,6 +315,117 @@ test('cases A and B are stored apart, and the label shows the better result', ()
   const { m1, m2 } = readFirstSteps(storage).record.missions;
   assert.deepEqual([m1.instances.A?.result, m1.instances.B?.result, missionLabel(m1)], ['hinted', 'alone', 'решено самостоятельно']);
   assert.equal(missionLabel(m2), 'не открыта');
+});
+
+/** The rows of a table on the page. */
+const rowsOf = (block: unknown) => (block as { table: { rows: (string | number)[][] } }).table.rows;
+test('project: the batteries fit with setting 3 and the stickers fit with none, as the table and the texts say', () => {
+  const { settings, setting, train } = project, totals = (examples: Examples) => settings.map(value => totalMiss(value, examples));
+  assert.deepEqual([totals(train.batteries), totals(train.stickers)], [[36, 18, 0, 18], [39, 30, 33, 48]]);
+  // One best setting for each feature, and the frozen one is the best for the batteries.
+  for (const list of [totals(train.batteries), totals(train.stickers)]) assert.equal(list.filter(total => total === Math.min(...list)).length, 1);
+  assert.equal(totalMiss(setting, train.batteries), Math.min(...totals(train.batteries)));
+  const { outcome, after, options, correct } = missions.p1.predict;
+  assert.equal(options[correct], 'С числом батареек');
+  assert.deepEqual(rowsOf(outcome[0]), [[1, 36, 39], [2, 18, 30], [3, 0, 33], [4, 18, 48]]);
+  assert.equal(after, 'Батарейки: лучшая настройка 3, общий промах 0. Наклейки: лучшая настройка 2, общий промах 30.');
+  assert.deepEqual(rowsOf(missions.p1.example[3]), [['№ 1', 1, 4, 3], ['№ 2', 4, 5, 12], ['№ 3', 6, 7, 18], ['№ 4', 7, 1, 21]]);
+});
+
+test('project: the worked line and flashlight 5 come out as the texts say', () => {
+  const { train, setting } = project, texts = missions.p1.predict.outcome.filter(block => typeof block === 'string').join('\n'), list = (numbers: number[]) => `${numbers.slice(0, -1).join(', ')} и ${numbers.at(-1)}`;
+  const answers = train.stickers.map(([input]) => 2 * input), missed = misses(2, train.stickers);
+  for (const part of [`Настройка 2, вход — наклейки: правило отвечает ${list(answers)} часа.`, `Записано ${list(train.stickers.map(([, hours]) => hours))}.`, `Промахи ${list(missed)}. Вместе ${totalMiss(2, train.stickers)}.`]) assert.ok(texts.includes(part), part);
+  const [batteries, stickers, hours] = texts.match(/(\d+) батареек, (\d+) наклейки, светил (\d+) часов/)!.slice(1).map(Number), byBatteries = setting * batteries, byStickers = 2 * stickers;
+  assert.deepEqual([byBatteries, Math.abs(byBatteries - hours), byStickers, Math.abs(byStickers - hours)], [15, 0, 4, 11]);
+  for (const part of [`${batteries} × ${setting} = ${byBatteries}. Совпало.`, `${stickers} × 2 = ${byStickers}: промах ${Math.abs(byStickers - hours)} часов.`]) assert.ok(texts.includes(part), part);
+  // A new flashlight shares no input with the four known ones.
+  assert.ok(train.batteries.every(([input]) => input !== batteries) && train.stickers.every(([input]) => input !== stickers));
+});
+
+test('project: no answer hits both records, every answer between them ties, and no known record breaks the tie', () => {
+  for (const instance of ['A', 'B'] as const) {
+    const { hours } = project.cards[instance], [low, high] = hours;
+    for (let answer = 0; answer <= 20; answer++) {
+      const total = answerMiss(answer, hours);
+      assert.ok(total > 0, `${instance}: ${answer}`);
+      assert.ok(answer < low || answer > high ? total > high - low : total === high - low, `${instance}: ${answer} → ${total}`);
+    }
+    assert.ok(missions.p1.cases[instance].solution.includes(`А ответ ${low - 1} или ${high + 1} дал бы ${answerMiss(low - 1, hours)}.`));
+    const known = rowsOf(missions.p1.cases[instance].picture).filter(row => row.at(-1) !== '?').map(row => row[1]);
+    assert.equal(known.length, 1);
+    for (const input of [...known, ...project.train.batteries.map(([batteries]) => batteries)]) for (const { input: open } of Object.values(project.cards)) assert.notEqual(input, open, `${instance}: a third record with ${open} batteries`);
+    // The table shows the two records of the numbers above.
+    assert.deepEqual(rowsOf(missions.p1.cases[instance].picture).slice(1).map(row => row.slice(1, 3)), hours.map(recorded => [project.cards[instance].input, recorded]));
+  }
+  // The case that R05 asks for: input 2, records 5 and 7.
+  assert.deepEqual([4, 5, 6, 7, 8].map(answer => answerMiss(answer, project.cards.A.hours)), [4, 2, 2, 2, 4]);
+});
+
+const guess = 'Числа верные. Но двух фонариков мало, чтобы назвать причину. Может быть, это случайность. А может быть, ошибка в записи или отличие, которого нет в таблице. Сначала это надо выяснить.';
+const frozen = 'Настройка 3 закреплена. Ответ правила — число батареек, умноженное на 3.';
+test('project: every wrong number and choice gets its own text, and the right option is neither the first nor the longest', () => {
+  says('p1', 'A', [[6, 2, 2, 2, 0]], [
+    ...[5, 7].map((record): [number[], string] => [[record, 0, 0, 0, 1], 'Это число записано у фонарика. А спрашивают ответ правила: за каждую батарейку 3 часа, батареек 2.']),
+    [[8, 2, 2, 2, 0], frozen],
+    [[6, 0, 0, 0, 1], 'У фонарика № 6 правило дало на 1 час больше, у № 7 — на 1 час меньше. Они не гасят друг друга. Это два промаха: 1 + 1 = 2.'],
+    [[6, 1, 2, 2, 0], '1 — это промах только у одного фонарика. Сложи промахи у обоих.'],
+    [[6, 3, 2, 2, 0], 'Правило отвечает 6. Сравни 6 с каждой записью: 5 часов и 7 часов. Потом сложи два промаха.'],
+    [[6, 2, 0, 0, 1], 'Ответ 5 точно попал в запись фонарика № 6. Но у № 7 записано 7: не хватает 2. Общий промах 0 + 2 = 2.'],
+    [[6, 2, 1, 0, 1], 'Сравни ответ 5 с каждой записью: 5 часов и 7 часов. Потом сложи два промаха.'],
+    [[6, 2, 2, 0, 1], 'Ответ 7 точно попал в запись фонарика № 7. Но у № 6 записано 5: лишних 2. Общий промах 2 + 0 = 2.'],
+    [[6, 2, 2, 4, 1], 'Сравни ответ 7 с каждой записью: 5 часов и 7 часов. Потом сложи два промаха.'],
+    [[6, 2, 2, 2, 1], 'Числа верные. Посмотри на них: ответы 5, 6 и 7 дают один и тот же общий промах 2. По этой мерке 6 не лучше, чем 5 или 7.'],
+    [[6, 2, 2, 2, 2], guess],
+  ]);
+  says('p1', 'B', [[9, 4, 4, 4, 0]], [
+    ...[7, 11].map((record): [number[], string] => [[record, 0, 0, 0, 1], 'Это число записано у фонарика. А спрашивают ответ правила: за каждую батарейку 3 часа, батареек 3.']),
+    [[6, 4, 4, 4, 0], 'Правило не «прибавить 3», а «по 3 часа за каждую батарейку».'],
+    [[8, 4, 4, 4, 0], frozen],
+    [[9, 0, 0, 0, 1], 'У фонарика № 9 правило дало на 2 часа больше, у № 10 — на 2 часа меньше. Они не гасят друг друга. Это два промаха: 2 + 2 = 4.'],
+    [[9, 2, 4, 4, 0], '2 — это промах только у одного фонарика. Сложи промахи у обоих.'],
+    [[9, 3, 4, 4, 0], 'Правило отвечает 9. Сравни 9 с каждой записью: 7 часов и 11 часов. Потом сложи два промаха.'],
+    [[9, 4, 0, 0, 1], 'Ответ 7 точно попал в запись фонарика № 9. Но у № 10 записано 11: не хватает 4. Общий промах 0 + 4 = 4.'],
+    [[9, 4, 2, 0, 1], 'Сравни ответ 7 с каждой записью: 7 часов и 11 часов. Потом сложи два промаха.'],
+    [[9, 4, 4, 0, 1], 'Ответ 11 точно попал в запись фонарика № 10. Но у № 9 записано 7: лишних 4. Общий промах 4 + 0 = 4.'],
+    [[9, 4, 4, 2, 1], 'Сравни ответ 11 с каждой записью: 7 часов и 11 часов. Потом сложи два промаха.'],
+    [[9, 4, 4, 4, 1], 'Числа верные. Посмотри на них: ответы 7, 9 и 11 дают один и тот же общий промах 4. По этой мерке 9 не лучше, чем 7 или 11.'],
+    [[9, 4, 4, 4, 2], guess],
+  ]);
+  for (const instance of ['A', 'B'] as const) {
+    const { options } = missions.p1.cases[instance].choice!;
+    assert.notEqual(optionOrder(options)[0], 0);
+    assert.ok(options[0].length < Math.max(...options.map(option => option.length)));
+  }
+});
+
+test('project: no named mistake reaches the right number, and «plus the setting» has its own text only where it is no record', () => {
+  for (const [instance, added] of [['A', 5], ['B', 6]] as const) {
+    const { input, hours } = project.cards[instance], rule = project.setting * input, total = answerMiss(rule, hours);
+    assert.equal(input + project.setting, added);
+    for (const wrong of [...hours, added]) assert.notEqual(wrong, rule);
+    const signed = hours.reduce((sum, recorded) => sum + rule - recorded, 0), one = Math.abs(rule - hours[0]);
+    assert.deepEqual([signed, one * 2, new Set([signed, one, total]).size], [0, total, 3]);
+    for (const recorded of hours) assert.notEqual(answerMiss(recorded, hours), 0);
+  }
+  assert.ok(project.cards.A.hours.includes(5) && !project.cards.B.hours.includes(6));
+  assert.match(checkMission('p1', 'A', [5, 2, 2, 2, 0]).message, /^Это число записано у фонарика\. .*за каждую батарейку 3 часа/);
+  assert.match(checkMission('p1', 'B', [6, 4, 4, 4, 0]).message, /^Правило не «прибавить 3»/);
+});
+
+test('the project is one more entry of the same record: a mission leaves it alone, and a record of release 2 reads as before', () => {
+  const storage = memory();
+  writeMission(storage, 'p1', null, 'open');
+  // The page opens the case of the project when the entry has an instance.
+  assert.deepEqual(decode(storage.raw).record.missions.p1.instances, {});
+  writeMission(storage, 'p1', 'A', 'right');
+  const { status, record } = decode(storage.raw);
+  assert.deepEqual([status, missionLabel(record.missions.p1), Object.keys(JSON.parse(storage.raw!))], ['ok', 'решено самостоятельно', ['version', 'missions']]);
+  writeMission(storage, 'm3', 'A', 'right');
+  assert.deepEqual(decode(storage.raw).record.missions.p1, record.missions.p1);
+  // The shape that release 2 writes: missions only.
+  const raw = '{"version":1,"missions":{"m8":{"openedAt":1000,"instances":{"B":{"contentVersion":1,"hints":2,"attempts":1,"shown":true,"result":null,"at":2000}}}}}';
+  assert.deepEqual(readFirstSteps(memory(raw)), { status: 'ok', record: JSON.parse(raw) });
 });
 
 test('a record of release 1 is still read, and a new mission does not change it', () => {

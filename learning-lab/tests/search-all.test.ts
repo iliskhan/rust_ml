@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { concepts } from '../src/concepts.ts';
 import { curriculum } from '../src/curriculum.ts';
-import { lessonList, lessonTitle, missionTitles } from '../src/lessonList.ts';
+import { lessonList, lessonTitle, missionTitles, projectTitle } from '../src/lessonList.ts';
 import { lessonRoute, topicChapter } from '../src/lesson-routing.ts';
 import { searchAll } from '../src/searchConcepts.ts';
 
@@ -47,8 +47,8 @@ test('words that left a visible text still find their page', () => {
   assert.equal(first('правило'), 'chain-rule');
 });
 
-test('the name of every mission finds «Первые шаги»', () => {
-  for (const title of Object.values(missionTitles)) assert.equal(first(title), '#start', title);
+test('the name of every mission and of the project finds «Первые шаги»', () => {
+  for (const title of [...Object.values(missionTitles), projectTitle, 'фонарик', 'проект']) assert.equal(first(title), '#start', title);
 });
 
 test('a phrase leads to a lesson only as a whole', () => {
