@@ -17,8 +17,9 @@ export function CheckQuestion({ question, options, onAnswer, children }: { quest
         <input type="radio" name={name} checked={choice === index} onChange={() => { setChoice(index); setFeedback(null); }} />{options[index]?.text ?? 'Пока не знаю'}
       </label>)}
     </fieldset>
-    <div className="button-row"><button type="button" disabled={choice === null} onClick={() => {
-      if (choice === null) return;
+    <div className="button-row"><button type="button" disabled={choice === null} aria-disabled={feedback !== null} onClick={() => {
+      // A second press on a judged option is not a second answer.
+      if (choice === null || feedback) return;
       const next = optionFeedback(options, choice);
       setFeedback(next); onAnswer(next.correct);
     }}>Проверить</button>{children}</div>
