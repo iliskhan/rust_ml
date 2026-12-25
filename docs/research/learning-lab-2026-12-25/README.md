@@ -14,6 +14,7 @@
 | [packages.md](packages.md) | 37 пакетов работ: файлы, тексты, тесты, приёмка |
 | [proposals.md](proposals.md) | Все 95 предложений и пакет, в который каждое вошло |
 | [missions.md](missions.md), [check-numbers.mjs](check-numbers.mjs) | Восемь миссий «Первые шаги» и проверка их чисел |
+| [project-plan.md](project-plan.md), [check-project.mjs](check-project.mjs) | Маленький проект после миссий: план, решения по замечаниям и проверка чисел |
 | [lesson-order.md](lesson-order.md) | Порядок и названия разделов |
 | [lesson-texts.md](lesson-texts.md) | Начало и итог базовых уроков |
 | [openings.md](openings.md) | Вступления 26 глав о новых архитектурах |
