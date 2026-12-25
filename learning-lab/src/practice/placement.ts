@@ -13,3 +13,9 @@ export const practiceLessonLabels: Record<string, string> = {
   frontiers: lessonTitle('frontiers'), vae: 'VAE', gan: 'GAN',
   diffusion: 'Diffusion', gnn: 'GNN', rl: 'Обучение с подкреплением',
 };
+
+/** Names before the lessons were renamed: a returning reader still searches for them. */
+export const formerPracticeLabels: Record<string, string> = {
+  ...practiceLessonLabels, network: 'Сеть целиком', architectures: 'Семейства сетей',
+  advanced: 'Новые архитектуры', frontiers: 'Новые механизмы и обучение',
+};

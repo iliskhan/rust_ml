@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
 import { practiceRelease, practiceTopics } from './all-catalog';
 import { PracticeAccount, PracticeSection, usePracticeAccount } from './PracticeCloudProvider';
-import { practiceLessonLabels } from './placement';
+import { formerPracticeLabels, practiceLessonLabels } from './placement';
 import type { PracticeSelection } from './PracticePanel';
 import { SectionBoundary } from '../SectionBoundary';
 import { plural } from '../format';
@@ -24,7 +24,7 @@ export function PracticeWorkspace() {
   const ownerId = account?.user?.id;
   const progress = useMemo(() => readLearningProgress(store, practiceTopics, practiceRelease, ownerId), [store, ownerId, revision]);
   const recent = latestPracticeWork(progress);
-  const results = findPracticeTopics(practiceTopics, query, practiceLessonLabels);
+  const results = findPracticeTopics(practiceTopics, query, formerPracticeLabels, practiceLessonLabels);
   const result = results.find(row => row.topic.id === resultId) ?? results[0];
   useEffect(() => {
     let timer = 0;
