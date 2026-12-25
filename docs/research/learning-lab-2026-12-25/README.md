@@ -23,6 +23,7 @@
 | [refresh-cards.md](refresh-cards.md) | Карточки «Быстро вспомнить» |
 | [search-and-record.md](search-and-record.md) | Поиск простыми словами и запись о пройденном |
 | [claims-and-sources.md](claims-and-sources.md) | Проверка утверждений об обучении по источникам |
+| [curriculum-coverage.md](curriculum-coverage.md) | 46 тем карты: что открывают, что нужно знать, шаги маршрутов, статус |
 | [mock.css.txt](mock.css.txt) | Черновик стилей |
 
 Замеры страниц до правок — в [evidence](../../../learning-lab/evidence/ux-2026-12-25/README.md).

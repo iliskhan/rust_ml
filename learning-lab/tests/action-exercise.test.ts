@@ -37,19 +37,30 @@ test('the neuron task differs from the solved film, and its texts name its own s
   assert.ok(lesson.includes(`${x1}·(${w1}) + ${x2}·${w2} = ${x1 * w1 + x2 * w2}. Выход станет`.replaceAll('-', '−')))
 })
 
+test('the MSE task differs from the solved film, and its texts name its own start', () => {
+  const film = JSON.parse(readFileSync(new URL('../animations/mse/fixture.json', import.meta.url), 'utf8'))
+  assert.notDeepEqual(MSE_PRACTICE_START, film.before)
+  assert.notDeepEqual([...MSE_PRACTICE_START.slice(0, 2), 3], film.after)
+  const start = MSE_PRACTICE_START.map(value => String(value).replace('.', ','))
+  const lesson = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8')
+  assert.ok(lesson.includes(`startingConditions="ŷ = [${start.join('; ')}], цели y = [1; 2; 3]. Начальная MSE = 0,5."`))
+  assert.ok(lesson.includes(`Сохраните ŷ₁ = ${start[0]} и ŷ₂ = ${start[1]}.`))
+  assert.ok(checkMsePractice([0, 1.5, 3]).feedback.includes(`Верните ${start[0]} и ${start[1]}:`))
+})
+
 test('MSE task accepts a near target third prediction, including exact target', () => {
-  for (const third of [2.7, 3, 3.3]) assert.equal(checkMsePractice([0.5, 2.5, third]).passed, true)
-  for (const third of [-1, 2, 2.6, 3.4, 5]) assert.equal(checkMsePractice([0.5, 2.5, third]).passed, false)
-  assert.match(checkMsePractice([0.5, 2.5, 2]).feedback, /минимум MSE = 1\/6/)
+  for (const third of [2.7, 3, 3.3]) assert.equal(checkMsePractice([1.5, 1.5, third]).passed, true)
+  for (const third of [-1, 2, 2.6, 3.4, 5]) assert.equal(checkMsePractice([1.5, 1.5, third]).passed, false)
+  assert.match(checkMsePractice([1.5, 1.5, 4]).feedback, /минимум MSE = 1\/6/)
 })
 
 test('MSE goal cannot be met by correcting the forbidden first or second prediction', () => {
-  for (const predictions of [[1, 2.5, 3], [0.5, 2, 3], [1, 2, 3]]) {
+  for (const predictions of [[1, 1.5, 3], [1.5, 2, 3], [1, 2, 3]]) {
     assert.ok(mse(predictions, [1, 2, 3]).loss < 0.2)
     assert.equal(checkMsePractice(predictions).passed, false)
   }
-  assert.equal(checkMsePractice([0.5, 2.5, Infinity]).passed, false)
-  assert.equal(checkMsePractice([0.5, 2.5]).passed, false)
+  assert.equal(checkMsePractice([1.5, 1.5, Infinity]).passed, false)
+  assert.equal(checkMsePractice([1.5, 1.5]).passed, false)
 })
 
 test('backprop task requires both smaller actual loss and the final graph stage', () => {
