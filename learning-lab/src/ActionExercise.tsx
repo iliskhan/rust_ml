@@ -3,8 +3,8 @@ import { checkText, type ActionCheck } from './actionExerciseMath'
 import './action-exercise.css'
 
 /** `children` is the lab of the task. The check stands after it and sticks to the bottom of the window, so it stays next to the slider that the learner moves. */
-export function ActionExercise({ title, goal, startingConditions, hint, task = 'измените параметры и проверьте действия.', onStart, check, stateKey, children }: {
-  title: string; goal: string; startingConditions: string; hint: string; task?: string;
+export function ActionExercise({ title, goal, startingConditions, hint, task, onStart, check, stateKey, children }: {
+  title: string; goal: string; startingConditions: string; hint: string; task: string;
   onStart: () => void; check: () => ActionCheck; stateKey: string; children?: ReactNode;
 }) {
   const id = useId()

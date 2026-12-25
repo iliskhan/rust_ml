@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -105,6 +106,11 @@ test('the feedback judges only an own answer and never shows the right option af
       assert.doesNotMatch(text, answer, id);
     });
   }
+});
+
+// No DOM in these tests: a double click was seen in a browser.
+test('a second press on a judged option is not a second answer', () => {
+  assert.match(readFileSync(new URL('../src/CheckQuestion.tsx', import.meta.url), 'utf8'), /if \(choice === null \|\| feedback\) return;/);
 });
 
 test('an unanswered card holds the question and nothing of the rule, so there is something to recall', async () => {

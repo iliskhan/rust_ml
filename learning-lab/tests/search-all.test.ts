@@ -38,6 +38,15 @@ test('every title in the lesson list finds its own page, and a concept keeps its
   for (const { id, title } of concepts) assert.ok(searchAll(title.split(':')[0]).hits.slice(0, 4).some(hit => hit.conceptId === id), title);
 });
 
+test('words that left a visible text still find their page', () => {
+  assert.equal(first('discriminator'), 'adversarial-game');
+  assert.equal(first('расхождение'), 'kl-divergence');
+  for (const query of ['likelihood', 'log likelihood']) assert.deepEqual(searchAll(query).hits.map(hit => hit.conceptId), ['likelihood', 'elbo'], query);
+  // The names of the first two missions. Words that name another page do not lead to the missions.
+  for (const query of ['собрать итог', 'Собрать итог из частей', 'поменять правило', 'итог']) assert.equal(first(query), '#start', query);
+  assert.equal(first('правило'), 'chain-rule');
+});
+
 test('a phrase leads to a lesson only as a whole', () => {
   assert.equal(first('градиентный спуск'), '#optimizers');
   assert.equal(first('как менять веса'), '#optimizers');

@@ -59,7 +59,9 @@ export function KnowledgeExplorer({ lessonTitle }: { lessonTitle: string }) {
     <header className="explorer-header">
       <div className="explorer-row">
         {navigation.path.length > 1 && <button type="button" className="explorer-back" onClick={back}><span aria-hidden="true">←</span><span className="explorer-label">На один уровень назад</span></button>}
-        <nav ref={breadcrumbs} className="explorer-breadcrumbs" aria-label="Путь разбора понятия"><ol>
+        <nav ref={breadcrumbs} className="explorer-breadcrumbs" aria-label="Путь разбора понятия"
+          // The row is often longer than its place. Under a mouse it stays still: a link must not move between the press and the release.
+          onFocus={event => { if (event.target.matches(':focus-visible')) event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}><ol>
           <li><button type="button" onClick={close}>{lessonTitle}</button></li>
           {navigation.path.map((id, index) => { const title = getConcept(id)?.title ?? id; const short = title.split(':')[0]; return <li key={id}>{index === navigation.path.length - 1 ? <span aria-current="page" title={title}>{short}</span> : <button type="button" title={title} onClick={() => jump(index)}>{short}</button>}</li>; })}
         </ol></nav>
