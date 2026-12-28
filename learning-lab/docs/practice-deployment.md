@@ -103,6 +103,18 @@ auto-review, но последующее прямое разрешение вл�
    `https://phnjcmahugetofwvnbto.supabase.co/auth/v1/callback`. Настоящий вход и
    возврат PKCE в ту же вкладку проверены. Email/SMTP не требуются для выбранного
    GitHub входа.
+   [Google provider](https://supabase.com/docs/guides/auth/social-login/auth-google) на 2026-12-28
+   **выключен**; код кнопки «Войти через Google» готов. Включает владелец:
+   - в Google Auth Platform создать client типа **Web application**: JavaScript origin
+     `https://iliskhan.github.io`, redirect URI — тот же callback Supabase, что у GitHub;
+     scopes `openid`, `userinfo.email`, `userinfo.profile`;
+   - вставить Client ID и Client Secret в Supabase → Authentication → Providers → Google и включить provider.
+     Secret хранится только там.
+
+   Кнопку публиковать только после того, как `/auth/v1/settings` покажет `external.google: true`:
+   до этого она ведёт на страницу ошибки. По документации Supabase вход Google с той же почтой
+   [присоединяется](https://supabase.com/docs/guides/auth/auth-identity-linking) к аккаунту GitHub,
+   с другой почтой создаёт отдельный аккаунт. Настоящий вход через Google ещё не проверен.
 3. Auth Site URL и точный redirect уже сохранены как
    `https://iliskhan.github.io/rust_ml/`; клиент использует текущие origin+pathname.
 4. Public repository variables `VITE_SUPABASE_URL` и

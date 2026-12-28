@@ -305,10 +305,10 @@ export function createPracticeCloud(config: CloudConfig, options: { fetch?: type
       assertSignIn(pending)
       return acceptSession(value)
     },
-    async signInWithGitHub(redirectTo: string) {
+    async signInWithProvider(provider: 'github' | 'google', redirectTo: string) {
       const pending = beginSignIn()
       const { redirect, challenge } = await preparePKCE(pending, redirectTo)
-      const query = new URLSearchParams({ provider: 'github', redirect_to: redirect, code_challenge: challenge, code_challenge_method: 's256' })
+      const query = new URLSearchParams({ provider, redirect_to: redirect, code_challenge: challenge, code_challenge_method: 's256' })
       globalThis.location.assign(`${url}/auth/v1/authorize?${query}`)
     },
     async completeOAuth(code: string) {

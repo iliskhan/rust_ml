@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import type { PracticeAccountPanelProps } from '../src/practice/account/PracticeAccountPanel'
 
-test('GitHub-only deployment renders its primary login, retains guest practice and default email UI', async () => {
+test('deployment without email renders the GitHub and Google logins, retains guest practice and default email UI', async () => {
   const server = await createServer({
     root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, watch: null, hmr: false },
@@ -21,6 +21,7 @@ test('GitHub-only deployment renders its primary login, retains guest practice a
     const { PracticeAccountPanel } = await server.ssrLoadModule('/src/practice/account/PracticeAccountPanel.tsx')
     const github = renderToStaticMarkup(createElement(PracticeCloudProvider, null, createElement(PracticeAccount)))
     assert.match(github, /class="primary"[^>]*>Войти через GitHub/)
+    assert.match(github, /class="primary"[^>]*>Войти через Google/)
     assert.match(github, /При первом входе аккаунт создаётся автоматически/)
     assert.match(github, /Задания доступны без входа\./)
     assert.doesNotMatch(github, /type="email"|type="password"|Создать аккаунт|Подтвердите email/)
@@ -35,14 +36,15 @@ test('GitHub-only deployment renders its primary login, retains guest practice a
     assert.match(email, /type="password"/)
     assert.match(email, /Создать аккаунт/)
     assert.match(email, /Войти через GitHub/)
+    assert.match(email, /Войти через Google/)
 
     const pending = renderToStaticMarkup(createElement(PracticeAccountPanel, { ...props, emailAuthAvailable: false, busy: true, confirmationEmail: 'a@example.com' }))
     assert.doesNotMatch(pending, /Подтвердите email|type="email"|Запросить письмо/)
-    assert.match(pending, /class="primary"[^>]*disabled=""[^>]*>Войти через GitHub/)
+    for (const name of ['GitHub', 'Google']) assert.match(pending, new RegExp(`class="primary"[^>]*disabled=""[^>]*>Войти через ${name}`))
     const signedIn = renderToStaticMarkup(createElement(PracticeAccountPanel, { ...props, emailAuthAvailable: false, user: { id: 'github-user' } }))
     assert.match(signedIn, /Вы вошли: аккаунт GitHub/)
     assert.match(signedIn, /Выйти из аккаунта/)
-    assert.doesNotMatch(signedIn, /Войти через GitHub|type="email"/)
+    assert.doesNotMatch(signedIn, /Войти через (GitHub|Google)|type="email"/)
     assert.match(signedIn, /После выхода черновики и история этого аккаунта остаются на этом устройстве/)
     // The provider is busy both while a stored session is restored and while signing out, so no button may name an action.
     const restoring = renderToStaticMarkup(createElement(PracticeAccountPanel, { ...props, busy: true, user: { id: 'github-user' } }))

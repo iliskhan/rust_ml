@@ -14,7 +14,7 @@ export type PracticeAccountPanelProps = {
   signInWithPassword: (email: string, password: string) => Promise<void>;
   signUpWithPassword: (email: string, password: string) => Promise<void>;
   resendConfirmation: (email: string) => Promise<void>;
-  signIn: () => Promise<void>;
+  signIn: (provider: 'github' | 'google') => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -84,10 +84,14 @@ export function PracticeAccountPanel({ cloudAvailable, emailAuthAvailable = true
               <button className="primary" type="submit" disabled={busy}>{signingUp ? 'Создать аккаунт по email' : 'Войти по email'}</button>
             </fieldset>
           </form>
-          <p className="practice-account-alternative">Или используйте GitHub:</p>
+          <p className="practice-account-alternative">Или используйте GitHub либо Google:</p>
           </>}
-          {!emailAuthAvailable && <p>Вход через GitHub. При первом входе аккаунт создаётся автоматически; отдельный пароль для учебника не нужен.</p>}
-          <div className="button-row"><button className={emailAuthAvailable ? undefined : 'primary'} type="button" disabled={busy} onClick={() => void signIn()}>Войти через GitHub</button></div>
+          {!emailAuthAvailable && <p>Вход через GitHub или Google. При первом входе аккаунт создаётся автоматически; отдельный пароль для учебника не нужен.</p>}
+          <div className="button-row">
+            <button className={emailAuthAvailable ? undefined : 'primary'} type="button" disabled={busy} onClick={() => void signIn('github')}>Войти через GitHub</button>
+            <button className={emailAuthAvailable ? undefined : 'primary'} type="button" disabled={busy} onClick={() => void signIn('google')}>Войти через Google</button>
+          </div>
+          <p className="note">Уже входили? Выберите тот же способ: у аккаунта с другой почтой своя история и свои черновики.</p>
         </>}
       </div>
       {error && <p className="practice-account-error" role="alert">{error}</p>}

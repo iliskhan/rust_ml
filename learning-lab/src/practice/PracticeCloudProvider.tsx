@@ -85,7 +85,7 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
       busyRef.current = false; setBusy(false);
       void sync(true);
     };
-    // Back from the GitHub page can restore this page with its login still marked as running.
+    // Back from the GitHub or Google page can restore this page with its login still marked as running.
     const restored = (event: PageTransitionEvent) => { if (!event.persisted) return; busyRef.current = false; setBusy(false); setStatus(''); void sync(); };
     // Working offline is normal, not an error to announce; the online event runs the check that was skipped.
     const reachable = () => document.visibilityState === 'visible' && navigator.onLine;
@@ -122,7 +122,7 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
     restore.current.then(session => {
       if (!active || epoch !== authEpoch.current) return;
       applySession(session);
-      if (callbackError) { setError(emailAuthAvailable ? 'Подтверждение или вход не завершены. Запросите новое письмо или повторите вход.' : 'Вход через GitHub не завершён. Повторите вход.'); return; }
+      if (callbackError) { setError(emailAuthAvailable ? 'Подтверждение или вход не завершены. Запросите новое письмо или повторите вход.' : 'Вход не завершён. Повторите вход.'); return; }
       setStatus(session ? 'Аккаунт подключён. Черновики сохраняются в облако по вашей команде.' : 'Войдите, чтобы сохранять черновики в аккаунте.');
     }).catch(value => { if (active && epoch === authEpoch.current) sessionError(value); })
       .finally(() => {
@@ -135,11 +135,11 @@ export function PracticeCloudProvider({ children }: { children: ReactNode }) {
       });
     return () => { active = false; };
   }, [cloud, emailAuthAvailable]);
-  async function signIn() {
+  async function signIn(provider: 'github' | 'google') {
     if (!cloud || busyRef.current) return;
-    busyRef.current = true; setBusy(true); setError(''); setStatus('Открываем вход через GitHub…'); setConfirmationEmail(null);
+    busyRef.current = true; setBusy(true); setError(''); setStatus(`Открываем вход через ${provider === 'google' ? 'Google' : 'GitHub'}…`); setConfirmationEmail(null);
     const epoch = ++authEpoch.current;
-    try { await cloud.signInWithGitHub(redirectTo()); }
+    try { await cloud.signInWithProvider(provider, redirectTo()); }
     catch (value) { if (epoch === authEpoch.current) { authError(value); busyRef.current = false; setBusy(false); } }
   }
   async function passwordAuth(email: string, password: string, signingUp: boolean) {

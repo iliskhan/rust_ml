@@ -81,6 +81,27 @@ test('signup refuses redirects off this site before sending a credential or crea
   assert.equal(storage.length, 0)
 })
 
+test('GitHub and Google logins open the matching provider with a fresh PKCE challenge and this page as the return address', async () => {
+  const opened: string[] = []
+  Object.assign(globalThis.location, { assign: (address: string) => { opened.push(address) } })
+  const storage = memoryStorage()
+  const cloud = createPracticeCloud(config, { storage, fetch: async () => { throw new Error('No request is expected before the redirect') } })
+  const verifiers = new Set<string>()
+  for (const provider of ['github', 'google'] as const) {
+    await cloud.signInWithProvider(provider, redirect)
+    const address = new URL(opened.pop()!)
+    const verifier = storage.getItem(`${key}:pkce`)!
+    verifiers.add(verifier)
+    assert.equal(address.origin + address.pathname, `${config.url}/auth/v1/authorize`)
+    assert.deepEqual(Object.fromEntries(address.searchParams), {
+      provider, redirect_to: redirect, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 's256',
+    })
+    await assert.rejects(cloud.signInWithProvider(provider, 'https://evil.example/'))
+  }
+  assert.equal(verifiers.size, 2)
+  assert.equal(opened.length, 0)
+})
+
 test('password login sends exact credentials and persists only session fields', async () => {
   const storage = memoryStorage(), password = '  secret-password-do-not-store  '
   const client = createPracticeCloud(config, { storage, fetch: async (url, init) => {
