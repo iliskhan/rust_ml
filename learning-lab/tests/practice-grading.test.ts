@@ -261,7 +261,7 @@ test('each result of the check has its own message that names the next step', as
   assert.equal(message('time_limit'), 'Код работал слишком долго. Проверьте, что цикл заканчивается.')
   assert.equal(message('memory_limit'), 'Коду не хватило памяти. Проверьте, не растёт ли список без конца.')
   assert.equal(message('output_limit'), 'Код напечатал слишком много. Уберите лишний print.')
-  assert.equal(message(null), 'Совпало 1 из 2 открытых примеров. Посчитайте каждый пример руками в блоке «Посчитайте сами» и сравните с тем, что возвращает ваш код.')
+  assert.equal(message(null), 'Совпало 1 из 2 открытых примеров. Посчитайте каждый пример руками в блоке «Посчитайте сами». Что вернул ваш код, эта страница не показывает: запустите его у себя и сравните.')
   assert.equal(message('future_kind'), message(null))
   assert.equal(gradeMessage({ ...record, assistance: 'none' }), 'Все открытые примеры совпали: 1 из 1. Помощь в этом задании на этом языке не открывалась. Сервер проверил только эти примеры, а не любые входы.')
   for (const assistance of ['hint', 'solution'] as const) assert.equal(gradeMessage({ ...record, assistance }), 'Все открытые примеры совпали: 1 из 1. Помощь открывалась, поэтому зачёт «сам» не выдан.')

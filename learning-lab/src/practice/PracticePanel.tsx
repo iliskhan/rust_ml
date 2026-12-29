@@ -70,7 +70,10 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
   const focusFirst = useRef(Boolean(selected))
   // «Следующее задание» disappears with its exercise, so the title of the next one takes the focus.
   const focusTitle = useRef(false)
+  // The list of languages stands in the code block of the editor, which another language replaces: the block stays open and the new list takes the focus.
+  const languageChanged = useRef(false), languageList = useRef<HTMLSelectElement>(null)
   useEffect(() => { focusFirst.current = false }, [])
+  useEffect(() => { if (languageChanged.current) languageList.current?.focus(); languageChanged.current = false }, [language])
   useEffect(() => {
     const syncPrimary = () => {
       try { setPrimary(store.getPrimaryLanguage(practiceRelease, ownerId)) }
@@ -85,39 +88,33 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
   const topic = topics.find(t => t.id === topicId) ?? topics[0]
   const exercise = topic?.exercises.find(e => e.id === exerciseId) ?? topic?.exercises[0]
   // A concept dialog embeds the practice of its own concept, so a link to it would lead nowhere.
-  const isConcept = Boolean(topic?.id.startsWith('concept.')), hasExplanation = Boolean(topic?.sourceSection) && !(isConcept && topic.id === chapterTopic)
+  const explanation = topic?.sourceSection && !(topic.id.startsWith('concept.') && topic.id === chapterTopic) && <ExplanationLink topic={topic} />
+  const settings = <>
+    <div className="practice-selectors"><label htmlFor={`${id}-language`}>Язык черновика<select id={`${id}-language`} ref={languageList} value={language} disabled={saving} onChange={event => { languageChanged.current = true; setLanguage(event.target.value as PracticeLanguage) }}>{Object.entries(languageLabels).map(([key, title]) => <option value={key} key={key}>{title}{key === primary ? ' · основной' : ''}</option>)}</select></label></div>
+    <details>
+      <summary>Настройки практики</summary>
+      <p className="note">Основной маршрут: {languageLabels[primary]}. Работа на других языках сохраняется отдельно. Смена языка открывает его собственный черновик.</p>
+      <div className="button-row"><button type="button" disabled={language === primary || saving} onClick={async () => {
+        setSaving(true)
+        try {
+          await store.setPrimaryLanguage(practiceRelease, language, ownerId); setPrimary(language); window.dispatchEvent(new Event('rustml-practice-language'))
+          setNotice(`Основной язык на этом устройстве: ${languageLabels[language]}. ${ownerId ? 'Выбор отправится при синхронизации прогресса. ' : ''}История других языков сохранена.`)
+        } catch (error) { setNotice(errorMessage(error)) }
+        finally { setSaving(false) }
+      }}>Сделать {languageLabels[language]} основным</button></div>
+      <p className="note">Версия заданий: {practiceRelease}.</p>
+    </details>
+  </>
 
   return <section className="practice-panel panel" id={`${id}-practice`} aria-labelledby={`${id}-title`}>
-    <span className="eyebrow">Практика</span>
     <Heading id={`${id}-title`}>{topic?.title ?? 'Заданий пока нет'}</Heading>
-    <p>{ownerId ? 'Ответы и история помощи сохраняются в аккаунте.' : 'Без входа ответы и код не отправляются на сервер.'} Вопрос проверяет понимание.</p>
     {!topic || !exercise ? <p className="note">Для этого урока в текущем выпуске ещё нет практики. Чтение урока доступно без ограничений.</p> : <>
-      <div className="practice-selectors">
-        <label htmlFor={`${id}-topic`}>Тема<select id={`${id}-topic`} value={topic.id} disabled={saving} onChange={event => { setTopicId(event.target.value); setExerciseId('') }}>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
-        <label htmlFor={`${id}-language`}>Язык черновика<select id={`${id}-language`} value={language} disabled={saving} onChange={event => setLanguage(event.target.value as PracticeLanguage)}>{Object.entries(languageLabels).map(([key, title]) => <option value={key} key={key}>{title}{key === primary ? ' · основной' : ''}</option>)}</select></label>
-      </div>
-      <div role="group" aria-labelledby={`${id}-exercises`} className="practice-exercises">
-        <span id={`${id}-exercises`}>Задание</span>
-        <div className="button-row">{topic.exercises.map((e, index) => <button type="button" key={e.id} aria-pressed={e === exercise} disabled={saving} onClick={() => setExerciseId(e.id)}>{index + 1} · {exerciseKind(topic, e)}</button>)}</div>
-      </div>
+      {explanation && <p className="practice-source">{explanation}</p>}
+      {topics.length > 1 && <div className="practice-selectors"><label htmlFor={`${id}-topic`}>Тема<select id={`${id}-topic`} value={topic.id} disabled={saving} onChange={event => { setTopicId(event.target.value); setExerciseId('') }}>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label></div>}
+      <div role="group" aria-label="Задание" className="practice-exercises button-row">{topic.exercises.map((e, index) => <button type="button" key={e.id} aria-pressed={e === exercise} disabled={saving} onClick={() => setExerciseId(e.id)}>{index + 1} · {exerciseKind(topic, e)}</button>)}</div>
       {exercise.evidenceScope === 'repeat' ? <p className="practice-mode">Задания 2 и 3 — повторение: примеры в них те же, что в задании 1. Поэтому зачёт «сам» (код прошёл проверку без помощи) эта тема пока не даёт.</p>
         : exercise !== topic.exercises[0] && sameFunctionAsFirst(topic, exercise) && <p className="practice-mode">Функция та же, что в задании 1. Новое здесь — пример. Сначала посчитайте его руками.</p>}
-      {hasExplanation && <p><ExplanationLink topic={topic}>{isConcept ? 'Разобрать основание' : 'Вернуться к объяснению'}: {topic.title}</ExplanationLink></p>}
-      <p className="note">Предпосылки: {topic.prerequisites.map(prerequisiteTitle).join(', ') || 'достаточно текущего объяснения'}.</p>
-      <details>
-        <summary>Настройки практики</summary>
-        <p className="note">Основной маршрут: {languageLabels[primary]}. Работа на других языках сохраняется отдельно. Смена языка открывает его собственный черновик.</p>
-        <div className="button-row"><button type="button" disabled={language === primary || saving} onClick={async () => {
-          setSaving(true)
-          try {
-            await store.setPrimaryLanguage(practiceRelease, language, ownerId); setPrimary(language); window.dispatchEvent(new Event('rustml-practice-language'))
-            setNotice(`Основной язык на этом устройстве: ${languageLabels[language]}. ${ownerId ? 'Выбор отправится при синхронизации прогресса. ' : ''}История других языков сохранена.`)
-          } catch (error) { setNotice(errorMessage(error)) }
-          finally { setSaving(false) }
-        }}>Сделать {languageLabels[language]} основным</button></div>
-        <p className="note">Версия заданий: {practiceRelease}.</p>
-      </details>
-      <PracticeEditor key={`${ownerId || 'guest'}/${practiceRelease}/${exercise.id}/${language}`} topic={topic} exercise={exercise} original={originalExercise(topic, exercise)} explanation={hasExplanation && <ExplanationLink topic={topic} />} focusTitle={focusTitle} onExercise={next => { focusTitle.current = true; setExerciseId(next) }} scope={{ releaseId: practiceRelease, exerciseId: exercise.id, language, ownerId }} store={store} autoFocus={focusFirst.current} onSaving={setSaving} onSaveCloudDraft={onSaveCloudDraft} onLoadCloudDraft={onLoadCloudDraft} onGradeCode={onGradeCode} hasPendingGrade={hasPendingGrade} signInAvailable={signInAvailable} headingLevel={headingLevel} />
+      <PracticeEditor key={`${ownerId || 'guest'}/${practiceRelease}/${exercise.id}/${language}`} topic={topic} exercise={exercise} original={originalExercise(topic, exercise)} explanation={explanation} settings={settings} keepCodeOpen={languageChanged.current} focusTitle={focusTitle} onExercise={next => { focusTitle.current = true; setExerciseId(next) }} scope={{ releaseId: practiceRelease, exerciseId: exercise.id, language, ownerId }} store={store} autoFocus={focusFirst.current} onSaving={setSaving} onSaveCloudDraft={onSaveCloudDraft} onLoadCloudDraft={onLoadCloudDraft} onGradeCode={onGradeCode} hasPendingGrade={hasPendingGrade} signInAvailable={signInAvailable} headingLevel={headingLevel} />
     </>}
     {notice && <p role="status" aria-live="polite" className="practice-notice">{notice}</p>}
   </section>
@@ -150,7 +147,7 @@ function Example({ input, output, extra, column }: { input: string; output: stri
   </tr>
 }
 
-function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, original, scope, store, autoFocus, onSaving, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable, headingLevel }: { topic: PracticeTopic; exercise: PracticeExercise; explanation: ReactNode; focusTitle: RefObject<boolean>; onExercise: (exerciseId: string) => void; original?: PracticeExercise; scope: PracticeScope; store: LocalPracticeStore; autoFocus: boolean; onSaving: (saving: boolean) => void; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean; headingLevel: 2 | 3 }) {
+function PracticeEditor({ topic, exercise, explanation, settings, keepCodeOpen, focusTitle, onExercise, original, scope, store, autoFocus, onSaving, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable, headingLevel }: { topic: PracticeTopic; exercise: PracticeExercise; explanation: ReactNode; settings: ReactNode; keepCodeOpen: boolean; focusTitle: RefObject<boolean>; onExercise: (exerciseId: string) => void; original?: PracticeExercise; scope: PracticeScope; store: LocalPracticeStore; autoFocus: boolean; onSaving: (saving: boolean) => void; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean; headingLevel: 2 | 3 }) {
   const id = useId()
   const Title = headingLevel === 3 ? 'h4' : 'h3', PartTitle = headingLevel === 3 ? 'h5' : 'h4'
   const [initial] = useState(() => {
@@ -187,7 +184,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   })
   // The code starts open when it holds work or a message about it; a closed editor could not take the requested focus.
   const [codeOpen, setCodeOpen] = useState(() => {
-    if (autoFocus || initial.error || edit.dirty || edit.conflict || hasWork(true)) return true
+    if (keepCodeOpen || autoFocus || initial.error || edit.dirty || edit.conflict || hasWork(true)) return true
     try { return Boolean(hasPendingGrade?.(scope)) } catch { return false } // The effect below reports this error.
   })
   // Work can appear later in #practice or in another tab, while the lesson keeps this editor. An answer given here must not open the code.
@@ -335,10 +332,10 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   ].filter(Boolean).join(' ')
 
   // In a few exercises an example contains the answer to the question: there the examples follow it, so opening them moves nothing above.
-  const examplesLast = hideExamplesUntilQuiz.has(exercise.id), fixtures = gradedFixtures(exercise), byHand = typeof readOutput(fixtures[0].output) === 'number'
+  const examplesLast = hideExamplesUntilQuiz.has(exercise.id), examplesHidden = examplesLast && !explained && !answers.includes(true), fixtures = gradedFixtures(exercise), byHand = typeof readOutput(fixtures[0].output) === 'number'
   const examples = <div className="practice-examples">
     <PartTitle>Посчитайте сами</PartTitle>
-    {examplesLast && !explained && !answers.includes(true) ? <p className="note">Примеры откроются после верного ответа или кнопки «Показать разбор» (она появляется после второй ошибки): в них есть ответ на вопрос.</p> : <>
+    {examplesHidden ? <p className="note">Примеры откроются после верного ответа или кнопки «Показать разбор» (она появляется после второй ошибки): в них есть ответ на вопрос.</p> : <>
       <table className="data-table"><caption>Посчитайте пример сами, потом сверьте.</caption><thead><tr><th scope="col">Дано</th><th scope="col" id={`${id}-answer`}>{byHand ? 'Ваш ответ' : 'Результат'}</th></tr></thead>
         <tbody>{fixtures.map((fixture, index) => <Example key={index} input={fixture.input} output={fixture.output} extra={index >= exercise.fixtures.length} column={`${id}-answer`} />)}</tbody></table>
       <p className="note">{byHand && 'Длинную дробь можно округлить до сотых. '}Это проверка счёта руками. Код здесь не запускается.</p>
@@ -379,18 +376,21 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   return <div className="practice-editor">
     <Title ref={title} tabIndex={-1}>{exercise.title}</Title>
     <div className="practice-statement">
-      <p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div>
-      {original && <details><summary>Исходное условие этой функции</summary><p>{original.prompt}</p>{original.contractNote && <p className="note">{original.contractNote}</p>}<div className="formula">{original.formula}</div></details>}
+      <div className="formula">{exercise.formula}</div><p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}
+      {original && <details><summary>Исходное условие этой функции</summary><div className="formula">{original.formula}</div><p>{original.prompt}</p>{original.contractNote && <p className="note">{original.contractNote}</p>}</details>}
       {!examplesLast && examples}
     </div>
     <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => setExplained(true)} onAnswer={async (answer, right) => { setAnswers([...answers, right]); setRecord(await recordAnswer(store, scope, answers, answer, right)) }}>{nextStep}</QuizQuestion>
     {examplesLast && examples}
     <details id={`${id}-details`} className="practice-code" open={codeOpen} onToggle={event => setCodeOpen(event.currentTarget.open)}>
       <summary>Написать код</summary>
-      <label htmlFor={`${id}-code`}>Ваш код · {languageLabels[scope.language]}</label>
+      {settings}
+      <div className="formula">{exercise.formula}</div>
+      {!examplesHidden && <table className="data-table practice-examples"><caption className="visually-hidden">Первый пример</caption><thead><tr><th scope="col">Дано</th><th scope="col" id={`${id}-needed`}>Нужно</th></tr></thead><tbody><Example input={fixtures[0].input} output={fixtures[0].output} extra={false} column={`${id}-needed`} /></tbody></table>}
+      <div className="practice-code-label"><label htmlFor={`${id}-code`}>Ваш код · {languageLabels[scope.language]}</label><button type="button" className="quiet" onClick={() => title.current?.focus()}>К условию ↑</button></div>
       <textarea id={`${id}-code`} autoFocus={autoFocus && ownText} value={code} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" rows={16} aria-describedby={`${id}-save ${id}-execution`} onChange={event => persist(event.target.value)} />
       <p id={`${id}-save`} className="note">{record.draft ? `На этом устройстве сохранена версия ${record.draft.revision}.` : code === exercise.starter[scope.language] ? 'Стартовый фрагмент. Дополните свою функцию.' : 'Этот код ещё не сохранён на устройстве.'}</p>
-      <p className="note">{onSaveCloudDraft ? 'Автосохранение — в этом браузере. Чтобы перенести текущий код на другое устройство, нажмите «Сохранить в аккаунте».' : 'Чтобы перенести код на другое устройство, скачайте файл.'}{onGradeCode && ' Сохранение не проверяет код.'}</p>
+      <p className="note">{scope.ownerId ? 'Ответы и история помощи сохраняются в аккаунте.' : 'Без входа ответы и код не отправляются на сервер.'} {onSaveCloudDraft ? 'Автосохранение — в этом браузере. Чтобы перенести текущий код на другое устройство, нажмите «Сохранить в аккаунте».' : 'Чтобы перенести код на другое устройство, скачайте файл.'}{onGradeCode && ' Сохранение не проверяет код.'}</p>
       <div className="button-row">
         <button type="button" onClick={() => download()}>Скачать .{extensions[scope.language]}</button>
         <button type="button" disabled={busy || Boolean(conflict)} onClick={() => { edit.blocked = false; persist(code, 'Код сохранён на этом устройстве.') }}>Сохранить на устройстве</button>
@@ -424,6 +424,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
     {!codeOpen && messages}
     <details className="practice-help" open={helpOpen} onToggle={event => setHelpOpen(event.currentTarget.open)}>
       <summary>Нужна помощь</summary>
+      {topic.prerequisites.length > 0 && <p className="note">Сначала посмотрите: {topic.prerequisites.map(prerequisiteTitle).join(', ')}.</p>}
       <p className="note">Каждый открытый шаг запоминается. Зачёт «сам» значит, что код прошёл проверку без помощи. После любого шага он за это задание на этом языке не ставится, а после шага «Готовый код» — и за другие задания с таким же решением.</p>
       <ol>{steps.map(({ kind, name, content }, index) => { const opened = visibleHelp.includes(kind); return <li key={kind}>
         <button type="button" disabled={index > reached} aria-disabled={gradingBusy || helpBusy || opened} onClick={() => void openHelp(kind, `Шаг ${index + 1}. ${name}`)}>Шаг {index + 1}. {name}{opened && ' · открыт'}</button>

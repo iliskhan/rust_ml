@@ -467,11 +467,15 @@ const work = { version: 1, draft: null, help: [], history: [] }, at = '2026-12-2
 
 test('the task and the question come before the code, which is closed until there is work in it', () => {
   const id = 'unit.neuron.dense.transfer-a', key = practiceStorageKey({ releaseId: practiceRelease, exerciseId: id, language: 'python' })
-  const starter = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!.starter.python
+  const { starter: { python: starter }, formula, fixtures } = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!
   const root = show(id), order = all(root, () => true), at0 = (match: (node: Node) => boolean) => order.findIndex(match)
   assert.ok(at0(node => node.props.className === 'practice-statement') < at0(node => node.props.className === 'practice-quiz'))
   assert.ok(at0(node => node.props.className === 'practice-quiz') < at0(node => node.type === 'textarea'))
   assert.equal(code(root).props.open, false)
+  assert.equal(text(order[at0(node => node.props.className === 'practice-statement') + 1]), formula, 'the formula stands right under the title of the task')
+  const above = all({ ...root, tree: code(root) } as Root, node => node.props.className === 'formula' || node.type === 'code' || node.type === 'textarea').map(node => node.type === 'textarea' ? 'editor' : text(node))
+  assert.deepEqual(above, [formula, given(fixtures[0].input), 'editor'], 'the formula and the first example stand again right above the code')
+  button(root, 'К условию ↑').props.onClick(); assert.equal(root.focused, 'h3')
   root.unmount()
   for (const [record, expected] of [
     [{ ...work, draft: { code: starter, revision: 1, updatedAt: at } }, false], [{ ...work, draft: { code: 'mine', revision: 1, updatedAt: at } }, true],
@@ -495,6 +499,20 @@ test('the task and the question come before the code, which is closed until ther
   const pending = show(id, { ownerId: 'user-a', hasPendingGrade: () => true })
   assert.equal(code(pending).props.open, true, 'the result of a pending check appears there')
   pending.unmount()
+})
+
+test('the language is chosen inside the code, which stays open and keeps the focus in the list', async () => {
+  const root = show('unit.neuron.dense.guided'), languages = () => all({ ...root, tree: code(root) } as Root, node => node.type === 'select')[0]
+  assert.match(text(help(root)), /^Нужна помощьСначала посмотрите: [^.]+\./)
+  code(root).props.onToggle({ currentTarget: { open: true } }); root.render()
+  languages().props.onChange({ target: { value: 'rust' } }); root.render()
+  assert.deepEqual([languages().props.value, code(root).props.open, root.focused], ['rust', true, 'select'])
+  button(root, 'Сделать Rust основным').props.onClick(); await settle(root)
+  assert.match(text(languages()), /Rust · основной/)
+  root.focused = undefined; pick(root, 'unit.neuron.dense.transfer-a')
+  assert.deepEqual([code(root).props.open, root.focused], [false, undefined], 'another exercise starts with closed code')
+  root.unmount()
+  const first = show('concept.vector.guided'); assert.match(text(help(first)), /^Нужна помощьКаждый/, 'a topic without prerequisites names none'); first.unmount()
 })
 
 test('work that another place adds opens the code, an answer given here does not', async () => {
@@ -550,6 +568,7 @@ test('an open example shows its result only on request, and not before a questio
     const root = show(id)
     assert.match(text(root.tree), /Посчитайте самиПримеры откроются после верного ответа или кнопки «Показать разбор» \(она появляется после второй ошибки\)/)
     assert.ok(!all(root, node => node.type === 'caption').some(node => text(node).startsWith('Посчитайте пример')), id)
+    assert.doesNotMatch(text(code(root)), /Дано/, `${id}: the example above the code waits too`)
     root.unmount()
   }
   const quadratic = show('concept.function.guided'), shown = () => all(quadratic, node => node.type === 'caption').some(node => text(node).startsWith('Посчитайте пример'))
@@ -585,7 +604,7 @@ test('a reader sees only the buttons that can work, one line that says why, and 
     assert.match(text(all(root, node => String(node.props.id).endsWith('-execution'))[0]), line)
     assert.ok((text(root.tree).match(/освоени/g) ?? []).length === 0, 'the panel never speaks of mastery')
     assert.equal(cloud.test(buttons), 'onGradeCode' in props)
-    assert.match(text(root.tree), 'ownerId' in props ? /история помощи сохраняются в аккаунте/ : /Без входа ответы и код не отправляются на сервер\./)
+    assert.match(text(code(root)), 'ownerId' in props ? /история помощи сохраняются в аккаунте/ : /Без входа ответы и код не отправляются на сервер\./)
     const known = new Set(all(root, node => node.props.id).filter(node => text(node)).map(node => node.props.id))
     for (const node of all(root, node => node.props['aria-describedby'])) for (const described of node.props['aria-describedby'].split(' ')) assert.ok(known.has(described), described)
     root.unmount()
@@ -683,8 +702,6 @@ test('one step follows the answer, and its exercise takes the focus on the title
   await answerWith(root, exercises[0].id, true); pick(root, exercises[2].id)
   await answerWith(root, exercises[2].id, true)
   assert.match(text(quiz(root)), /В этой теме вы ответили на все вопросы\.← К объяснению$/)
-  root.focused = undefined; all(root, node => node.type === 'select')[1].props.onChange({ target: { value: 'rust' } }); root.render()
-  assert.equal(root.focused, undefined, 'a change of the language keeps the focus in the list')
   root.unmount()
 })
 
@@ -821,9 +838,9 @@ test('the progress view lists started topics, newest first, and folds the rest',
 test('a chapter opens on the exercise that holds the work, in whatever language, and else on the first one', async () => {
   const started = (topicId: string, lessonId = 'optimizers') => { const root = open({ lessonId, topicId }), found = [text(all(root, node => node.type === 'button' && node.props['aria-pressed'])[0]).slice(0, 1), all(root, node => node.type === 'select').map(node => node.props.value)]; assert.equal(root.focused, undefined); root.unmount(); return found.flat() }
   const rust = (exerciseId: string) => practiceStorageKey({ releaseId: practiceRelease, exerciseId, language: 'rust' }), sgd = 'unit.optimizer.sgd', softmax = 'unit.transformer.attention.softmax'
-  assert.deepEqual(started(sgd), ['1', sgd, 'python'])
-  values.set(rust(`${sgd}.transfer-b`), '{broken'); assert.deepEqual(started(sgd), ['3', sgd, 'python'], 'an unreadable record is work')
-  await store().recordHelp({ releaseId: practiceRelease, exerciseId: `${sgd}.transfer-a`, language: 'rust' }, 'hint-0'); assert.deepEqual(started(sgd), ['2', sgd, 'python'], 'the first one of several')
+  assert.deepEqual(started(sgd), ['1', 'python'], 'one topic needs no list of topics')
+  values.set(rust(`${sgd}.transfer-b`), '{broken'); assert.deepEqual(started(sgd), ['3', 'python'], 'an unreadable record is work')
+  await store().recordHelp({ releaseId: practiceRelease, exerciseId: `${sgd}.transfer-a`, language: 'rust' }, 'hint-0'); assert.deepEqual(started(sgd), ['2', 'python'], 'the first one of several')
   values.set(rust(`${softmax}.transfer-a`), JSON.stringify({ ...work, draft: { code: 'mine', revision: 1, updatedAt: at } }))
   assert.deepEqual(started('unit.transformer.attention', 'transformer'), ['2', softmax, 'python'], 'a chapter with two topics')
   const lesson = open({ lessonId: 'neuron' }); assert.equal(all(lesson, node => node.type === 'select')[0].props.value, practiceTopics.find(topic => topic.lessonId === 'neuron')!.id, 'the practice page has no chapter'); lesson.unmount()
@@ -987,7 +1004,7 @@ test('∇L and the step never cover the names of the minimum and the contours, a
 })
 
 test('a concept dialog has no link to itself, while the practice page keeps the link', () => {
-  const link = 'Разобрать основание'
+  const link = 'К объяснению'
   const dialog = open({ lessonId: 'math', topicId: 'concept.gradient' }), workspace = open({ lessonId: 'math' })
   assert.ok(!text(dialog.tree).includes(link))
   assert.ok(text(workspace.tree).includes(link))
