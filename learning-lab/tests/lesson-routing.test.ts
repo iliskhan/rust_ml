@@ -225,7 +225,7 @@ test('a tab rewrites the address of its lesson without a jump, and a link still 
     assert.deepEqual([start('advanced')()[0], start('advanced')()[3]], [4, 0], 'reload after a tab');
     visit('#advanced?topic=unit.advanced.vit');
     assert.equal(start('advanced')()[3], 1, 'a pasted link');
-    visit('#optimizers'); start('optimizers', 2)()[1](0);
+    visit('#optimizers'); start('optimizers', 0)()[1](0);
     assert.equal(hash, '#optimizers');
 
     let focused = '';
@@ -241,6 +241,25 @@ test('a tab rewrites the address of its lesson without a jump, and a link still 
   }
   // Without this condition Back to a chapter that a tab opened loses the scroll position (seen in a browser).
   assert.match(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'), /lessonRoute\(window\.location\.hash\)\.topicId && history\.state\?\.tab !== true/);
+});
+
+test('the optimizer lesson opens on SGD, and the address of Adam still opens Adam', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window, originalError = console.error, location = { hash: '' };
+  // The server renderer warns about effects; browsers do not use this renderer.
+  console.error = () => {};
+  globalThis.window = { location } as unknown as Window & typeof globalThis;
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx'), { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
+    const { OptimizerLesson } = await server.ssrLoadModule('/src/Experiments.tsx');
+    for (const [hash, method, formula] of [['#optimizers', 'sgd', 'θₜ = θₜ₋₁ − ηgₜ'], ['#optimizers?topic=unit.optimizer.adam', 'adam', 'θₜ = θₜ₋₁ − η·m̂ₜ / (√v̂ₜ + 10⁻⁸)']]) {
+      location.hash = hash;
+      const html = renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(OptimizerLesson))));
+      assert.equal(html.match(/<option value="(\w+)" selected="">/)![1], method, hash);
+      assert.ok(html.includes(formula), hash);
+      assert.ok(html.includes('<p class="lab-now">Сейчас: шаг 0. L: SGD 13,5 · momentum 13,5 · Adam 13,5</p>'));
+    }
+  } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });
 
 test('in the CNN and RNN lesson the address and the mode on the screen always agree', async () => {
