@@ -29,7 +29,7 @@ type MissionContent = {
    * `explanations` follow the options; `unsure` is for a learner without a guess. `outcome` can give the answer away, so it waits for the prediction.
    * `lucky` is an option that comes true in the experiment although nobody could know it, so it gets no verdict.
    */
-  predict: Omit<Question, 'explanation'> & { lucky?: number; intro?: string; before: string; after: string; explanations: string[]; unsure: string; lab?: Lab; outcome: Block[] };
+  predict: Omit<Question, 'explanation'> & { lucky?: number; intro?: Block[]; before: string; after: string; explanations: string[]; unsure: string; lab?: Lab; outcome: Block[] };
   cases: Record<InstanceId, CaseText>;
   summary: Block[];
   /** The line above the link to the next mission. */
@@ -40,6 +40,11 @@ const fruits = ['яблоки', 'груши'], garden = ['морковки', 'т
 const stickers: Forms = ['наклейка', 'наклейки', 'наклеек'], clips: Forms = ['скрепка', 'скрепки', 'скрепок'], nuts: Forms = ['орех', 'ореха', 'орехов'];
 const scored = (n: number) => `${n} ${plural(n, 'балл', 'балла', 'баллов')}`;
 const [apples, pears] = exampleBasket;
+/** The example basket after the sliders set the points for a pear and, in mission 5, the bonus. */
+const movedBasket = (points: number, bonus?: number): Block => ({
+  things: { basket: [apples, { ...pears, points }], before: exampleBasket, names: fruits, tag: bonus === undefined ? undefined : `+${bonus} за корзину` },
+  label: `Корзина: два яблока, на каждом число 3, и четыре груши${points === pears.points ? `, на каждой число ${points}` : `. На грушах число ${pears.points} зачёркнуто, рядом число ${points}`}.${bonus === undefined ? '' : ` У корзины отдельный ярлык «плюс ${bonus} за корзину».`}`,
+});
 /** `roles` adds what each number is: a thing in the basket or a setting of the rule. */
 const exampleTable = (caption: string, roles = false): Block => ({ table: {
   caption, head: ['Вид', `Сколько штук${roles ? ' (лежит в корзине)' : ''}`, `Баллов за одну${roles ? ' (настройка правила)' : ''}`, 'Вклад'],
@@ -88,7 +93,10 @@ export const missions: Record<MissionId, MissionContent> = {
       exampleTable('Корзина из примера: вклад каждого вида и итог'),
     ],
     predict: {
-      intro: 'Новая корзина: 3 яблока по 4 балла и 6 груш по 2 балла.',
+      intro: [
+        'Новая корзина: 3 яблока по 4 балла и 6 груш по 2 балла.',
+        { things: { basket: contributionPrediction, names: fruits }, label: 'Новая корзина: три яблока, на каждом число 4, и шесть груш, на каждой число 2.' },
+      ],
       question: 'Что принесло больше баллов — яблоки или груши?', options: ['Яблоки', 'Груши', 'Поровну'], correct: 2,
       before: 'Яблоко — 4 балла, груша — 2 балла.', after: 'Вклад яблок 12, вклад груш 12.',
       explanations: [
@@ -144,7 +152,7 @@ export const missions: Record<MissionId, MissionContent> = {
       lab: {
         legend: 'Настройка правила', fixed: 'Яблок: 2 — не меняется. Груш: 4 — не меняется. Баллы за яблоко: 3 — не меняется.',
         ranges: [{ label: 'Баллы за одну грушу', min: 1, max: 5, from: rulePrediction.before[1].points, to: rulePrediction.after[1].points }],
-        view: points => [`Груша — ${scored(points)}. Вклад груш: ${pears.count} × ${points} = ${pears.count * points}. Итог: ${basketTotal([apples, { ...pears, points }])}.`],
+        view: points => [movedBasket(points), `Груша — ${scored(points)}. Вклад груш: ${pears.count} × ${points} = ${pears.count * points}. Итог: ${basketTotal([apples, { ...pears, points }])}.`],
       },
       outcome: [
         'Теперь по-другому. Правило старое: груша — 2 балла. Но в корзину положили ещё одну грушу. Груш стало 5. Итог: 6 + 10 = 16. Он вырос на 2 — столько стоит одна груша.',
@@ -193,7 +201,7 @@ export const missions: Record<MissionId, MissionContent> = {
       matchTable(2),
     ],
     predict: {
-      intro: 'Примеры: 1 жетон → 3 наклейки, 2 жетона → 6 наклеек.',
+      intro: ['Примеры: 1 жетон → 3 наклейки, 2 жетона → 6 наклеек.'],
       question: 'Какая настройка подойдёт к обоим примерам?', options: ['2', '3', '6'], correct: 1,
       before: 'Настройка неизвестна.', after: 'Настройка 3: 1 жетон → 3, 2 жетона → 6. Оба примера совпали.',
       explanations: [
@@ -251,7 +259,7 @@ export const missions: Record<MissionId, MissionContent> = {
       { table: { caption: 'Вход — жетоны, ответ — наклейки. Меняется только вход', head: ['Что это', 'Вход', 'Настройка', 'Ответ'], rows: [['Пример 1', 1, 3, 3], ['Пример 2', 2, 3, 6], ['Новый случай', 5, 3, 15]] } },
     ],
     predict: {
-      intro: 'Тот же автомат, настройка 3. В примерах было: 1 → 3 и 2 → 6.',
+      intro: ['Тот же автомат, настройка 3. В примерах было: 1 → 3 и 2 → 6.'],
       question: 'В автомат кладут 4 жетона. Сколько наклеек он выдаст?', options: ['7', '9', '12'], correct: 2,
       before: 'Настройка 3. Вход 2 → ответ 6.', after: 'Настройка 3. Вход 4 → ответ 12.',
       explanations: [
@@ -263,7 +271,13 @@ export const missions: Record<MissionId, MissionContent> = {
       lab: {
         legend: 'Вход автомата', fixed: 'Настройка: 3 — закреплена, не меняется.',
         ranges: [{ label: 'Вход: сколько жетонов', min: 1, max: 6, from: 2, to: 4 }],
-        view: tokens => [`Вход ${tokens} → ответ ${exampleMachine.setting} × ${tokens} = ${exampleMachine.setting * tokens}. Настройка ${exampleMachine.setting} не менялась.`],
+        view: tokens => {
+          const things = exampleMachine.setting * tokens;
+          return [
+            { machine: { sign: '3 — закреплено', things: stickers, parts: [{ rows: [[tokens, things]] }] }, label: `Автомат с числом 3 и надписью «закреплено». ${tokens} ${plural(tokens, 'жетон', 'жетона', 'жетонов')} — ${things} ${plural(things, ...stickers)}.` },
+            `Вход ${tokens} → ответ ${exampleMachine.setting} × ${tokens} = ${things}. Настройка ${exampleMachine.setting} не менялась.`,
+          ];
+        },
       },
       outcome: [{ question: {
         question: 'Что отличает новый случай от примеров?', options: ['Другой вход', 'Другая настройка', 'И вход, и настройка'], correct: 0,
@@ -312,7 +326,7 @@ export const missions: Record<MissionId, MissionContent> = {
       lab: {
         legend: 'Настройки правила', fixed: 'Яблок: 2 — не меняется. Груш: 4 — не меняется. Баллы за яблоко: 3 — не меняется.',
         ranges: [{ label: 'Добавка за корзину', min: 0, max: 10, from: bonuses.example, to: bonuses.changed }, { label: 'Баллы за одну грушу', min: 1, max: 5, from: pears.points, to: pears.points }],
-        view: (bonus, points) => [`Вклад яблок: 6. Вклад груш: ${pears.count} × ${points} = ${pears.count * points}. Добавка: ${bonus}. Итог: 6 + ${pears.count * points} + ${bonus} = ${basketTotal([apples, { ...pears, points }], bonus)}.`],
+        view: (bonus, points) => [movedBasket(points, bonus), `Вклад яблок: 6. Вклад груш: ${pears.count} × ${points} = ${pears.count * points}. Добавка: ${bonus}. Итог: 6 + ${pears.count * points} + ${bonus} = ${basketTotal([apples, { ...pears, points }], bonus)}.`],
       },
       outcome: [
         'Проверь ползунками:',
@@ -365,7 +379,7 @@ export const missions: Record<MissionId, MissionContent> = {
       missTable(1),
     ],
     predict: {
-      intro: 'Настройка 2 попала в первый пример точно: 1 жетон → 2 наклейки. Настройка 3 не попала точно ни в один пример.',
+      intro: ['Настройка 2 попала в первый пример точно: 1 жетон → 2 наклейки. Настройка 3 не попала точно ни в один пример.'],
       question: 'У какой настройки общий промах меньше?', options: ['У настройки 2', 'У настройки 3', 'Одинаковый'], correct: 2,
       before: 'Настройка 2: промахи 0 и 2. Общий промах: 0 + 2 = 2.', after: 'Настройка 3: промахи 1 и 1. Общий промах: 1 + 1 = 2.',
       explanations: [
@@ -416,7 +430,7 @@ export const missions: Record<MissionId, MissionContent> = {
       'Честно: здесь компьютер просто перебирает четыре числа. У больших нейросетей настроек миллионы, все сочетания перебрать нельзя. Такие сети меняют настройки маленькими шагами. Как именно — в уроках «Обратный проход» и «Оптимизаторы».',
     ],
     predict: {
-      intro: 'Другой автомат. Примеры: 1 жетон → 2 наклейки, 3 жетона → 9 наклеек. Компьютер по очереди проверит настройки 1, 2, 3 и 4.',
+      intro: ['Другой автомат. Примеры: 1 жетон → 2 наклейки, 3 жетона → 9 наклеек. Компьютер по очереди проверит настройки 1, 2, 3 и 4.'],
       question: 'Какую настройку он оставит?', options: ['2', '3', '4'], correct: 1,
       before: 'Ни одна настройка не проверена.', after: 'Проверены все четыре. Осталась настройка 3: её общий промах 1 — самый маленький.',
       explanations: [
@@ -535,7 +549,7 @@ export const missions: Record<MissionId, MissionContent> = {
       'Правило будет простым, как у автомата из миссии 3: за каждую батарейку (или за каждую наклейку) — одно и то же число часов. Это число — **настройка** правила. Осталось решить, какой признак взять как вход.',
     ],
     predict: {
-      intro: 'Компьютер подберёт настройку два раза: сначала вход — число батареек, потом вход — число наклеек. Каждый раз он проверит настройки 1, 2, 3 и 4 и оставит ту, у которой общий промах меньше всех. Общий промах — это сколько часов не совпало у всех четырёх фонариков вместе.',
+      intro: ['Компьютер подберёт настройку два раза: сначала вход — число батареек, потом вход — число наклеек. Каждый раз он проверит настройки 1, 2, 3 и 4 и оставит ту, у которой общий промах меньше всех. Общий промах — это сколько часов не совпало у всех четырёх фонариков вместе.'],
       question: 'С каким признаком общий промах лучшей настройки будет меньше?', options: ['С числом батареек', 'С числом наклеек', 'Одинаково'], correct: 0,
       before: 'Ни один признак не проверен.', after: 'Батарейки: лучшая настройка 3, общий промах 0. Наклейки: лучшая настройка 2, общий промах 30.',
       explanations: [

@@ -194,7 +194,7 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
   </Step>;
 }
 
-function Sliders({ lab: { legend, fixed, ranges, view }, values, free, onChange }: { lab: Lab; values: number[]; free: boolean; onChange: (values: number[]) => void }) {
+export function Sliders({ lab: { legend, fixed, ranges, view }, values, free, onChange }: { lab: Lab; values: number[]; free: boolean; onChange: (values: number[]) => void }) {
   return <fieldset className="first-steps-setting" disabled={!free}>
     <legend>{legend}</legend>
     <p className="note">{fixed}</p>
@@ -233,7 +233,7 @@ function MissionBody({ id, started, newCase, strip, next }: { id: MissionId; sta
   return <>
     <Step mission={id} step="example"><Blocks blocks={example} /></Step>
     <Step mission={id} step="predict">
-      {intro && <p>{intro}</p>}
+      {intro && <Blocks blocks={intro} />}
       <PredictionExperiment question={question} options={options} unsure="Пока не знаю" run={choice => {
         if (lab) setValues(lab.ranges.map(({ to }) => to));
         setDone(true);
