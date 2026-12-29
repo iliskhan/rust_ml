@@ -1,10 +1,10 @@
-/* Colours of quantities: first input, second input, bias, output. The fallbacks are the values of the dark stage. */
-:is(.neuron-figure,.live-neuron) .nf-1{color:var(--d1,#72d8ee)}
-:is(.neuron-figure,.live-neuron) .nf-2{color:var(--d2,#f2c66d)}
-:is(.neuron-figure,.live-neuron) .nf-3{color:var(--d3,#b3a0e0)}
-:is(.neuron-figure,.live-neuron) .nf-out{color:var(--d4,#8fd6a3)}
+/* Colours of quantities: first input, second input, bias, output. */
+:is(.neuron-figure,.live-neuron) .nf-1{color:var(--d1)}
+:is(.neuron-figure,.live-neuron) .nf-2{color:var(--d2)}
+:is(.neuron-figure,.live-neuron) .nf-3{color:var(--d3)}
+:is(.neuron-figure,.live-neuron) .nf-out{color:var(--d4)}
 :is(.neuron-figure,.live-neuron) .nf-off,.neuron-figure .nf-axis{color:var(--muted)}
-.neuron-figure .nf-sum{color:var(--ink,#f0ece2)}
+.neuron-figure .nf-sum{color:var(--ink)}
 
 /* 7.5rem at 320 px, 10rem from 474 px. */
 .neuron-figure{display:block;width:100%;height:clamp(7.5rem,2.3rem + 26vw,10rem);overflow:visible;font-size:.8125rem;line-height:1;font-variant-numeric:tabular-nums}
@@ -18,17 +18,17 @@
 @media(min-width:1200px){.neuron-figure{font-size:.9375rem}}
 
 /* Two columns as soon as both have 20rem, without a query: the block stands in half of the first screen and across a lesson. */
-.live-neuron{display:flex;flex-wrap:wrap;gap:1.25rem 2.5rem;padding:clamp(1rem,4vw,1.5rem);color-scheme:dark;background:var(--stage,#0f1c18);color:var(--stage-ink,#f0ece2)}
+.live-neuron{display:flex;flex-wrap:wrap;gap:1.25rem 2.5rem;padding:clamp(1rem,4vw,1.5rem);color-scheme:dark;background:var(--stage);color:var(--stage-ink)}
 .stage .live-neuron{padding:0}
 .live-neuron>*{flex:1 1 20rem;min-width:0}
 .live-neuron>.ln-picture{align-self:center;container-type:inline-size}
 .live-neuron>.ln-caption{flex-basis:100%}
 .live-neuron p{margin:0;font-size:.9375rem;line-height:1.5}
-.live-neuron p:is(.ln-inputs,.ln-note,.ln-caption){color:var(--stage-muted,#a9b8b0)}
+.live-neuron p:is(.ln-inputs,.ln-note,.ln-caption){color:var(--stage-muted)}
 .ln-controls{display:grid;gap:.75rem;align-content:start}
-.live-neuron .ln-w1 input[type=range]{accent-color:var(--d1,#72d8ee)}
-.live-neuron .ln-w2 input[type=range]{accent-color:var(--d2,#f2c66d)}
-.live-neuron .range-control input[type=number]{background:transparent;color:inherit;border-color:var(--stage-edge,#6d8177)}
+.live-neuron .ln-w1 input[type=range]{accent-color:var(--d1)}
+.live-neuron .ln-w2 input[type=range]{accent-color:var(--d2)}
+.live-neuron .range-control input[type=number]{background:transparent;color:inherit;border-color:var(--stage-edge)}
 .live-neuron p.ln-formula{margin-top:.75rem;font-size:1.0625rem}
 .live-neuron .ln-formula b{font-weight:600;white-space:nowrap}
 /* The place of the note is kept, so the page does not move when the sum passes zero. */

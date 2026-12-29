@@ -52,7 +52,6 @@
 .network-flow .network-flow-note{font-size:0.75rem;line-height:1.65;color:#586b4e;margin-top:9px}
 .network-flow-camera{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .network-flow-camera .range-control>span{display:flex;align-items:center;justify-content:space-between;gap:5px}
-.network-flow-camera .range-control output{font-size:0.75rem}
 .network-flow-camera-buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
 .network-flow-camera-buttons button{font-size:0.75rem;padding:8px 10px}
 .network-flow-inspector{min-width:0;padding:18px;border:1px solid #d9e1d2;border-radius:12px;background:#fffefa}
