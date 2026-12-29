@@ -15,7 +15,7 @@ const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
 const ownership = scope => JSON.stringify([scope?.attemptId,scope?.jobId,scope?.leaseGeneration])
 class CaseError extends Error { constructor(category) { super(category); this.category=category } }
 
-/** SDK3.7 retries mutations by default. AbortError/400 prevent a second create/run request. */
+/** The SDK retries mutations by default. AbortError/400 prevent a second create/run request. */
 export function nonRetryingMutations(fetchImpl=globalThis.fetch) {
   return async (url,options={})=>{
     if(!['POST','PATCH','PUT','DELETE'].includes(String(options.method??'GET').toUpperCase()))return fetchImpl(url,options)

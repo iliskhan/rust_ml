@@ -74,7 +74,7 @@ test('an external abort prevents subsequent list/get/stop/delete calls',async()=
   const result=await f.reap({signal:control.signal})
   assert.equal(result.status,'partial');assert.equal(f.state.lists.length,0);assert.equal(f.state.gets.length,0)
 })
-test('installed SDK3.7 list raw numeric metadata and pagination are accepted without external traffic',async()=>{
+test('installed SDK list raw numeric metadata and pagination are accepted without external traffic',async()=>{
   let requests=0
   const candidate={...item(),currentSessionId:'session-mock',status:'stopped'}
   const list=options=>Sandbox.list({...options,token:'test-token',teamId:'test-team',projectId:'test-project',fetch:async url=>{

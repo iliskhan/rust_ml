@@ -85,7 +85,7 @@ Production runtime должен содержать Node, CPython или rustc д
 языка. Rust использует только std и generated shim, без Cargo/dependency registry.
 Граница изоляции — Vercel Sandbox. Provider создаёт непостоянную среду с
 `deny-all`, 1 vCPU/2 GiB, отдельным пользователем, CPU/process/output limits,
-ограниченным временем жизни и stop/delete. SDK 3.7.0 закреплён в lockfile:
+ограниченным временем жизни и stop/delete. SDK 5.4.1 закреплён в lockfile:
 автовосстановление сессии и повтор мутаций запрещены, чтобы не запускать
 дополнительные незарезервированные среды.
 

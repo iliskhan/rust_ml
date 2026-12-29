@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
+import { createServer } from 'node:http'
 import { createVercelProvider, nonRetryingMutations, pinSession } from '../grader/vercel-provider.mjs'
 import { Sandbox } from '@vercel/sandbox'
 import { buildExecution } from '../grader/execution.mjs'
@@ -131,6 +132,17 @@ test('actual installed SDK create performs one POST on network loss or 503, with
     await assert.rejects(Sandbox.create({name:'mock-owned-create',image:runtime.image,persistent:false,networkPolicy:'deny-all',resources:{vcpus:1},token:'test-api-token',teamId:'test-team',projectId:'test-project',fetch}))
     assert.equal(requests,1)
   }
+})
+test('installed SDK sends one request through Node fetch over a real socket and returns the server status',async()=>{
+  // The SDK brings its own undici; a mocked fetch would not notice a dispatcher that Node fetch cannot use.
+  let requests=0
+  const server=createServer((request,response)=>{requests++;request.resume();response.writeHead(404,{'content-type':'application/json'}).end('{"error":{"message":"mock"}}')})
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  try {
+    await assert.rejects(Sandbox.create({name:'mock-owned-create',image:runtime.image,persistent:false,networkPolicy:'deny-all',token:'test-api-token',teamId:'test-team',projectId:'test-project',
+      baseUrl:`http://127.0.0.1:${server.address().port}`,fetch:nonRetryingMutations()}),error=>error.response?.status===404)
+    assert.equal(requests,1)
+  } finally {server.closeAllConnections();server.close()}
 })
 test('unknown creation response is recovered only by owned name with resume disabled, then cleaned',async()=>{
   const f=fixture({createError:true,recoverCreate:true})
