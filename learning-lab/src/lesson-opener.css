@@ -1,0 +1,56 @@
+/* --u is one unit of the values. At the largest miss, 4, the square and its number still fit into a third of the width. */
+.mse-squares{--u:clamp(.4375rem,8.5cqi - .875rem,1rem);container-type:inline-size}
+.mse-squares>svg{display:block;width:calc(100% - 1.375rem);max-width:34rem;height:6em;margin:1.375rem 0 1.375rem 1.375rem;overflow:visible;font-size:var(--u);line-height:1;font-variant-numeric:tabular-nums}
+.mse-squares text{font-size:.8125rem;fill:currentColor}
+.mse-squares .ms-scale{color:var(--muted);stroke-width:1}
+.mse-squares .ms-scale line{stroke:currentColor}
+.mse-squares .ms-target{color:var(--d4)}
+.mse-squares .ms-answer{color:var(--d2)}
+.mse-squares .ms-area{color:var(--ink);font-weight:600}
+.mse-squares .ms-square rect{fill:var(--d2);fill-opacity:.2;stroke:var(--d2);stroke-width:1.5}
+.mse-squares .ms-square line{stroke:var(--d2);stroke-opacity:.5}
+.mse-squares .ms-miss{stroke:var(--d2);stroke-width:3}
+.mse-squares circle.ms-target{fill:none;stroke:currentColor;stroke-width:2.5}
+.mse-squares circle.ms-answer{fill:currentColor}
+.mse-squares p.ms-formula{margin:0;font-size:.9375rem;line-height:1.5;color:var(--ink)}
+.mse-squares p.ms-note{margin:.125rem 0 0;font-size:.8125rem;line-height:1.4;color:var(--muted)}
+/* The longest formula stays on one line, so the page does not move with the sliders. */
+@container(max-width:18.75rem){.mse-squares p.ms-formula{font-size:.8125rem}}
+@media(min-width:901px){.mse-squares{--u:clamp(.4375rem,8.5cqi - .875rem,1.75rem)}}
+
+/* The three openers stand in the frame of LiveNeuron, so its sizes and field colours come from live-neuron.css. */
+.lesson-opener .lo-lines span{display:block}
+.lesson-opener .mse-squares{--u:1.75rem}
+.lesson-opener .mse-squares>svg{max-width:6rem;margin-inline:auto}
+.lesson-opener .mse-squares .ms-area{font-size:1.0625rem}
+@media(min-width:1200px){.lesson-opener .mse-squares{--u:2.25rem}.lesson-opener .mse-squares>svg{max-width:7.5rem}.lesson-opener .mse-squares text{font-size:.9375rem}}
+
+.lesson-opener .lo-q input[type=range]{accent-color:var(--ink)}
+
+.lesson-opener :is(.lo-graph,.lo-curve){display:block;width:100%;overflow:visible;font-size:.9375rem;line-height:1;font-variant-numeric:tabular-nums}
+.lesson-opener .lo-graph{height:8.8em}
+.lesson-opener .lo-graph text{fill:currentColor;font-weight:600}
+.lesson-opener .lo-graph text.lo-name{fill:var(--muted);font-weight:400}
+.lesson-opener .lo-graph :is(line,path){fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.lesson-opener .lo-graph :is(rect,circle){fill:var(--stage);stroke:currentColor;stroke-width:1.5}
+.lesson-opener .lo-first{color:var(--d1)}
+.lesson-opener .lo-second{color:var(--d2)}
+.lesson-opener .lo-sum{color:var(--d4)}
+
+.lesson-opener .lo-curve{height:10rem;margin-block:.5rem 1.75rem;font-size:.8125rem}
+.lesson-opener .lo-curve text{fill:var(--muted)}
+.lesson-opener .lo-axis line{stroke:var(--muted)}
+.lesson-opener .lo-curve path:not(.lo-step){fill:none;stroke:var(--ink);stroke-width:2.5}
+.lesson-opener .lo-drop{stroke:var(--muted);stroke-dasharray:2 4}
+.lesson-opener .lo-step{fill:none;stroke:var(--d1);stroke-width:3.5}
+.lesson-opener .lo-past{fill:var(--muted)}
+.lesson-opener .lo-now{fill:var(--d2)}
+.lesson-opener .lo-next{fill:var(--stage);stroke:var(--d2);stroke-width:2.5}
+
+@media(forced-colors:active){
+  :is(.mse-squares,.lesson-opener) svg{forced-color-adjust:auto}
+  .mse-squares .ms-square rect,.lesson-opener .lo-graph :is(rect,circle),.lesson-opener .lo-curve .lo-next{fill:Canvas;stroke:CanvasText}
+  .mse-squares :is(.ms-miss,.ms-square line),.lesson-opener .lo-curve :is(path,.lo-drop){stroke:CanvasText}
+  .lesson-opener .lo-curve path.lo-step,.lesson-opener .lo-curve line.lo-step{stroke:Highlight}
+  .lesson-opener .lo-curve :is(text,.lo-past,.lo-now){fill:CanvasText}
+}
