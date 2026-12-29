@@ -1,40 +1,52 @@
 .range-control {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
   min-width: 0;
 }
 
 .range-control .range-control-heading {
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
 .range-control .range-control-heading > label {
-  flex: 1 1 8rem;
-  min-width: 0;
+  flex: 1 1 6rem;
+  max-width: 100%;
+  margin: 0;
   font-size: .9375rem;
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
-.range-control .range-control-heading > output {
-  flex: 0 0 auto;
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.range-control .range-control-inputs {
-  display: flex;
-  flex-wrap: wrap;
+.range-control-track {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  column-gap: 8px;
+}
+
+.range-control-track small {
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.range-control-track small:last-child {
+  grid-column: 3;
 }
 
 .range-control input[type=range] {
-  flex: 1 1 80px;
   min-width: 0;
   margin: 0;
+}
+
+/* In a narrow column the marks go under the track. */
+@container (max-width: 10rem) {
+  .range-control-track input[type=range] {
+    grid-area: 1 / 1 / auto / -1;
+  }
 }
 
 .range-control input[type=number] {
@@ -52,13 +64,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.range-control input[type=number]:only-child {
-  flex: 1 1 6.25rem;
-  width: auto;
+/* Without a slider the field takes the whole second line. */
+.range-control-heading:not(:has(+ .range-control-track)) > input[type=number] {
+  flex: 1 0 100%;
 }
 
 .range-control input[aria-invalid=true] {
   border-color: #a14426;
+}
+
+.stage .range-control input[type=number][aria-invalid=true] {
+  border-color: #f0a48c;
 }
 
 .range-control .range-control-error {

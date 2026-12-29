@@ -29,13 +29,8 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
     if (next !== value) onChange(next);
   }
   return <div className="range-control">
-    <span className="range-control-heading"><label htmlFor={id}>{label}</label>{slider && <output htmlFor={id} aria-live="off">{fmt(value, 4)}</output>}</span>
-    <div className="range-control-inputs">
-      {slider && <input id={id} type="range" value={value} min={min} max={max} step={step} onChange={e => {
-        setDraft(null);
-        setInvalid(false);
-        onChange(Number(e.target.value));
-      }} />}
+    <span className="range-control-heading">
+      <label htmlFor={id}>{label}</label>
       {/* A computed value can have 16 digits. The field shows six decimals; the model keeps them all, because only a draft is committed. */}
       <input type="number" id={slider ? undefined : id} aria-label={slider ? `${label} (точное значение)` : undefined} value={draft ?? String(Number(value.toFixed(6)))}
         min={min} max={max} step={step} required aria-invalid={invalid || undefined}
@@ -51,7 +46,16 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
           if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget); }
           if (e.key === 'Escape' && (draft !== null || invalid)) { e.preventDefault(); e.stopPropagation(); setDraft(null); setInvalid(false); }
         }} />
-    </div>
+    </span>
+    {slider && <div className="range-control-track">
+      <small aria-hidden="true">{fmt(min, 4)}</small>
+      <input id={id} type="range" value={value} min={min} max={max} step={step} onChange={e => {
+        setDraft(null);
+        setInvalid(false);
+        onChange(Number(e.target.value));
+      }} />
+      <small aria-hidden="true">{fmt(max, 4)}</small>
+    </div>}
     {invalid && <p id={`${id}-error`} className="range-control-error" role="alert">Нужно число от {fmt(min, 4)} до {fmt(max, 4)} с шагом {fmt(step, 4)}. Esc — отменить.</p>}
   </div>;
 }
@@ -86,14 +90,15 @@ export function TableScroll({ label, className, children }: { label: string; cla
     for (const child of container.children) observer.observe(child);
     return () => observer.disconnect();
   }, []);
-  return <div ref={ref} className={className} {...(overflows ? { role: 'region', tabIndex: 0, 'aria-label': `${label}. Прокручиваемая таблица` } : {})}>{children}</div>;
+  return <div ref={ref} className={className ? `table-scroll ${className}` : 'table-scroll'} {...(overflows ? { role: 'region', tabIndex: 0, 'aria-label': `${label}. Прокручиваемая таблица` } : {})}>{children}</div>;
 }
 
 export type Series = { name: string; points: ChartPoint[]; color?: string; dashed?: boolean };
 const colors = ['#27694e', '#b75d24', '#6a52a0', '#2a7293'];
 const chartValue = (value: number) => Number.isNaN(value) ? 'Не определено (NaN)' : value === Infinity ? 'Плюс бесконечность' : value === -Infinity ? 'Минус бесконечность' : exact(value);
-export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
-  series: Series[]; xLabel: string; yLabel: string; xDomain?: [number, number]; yDomain?: [number, number]; children?: ReactNode;
+/** `emptyText` stands in place of the chart while no series has a second point: it names the button that draws the curve. */
+export function Chart({ series, xLabel, yLabel, xDomain, yDomain, emptyText, children }: {
+  series: Series[]; xLabel: string; yLabel: string; xDomain?: [number, number]; yDomain?: [number, number]; emptyText?: string; children?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const xMeasure = useRef<SVGGElement>(null), yMeasure = useRef<SVGGElement>(null);
@@ -101,6 +106,7 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
   const [textSize, setTextSize] = useState({ x: 40, y: 40, height: 14 });
   const [dataOpen, setDataOpen] = useState(false);
   const id = useId().replace(/:/g, '');
+  const empty = !!emptyText && series.every(s => s.points.length <= 1);
   const points = series.flatMap(s => s.points).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
   const [xmin, xmax] = xDomain ?? autoDomain(points.map(p => p.x));
   const [ymin, ymax] = yDomain ?? autoDomain(points.map(p => p.y));
@@ -124,7 +130,8 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, children }: {
     observer.observe(xText);
     observer.observe(yText);
     return () => observer.disconnect();
-  }, [xmin, xmax, ymin, ymax]);
+  }, [xmin, xmax, ymin, ymax, empty]);
+  if (empty) return <div className="chart" ref={ref}><p className="chart-empty">{emptyText}</p></div>;
   const left = textSize.y + 12, right = Math.max(left + 1, width - 8), top = textSize.height / 2 + 4, bottom = top + 208;
   const plotWidth = right - left;
   const x = (v: number) => left + (v - xmin) / (xmax - xmin || 1) * (right - left);
