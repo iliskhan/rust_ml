@@ -1,0 +1,7 @@
+.chapter-number{margin-top:var(--s5);font-size:var(--t1);color:var(--muted)}
+/* The line above the heading stays in view when a link or a button scrolls to the heading. */
+.chapter-title{margin:var(--s1) 0 var(--s5);scroll-margin-top:calc(var(--bar-1) + 3rem)}
+.chapter-main{max-width:72ch;margin-block:1.5rem}
+.chapter-shell .chapter-actions{margin-block:var(--s5)}
+@media(max-width:639px){.chapter-shell .chapter-tabs{display:none}}
+@media(min-width:640px){.chapter-shell .chapter-list{display:none}}

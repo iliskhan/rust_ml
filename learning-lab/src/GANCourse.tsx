@@ -1,8 +1,7 @@
 import { useCourseSection } from './useCourseSection';
 import { SharedTopicFilm, pauseCourseFilms } from './GenerativeTopicFilms';
-import { PracticeSection } from './practice/PracticeCloudProvider';
-import { practiceChapter } from './practice/placement';
-import { useId, useState } from 'react';
+import { ChapterShell, focusChapter } from './ChapterShell';
+import { useState } from 'react';
 import { ConceptLink, useLearningActive } from './learning-context';
 import { Chart, Exercise, Range, TableScroll, fmt, percent, plural } from './ui';
 import { useAnimationExample } from './useAnimationExample';
@@ -42,7 +41,7 @@ export function GANCourse() {
   const [dRate, setDRate] = useState(0.06), [gRate, setGRate] = useState(0.06), [dPerG, setDPerG] = useState(2);
   const [z, setZ] = useState(0.5), [real, setReal] = useState(1.2), [probeLogit, setProbeLogit] = useState(-5);
   const [sampleSeed, setSampleSeed] = useState(0), [zA, setZA] = useState(-1.5), [zB, setZB] = useState(1.5), [mix, setMix] = useState(0.5);
-  const active = useLearningActive(), selectId = useId();
+  const active = useLearningActive();
   const metrics = ganMetrics(run.model, objective), steps = run.model.dSteps + run.model.gSteps;
   const trainingBlocked = !active || steps >= TRAINING_LIMIT;
   // The four films use the same two networks, so they share one saved copy of the learner's settings.
@@ -63,7 +62,7 @@ export function GANCourse() {
 
   function move(index: number) {
     setChapter(index);
-    requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); heading.current?.scrollIntoView({ block: 'start' }); });
+    focusChapter(heading);
   }
   function changeObjective(value: GeneratorObjective) {
     setObjective(value);
@@ -96,11 +95,8 @@ export function GANCourse() {
 
   return <section onClickCapture={pauseCourseFilms} onChangeCapture={pauseCourseFilms} className="gan-course vg-course" aria-label="Интерактивный курс GAN">
     <p className="vg-intro">Здесь GAN учится создавать числа с двумя пиками около −1,2 и +1,2. Две маленькие нейросети действительно меняют веса; каждый результат можно разобрать до производной.</p>
-    <nav className="vg-chapters" aria-label="Разделы курса GAN">{SECTIONS.map(([name, title], i) => <button key={name} title={title} aria-pressed={chapter === i} aria-current={chapter === i ? 'step' : undefined} onClick={() => setChapter(i)}><span>{i + 1}</span>{name}</button>)}</nav>
-    <label className="vg-mobile-navigation" htmlFor={selectId}>Раздел GAN<select id={selectId} value={chapter} onChange={e => setChapter(Number(e.target.value))}>{SECTIONS.map(([name, title], i) => <option key={name} value={i}>{i + 1}. {name} — {title}</option>)}</select></label>
-    <div className="vg-heading"><span>Раздел {chapter + 1} из {SECTIONS.length}</span><h2 tabIndex={-1} ref={heading}>{SECTIONS[chapter][1]}</h2></div>
-
-    <div hidden={chapter !== 0}>
+    <ChapterShell lessonId="gan" titles={SECTIONS.map(section => section[0])} subtitles={SECTIONS.map(section => section[1])} chapter={chapter} onChange={setChapter} heading={heading}>
+    <>
       <p className="vg-idea">Представьте ученика, который делает игрушечные яблоки, и проверяющего, который отличает их от настоящих. Ученик — генератор G. Проверяющий — дискриминатор D. Их <ConceptLink concept="adversarial-game">состязательная игра</ConceptLink> даёт генератору сигнал, какие изменения помогают.</p>
       <SharedTopicFilm slug="ganforward" example={filmExample} />
       <h3 id="ganforward-lab" tabIndex={-1}>Ваш опыт</h3>
@@ -120,9 +116,9 @@ export function GANCourse() {
         <p className="note">Верхние кривые сглажены Gaussian-ядром шириной 0,18. Это вид выборок, не вычисленная плотность pG(x). Кривые плотности построены только для x от −3,5 до 3,5; хвосты за пределами диапазона не показаны. Для сравнения весов всегда берутся одинаковые 64 z.</p>
       </section></div>
       <Exercise question="На шаге обучения дискриминатора какие веса надо менять?" options={['Только D; G временно зафиксирован', 'Только G', 'Обе сети одной и той же производной']} correct={0} explanation="D учится распознавать настоящие и текущие сгенерированные примеры. Обновление G — отдельный шаг с другой целью." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 1}>
+    <>
       <p className="vg-idea">Один пример получает две разные роли. Для D подделка имеет метку 0. Для non-saturating-цели G полезно увеличить D(fake). Поэтому у сетей разные потери и разные обновляемые веса.</p>
       <SharedTopicFilm slug="ganobjectives" example={filmExample} />
       <h3 id="ganobjectives-lab" tabIndex={-1}>Ваш опыт</h3>
@@ -144,9 +140,9 @@ export function GANCourse() {
         <p>При s={fmt(probeLogit)} non-saturating сохраняет производную {fmt(-sigmoid(-probeLogit), 5)}. Но дальше она умножается на ∂s/∂x и производные G. Поэтому сильный сигнал по logit не гарантирует сильный сигнал по каждому весу.</p>
       </section>
       <Exercise question="D заморожен во время шага G. Можно ли перестать считать производную D по входу?" options={['Да, раз D не обучается', 'Нет: через эту производную G узнаёт направление изменения', 'Да, если loss положительный']} correct={1} explanation="Заморожены веса D. Выход D всё ещё зависит от G(z), поэтому цепное правило должно пройти через D обратно к генератору." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 2}>
+    <>
       <SharedTopicFilm slug="gantraining" example={filmExample} />
       <h3 id="gantraining-lab" tabIndex={-1}>Ваш опыт</h3>
       <p className="vg-idea">Нажмите отдельно D и G и проверьте, что меняется ровно одна сеть. Затем запустите пакет коротких циклов: несколько шагов D, один шаг G.</p>
@@ -172,9 +168,9 @@ export function GANCourse() {
         <p className="note">При смене цели G история начинается заново с текущих весов. Изменение η или числа шагов D влияет на последующие обновления. Между измеренными точками график проводит прямые линии; хранятся последние 240 измерений.</p>
       </section></div>
       <Exercise question="LG вырос после того, как обновили только D. Это доказывает, что G испортился?" options={['Да, его веса стали хуже', 'Нет: G прежний, но судья изменился', 'Нет: GAN loss всегда должен расти']} correct={1} explanation="Потеря генератора зависит от дискриминатора. Тот мог лучше научиться замечать старые ошибки G. Сравнивайте образцы и покрытие распределения, а не одну loss-кривую." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 3}>
+    <>
       <p className="vg-idea">Генератор может научиться делать один убедительный образец и почти перестать использовать z. Это называется mode collapse — потеря разнообразия или пропуск частей распределения.</p>
       <SharedTopicFilm slug="gandiversity" example={filmExample} />
       <h3 id="gandiversity-lab" tabIndex={-1}>Ваш опыт</h3>
@@ -199,9 +195,9 @@ export function GANCourse() {
         <p className="formula">z(t) = (1−t)zA + t·zB = {fmt(mixedZ)}<br />G(z(t)) = <strong>{fmt(networkTrace(run.model.generator, mixedZ).output)}</strong></p>
       </div><div><Chart xLabel="доля пути t" yLabel="G(z(t))" xDomain={[0, 1]} series={[{ name: 'Путь через G', points: plotPoints(t => networkTrace(run.model.generator, (1 - t) * zA + t * zB).output, 0, 1) }, { name: 'Текущее t', points: [{ x: mix, y: networkTrace(run.model.generator, mixedZ).output }] }]} /><p>Интерполяция проходит по непрерывной функции G. Между двумя пиками она может пройти через области, где данных почти нет. Непрерывность не доказывает реалистичность каждого промежуточного примера.</p></div></div></section>
       <Exercise question="G всегда выдаёт −1,2. Это число типично для данных с пиками −1,2 и +1,2. Модель выучила распределение?" options={['Да, её пример настоящий на вид', 'Нет: правый пик полностью пропущен', 'Да, если D ошибается']} correct={1} explanation="Хорош один тип образца, но отсутствует другой. Генеративная модель должна покрывать распределение, а не только создавать один убедительный ответ." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 4}>
+    <>
       <p className="vg-idea">У GAN нет единственной обязательной архитектуры. Можно менять информацию на входе, функцию обучения и ограничения проверяющего. Важно понимать, что именно меняется.</p>
       <section className="panel"><h3>Условная генерация: сказать, чего мы хотим</h3>
         <p>В <a href="https://arxiv.org/abs/1411.1784" target="_blank" rel="noreferrer">conditional GAN</a> обе сети получают условие y: G(z,y) создаёт образец указанного класса, D(x,y) проверяет соответствие образца и условия. Например, y=«цифра 7» направляет генерацию, а z позволяет получать разные семёрки.</p>
@@ -212,7 +208,7 @@ export function GANCourse() {
         <p><a href="https://proceedings.mlr.press/v70/arjovsky17a.html" target="_blank" rel="noreferrer">WGAN</a> использует critic f(x), выдающий свободное число, и ограничивает скорость изменения f: функция должна быть 1-Lipschitz. Это не вероятность класса real.</p>
         <p className="formula">W₁(pdata,pG) = sup<sub>‖f‖Lip ≤ 1</sub> (E_real f(x) − E_z f(G(z)))<br />Critic: увеличить разность средних<br />Генератор: минимизировать −E_z f(G(z))</p>
         <p>В исходной WGAN ограничивали веса critic. <a href="https://arxiv.org/abs/1704.00028" target="_blank" rel="noreferrer">WGAN-GP</a> добавляет штраф λ·E[(‖∇x̂f(x̂)‖₂−1)²] на точках между real и fake. Этот штраф поддерживает нужное поведение critic на выбранных точках; он не является гарантией глобального свойства для любой сети.</p>
-        <p className="vg-observation">График W₁ выборок в разделе 3 «Обучение» — диагностический расчёт сортировкой для 1D. Наши сети по-прежнему обучаются BCE и не используют WGAN-critic, weight clipping или gradient penalty.</p>
+        <p className="vg-observation">График W₁ выборок в главе 3 «Обучение» — диагностический расчёт сортировкой для 1D. Наши сети по-прежнему обучаются BCE и не используют WGAN-critic, weight clipping или gradient penalty.</p>
         <details><summary>Что значит 1-Lipschitz без страшного слова</summary><p>Если переместить вход на расстояние d, оценка critic не должна измениться более чем на d: |f(x₁)−f(x₂)|≤|x₁−x₂|. Без ограничения можно просто умножить все оценки на большое число и бесконечно увеличить разность средних, не научившись полезному сравнению.</p></details>
       </section>
       <TableScroll label="Что действительно работает в этом уроке" className="vg-table-scroll"><table className="data-table"><caption>Что действительно работает в этом уроке</caption><thead><tr><th scope="col">Механизм</th><th scope="col">Статус</th><th scope="col">Ограничение</th></tr></thead><tbody>
@@ -224,13 +220,12 @@ export function GANCourse() {
       </tbody></table></TableScroll>
       <p className="vg-observation">GAN обычно задаёт генерацию x=G(z), но не даёт удобного явного pG(x) и энкодера x→z. VAE строит вероятностный декодер и учит приближённый posterior. Это разные способы моделировать данные; «лучше» зависит от задачи, а не только от семейства.</p>
       <Exercise question="Если рядом с BCE-GAN нарисовать расстояние W₁ между выборками, он станет WGAN?" options={['Да, имя графика определяет модель', 'Нет: нужно изменить цель и ограничения critic', 'Да, если число W₁ уменьшается']} correct={1} explanation="Диагностика только измеряет результат. WGAN определяется способом обучения critic и генератора с Lipschitz-ограничением, которого у нашего BCE-дискриминатора нет." />
-    </div>
-
-    <PracticeSection lessonId="gan" topicId={practiceChapter('gan', chapter)} /><div className="vg-chapter-actions"><button disabled={chapter === 0} onClick={() => move(chapter - 1)}>{chapter > 0 ? `←\u00a0${SECTIONS[chapter - 1][0]}` : '← Предыдущий раздел'}</button><button disabled={chapter === SECTIONS.length - 1} onClick={() => move(chapter + 1)}>{chapter < SECTIONS.length - 1 ? `Дальше: ${SECTIONS[chapter + 1][0]}\u00a0→` : 'Следующий раздел →'}</button></div>
+    </>
+    </ChapterShell>
     <details className="vg-sources"><summary>Первичные источники и воспроизводимость</summary><ul>
       <li><a href="https://arxiv.org/abs/1406.2661" target="_blank" rel="noreferrer">Goodfellow et al. — Generative Adversarial Nets</a>: minimax, чередование шагов и non-saturating-цель; идеальное равновесие при достаточной мощности моделей.</li>
       <li><a href="https://arxiv.org/abs/1411.1784" target="_blank" rel="noreferrer">Mirza & Osindero — Conditional Generative Adversarial Nets</a>: условие на входах обеих сетей.</li>
       <li><a href="https://proceedings.mlr.press/v70/arjovsky17a.html" target="_blank" rel="noreferrer">Arjovsky et al. — Wasserstein GAN</a> и <a href="https://arxiv.org/abs/1704.00028" target="_blank" rel="noreferrer">Gulrajani et al. — Improved Training of Wasserstein GANs</a>: critic и способы ограничения.</li>
-    </ul><p>Все веса и loss вычисляются в браузере. Данные, normal samples и порядок minibatches воспроизводимы. В скрытых разделах обучение не продолжается: все шаги запускаются вручную. Состояние секций и упражнений сохраняется при переходах внутри главы. Это самостоятельная учебная реализация, а не воспроизведение метрик статей или запуск промышленного GAN.</p></details>
+    </ul><p>Все веса и loss вычисляются в браузере. Данные, normal samples и порядок minibatches воспроизводимы. В скрытых главах обучение не продолжается: все шаги запускаются вручную. Состояние секций и упражнений сохраняется при переходах между главами. Это самостоятельная учебная реализация, а не воспроизведение метрик статей или запуск промышленного GAN.</p></details>
   </section>;
 }
