@@ -1,7 +1,7 @@
 .word2vec-lab { min-width: 0; }
 .word2vec-lab > * + * { margin-top: 1.2rem; }
 .word2vec-lab p { line-height: 1.7; }
-.word2vec-lab .tc-idea { font-size: 1.08rem; }
+.word2vec-opening p + p { margin-top: .7rem; }
 .word2vec-lab .tc-prompt { background: var(--soft); border-left: 3px solid var(--green); padding: .9rem 1rem; }
 .word2vec-lab .panel { min-width: 0; }
 .word2vec-lab h2 { font-size: 1.25rem; }

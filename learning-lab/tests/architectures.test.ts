@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { denseForward, conv2d, pool2d, rnnForward, lstmForward, gruForward, scaledAttention, layerNorm, transformerForward } from '../src/architectures.ts';
+import { readFileSync } from 'node:fs';
+import { architectureFamilies, denseForward, conv2d, pool2d, rnnForward, lstmForward, gruForward, scaledAttention, layerNorm, transformerForward } from '../src/architectures.ts';
+import { WORD2VEC_CORPORA, word2vecData } from '../src/word2vecMath.ts';
 
 const close = (actual: number, expected: number, tolerance = 1e-10) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} differs from ${expected}`);
 const constant = (b: number) => ({ wx: 0, wh: 0, b });
@@ -111,4 +113,15 @@ test('Causal decoder cannot see a changed future token; cross-attention responds
   assert.deepEqual(crossBefore.self, crossAfter.self);
   assert.notDeepEqual(crossBefore.cross?.output, crossAfter.cross?.output);
   assert.notDeepEqual(crossBefore.output, crossAfter.output);
+});
+
+test('The Transformer tab says that it is the short version; the ids of the addresses stay', () => {
+  assert.deepEqual(architectureFamilies.map(family => [family.id, family.name]), [['dense', 'Dense / MLP'], ['cnn', 'CNN'], ['rnn', 'RNN'], ['lstm', 'LSTM'], ['gru', 'GRU'], ['transformer', 'Transformer: коротко']]);
+});
+
+test('The numbers in the opening of Word2Vec are the numbers of its first corpus', () => {
+  const { vocabulary, sentences, pairs } = word2vecData(WORD2VEC_CORPORA[0].sentences, 1);
+  const first = pairs.filter(pair => pair.sentence === 0).map(pair => `${vocabulary[pair.center]} → ${vocabulary[pair.context]}`);
+  assert.deepEqual([sentences.length, first.length, pairs.length], [8, 4, 32]);
+  assert.ok(readFileSync(new URL('../src/Word2vecLab.tsx', import.meta.url), 'utf8').includes(`В «${WORD2VEC_CORPORA[0].sentences[0]}» с окном 1 четыре пары: ${first.join(', ')}. Восемь таких предложений дают 32 пары.`));
 });
