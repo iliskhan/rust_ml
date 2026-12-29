@@ -1,6 +1,11 @@
 # Публикация практики RustML
 
-Актуально 2026-10-16, 15:17:10 UTC: серверная проверка работает в production.
+**Декабрь 2026.** В production действуют SQL010 (27.12), новый API с cron восстановления очереди
+(27.12, commit `b660a03`) и manifests edition 2 (28–29.12: 1076 новых, 160 вариантов остались на edition 1).
+Настоящее решение новая версия ещё не проверяла, hosted smoke не запускался.
+[Что именно сверено](../../PROGRESS.md).
+
+Состояние 2026-10-16, 15:17:10 UTC: серверная проверка работает в production.
 Полный адрес `https://rustml-grader.vercel.app/api/practice-grade` сохранён
 в GitHub variable `VITE_PRACTICE_GRADER_URL`. SQL007 применена в 15:16:22 UTC:
 `enabled=true`, `billing_period_end=infinity`, продление по дате не требуется.
@@ -8,8 +13,8 @@
 1000 созданий и 1 CPU-час учитываются по закрытому журналу резервов до execution
 deadline + 31 день; legacy-резерв действует 31 день + 210 секунд после перехода.
 Это консервативный бюджет приложения, не счётчик биллинга провайдера.
-CPU-бюджет заканчивается первым: 120 cases за окно на весь сайт, это около 65 отправок
-при примерах edition 1 ([расчёт](../grader/README.md)).
+CPU-бюджет заканчивается первым: 120 cases за окно на весь сайт. С примерами
+edition 2 это около 49 отправок, с edition 1 было около 65 ([расчёт](../grader/README.md)).
 Развёртывание Vercel и runtime не менялись. Read-only запрос существующего
 trusted snapshot `snap_It6mVj2cPSWSKzj0OCukNncSEHDK` в 15:17:10 UTC
 подтвердил `expiresAt=null`, без даты истечения.
@@ -17,13 +22,10 @@ trusted snapshot `snap_It6mVj2cPSWSKzj0OCukNncSEHDK` в 15:17:10 UTC
 Первоначальная [production-приёмка 16 октября](../evidence/grading/production-2026-10-16/README.md)
 подтвердила 3 языка/4 настоящих grades, SQL fencing32/32, restricted logins,
 isolation, cron cleanup и public desktop/mobile.
-2026-10-23 в 14:44:22 UTC в production применены SQL008 и SQL009. Новый API с cron
-восстановления очереди и manifests edition 2 ещё не опубликованы.
+2026-10-23 в 14:44:22 UTC в production применены SQL008 и SQL009.
 
-**SQL010 (`202612240010_grading_admission.sql`, декабрь 2026) есть только в репозитории и
-не применена в production.** Она проверена локально в PGlite (`pnpm test:sql`). Применяет её
-владелец отдельным шагом: от migration owner, один раз, после 009; до или после нового API —
-неважно. После неё один аккаунт сможет занять не больше половины бюджета, то есть 60 cases.
+**SQL010 (`202612240010_grading_admission.sql`) применена в production 2026-12-27.** Повторно её
+не запускают. Один аккаунт может занять не больше половины бюджета, то есть 60 cases.
 [Что она меняет](../supabase/README.md).
 
 Ниже сохранена датированная история первоначального развёртывания 13 октября.
@@ -94,8 +96,8 @@ Frontend доступен без Supabase: локальные черновики
 auto-review, но последующее прямое разрешение владельца и проверенные миграции
 сняли это прежнее препятствие. Приёмка пользователя и нового frontend пройдена.
 
-1. Миграции 001–009 из `supabase/migrations/` уже применены по порядку; повторно их
-   не запускать. SQL010 ещё не применена, см. начало документа.
+1. Миграции 001–010 из `supabase/migrations/` уже применены по порядку; повторно их
+   не запускать.
    Каталог, anon API и hosted RLS с двумя настоящими
    JWT проверены; `private` через Data API недоступна.
 2. [GitHub OAuth provider](https://supabase.com/docs/guides/auth/social-login/auth-github)

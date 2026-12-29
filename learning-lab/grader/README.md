@@ -17,7 +17,7 @@ Read-only проверка прежнего trusted snapshot
 CPU-бюджет заканчивается раньше, чем 1000 созданий. Упражнение edition 1 содержит
 в среднем 1,84 case (758 на 412): это около 65 отправок. С дополнительными примерами
 edition 2 — в среднем 2,43 case (1001 на 412), около 49 отправок. Повтор после сбоя
-инфраструктуры резервирует те же cases ещё раз. SQL010 (ещё не применена в production)
+инфраструктуры резервирует те же cases ещё раз. SQL010
 отклоняет отправку, если активные резервы аккаунта вместе с ней превысят половину
 CPU-бюджета, то есть 60 cases.
 
@@ -115,7 +115,7 @@ TLS и CA задаёт `server-runtime.mjs`, поэтому `?sslmode=require` �
 
 Миграция `202610130006_grading_manifests.sql` добавляет immutable editions для
 существующих variant IDs, lease fencing и резервирование ограниченной квоты.
-Миграции 001–009 уже применены в production; повторно запускать их нельзя. Сама
+Миграции 001–010 уже применены в production; повторно запускать их нельзя. Сама
 SQL006 не включает приём отправок. `prepareManifests` сверяет все опубликованные
 условия, starter code и открытые примеры перед публикацией 1236 manifests.
 
@@ -157,26 +157,23 @@ node --test learning-lab/tests/practice-grader-provider.test.ts learning-lab/tes
 PRACTICE_VERIFY_ALL_LANGUAGES=1 node --test learning-lab/tests/practice-grader.test.ts
 ```
 
-## Исправления ревью 23 октября 2026: SQL применён, API ожидает развёртывания
+## Исправления ревью 23 октября 2026: развёрнуты
 
 SQL008/009 применены в production 2026-10-23 в 14:44:22 UTC одной транзакцией.
 Проверка полных fingerprints 17 таблиц, policies, RLS и настроек квот подтвердила
 их сохранность; worker-only helper и security-invoker view действуют.
 [Квитанция](../evidence/review-fixes-2026-10-23/server-sql008-009.json).
-Повторно запускать SQL008 нельзя. API/cron и manifests edition 2
-ещё не опубликованы: нужен вход владельца в Vercel и Supabase. Двухфакторный вход Vercel
-владелец решил не включать (25.12.2026), выкладка его не ждёт. Подготовленный 23 октября набор из 851 manifest устарел:
-с дополнительными примерами и допусками декабря от edition 1 отличаются 1076 из 1236
-manifests, остальные 160 не меняются. Набор нужно собрать заново перед публикацией.
+Повторно запускать SQL008 нельзя. API и cron развёрнуты 27.12.2026, manifests edition 2
+опубликованы 28–29.12.2026: 1076 из 1236 вариантов, остальные 160 остались на edition 1.
 
 Новые manifests содержат упорядоченные имена аргументов всех языков и структурированные
-авторские numeric tolerances. Их следует опубликовать новой `edition` (например, 2)
-через `prepareManifests(rows, runtimesByLanguage(allowlist), 2)` после проверки immutable
+авторские numeric tolerances. Следующие исправления публикуют новой `edition` (теперь 3)
+через `prepareManifests(rows, runtimesByLanguage(allowlist), 3)` после проверки immutable
 каталога; `runtimesByLanguage` в `publication.mjs` переводит `runtimes.json` в вид по языкам. Старые manifests,
 attempt hashes и история не переписываются. SQL008 добавляет только закрытый
 worker helper: старые JS/Python editions получают порядок из immutable опубликованного
 Python starter того же exercise/release; learner source никогда не задаёт сигнатуру.
-Применить SQL008 нужно **до** развёртывания нового API. Rust editions уже содержали имена.
+SQL008 применили **до** развёртывания нового API. Rust editions уже содержали имена.
 Старые pinned допуски сохраняются; исправленные допуски относятся к новой edition.
 
 После обычной проверки тот же удерживаемый `waitUntil` выполняет один bounded sweep
@@ -195,7 +192,7 @@ Workers вызывают исходный supervisor без повторного
 (с учётом задержки scheduler), а полный drain — нескольких запусков. Для регулярного
 восстановления crash в течение минут нужен отдельно настроенный серверный scheduler
 с тем же защищённым endpoint; платный план этим изменением не подключается.
-Новый API, manifests и cron production пока не развёрнуты; hosted-приёмка ожидает их.
+Hosted-приёмка нового API ещё не проведена.
 
 Адресная SQL-проверка входит в `pnpm test:sql`; отдельно:
 `node learning-lab/supabase/tests/review-grading-smoke.mjs`.
@@ -214,11 +211,10 @@ JavaScript/Python/Rust references, controlled syntax/type/wrong/throw cases,
 trusted comparator и категоризация transport ошибок. Эти проверки не
 подтверждают provider isolation или hosted worker deployment.
 
-## Исправления декабря 2026: в репозитории, не развёрнуты
+## Исправления декабря 2026: развёрнуты
 
-- `202612240010_grading_admission.sql` проверена только локально в PGlite и **не применена
-  в production**; порядок и состав — в [описании миграций](../supabase/README.md). Она
-  совместима и с развёрнутым, и с новым API: оба считают пустой claim состоянием `idle`.
+- `202612240010_grading_admission.sql` применена в production 2026-12-27; состав — в
+  [описании миграций](../supabase/README.md).
 - Supervisor не делает claim, если до конца вызова осталось меньше 60 секунд: claim
   резервирует бюджет и расходует одно из трёх поколений.
 - После `infrastructure` или `compile_error` остальные cases не запускаются: итог уже известен.
