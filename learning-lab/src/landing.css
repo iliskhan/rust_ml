@@ -22,14 +22,27 @@
 .lesson-meta dt{color:var(--muted)}
 .lesson-meta dd{margin:0 0 10px}
 @media(min-width:1000px){.lesson-meta dl{display:grid;grid-auto-flow:column;grid-template-rows:auto 1fr;grid-auto-columns:minmax(0,1fr);column-gap:24px}}
+.lesson-header .lesson-picture{display:none}
+/* The picture gives way to the longest word of a title, and the focus ring of the title does not cross it. */
+@media(min-width:900px){
+  .lesson-header:has(.lesson-picture){display:grid;grid-template-columns:minmax(min-content,1fr) minmax(0,13.75rem);column-gap:2rem}
+  .lesson-header>*{grid-column:1}
+  .lesson-header h1{overflow-wrap:break-word}
+  .lesson-header .lesson-picture{display:block;grid-area:1/2/span 3;align-self:center;margin-block:-.375rem}
+  .lesson-header .lesson-meta{grid-column:1/-1}
+}
 /* A card, so that it is not read as one more chapter button of the course above it. */
 nav.lesson-next{flex-wrap:wrap;gap:8px 24px;margin-top:44px;padding:18px 22px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:9px;background:var(--paper)}
 nav.lesson-next span{flex-basis:100%}
 nav.lesson-next a{max-width:100%;text-align:left}
 nav.lesson-next .lesson-next-step{padding:9px 18px;border-radius:7px;background:var(--deep);color:#fffefa;font-weight:600;line-height:1.45}
 nav.lesson-next .lesson-next-step:hover{background:var(--green)}
+nav.lesson-next .lesson-next-step.lesson-next-quiet{padding:0;background:none;color:var(--green);font-weight:400}
+/* The project has no button to a next mission, so its link is the filled one. */
+[data-lesson=start] .first-steps-bridge{padding:9px 18px;border-radius:7px;background:var(--accent);color:#fff;font-size:.875rem;text-decoration:none}
 .pipeline-section .pipeline{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.25rem),1fr))}
 .pipeline-section .pipeline button strong{font-size:1rem;font-weight:650}
 /* The sidebar starts below the page header, so its last rows are outside the window until the page is scrolled. */
 .sidebar{scroll-padding-block:6rem}
 @media(max-width:800px){.sidebar .desktop-lesson-nav.open{max-height:70dvh;overflow:auto;margin-top:8px;padding:14px 8px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}}
+[data-lesson=sources] .panel>h2{margin-bottom:14px;font-size:var(--t4);line-height:1.4}

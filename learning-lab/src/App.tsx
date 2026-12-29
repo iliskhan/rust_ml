@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Comp
 import { flushSync } from 'react-dom';
 import { ConceptLink, LearningActivity, LearningProvider, useLearning } from './learning-context';
 import { ConceptSearch } from './ConceptSearch';
+import { LessonPicture } from './LessonPicture';
 import { Overview } from './Overview';
 import { PracticeCloudProvider } from './practice/PracticeCloudProvider';
 import { ExplorerLoading, SectionBoundary, SectionLoadError } from './SectionBoundary';
@@ -11,6 +12,7 @@ import { lessonList, lessonTitle } from './lessonList';
 import { parseRoute, routeSteps, studyRoutes } from './curriculum';
 import { practiceChapterIds } from './practice/placement';
 import { plural } from './format';
+import { rememberOpened } from './section-facts';
 import { browserStorage } from './practice/local-progress';
 import './landing.css';
 
@@ -62,7 +64,7 @@ const lessons = [
 ];
 const lessonInfo = new Map(lessonList.map(lesson => [lesson.id, lesson]));
 const lessonGroups = [...new Set(lessonList.map(lesson => lesson.group))];
-const storedNote = 'Если браузер разрешает хранение, в нём остаются отметки миссий и проекта, ответы и напоминания в карточках, ответы на вопросы в разборах понятий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
+const storedNote = 'Если браузер разрешает хранение, в нём остаются отметки миссий и проекта, ответы и напоминания в карточках, ответы на вопросы в разборах понятий, последний раздел, список открытых разделов, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
 
 function getLesson() { return lessons.find(l => l.id === lessonRoute(window.location.hash).lessonId) ?? lessons[0]; }
 
@@ -123,7 +125,11 @@ function LearningShell() {
     const originalScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
     // The cards are not a place in the course: «Продолжить» must still lead to the lesson that was open before them.
-    const remember = () => { const id = lessonRoute(window.location.hash).lessonId; if (id !== 'refresh' && lessonInfo.has(id)) rememberPlace(browserStorage, window.location.hash); };
+    const remember = () => {
+      const id = lessonRoute(window.location.hash).lessonId;
+      if (id !== 'refresh' && lessonInfo.has(id)) rememberPlace(browserStorage, window.location.hash);
+      if (lessonInfo.has(id)) rememberOpened(browserStorage, id);
+    };
     remember();
     const handle = () => {
       remember();
@@ -145,7 +151,10 @@ function LearningShell() {
   useLayoutEffect(() => {
     // The browser keeps the lesson in place when the list opens above it, and so moves the list out of the window.
     if (navOpen) window.scrollTo({ top: navOpenedAt.current, behavior: 'instant' });
-    document.querySelector('#lesson-nav [aria-current=page]')?.scrollIntoView({ block: 'nearest' });
+    const row = document.querySelector('#lesson-nav [aria-current=page]');
+    // The next lesson of the same group leaves `open` true, so React does not open a group that the reader folded.
+    row?.closest('details')?.setAttribute('open', '');
+    row?.scrollIntoView({ block: 'nearest' });
   }, [lesson.id, navOpen]);
   useLayoutEffect(() => {
     if (!routeChanged.current) return;
@@ -170,18 +179,18 @@ function LearningShell() {
         closeNav();
         // The page would not change, but the address would lose its open chapter and the history would get one more entry.
         if (l.id === lesson.id && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) event.preventDefault();
-      }}><span>{l.title}</span>{lesson.id === l.id && <span className="nav-arrow" aria-hidden="true">→</span>}</a>);
+      }}><span>{l.title}</span></a>);
       // «Старт» and «Основы» never fold. The key folds the other groups anew when the reader enters another group.
       return i < 2 ? <div className="nav-group" key={group}><p className="nav-group-title">{group}</p>{links}</div>
         : <details className="nav-group" key={`${group}/${info.group}`} open={group === info.group}><summary className="nav-group-title">{group} · {links.length}</summary>{links}</details>;
     })}</nav></aside>
     <main id="content" className="main-content" ref={main} tabIndex={-1}>
-      <div className="lesson-header"><span className="eyebrow">{index === 0 ? 'От первого нейрона до внимания' : info.group}</span><h1 tabIndex={-1}>{info.title}</h1><p className="lesson-subtitle">{info.hint}</p>
+      {index > 0 && <div className="lesson-header"><LessonPicture id={lesson.id} /><span className="eyebrow">{info.group}</span><h1 tabIndex={-1}>{info.title}</h1><p className="lesson-subtitle">{info.hint}</p>
         {place && <p className="lesson-route">{place.line}</p>}
         {(info.need || info.gain) && <details className="lesson-meta" key={lesson.id}><summary>Что нужно знать и чему научитесь{info.level && ` · ${info.level}`}</summary><dl><dt>Нужно знать</dt><dd>{info.need}</dd><dt>Научитесь</dt><dd>{info.gain}</dd>{topics > 0 && <><dt>В уроке</dt><dd>{topics} {plural(topics, 'тема', 'темы', 'тем')} с практикой</dd></>}</dl></details>}
-      </div>
+      </div>}
       {visited.map(id => { const title = lessonTitle(id); const Component: ComponentType<{ openSearch: () => void }> = lessons.find(entry => entry.id === id)!.component; return <div key={id} className="lesson-body" data-lesson={id} hidden={id !== lesson.id}><LearningActivity active={id === lesson.id && !navigation.path.length && !searchOpen}><SectionBoundary title={title}><Suspense fallback={<section className="panel" role="status"><p>Загружаем раздел «{title}»…</p></section>}><Component openSearch={() => setSearchOpen(true)} /></Suspense></SectionBoundary></LearningActivity></div>; })}
-      {index > 0 && info.group !== 'Справка' && lesson.id !== 'refresh' && <nav className="lesson-next" aria-label="Что дальше"><span>{place?.label ?? 'Следующий раздел'}</span>{next && <a className="lesson-next-step" href={next.href}>{next.title} →</a>}{place && <a href="#curriculum">Все шаги маршрута</a>}</nav>}
+      {index > 0 && info.group !== 'Справка' && lesson.id !== 'refresh' && <nav className="lesson-next" aria-label="Что дальше"><span>{lesson.id === 'start' ? 'Другой раздел' : place?.label ?? 'Следующий раздел'}</span>{next && (lesson.id === 'start' ? <a className="lesson-next-step lesson-next-quiet" href={next.href}>Сразу к уроку «{next.title}» →</a> : <a className="lesson-next-step" href={next.href}>{next.title} →</a>)}{place && <a href="#curriculum">Все шаги маршрута</a>}</nav>}
       <footer>RustML Learning Lab · расчёты в вашем браузере<p>{storedNote}</p></footer>
     </main></div>
     {!!navigation.visited.length && <SectionBoundary title="Разбор понятия" fallback={navigation.path.length ? <ExplorerLoading close={close} returnFocus={returnFocus}><SectionLoadError title="Разбор понятия" /></ExplorerLoading> : null}>
@@ -193,8 +202,8 @@ function LearningShell() {
 function Sources() {
   return <>
     <p className="lesson-intro">Здесь маленькие модели раскрывают механизм. TypeScript использует числа IEEE 754 двойной точности; расчёты не заменяют реализацию и проверку промышленного ML-фреймворка.</p>
-    <section className="panel"><h3>Как учиться и возвращаться к основам</h3><p>Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> связывает предпосылки и разделы учебника. Незнакомый термин открывается поверх текущего урока: например, <ConceptLink concept="gradient">градиент</ConceptLink> ведёт к <ConceptLink concept="derivative">производной</ConceptLink> и её основам. Внутри разбора можно идти глубже и возвращаться по пути.</p><p>{storedNote} При том же условии лаборатория границ хранит текущий опыт и сравнение A/B, а практика, кроме черновиков, — открытую помощь, историю самопроверок и основной язык. Опыт и сравнение можно перенести JSON-файлом. При настроенном Supabase после входа история ответов в практике, открытая помощь, время работы и основной язык отправляются в аккаунт автоматически; код сохраняется в облако только по кнопке. Отметки миссий и проекта, ответы в карточках и в разборах понятий в аккаунт не отправляются. После входа код можно отправить на серверную проверку, если она включена в этой сборке. Автоматические эксперименты при уходе из урока ставятся на паузу.</p></section>
-    <section className="panel"><h3>Первичные источники</h3><ul className="source-list">
+    <section className="panel"><h2>Как учиться и возвращаться к основам</h2><p>Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> связывает предпосылки и разделы учебника. Незнакомый термин открывается поверх текущего урока: например, <ConceptLink concept="gradient">градиент</ConceptLink> ведёт к <ConceptLink concept="derivative">производной</ConceptLink> и её основам. Внутри разбора можно идти глубже и возвращаться по пути.</p><p>{storedNote} При том же условии лаборатория границ хранит текущий опыт и сравнение A/B, а практика, кроме черновиков, — открытую помощь, историю самопроверок и основной язык. Опыт и сравнение можно перенести JSON-файлом. При настроенном Supabase после входа история ответов в практике, открытая помощь, время работы и основной язык отправляются в аккаунт автоматически; код сохраняется в облако только по кнопке. Отметки миссий и проекта, ответы в карточках и в разборах понятий в аккаунт не отправляются. После входа код можно отправить на серверную проверку, если она включена в этой сборке. Автоматические эксперименты при уходе из урока ставятся на паузу.</p></section>
+    <section className="panel"><h2>Первичные источники</h2><ul className="source-list">
       <li><a href="https://docs.pytorch.org/docs/stable/notes/autograd.html" target="_blank" rel="noreferrer">PyTorch: Autograd mechanics ↗</a><p>Граф операций, накопление градиентов и соглашения в недифференцируемых точках.</p></li>
       <li><a href="https://docs.pytorch.org/docs/stable/notes/gradcheck.html" target="_blank" rel="noreferrer">PyTorch: Gradcheck mechanics ↗</a><p>Сравнение аналитической производной с численной оценкой.</p></li>
       <li><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.MSELoss.html" target="_blank" rel="noreferrer">PyTorch: MSELoss ↗</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.BCEWithLogitsLoss.html" target="_blank" rel="noreferrer">BCEWithLogitsLoss ↗</a><p>Редукция mean и устойчивая формула бинарной потери от логитов.</p></li>
@@ -205,6 +214,6 @@ function Sources() {
       <li><a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/" target="_blank" rel="noreferrer">W3C WAI: доступный модальный диалог ↗</a> · <a href="https://www.w3.org/WAI/people-use-web/tools-techniques/presentation/" target="_blank" rel="noreferrer">Представление и постепенное раскрытие ↗</a><p>Основа навигации по понятиям: фокус, возврат, инертный фон и доступ к подробностям по запросу.</p></li>
       <li><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.LSTM.html" target="_blank" rel="noreferrer">PyTorch: LSTM ↗</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html" target="_blank" rel="noreferrer">GRU ↗</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html" target="_blank" rel="noreferrer">Conv2d ↗</a><p>Современные соглашения для затворов, свёрток и форм данных.</p></li>
     </ul></section>
-    <section className="panel"><h3>Что реализовано и где границы</h3><p>Нейрон, Linear, активации, MSE, BCE, граф с общим узлом, SGD, momentum и Adam считают настоящие формулы. XOR выполняет полный forward/backward/update; Boundary добавляет mini-batch, L2 и воспроизводимые опыты. Урок <a href="#architectures">«{lessonTitle('architectures')}»</a> показывает прямые проходы и обучает общий CNN-фильтр и скалярную RNN через BPTT. <a href="#word2vec">Word2Vec</a> обучает двумерные векторы слов на двух маленьких корпусах: Skip-gram и CBOW, полный softmax и negative sampling. Урок <a href="#transformer">«{lessonTitle('transformer')}»</a> раскрывает внимание, позиции и варианты, а также отдельное обучение выходного слоя при фиксированных признаках. В разделе <a href="#advanced">«{lessonTitle('advanced')}»</a> целиком обучается tiny Transformer; раздел <a href="#frontiers">«{lessonTitle('frontiers')}»</a> добавляет CLIP, flow matching, neural fields, DPO, JEPA, KAN и обучение ViT/MoE/SSM/U-Net/DiT. <a href="#vae">VAE</a>, <a href="#gan">GAN</a>, <a href="#diffusion">diffusion</a> и <a href="#gnn">GCN</a> обучают небольшие модели; <a href="#rl">RL</a> содержит настоящие эпизоды Q-learning и точное обновление маленькой политики. Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> помогает разобрать математику.</p><p>Нет обучения больших архитектур, GPU, загрузки произвольных моделей или интеграции с Rust. Генеративные опыты используют малые одномерные, двумерные и пространственные задачи; результаты раскрывают механизм и не обещают качество промышленной генерации. Варианты с работающими вычислениями и варианты с объяснением явно разделены внутри глав.</p><p>Успех на игрушечной задаче не гарантирует сходимость или обобщение. Первичные статьи и точные ограничения находятся в каждой главе; команды проверок — в README учебника.</p></section>
+    <section className="panel"><h2>Что реализовано и где границы</h2><p>Учебник считает на TypeScript в вашем браузере. Он помогает понять математику RustML; подключения к незавершённому Rust API здесь пока нет.</p><p>Нейрон, Linear, активации, MSE, BCE, граф с общим узлом, SGD, momentum и Adam считают настоящие формулы. XOR выполняет полный forward/backward/update; Boundary добавляет mini-batch, L2 и воспроизводимые опыты. Урок <a href="#architectures">«{lessonTitle('architectures')}»</a> показывает прямые проходы и обучает общий CNN-фильтр и скалярную RNN через BPTT. <a href="#word2vec">Word2Vec</a> обучает двумерные векторы слов на двух маленьких корпусах: Skip-gram и CBOW, полный softmax и negative sampling. Урок <a href="#transformer">«{lessonTitle('transformer')}»</a> раскрывает внимание, позиции и варианты, а также отдельное обучение выходного слоя при фиксированных признаках. В разделе <a href="#advanced">«{lessonTitle('advanced')}»</a> целиком обучается tiny Transformer; раздел <a href="#frontiers">«{lessonTitle('frontiers')}»</a> добавляет CLIP, flow matching, neural fields, DPO, JEPA, KAN и обучение ViT/MoE/SSM/U-Net/DiT. <a href="#vae">VAE</a>, <a href="#gan">GAN</a>, <a href="#diffusion">diffusion</a> и <a href="#gnn">GCN</a> обучают небольшие модели; <a href="#rl">RL</a> содержит настоящие эпизоды Q-learning и точное обновление маленькой политики. Раздел <a href="#curriculum">«{lessonTitle('curriculum')}»</a> помогает разобрать математику.</p><p>Нет обучения больших архитектур, GPU, загрузки произвольных моделей или интеграции с Rust. Генеративные опыты используют малые одномерные, двумерные и пространственные задачи; результаты раскрывают механизм и не обещают качество промышленной генерации. Варианты с работающими вычислениями и варианты с объяснением явно разделены внутри глав.</p><p>Успех на игрушечной задаче не гарантирует сходимость или обобщение. Первичные статьи и точные ограничения находятся в каждой главе; команды проверок — в README учебника.</p></section>
   </>;
 }

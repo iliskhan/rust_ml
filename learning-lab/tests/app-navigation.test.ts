@@ -43,7 +43,7 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
     const page = (hash: string, route?: string | null) => {
       globalThis.window = { location: { hash, pathname: '/', search: '' }, ...(route === undefined ? {} : { localStorage: { getItem: (key: string) => key === 'rustml-study-route' ? route : null } }) } as unknown as Window & typeof globalThis;
       const html = renderToStaticMarkup(createElement(App)), card = html.match(/<nav class="lesson-next" aria-label="Что дальше">(.*?)<\/nav>/s)?.[1];
-      return { line: html.match(/<p class="lesson-route">(.*?)<\/p>/)?.[1], strip: html.match(/<details class="lesson-meta"( open="")?>.*?<\/details>/s)?.[0], card, label: card?.match(/^<span>(.*?)<\/span>/)?.[1], next: card?.match(/<a class="lesson-next-step" href="([^"]+)">/)?.[1], back: !!card?.includes('<a href="#curriculum">Все шаги маршрута</a>') };
+      return { html, line: html.match(/<p class="lesson-route">(.*?)<\/p>/)?.[1], strip: html.match(/<details class="lesson-meta"( open="")?>.*?<\/details>/s)?.[0], card, label: card?.match(/^<span>(.*?)<\/span>/)?.[1], next: card?.match(/<a class="lesson-next-step" href="([^"]+)">/)?.[1], back: !!card?.includes('<a href="#curriculum">Все шаги маршрута</a>') };
     };
     const href = (step: CurriculumTopic) => step.chapter ? explanationHref(step.lesson!, step.chapter) : `#${step.lesson}`;
 
@@ -55,7 +55,7 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
     }
     assert.equal(page('#vae', 'beginner').label, 'Следующий раздел', 'a lesson outside the route');
     for (const route of [null, ...studyRoutes.map(item => item.id)]) {
-      assert.equal(page('#start', route).next, '#neuron');
+      assert.equal(page('#start', route).card, '<span>Другой раздел</span><a class="lesson-next-step lesson-next-quiet" href="#neuron">Сразу к уроку «Нейрон и слои» →</a>');
       for (const hash of ['#map', '#refresh', '#practice', '#sources']) assert.deepEqual(page(hash, route).card, undefined, hash);
     }
 
@@ -84,7 +84,9 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
     }
 
     for (const { id, need, level } of lessonList) {
-      const { strip } = page(`#${id}`, null), topics = practiceChapterIds[id]?.length;
+      const { html, strip } = page(`#${id}`, null), topics = practiceChapterIds[id]?.length;
+      assert.equal(html.includes('class="lesson-header"'), id !== 'map', `${id}: only the home page has its own heading`);
+      assert.equal(html.includes('<div class="lesson-header"><svg class="lesson-picture"'), !!level, `${id}: picture beside the title`);
       assert.equal(!!strip, !!need, id);
       if (!strip) continue;
       assert.ok(strip.startsWith(`<details class="lesson-meta"><summary>Что нужно знать и чему научитесь · ${level}</summary>`), `${id}: closed`);
@@ -99,6 +101,8 @@ test('the shell keeps the address of the open chapter, the last place and the po
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /if \(l\.id === lesson\.id && !\([^)]*\)\) event\.preventDefault\(\)/, 'a click on the current lesson must not drop ?topic');
   assert.match(app, /if \(id !== 'refresh' && lessonInfo\.has\(id\)\) rememberPlace\(/, '«Продолжить» leads to the last lesson, not to the cards');
+  assert.match(app, /if \(lessonInfo\.has\(id\)\) rememberOpened\(browserStorage, id\);/, 'an unknown address is not an opened lesson');
+  assert.match(app, /closest\('details'\)\?\.setAttribute\('open', ''\)/, 'a group that the reader folded opens for the next lesson in it');
   assert.match(app, /const handle = \(\) => \{\s*remember\(\);[^}]*if \(next\.id === previousRoute\.current\) return;/, 'a chapter link inside the open lesson is a new place too');
   assert.match(app, /focus\(\{ preventScroll: true \}\);\s*window\.scrollTo\(\{ top: navOpenedAt\.current/, 'focus on the button of the list must not become the stored position');
 });
