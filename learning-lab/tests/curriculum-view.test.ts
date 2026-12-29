@@ -5,7 +5,7 @@ import { createElement as h, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer, type ViteDevServer } from 'vite';
 import { curriculum, routeSteps, topicsForRoute, type StudyRoute } from '../src/curriculum.ts';
-import { lessonTitle } from '../src/lessonList.ts';
+import { lessonList, lessonTitle } from '../src/lessonList.ts';
 
 type Item = { type: unknown; props: Record<string, any> };
 const originalWindow = globalThis.window, originalError = console.error;
@@ -117,14 +117,15 @@ test('the whole map is a catalogue with one open group; the topics after the bas
   assert.ok(all.includes(`Раздел «${lessonTitle('frontiers')}» добавляет`));
 });
 
-test('the search dialog covers the whole textbook and lists all concepts before a query', () => {
+test('the search dialog covers the whole textbook and lists the lessons, then the concepts before a query', () => {
   const html = renderToStaticMarkup(h(LearningProvider, null, h(ConceptSearch, { open: false, onOpenChange() {}, lessonId: 'neuron' })));
   assert.match(html, /^<button type="button" class="concept-search-trigger"[^>]*>Поиск <kbd/);
   assert.match(html, /<h2 id="([^"]+)-title">Поиск по учебнику<\/h2>/);
   assert.match(html, /placeholder="Раздел, глава или понятие"/);
-  assert.match(html, /role="status"[^>]*>Найдено: 51<\/p>/);
-  assert.deepEqual([...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(match => match[1]), ['Понятия'], 'an empty group has no heading');
-  assert.equal(html.match(/<li>/g)!.length, 51);
+  assert.match(html, /role="status"[^>]*><\/p>/, 'nothing was searched yet');
+  assert.deepEqual([...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(match => match[1]), ['Разделы', 'Понятия'], 'an empty group has no heading');
+  assert.deepEqual([...html.matchAll(/<li><a href="#([^"]+)">/g)].map(match => match[1]), lessonList.map(lesson => lesson.id));
+  assert.equal(html.match(/<li><button /g)!.length, 51);
 });
 
 test('Enter opens the hit with exactly the typed title, otherwise the first one', () => {
@@ -141,6 +142,7 @@ test('Enter opens the hit with exactly the typed title, otherwise the first one'
 test('the status line says what was corrected and what to do when nothing is found', () => {
   assert.equal(searchList(' ytqhjy ').status, 'Ничего не найдено по «ytqhjy». Показаны результаты для «нейрон».');
   assert.equal(searchList('погода').status, 'Ничего не найдено. Попробуйте одно короткое слово, например «градиент».');
+  assert.equal(searchList('почему градиент взрывается').status, 'Точного совпадения нет. Ближе всего:');
   assert.equal(searchList('softmax').status, 'Найдено: 3');
   assert.equal(searchList('вес').status, 'Показаны первые 12 результатов.', 'the list is cut there');
 });

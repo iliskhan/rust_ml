@@ -1,19 +1,19 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useLearning } from './learning-context';
 import { openExplanation } from './lesson-routing';
-import { isSearchShortcut, normalize, searchAll, searchConcepts, type SearchHit } from './searchConcepts';
+import { contents, isSearchShortcut, normalize, searchAll, type SearchHit } from './searchConcepts';
 import './concept-search.css';
 
-const allConcepts = searchConcepts('').map(({ id, title, idea }): SearchHit => ({ kind: 'concept', id, conceptId: id, title: title.split(':')[0], note: idea }));
 const kinds = [['lesson', 'Разделы'], ['chapter', 'Главы'], ['concept', 'Понятия']] as const;
 
-/** The results and their status line, the same here and on the route page. `enter` is the hit that Enter opens; -1 is none. */
+/** The results and their status line. `enter` is the hit that Enter opens; -1 is none. */
 export function searchList(query: string) {
-  const text = query.trim(), { hits, corrected } = text ? searchAll(text) : { hits: allConcepts };
+  const text = query.trim(), { hits, corrected, near } = text ? searchAll(text) : { hits: contents };
   const exact = hits.findIndex(hit => normalize(hit.title) === normalize(corrected ?? text));
   return {
     hits, enter: text && hits.length ? Math.max(exact, 0) : -1,
-    status: corrected ? `Ничего не найдено по «${text}». Показаны результаты для «${corrected}».`
+    status: !text ? '' : near ? 'Точного совпадения нет. Ближе всего:'
+      : corrected ? `Ничего не найдено по «${text}». Показаны результаты для «${corrected}».`
       // searchAll returns at most 12 hits, so 12 may not be all of them.
       : hits.length === 12 ? 'Показаны первые 12 результатов.' : hits.length ? `Найдено: ${hits.length}` : 'Ничего не найдено. Попробуйте одно короткое слово, например «градиент».',
   };
@@ -100,7 +100,7 @@ export function ConceptSearch({ open, onOpenChange, lessonId }: {
       onClose={() => onOpenChange(false)}>
       <div className="concept-search-header"><h2 id={`${id}-title`}>Поиск по учебнику</h2>
         <button type="button" onClick={() => onOpenChange(false)}>Закрыть поиск</button></div>
-      <p id={`${id}-help`}>Понятие откроется поверх этого урока: ваши числа останутся на месте, обучение на паузе. Раздел или глава откроется вместо урока. Enter открывает точное совпадение или первый результат.</p>
+      <p id={`${id}-help`} className="concept-search-help">Понятие откроется поверх этого урока: ваши числа останутся на месте, обучение на паузе. Раздел или глава откроется вместо урока. Enter открывает точное совпадение или первый результат.</p>
       <label htmlFor={`${id}-query`}>Слово, название или смысл</label>
       <input ref={input} id={`${id}-query`} type="search" value={query} onChange={event => setQuery(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && enter >= 0) { event.preventDefault(); dialog.current!.querySelectorAll<HTMLElement>('.concept-search-results li>*')[enter].click(); } }}

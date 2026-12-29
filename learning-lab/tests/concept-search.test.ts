@@ -71,6 +71,25 @@ test('one search finds lessons, chapters and concepts', () => {
   assert.deepEqual([slope.kind, slope.conceptId, slope.title, slope.href], ['concept', 'slope', 'Наклон', undefined]);
 });
 
+test('everyday questions and other names lead to their place', () => {
+  const first = (query: string) => { const [hit] = searchAll(query).hits; return hit?.href ?? hit?.conceptId; };
+  for (const [query, target] of Object.entries({
+    оверфиттинг: 'overfitting', дообучение: '#advanced?topic=unit.advanced.lora', chatgpt: '#transformer', gpt: '#transformer', 'как работает ChatGPT': '#transformer',
+    'почему сеть ошибается': '#loss', 'с чего начать': '#start', 'С чего мне начать?': '#start',
+  })) { assert.equal(first(query), target, query); assert.equal(searchAll(query).near, undefined, query); }
+});
+
+test('without a full match the search gives at most five places with the most words and says so', () => {
+  const near = (query: string) => { const { hits, near } = searchAll(query); assert.ok(near && hits.length <= 5, query); return hits.map(hit => hit.id); };
+  assert.equal(near('почему градиент взрывается')[0], 'gradient', 'a name goes before a description');
+  assert.deepEqual(near('зачем нужен bias в нейроне'), ['neuron'], 'two words go before one');
+  assert.deepEqual(near('галлюцинации chatgpt'), ['transformer']);
+  assert.equal(near('почему градент взрывается')[0], 'gradient', 'the repaired word counts');
+  const kinds = searchAll('как сеть запоминает прошлые слова').hits.map(hit => ['lesson', 'chapter', 'concept'].indexOf(hit.kind));
+  assert.deepEqual(kinds, [...kinds].sort(), 'the order of the dialog, so Enter opens the first one');
+  for (const query of ['галлюцинации', 'погода в москве', 'не от котлет', 'как работает']) assert.deepEqual(searchAll(query), { hits: [] }, query);
+});
+
 test('the search shortcut follows the physical K key under a non-Latin layout only', () => {
   const press = (key: string, code: string, keys = {}) => isSearchShortcut({ key, code, ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, ...keys });
   assert.ok(press('k', 'KeyK') && press('K', 'KeyK') && press('л', 'KeyK'));

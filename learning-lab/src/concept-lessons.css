@@ -95,8 +95,8 @@ ol.route-rows,.route-path>.route-row{--number:2rem}
 .route-row summary{min-height:2.25rem;padding-block:.5rem;font-size:.8125rem}
 /* ↗ is the mark of a link that leaves the site. */
 .curriculum-view .concept-link-mark{display:none}
-.curriculum-concept-links{display:flex;flex-wrap:wrap;gap:0 14px;font-size:.875rem}
-.curriculum-concept-links .concept-link{min-height:44px;border-bottom:0;text-decoration:underline dashed;text-underline-offset:4px}
+.curriculum-concept-links{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:var(--s1);font-size:.875rem}
+.curriculum-concept-links .concept-link{min-height:2.25rem;border-bottom:0;text-decoration:underline dashed;text-underline-offset:4px}
 .curriculum-dictionary .curriculum-search-status{color:var(--muted)}
 .curriculum-boundary{border-left:3px solid #b69d72;padding:8px 0 8px 19px;margin-top:28px}
 .curriculum-boundary h2{font-size:1.125rem;margin-bottom:12px}
