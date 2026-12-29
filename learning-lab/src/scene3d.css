@@ -19,7 +19,7 @@
 .scene3d-legend li{display:flex;align-items:center;gap:5px;min-width:0}
 .scene3d-legend svg{flex-shrink:0}
 .scene3d-legend span{overflow-wrap:anywhere}
-.scene3d details{margin-top:12px;padding-top:7px}
+figure.scene3d details{margin-top:12px;padding-top:7px}
 .scene3d summary{font-size:.8125rem}
 .scene3d-table-wrap{overflow-x:auto;max-width:100%;margin-top:7px}
 .scene3d-data table{border-collapse:collapse;width:100%;font-size:.75rem;text-align:left;line-height:1.6}
