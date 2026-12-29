@@ -1,16 +1,5 @@
-.curriculum-view .curriculum-intro{padding:20px 24px;background:var(--soft)}
-.curriculum-view .curriculum-intro h2{font-size:1.5rem}
-.curriculum-view .curriculum-intro p{margin-top:8px;max-width:75ch}
-.route-start{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:20px 0 24px;padding:22px 24px;border-left:4px solid var(--green);background:var(--paper)}
-.route-start h2{margin-top:6px;font-size:1.375rem}
-.route-start p{margin-top:8px;max-width:66ch;font-size:.875rem}
 .route-start-link{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:10px 16px;border-radius:7px;background:var(--accent);color:var(--paper);text-decoration:none;font-size:.875rem;font-weight:600}
 .route-start-link:hover{color:var(--paper);background:var(--green)}
-.curriculum-search{margin:0 0 24px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
-.curriculum-search>summary{width:100%;min-height:48px;padding:12px 18px;font-size:.9375rem}
-.curriculum-search .curriculum-dictionary{margin:0;padding:0 18px 18px}
-.curriculum-search .curriculum-dictionary label{margin-top:12px}
-.curriculum-search .curriculum-dictionary-links>div>span{font-size:.75rem;color:var(--muted)}
 .lesson-outline{display:flex;align-items:center;gap:8px;margin:16px -10px 24px;padding:8px 10px;overflow-x:auto;position:relative;scrollbar-width:thin;border-bottom:1px solid var(--line);background:var(--page)}
 .lesson-outline>span{flex:none;font-size:.8125rem;color:var(--muted);margin-right:6px}
 .lesson-outline button{flex:none;white-space:nowrap;min-height:44px;font-size:.8125rem;padding:8px 12px}
@@ -36,9 +25,6 @@
 .lesson-body .lesson-part{margin:36px 0 14px;font-size:1.5rem;padding-top:20px;border-top:2px solid var(--line)}
 .lesson-body .lesson-part+.note{margin:0 0 18px}
 @media(max-width:560px){
-  .curriculum-view .curriculum-intro{padding:18px}
-  .curriculum-view .curriculum-intro h2{font-size:1.3125rem}
-  .route-start{display:block;padding:18px;margin-block:18px}
   .route-start-link{margin-top:14px}
   .lesson-outline{margin-inline:-18px;padding-inline:18px;scrollbar-width:none}
   .lesson-outline>span{display:none}

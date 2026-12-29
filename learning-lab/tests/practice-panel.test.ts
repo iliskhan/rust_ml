@@ -868,7 +868,7 @@ test('the review asks three met questions, stores one answer for each and takes 
   const met = ['unit.neuron.affine.guided', 'concept.dot-product.guided', 'unit.loss.mse.guided'], put = (id: string, n: number) => values.set(practiceStorageKey(scopeOf(id)), JSON.stringify({ ...work, history: [{ answer: 0, correct: true, at: day(n), draftRevision: 0 }] }))
   const openReview = () => mount({ type: Review, key: null, props: { topics: readLearningProgress(store(), practiceTopics, practiceRelease).topics, store: store() } })
   put(met[0], 1); put(met[1], 2)
-  const waiting = openReview(); assert.match(text(waiting.tree), /Пока таких тем меньше трёх\.$/); assert.ok(!button(waiting, 'Начать')); waiting.unmount()
+  const waiting = openReview(); assert.equal(text(waiting.tree), '', 'two met topics are not enough'); waiting.unmount()
   put(met[2], 3)
   const root = openReview(), title = () => text(all(root, node => node.type === 'h3')[0]), press = async (name: string) => { root.focused = undefined; button(root, name).props.onClick(); await settle(root) }
   assert.match(text(root.tree), /^Повторить знакомое3 вопроса из тем, где вы уже отвечали\./); assert.equal(root.focused, undefined)

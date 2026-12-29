@@ -6,7 +6,7 @@ import { explanationHref, lastPlace, lessonRoute, openExplanation } from './less
 import { lessonList, lessonTitle } from './lessonList';
 import { browserStorage } from './practice/local-progress';
 import { usePracticeAccount } from './practice/PracticeCloudProvider';
-import { factStorage, sectionFacts } from './section-facts';
+import { factLine } from './section-facts';
 import './concept-lessons.css';
 import './learning-ux.css';
 
@@ -29,7 +29,7 @@ export function CurriculumView() {
   // Several steps can open one section, but the reader stopped at one of them.
   const here = steps.find(step => topicHref(step) === place) ?? steps.find(step => step.lesson === lessonRoute(place ?? '').lessonId);
   const facts = (id: string, last: string | null) => {
-    const text = sectionFacts(factStorage, id, last, ownerId).filter((fact, _, all) => fact !== 'открыт' || all.length === 1).join(' · ');
+    const text = factLine(id, last, ownerId);
     return text && <p className="route-fact">{text}</p>;
   };
   /** A step has a number and the name of its section. A topic outside the order keeps its own name. */

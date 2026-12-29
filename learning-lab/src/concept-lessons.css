@@ -69,7 +69,7 @@
 .route-about{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);font-size:.875rem;line-height:1.5}
 .route-about p{color:var(--ink-2)}
 .route-follow{flex:none;min-height:44px;padding-inline:var(--s3);font-size:.8125rem}
-.route-follow[aria-pressed=true]::before{content:"✓ "}
+.route-follow[aria-pressed=true]::before{content:"✓ ";content:"✓ " / ""}
 .curriculum-stages{display:flex;flex-direction:column;gap:35px}
 .curriculum-stage-heading{display:flex;align-items:flex-start;gap:17px;margin-bottom:18px}
 .curriculum-stage-heading>span{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;background:#203c2b;color:#edf4e1;border-radius:10px;font-family:Consolas,monospace;font-size:.875rem}
@@ -96,8 +96,6 @@ ol.route-rows,.route-path>.route-row{--number:2rem}
 .curriculum-view .concept-link-mark{display:none}
 .curriculum-concept-links{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:var(--s1);font-size:.875rem}
 .curriculum-concept-links .concept-link{min-height:2.25rem;border-bottom:0;text-decoration:underline dashed;text-underline-offset:4px}
-/* Only tests/ui-css.test.ts still reads this rule. */
-.curriculum-dictionary .curriculum-search-status{color:var(--muted)}
 .curriculum-boundary{border-left:3px solid #b69d72;padding:8px 0 8px 19px;margin-top:28px}
 .curriculum-boundary h2{font-size:1.125rem;margin-bottom:12px}
 .curriculum-boundary p{font-size:.875rem;line-height:1.85;color:#626d53}
@@ -114,7 +112,6 @@ details.curriculum-stage h2{display:inline;font-size:1.25rem;letter-spacing:-.4p
   .curriculum-route-selector .button-row{gap:6px}
   /* The button follows the last word of the sentence. */
   .route-about{display:block}
-  .route-about p{display:inline;margin-right:var(--s2)}
   .route-follow{margin-top:var(--s1)}
   .route-row{padding-bottom:var(--s3)}
   .route-row>:is(.curriculum-open,details){grid-area:9/2/auto/-1}

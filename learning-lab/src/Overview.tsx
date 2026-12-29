@@ -5,7 +5,7 @@ import { lessonList, lessonTitle, missionTitles, projectTitle } from './lessonLi
 import { LiveNeuron } from './LiveNeuron';
 import { browserStorage } from './practice/local-progress';
 import { usePracticeAccount } from './practice/PracticeCloudProvider';
-import { factStorage, sectionFacts } from './section-facts';
+import { factLine } from './section-facts';
 import './home.css';
 
 function navigate(id: string) { window.location.hash = id; }
@@ -41,8 +41,7 @@ export function Overview({ openSearch }: { openSearch: () => void }) {
   const block = pipeline[selected];
   const place = lastPlace(browserStorage, lessonList.map(lesson => lesson.id));
   const ownerId = usePracticeAccount()?.user?.id;
-  /** «открыт» stands alone or not at all: every other fact says more. */
-  const facts = (id: string) => sectionFacts(factStorage, id, place, ownerId).filter((fact, _, all) => fact !== 'открыт' || all.length === 1).join(' · ');
+  const facts = (id: string) => factLine(id, place, ownerId);
   return <>
     <section className="stage home-stage">
       <div>
