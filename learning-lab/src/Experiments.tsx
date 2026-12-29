@@ -1,11 +1,13 @@
 import { useCourseSection } from './useCourseSection';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, quadratic, XOR_DATA, type OptimizerKind, type OptimizerOptions, type OptimizerState } from './math';
 import { Chart, Exercise, Range, fmt, fmtPlain } from './ui';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { Scene3D } from './ThreeD';
 import { functionSurface, quadraticHeight, networkHeight } from './lessonSceneMath';
-import { LessonOutline } from './LessonOutline';
+import { focusLessonSection, LessonOutline } from './LessonOutline';
+import { chapterTopic, networkChapter, networkChapters, topicChapter } from './lesson-routing';
 import { PracticeSection } from './practice/PracticeCloudProvider';
 import { DescentAnimation, XorAnimation } from './FilmExamples';
 import { useAnimationExample } from './useAnimationExample';
@@ -138,9 +140,23 @@ function initialExperiment(seed: number) {
   return { state, history: [{ x: 0, y: networkLossGradient(state.params).loss }] };
 }
 
+const networkTopic = (chapter: number) => topicChapter('network', networkChapters[chapter].places[0]);
+
 export function NetworkLesson() {
   const animationVideo = useRef<HTMLVideoElement>(null);
-  const active = useLearningActive();
+  const [topic, setTopic] = useCourseSection('network', networkTopic(0));
+  const chapter = networkChapter(chapterTopic('network', topic)!);
+  const active = useLearningActive() && chapter === 0;
+  function openNext() {
+    flushSync(() => setTopic(networkTopic(chapter + 1)));
+    focusLessonSection(networkChapters[chapter + 1].heading);
+  }
+  // Back from a chapter to the address without one, which showed chapter 1. The hook takes that address for a link of the menu and keeps the open chapter.
+  useEffect(() => {
+    const back = ({ oldURL, newURL }: HashChangeEvent) => { if (oldURL.includes('#network?topic=') && newURL.endsWith('#network')) setTopic(networkTopic(0)); };
+    window.addEventListener('hashchange', back);
+    return () => window.removeEventListener('hashchange', back);
+  }, []);
   const [sceneOpened, setSceneOpened] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false), [flowVisited, setFlowVisited] = useState(false);
   const [seed, setSeed] = useState(42), [lr, setLr] = useState(.03), [kind, setKind] = useState<OptimizerKind>('adam');
@@ -179,11 +195,12 @@ export function NetworkLesson() {
   const hidden = Array.from({ length: 4 }, (_, i) => Math.tanh(p[2 * i] * input[0] + p[2 * i + 1] * input[1] + p[8 + i]));
   const logit = hidden.reduce((sum, h, i) => sum + p[12 + i] * h, p[16]);
   return <>
-    <p className="lesson-intro">Сеть — это несколько нейронов, которые вместе проводят границу между двумя группами точек. В уроке два отдельных опыта, у каждого свои веса. Первый: маленькая сеть учится правилу XOR. Ответ 1, когда два входа разные (0 и 1 или 1 и 0). Ответ 0, когда они одинаковые. Второй: лаборатория границ. Там вы выбираете данные и размер сети и смотрите, как линия между группами меняется при обучении.</p>
+    <p className="lesson-intro">Сеть — это несколько нейронов, которые вместе проводят границу между двумя группами точек. В уроке два отдельных опыта, у каждого свои веса. Первый: маленькая сеть учится правилу XOR. Ответ 1, когда два входа разные (0 и 1 или 1 и 0). Ответ 0, когда они одинаковые. Второй: лаборатория границ. Там вы выбираете данные и размер сети и смотрите, как линия между группами меняется при обучении. Урок разделён на четыре главы.</p>
     <p className="note">Один шаг обучения: сеть считает ответы, измеряет ошибку, проходит от ошибки назад и меняет свои числа. У сети XOR таких чисел 17. Точные названия, когда понадобятся: <ConceptLink concept="cross-entropy">бинарная кросс-энтропия</ConceptLink>, <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>.</p>
-    <LessonOutline items={[{ id: 'network-xor', label: 'XOR по шагам' }, { id: 'boundary-example', label: 'Ролик о границе' }, { id: 'boundary-experiment', label: 'Граница и обучение' }, { id: 'network-representations', label: 'Скрытые представления' }, { id: 'boundary-final-evaluation', label: 'Итоговая проверка' }, { id: 'network-summary', label: 'Итог' }]} />
-    <h3 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>Часть 1. Пошаговый пример: сеть XOR 2 → 4 → 1</h3>
-    <p className="note">2 → 4 → 1 — это два входа, четыре нейрона посередине (скрытый слой) и один выход. Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
+    <nav className="vg-chapters button-row" aria-label="Главы урока">{networkChapters.map(({ title }, i) => <button key={title} type="button" aria-pressed={chapter === i} aria-current={chapter === i ? 'step' : undefined} onClick={() => setTopic(networkTopic(i))}>{`${i + 1}. ${title}`}</button>)}</nav>
+    <LearningActivity active={chapter === 0}><div hidden={chapter !== 0}>
+    <h2 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>1. {networkChapters[0].title}</h2>
+    <p className="note">Сеть 2 → 4 → 1 — это два входа, четыре нейрона посередине (скрытый слой) и один выход. Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
     <XorAnimation videoRef={animationVideo} example={filmExample} onPlayback={pauseTraining} />
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
     <div className="lab-grid xor-lab"><section className="panel"><h3 id="xor-controls" className="lesson-anchor" tabIndex={-1}>Обучите маленькую сеть</h3>
@@ -202,6 +219,8 @@ export function NetworkLesson() {
     </Suspense></div>
     <details className="panel"><summary>Как устроен проход сети?</summary><p>Для каждого примера h = tanh(W₁x + b₁), z = W₂h + b₂, p = σ(z). Потеря берёт z непосредственно. Производная по z — (p−y)/4. Затем ∂L/∂W₂ⱼ = (∂L/∂z)hⱼ, а через tanh назад идёт множитель 1−hⱼ². Вклады четырёх примеров суммируются перед одним шагом.</p><p>Псевдослучайный генератор задаёт начальные веса, данные и порядок фиксированы. Здесь нет dropout, мини-пакетов, автоматического графа, GPU или интеграции с Rust API.</p></details>
     <section className="panel"><h3>Разберите текущий прямой проход</h3><div className="controls inline-controls"><label>Пример<select value={sample} onChange={e => setSample(Number(e.target.value))}>{XOR_DATA.map((d, i) => <option value={i} key={i}>[{d.input.join('; ')}], y = {d.target}</option>)}</select></label><label>Скрытый нейрон<select value={hiddenNode} onChange={e => setHiddenNode(Number(e.target.value))}>{[0, 1, 2, 3].map(i => <option key={i} value={i}>h{i + 1}</option>)}</select></label></div><div className="formula">z{j + 1} = ({fmt(p[2 * j])})·{input[0]} + ({fmt(p[2 * j + 1])})·{input[1]} + ({fmt(p[8 + j])}) = {fmt(z)}<br />h{j + 1} = tanh({fmt(z)}) = {fmt(Math.tanh(z))}<br />z выхода = {hidden.map((h, i) => `(${fmt(p[12 + i])})·(${fmt(h)})`).join(' + ')} + ({fmt(p[16])}) = {fmt(logit)}<br />p = σ({fmt(logit)}) = {fmt(result.predictions[sample], 5)}</div></section>
+    <Exercise eyebrow="Проверьте себя" question="После сброса с тем же seed и настройками что произойдёт?" options={['Другие начальные веса', 'Те же веса и траектория обучения', 'Потеря сразу станет нулевой']} correct={1} explanation="Seed воспроизводит начальные параметры. Данные, порядок и вычисления здесь тоже фиксированы, поэтому повторяется весь эксперимент." />
+    <h3 className="chapter-shelf">По желанию</h3>
     <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: как обученная сеть изгибает свой ответ</summary>
       <p>У двух входов есть место на плоскости. Поднимем каждое место на высоту ответа сети. После обучения противоположные углы должны оказаться внизу, два других — наверху: именно этого требует XOR.</p>
       {sceneOpened && <Scene3D title="Поверхность ответа XOR" description="Два входа и настоящая вероятность класса 1 из текущих 17 параметров сети. Высота является выходом, а не третьим входом. Сеть обучается только на четырёх углах." axes={[{label:'Вход x₁',min:0,max:1},{label:'Вход x₂',min:0,max:1},{label:'Вероятность класса 1',min:0,max:1}]} axisNames={['x₁','x₂','p']} surfaces={[{name:'Текущий ответ сети',rows:functionSurface([0,1],[0,1],(a,b)=>networkHeight(a,b,p))}]} points={XOR_DATA.map(d=>({name:`[${d.input.join('; ')}] · цель ${d.target}`,position:[d.input[0],d.input[1],networkHeight(...d.input,p)] as const}))} />}
@@ -216,13 +235,14 @@ export function NetworkLesson() {
         <NetworkFlow3D state={state} kind={kind} lr={lr} sample={sample} onSample={setSample} onTrainStep={() => train(1)} onPause={pauseTraining} />
       </Suspense></LearningActivity>}
     </details>
-    <PracticeSection lessonId="network" topicId="unit.network.xor" />
-    <Exercise eyebrow="Проверьте себя" question="После сброса с тем же seed и настройками что произойдёт?" options={['Другие начальные веса', 'Те же веса и траектория обучения', 'Потеря сразу станет нулевой']} correct={1} explanation="Seed воспроизводит начальные параметры. Данные, порядок и вычисления здесь тоже фиксированы, поэтому повторяется весь эксперимент." />
+    <PracticeSection lessonId="network" topicId="unit.network.xor" label="сеть XOR" />
     </div>
-    <h3 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1}>Часть 2. Лаборатория границ: свои данные и своя сеть</h3>
-    <Suspense fallback={<section className="panel"><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground /></Suspense>
-    <section className="panel lesson-summary">
-      <h3 id="network-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
+    </div></LearningActivity>
+    <h2 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1} hidden={chapter !== 1}>2. {networkChapters[1].title}</h2>
+    <Suspense fallback={<section className="panel" hidden={chapter === 0}><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground chapter={chapter} /></Suspense>
+    {chapter < networkChapters.length - 1 && <div className="vg-chapter-actions button-row"><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
+    <section className="panel lesson-summary" hidden={chapter !== networkChapters.length - 1}>
+      <h2 id="network-summary" className="lesson-anchor" tabIndex={-1} style={{ fontSize: 'var(--t4)', lineHeight: 1.4, marginBottom: 14 }}>Итог урока</h2>
       <ul>
         <li>Один нейрон проводит прямую линию. Правило XOR прямой линией не разделить.</li>
         <li>Скрытый слой сначала пересчитывает точки в новые числа. В новых числах хватает одной ровной границы.</li>

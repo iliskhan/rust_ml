@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { boundaryBatchIndices, boundaryBatchProgress, boundaryInputSize, boundaryL2, boundaryMetrics, boundaryParameterCount, boundaryPredictor, boundarySampleId, makeBoundaryDataset, predictBoundary, type BoundaryConfig, type BoundaryKind } from './boundaryNetworkMath';
 import { advanceBoundaryExperiment as advance, boundarySettingsDifferences, BoundaryStorageWriter, boundaryStepLimit as stepLimit, boundaryStepsToEpoch, boundaryTrainingSettings, createBoundaryExperiment as createExperiment, encodeBoundaryWorkspace, initialBoundarySettings as initialSettings, readBeforeFilm, readBoundaryImport, readBoundaryStorage, removeBeforeFilm, resizeBoundaryBatch, restoreBoundaryRun, saveBeforeFilm, saveBoundaryRun, type BeforeFilm, type BoundarySettings as Settings, type BoundarySlots, type SavedBoundaryRun } from './boundaryExperiment';
 import { BoundaryComparison } from './BoundaryComparison';
@@ -11,6 +11,7 @@ import { probabilityGrid } from './decisionBoundaryMath';
 import { HiddenRepresentations } from './HiddenRepresentations';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { focusLessonSection } from './LessonOutline';
+import { networkChapters } from './lesson-routing';
 import { type Activation, type OptimizerKind } from './math';
 import { Scene3D, type SceneLine, type Vec3 } from './ThreeD';
 import { Chart, fmt, plural, Range } from './ui';
@@ -43,9 +44,15 @@ export function nearestSample<T extends { input: number[] }>(samples: T[], [a, b
   return distance(nearest) <= reach ? nearest : undefined;
 }
 
-export function BoundaryPlayground() {
+/** A closed chapter keeps its state, and its film and 3D scenes stop. */
+function Chapter({ open, children }: { open: boolean; children: ReactNode }) {
+  return <LearningActivity active={open}><div hidden={!open}>{children}</div></LearningActivity>;
+}
+
+/** Chapters 2–4 of #network: one lab with one state. */
+export function BoundaryPlayground({ chapter }: { chapter: number }) {
   const filmVideo = useRef<HTMLVideoElement>(null);
-  const id = useId(), active = useLearningActive();
+  const id = useId(), active = useLearningActive() && chapter === 1;
   const account = usePracticeAccount();
   const lessonScope = account?.user?.id ?? 'guest';
   const [initial] = useState(() => readBoundaryStorage(browserStorage));
@@ -266,7 +273,9 @@ export function BoundaryPlayground() {
   const resetHelp = 'Сброс вернёт начальные веса и шаг 0, очистит историю. Слоты A/B, порог и проба сохранятся.';
   const architecture = [boundaryInputSize(config), ...config.layers.map(layer => layer.width), 1].join(' → ');
 
-  return <><TopicAnimation film={boundaryFilm.lesson} videoRef={filmVideo} example={filmControls} onPlayback={()=>setExperiment(current=>({...current,auto:false,remaining:0}))} />
+  return <>
+  <Chapter open={chapter === 1}>
+  <TopicAnimation film={boundaryFilm.lesson} videoRef={filmVideo} example={filmControls} onPlayback={()=>setExperiment(current=>({...current,auto:false,remaining:0}))} />
   <section className="panel boundary-playground" aria-labelledby="boundary-experiment" onFocusCapture={()=>filmVideo.current?.pause()} onPointerDownCapture={()=>filmVideo.current?.pause()}>
     <span className="eyebrow">Лаборатория · данные, сеть, обучение</span>
     <h3 id="boundary-experiment" tabIndex={-1}>Лаборатория границ: данные и сеть</h3>
@@ -312,11 +321,11 @@ export function BoundaryPlayground() {
       <details><summary>Опыт: переобучение на ошибочных метках</summary>
         <p>Сначала предположите: может ли ошибка на знакомых примерах уменьшаться, а на новых — расти? Сохраните текущую работу в A/B или JSON, затем задайте круги, 24 train, 20% ошибок меток (5 точек), два слоя по 16 tanh, Adam 0,02, batch 24, λ=0. Для данных, весов и batch используйте seed 42.</p>
         <p>Сравните обе BCE на шагах 100 и 1000. В проверенном образце train BCE снизилась с 0,13739 до 0,00029, а validation выросла с 1,27687 до 2,41866. Объясните, почему запоминание ошибочных меток не помогло восстановить чистое правило.</p>
-        <p>Сохраните опыт в A. Измените только λ на 0,01 и повторите тот же бюджет в B. Сравните BCE без штрафа и objective со штрафом. В этом образце validation BCE на шаге 1000 равна 0,35266. Это результат этих настроек; L2 не гарантирует улучшения любого запуска. После выбора используйте отдельную итоговую проверку ниже.</p>
+        <p>Сохраните опыт в A. Измените только λ на 0,01 и повторите тот же бюджет в B. Сравните BCE без штрафа и objective со штрафом. В этом образце validation BCE на шаге 1000 равна 0,35266. Это результат этих настроек; L2 не гарантирует улучшения любого запуска. После выбора используйте итоговую проверку в главе 4 «Честная проверка».</p>
       </details>
       <details><summary>Опыт: что даёт радиальный признак?</summary>
         <p>Круги, 96 train, исходные метки, без скрытых слоёв: сначала используйте u,v, затем u,v,u²+v². Оставьте те же seed, Adam 0,02, batch 96, λ=0 и одинаковый бюджет — например 700 обновлений.</p>
-        <p>До запуска предскажите, может ли линейный выход теперь отделять центр от кольца. Проверьте карту и численный входной вектор в «Скрытых представлениях». Объясните, почему линейность по готовым признакам не означает прямую границу в исходных x₁/x₂. Радиальный признак выбран специально для кругов; на полумесяцах и спирали его польза не гарантирована.</p>
+        <p>До запуска предскажите, может ли линейный выход теперь отделять центр от кольца. Проверьте карту и численный входной вектор в главе 3 «Что видит скрытый слой». Объясните, почему линейность по готовым признакам не означает прямую границу в исходных x₁/x₂. Радиальный признак выбран специально для кругов; на полумесяцах и спирали его польза не гарантирована.</p>
       </details>
       <div className="boundary-seeds">
         <Range label="Seed данных" value={settings.seed} min={0} max={4294967295} step={1} slider={false} onChange={seed => changeSettings({ seed })} />
@@ -397,7 +406,7 @@ export function BoundaryPlayground() {
           </div>
           {!atLimit && <details><summary>Следующий пакет: {nextBatch.length} {plural(nextBatch.length, 'train-пример', 'train-примера', 'train-примеров')}</summary><p className="note">Эпоха {budget.epoch + 1}, позиция {budget.cursor + 1}–{budget.cursor + nextBatch.length}. ID: {nextBatch.map(i => boundarySampleId('train', i)).join(', ')}.</p></details>}
           <p className="note boundary-reset-help">{resetHelp}</p>
-          <p className="note">L2 = {fmt(boundaryL2(optimizer.params, config, training.lambda).loss, 6)} · objective на всех train = {fmt(scores.train.loss + boundaryL2(optimizer.params, config, training.lambda).loss, 6)}. BCE выше и на графике — без штрафа.</p>
+          <p className="note">L2 = {fmt(boundaryL2(optimizer.params, config, training.lambda).loss, 6)} · objective на всех train = {fmt(scores.train.loss + boundaryL2(optimizer.params, config, training.lambda).loss, 6)}. BCE выше и на графике в главе 4 — без штрафа.</p>
         </details>
         <div id="boundary-threshold" tabIndex={-1}><Range label="Порог решения τ" value={threshold} min={.05} max={.95} step={.01} onChange={setThreshold} /></div>
         <p className="note">p ≥ τ → класс 1, иначе класс 0. Порог меняет решения и долю верных ответов; веса и потеря BCE остаются прежними.</p>
@@ -411,38 +420,6 @@ export function BoundaryPlayground() {
       </div>
     </div>
 
-    <PracticeSection lessonId="network" topicId="unit.network.boundary" />
-
-    <div id="boundary-lesson-diagnostics" tabIndex={-1}><BoundaryDiagnostics params={optimizer.params} config={config} dataset={dataset} threshold={threshold} step={optimizer.step}
-      batchSize={training.batchSize} batchSeed={training.batchSeed} lambda={training.lambda} source={`${kinds[settings.kind]} · seed ${settings.seed}`}
-      onProbeChange={setProbe} onThresholdExperiment={value => { setExperiment(current => ({ ...current, auto: false, remaining: 0 })); setThreshold(value); }} /></div>
-    <PracticeSection lessonId="network" topicId="unit.network.diagnostics" />
-
-    <div id="network-representations" tabIndex={-1} role="region" aria-label="Скрытые представления сети">
-      <HiddenRepresentations params={optimizer.params} config={config} dataset={dataset} probe={probe} onProbeChange={setProbe} step={optimizer.step} source={`${kinds[settings.kind]} · seed ${settings.seed}`} />
-    </div>
-    <PracticeSection lessonId="network" topicId="unit.network.representations" />
-
-    <div className="boundary-loss"><h4>Уменьшается ли ошибка на новых точках?</h4>
-      <Chart series={[{ name: 'Обучение · train', points: history.map(point => ({ x: point.step, y: point.train })), color: '#27694e' }, { name: 'Проверка · validation', points: history.map(point => ({ x: point.step, y: point.validation })), color: '#b75d24', dashed: true }]} xLabel="Шаг обучения" yLabel="Средняя потеря BCE" xDomain={[0, Math.max(1, optimizer.step)]} yDomain={[0, Math.max(.1, ...history.flatMap(point => [point.train, point.validation])) * 1.1]} />
-      <p className="note">Обе кривые вычислены по одним и тем же весам в отмеченные шаги. Обновления весов видят только train; {dataset.validation.length} точки validation не входят в градиент. По ним можно подбирать настройки, поэтому итоговая проверка ниже использует отдельные данные.</p>
-    </div>
-    <BoundaryFinalEvaluation experiment={experiment} threshold={threshold} receipts={evaluationReceipts} busy={busy} storageReliable={saveEnabled && !storageError} error={evaluationError} onFreeze={freezeEvaluation} onReveal={revealEvaluation} />
-    <PracticeSection lessonId="network" topicId="unit.network.split" />
-
-    <details className="boundary-3d" onToggle={event => { const open = event.currentTarget.open; setSceneOpen(open); if (open) setSceneVisited(true); }}>
-      <summary>3D: граница выбранной сети</summary>
-      <p>На полу расположены два входа x₁ и x₂. Высота зелёной поверхности — вероятность p, которую вычисляет выбранная сеть. Плоскость на высоте τ пересекает её по коричневой линии. Пунктирная проекция этой линии на пол повторяет границу 2D.</p>
-      <p className="note">Третья ось — ответ сети p. Все {samples.length} точек данных стоят на полу, на высоте 0: круги — цель 0, треугольники — цель 1, пустые фигуры — проверка. Фиолетовая вертикаль показывает предсказание для пробы.</p>
-      <label className="boundary-check"><input type="checkbox" checked={projection} onChange={event => setProjection(event.target.checked)} />Проекция границы на пол · пунктир</label>
-      {sceneVisited && <LearningActivity active={sceneOpen}><Scene3D title="Обучаемая граница в 3D"
-        description="Два входа x₁ и x₂ от 0 до 1; высота p от 0 до 1 — вероятность класса 1 выбранной сети. Данные расположены на полу: синие круги — цель 0, зелёные треугольники — цель 1, пустые фигуры — проверка. Сечение p = τ совпадает с вычисленным контуром карты 2D."
-        axes={[{ label: 'Вход x₁', min: 0, max: 1 }, { label: 'Вход x₂', min: 0, max: 1 }, { label: 'Вероятность p', min: 0, max: 1 }]}
-        surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: '#498d76', opacity: .62 }, { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: '#b98b48', opacity: .18 }]}
-        lines={lines} points={[...samples.map(({ input, target, validation }) => ({ name: `${validation ? 'Проверка' : 'Обучение'} · цель ${target} · [${input.map(value => fmt(value, 3)).join('; ')}]`, position: [input[0], input[1], 0] as Vec3, color: targetColors[target], shape: target === 0 ? 'circle' as const : 'triangle' as const, hollow: validation })), { name: 'Проба · вероятность p', position: [probe[0], probe[1], probability], color: probeColor }]} showLegend={false}
-      /></LearningActivity>}
-      <p className="note">Поверхность, её пересечения и перекрытия в SVG приближённые. Для точного ответа используйте численную пробу; плоская карта и метрики выше доступны без вращения.</p>
-    </details>
     <p className="note">Показан только квадрат [0, 1] × [0, 1]. Цвет и поверхность опираются на сетку {segments} × {segments} ячеек. Контур соединяет найденные точки p = τ: малые петли и отдельные касания между узлами могут быть пропущены; соединение ветвей у седла зависит от разбиения ячейки. Диапазон p в узлах: {fmt(grid.min, 4)}…{fmt(grid.max, 4)}.</p>
 
     <details><summary>Почему слои меняют границу?</summary>
@@ -460,6 +437,52 @@ export function BoundaryPlayground() {
       <p className="note">Источники: <a href="https://www.deeplearningbook.org/contents/optimization.html" target="_blank" rel="noreferrer">Deep Learning, §8.1.3 · mini-batch</a>; <a href="https://en.d2l.ai/chapter_linear-regression/weight-decay.html" target="_blank" rel="noreferrer">Dive into Deep Learning, §3.7 · L2</a>.</p>
       <p>Порог τ применяется после расчёта вероятности и не входит в потерю. Измените его, чтобы увидеть разницу между уверенностью сети и правилом принятия решения.</p>
     </details>
-    <p className="boundary-xor-note">Пошаговый разбор XOR с фиксированной сетью 2 → 4 → 1 — в первой части урока. У него свои веса и обучение: его можно изучать независимо от этой лаборатории.</p>
-  </section></>;
+    <p className="boundary-xor-note">Пошаговый разбор XOR с фиксированной сетью 2 → 4 → 1 — в главе 1 «XOR по шагам». У него свои веса и обучение: его можно изучать независимо от этой лаборатории.</p>
+  </section>
+  <h3 className="chapter-shelf">По желанию</h3>
+  <details className="panel boundary-3d" onToggle={event => { const open = event.currentTarget.open; setSceneOpen(open); if (open) setSceneVisited(true); }}>
+    <summary>3D: граница выбранной сети</summary>
+    <p>На полу расположены два входа x₁ и x₂. Высота зелёной поверхности — вероятность p, которую вычисляет выбранная сеть. Плоскость на высоте τ пересекает её по коричневой линии. Пунктирная проекция этой линии на пол повторяет границу 2D.</p>
+    <p className="note">Третья ось — ответ сети p. Все {samples.length} точек данных стоят на полу, на высоте 0: круги — цель 0, треугольники — цель 1, пустые фигуры — проверка. Фиолетовая вертикаль показывает предсказание для пробы.</p>
+    <label className="boundary-check"><input type="checkbox" checked={projection} onChange={event => setProjection(event.target.checked)} />Проекция границы на пол · пунктир</label>
+    {sceneVisited && <LearningActivity active={sceneOpen}><Scene3D title="Обучаемая граница в 3D"
+      description="Два входа x₁ и x₂ от 0 до 1; высота p от 0 до 1 — вероятность класса 1 выбранной сети. Данные расположены на полу: синие круги — цель 0, зелёные треугольники — цель 1, пустые фигуры — проверка. Сечение p = τ совпадает с вычисленным контуром карты 2D."
+      axes={[{ label: 'Вход x₁', min: 0, max: 1 }, { label: 'Вход x₂', min: 0, max: 1 }, { label: 'Вероятность p', min: 0, max: 1 }]}
+      surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: '#498d76', opacity: .62 }, { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: '#b98b48', opacity: .18 }]}
+      lines={lines} points={[...samples.map(({ input, target, validation }) => ({ name: `${validation ? 'Проверка' : 'Обучение'} · цель ${target} · [${input.map(value => fmt(value, 3)).join('; ')}]`, position: [input[0], input[1], 0] as Vec3, color: targetColors[target], shape: target === 0 ? 'circle' as const : 'triangle' as const, hollow: validation })), { name: 'Проба · вероятность p', position: [probe[0], probe[1], probability], color: probeColor }]} showLegend={false}
+    /></LearningActivity>}
+    <p className="note">Поверхность, её пересечения и перекрытия в SVG приближённые. Для точного ответа используйте численную пробу; плоская карта и метрики выше доступны без вращения.</p>
+  </details>
+  <PracticeSection lessonId="network" topicId="unit.network.boundary" label="один шаг обучения" />
+  <PracticeSection lessonId="network" topicId="unit.network.split" label="обучение и проверка" />
+  </Chapter>
+
+  <Chapter open={chapter === 2}>
+  <div id="network-representations" tabIndex={-1} role="region" aria-label="Скрытые представления сети">
+    <h2 id="network-hidden-layer" className="lesson-anchor lesson-part" tabIndex={-1}>3. {networkChapters[2].title}</h2>
+    <section className="panel boundary-playground"><HiddenRepresentations params={optimizer.params} config={config} dataset={dataset} probe={probe} onProbeChange={setProbe} step={optimizer.step} source={`${kinds[settings.kind]} · seed ${settings.seed}`} /></section>
+  </div>
+  <h3 className="chapter-shelf">По желанию</h3>
+  <PracticeSection lessonId="network" topicId="unit.network.representations" label="скрытый слой" />
+  </Chapter>
+
+  <Chapter open={chapter === 3}>
+  <div id="boundary-lesson-diagnostics" tabIndex={-1}>
+    <h2 id="network-final-check" className="lesson-anchor lesson-part" tabIndex={-1}>4. {networkChapters[3].title}</h2>
+    <section className="panel boundary-playground">
+    <BoundaryDiagnostics params={optimizer.params} config={config} dataset={dataset} threshold={threshold} step={optimizer.step}
+      batchSize={training.batchSize} batchSeed={training.batchSeed} lambda={training.lambda} source={`${kinds[settings.kind]} · seed ${settings.seed}`}
+      onProbeChange={setProbe} onThresholdExperiment={value => { setExperiment(current => ({ ...current, auto: false, remaining: 0 })); setThreshold(value); }} />
+
+    <div className="boundary-loss"><h3>Уменьшается ли ошибка на новых точках?</h3>
+      <Chart series={[{ name: 'Обучение · train', points: history.map(point => ({ x: point.step, y: point.train })), color: '#27694e' }, { name: 'Проверка · validation', points: history.map(point => ({ x: point.step, y: point.validation })), color: '#b75d24', dashed: true }]} xLabel="Шаг обучения" yLabel="Средняя потеря BCE" xDomain={[0, Math.max(1, optimizer.step)]} yDomain={[0, Math.max(.1, ...history.flatMap(point => [point.train, point.validation])) * 1.1]} />
+      <p className="note">Обе кривые вычислены по одним и тем же весам в отмеченные шаги. Обновления весов видят только train; {dataset.validation.length} точки validation не входят в градиент. По ним можно подбирать настройки, поэтому итоговая проверка ниже использует отдельные данные.</p>
+    </div>
+    <BoundaryFinalEvaluation experiment={experiment} threshold={threshold} receipts={evaluationReceipts} busy={busy} storageReliable={saveEnabled && !storageError} error={evaluationError} onFreeze={freezeEvaluation} onReveal={revealEvaluation} />
+    </section>
+  </div>
+  <h3 className="chapter-shelf">По желанию</h3>
+  <PracticeSection lessonId="network" topicId="unit.network.diagnostics" label="порог и ошибки" />
+  </Chapter>
+  </>;
 }
