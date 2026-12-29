@@ -97,30 +97,30 @@ export function Word2vecLab() {
   }
 
   return <section className="word2vec-lab" aria-label="Лаборатория Word2Vec">
-    <p className="tc-idea">Откуда берутся числа в таблице embeddings? <strong>Word2Vec</strong> учит их по соседству слов.
-      {' '}<strong>Skip-gram</strong> предсказывает соседей по центру; <strong>CBOW</strong> — центр по среднему вектору соседей.</p>
-    <p>Нужны <ConceptLink concept="vector">векторы</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>,
-      {' '}<ConceptLink concept="softmax">softmax</ConceptLink> и <ConceptLink concept="gradient">градиент</ConceptLink>.
-      Можно сначала посмотреть <a href="#transformer">выбор строки embedding-таблицы</a>, затем вернуться сюда.</p>
-    <p className="tc-prompt"><strong>Первый опыт.</strong> Оставьте Skip-gram, полный softmax и окно 1. Выполните «2000 шагов по корпусу»,
-      сравните ошибку и векторы «кот» и «пёс». Затем переключите архитектуру на CBOW и проследите обратное направление задачи.
-      Сходство на маленьком корпусе не доказывает понимание языка.</p>
+    <section className="panel word2vec-opening"><p>Слова с похожими соседями часто похожи по роли: «кот ест корм», «пёс ест корм». Word2Vec двигает числа слова так, чтобы по нему угадывались соседи.</p>
+      <p><strong>Пример.</strong> В «кот ест корм» с окном 1 четыре пары: кот → ест, ест → кот, ест → корм, корм → ест. Восемь таких предложений дают 32 пары.</p></section>
 
     <div className="word2vec-columns">
       <section className="panel"><h2>1. Постройте обучающий пример</h2>
         <label>Архитектура<select value={architecture} onChange={event => restart({ architecture: event.target.value as Word2vecArchitecture })}>
           <option value="skipgram">Skip-gram: центр → сосед</option><option value="cbow">CBOW: соседи → центр</option>
         </select></label>
-        <label>Цель обучения<select value={objective} onChange={event => restart({ objective: event.target.value as Word2vecObjective })}>
-          <option value="softmax">Полный softmax</option><option value="negative-sampling">Negative sampling</option>
-        </select></label>
-        {sampled && <Range label="Отрицательных примеров k" value={negativeCount} min={1} max={5} step={1} onChange={value => restart({ negativeCount: value })} />}
-        <label>Учебный корпус<select value={corpusIndex} onChange={event => restart({ corpusIndex: Number(event.target.value) })}>
-          {WORD2VEC_CORPORA.map((item, i) => <option key={item.name} value={i}>{item.name}</option>)}
-        </select></label>
-        <label>Радиус окна контекста<select value={windowSize} onChange={event => restart({ windowSize: Number(event.target.value) })}>
-          <option value={1}>1 слово слева и справа</option><option value={2}>2 слова слева и справа</option>
-        </select></label>
+        <p><strong>Skip-gram</strong> предсказывает соседей по центру; <strong>CBOW</strong> — центр по среднему вектору соседей.</p>
+        <p className="tc-prompt"><strong>Первый опыт.</strong> Оставьте Skip-gram, полный softmax и окно 1. Выполните «2000 шагов по корпусу»,
+          сравните ошибку и векторы «кот» и «пёс». Затем переключите архитектуру на CBOW и проследите обратное направление задачи.
+          Сходство на маленьком корпусе не доказывает понимание языка.</p>
+        <details><summary>Другие настройки</summary>
+          <label>Цель обучения<select value={objective} onChange={event => restart({ objective: event.target.value as Word2vecObjective })}>
+            <option value="softmax">Полный softmax</option><option value="negative-sampling">Negative sampling</option>
+          </select></label>
+          {sampled && <Range label="Отрицательных примеров k" value={negativeCount} min={1} max={5} step={1} onChange={value => restart({ negativeCount: value })} />}
+          <label>Учебный корпус<select value={corpusIndex} onChange={event => restart({ corpusIndex: Number(event.target.value) })}>
+            {WORD2VEC_CORPORA.map((item, i) => <option key={item.name} value={i}>{item.name}</option>)}
+          </select></label>
+          <label>Радиус окна контекста<select value={windowSize} onChange={event => restart({ windowSize: Number(event.target.value) })}>
+            <option value={1}>1 слово слева и справа</option><option value={2}>2 слова слева и справа</option>
+          </select></label>
+        </details>
         <p className="note">Смена архитектуры, цели, k, корпуса или окна сбрасывает модель, историю и прогноз.
           Потери разных целей напрямую несопоставимы. Начальные веса воспроизводимы.</p>
         <details><summary>Весь корпус: {data.sentences.length} предложений</summary><ul>{WORD2VEC_CORPORA[corpusIndex].sentences.map((sentence, i) => <li key={i}>{sentence}</li>)}</ul></details>
@@ -140,6 +140,9 @@ export function Word2vecLab() {
       </section>
 
       <section className="panel"><h2>2. Обучите две таблицы</h2>
+        <p>Нужны <ConceptLink concept="vector">векторы</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>,
+          {' '}<ConceptLink concept="softmax">softmax</ConceptLink> и <ConceptLink concept="gradient">градиент</ConceptLink>.
+          Можно сначала посмотреть <a href="#transformer">выбор строки embedding-таблицы</a>, затем вернуться сюда.</p>
         <p><strong>{mode}</strong>. Таблицы E и U имеют форму [{data.vocabulary.length}, 2].
           {' '}{cbow ? 'Средний вектор входных слов' : 'Вектор входного слова'} h = {vector(trace.hidden)}.</p>
         <ol className="word2vec-flow"><li>{cbow ? 'Соседи → среднее E[сосед]' : 'Центр → E[центр]'}</li>
@@ -177,7 +180,7 @@ export function Word2vecLab() {
           const after = train(1), beforeP = trace.probabilities[example.target], afterP = after.probabilities[example.target];
           const outcome = Math.abs(afterP - beforeP) < 1e-10 ? 2 : afterP > beforeP ? 0 : 1;
           const measure = sampled ? 'sigmoid' : 'p';
-          return { correct: prediction === outcome, before: `${measure} = ${fmt(beforeP * 100, 4)}%; L = ${fmt(trace.loss, 6)} нат`,
+          return { correct: prediction === outcome, right: outcome, before: `${measure} = ${fmt(beforeP * 100, 4)}%; L = ${fmt(trace.loss, 6)} нат`,
             after: `${measure} = ${fmt(afterP * 100, 4)}%; L = ${fmt(after.loss, 6)} нат`,
             explanation: `${mode}. Реальный SGD с η=${fmt(rate)}. ${sampled ? `Отрицательные слова: ${negatives.map(id => data.vocabulary[id]).join(', ')}. ` : ''}Улучшение положительной пары не гарантирует улучшения всех слов корпуса.` };
         }} />

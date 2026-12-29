@@ -153,5 +153,5 @@ export const architectureFamilies = [
   { id: 'rnn', name: 'RNN', supported: 'Прямые проходы скалярной RNN; BPTT и SGD однослойной сети на 4–16 шагах', schema: 'Обучение одного скалярного состояния; векторная RNN — формула расширения' },
   { id: 'lstm', name: 'LSTM', supported: 'Скалярные c и h, четыре преобразования, регулируемые bias ворот', schema: 'Stacked / bidirectional / peephole: пояснения' },
   { id: 'gru', name: 'GRU', supported: 'Скалярный reset-before GRU, reset и update', schema: 'Reset-after, stacked и bidirectional: пояснения' },
-  { id: 'transformer', name: 'Transformer', supported: 'Encoder, decoder, encoder–decoder; 1/2 головы; self/cross; позиции; FFN', schema: 'Один блок, d_model=4; без обучения, словаря и генерации' },
+  { id: 'transformer', name: 'Transformer: коротко', supported: 'Encoder, decoder, encoder–decoder; 1/2 головы; self/cross; позиции; FFN', schema: 'Один блок, d_model=4; без обучения, словаря и генерации' },
 ] as const;
