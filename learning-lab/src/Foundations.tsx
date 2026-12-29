@@ -79,6 +79,8 @@ export function NeuronLesson() {
   const batchZ = linear(batch, weights, [bias, 0.25]).map(row => row.map(snapToGrid))
   // Without w1: the basket task asks to move it.
   const basketTask = x1 === 2 && x2 === 3 && w2 === 1 && bias === 1 && kind === 'relu'
+  // The bias slider ends at ±2, so it can switch the output only for these sums.
+  const weighted = snapToGrid(x1 * w1 + x2 * w2), biasSwitches = weighted > -2 && weighted <= 2
   const biasControl = <Range label="Смещение b" value={bias} min={-2} max={2} step={0.1} onChange={setBias} />
   const activationControl = <label>Активация <select value={kind} onChange={event => setKind(event.target.value as Activation)}>
     <option value="relu">ReLU — оставить положительную часть</option>
@@ -120,7 +122,7 @@ export function NeuronLesson() {
       onStart={() => { const start = NEURON_PRACTICE_START; setX1(start.x1); setX2(start.x2); setW1(start.w1); setW2(start.w2); setBias(start.bias); setKind(start.kind) }}
       check={() => checkNeuronPractice({ x1, x2, w1, w2, bias, kind })}
       stateKey={JSON.stringify([x1, x2, w1, w2, bias, kind])}>
-    <p id="neuron-task" className="lesson-intro lesson-anchor" tabIndex={-1}><strong>Попробуйте.</strong> {basketTask ? 'Корзина даёт 8. Двигайте вес w₁ влево. При каком w₁ выход станет нулём?' : 'Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля.'}</p>
+    <p id="neuron-task" className="lesson-intro lesson-anchor" tabIndex={-1}><strong>Попробуйте.</strong> {basketTask ? 'Корзина даёт 8. Двигайте вес w₁ влево. При каком w₁ выход станет нулём?' : biasSwitches ? 'Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля.' : `Сейчас x₁w₁ + x₂w₂ = ${fmt(weighted)}. Смещения от −2 до 2 мало, чтобы переключить выход: сначала измените вес или вход.`}</p>
     <div className="lab-grid">
       <section className="panel">
         <h3 id="neuron-controls" className="lesson-anchor" tabIndex={-1}>Соберите один нейрон</h3>

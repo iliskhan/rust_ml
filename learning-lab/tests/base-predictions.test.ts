@@ -98,6 +98,7 @@ test('the task line above the sliders has an answer inside their ranges', async 
   // The basket task asks to move w₁, so w₁ must not switch it off.
   const source = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8');
   assert.match(source, /const basketTask = x1 === 2 && x2 === 3 && w2 === 1 && bias === 1 && kind === 'relu'\r?\n/);
+  assert.match(source, /biasSwitches = weighted > -2 && weighted <= 2\r?\n/); // b from −2 to 2 passes −weighted and leaves room above it
   assert.match(source, /<\/strong> \{basketTask \? 'Корзина даёт 8\. Двигайте вес w₁ влево\. При каком w₁ выход станет нулём\?' : /);
   const zeros = Array.from({ length: 61 }, (_, i) => (i - 30) / 10).filter(w => sharedGraph(1, w, 2).values.loss < 1e-12);
   assert.deepEqual(zeros, [-2, 1]);
