@@ -130,7 +130,7 @@ test('the missions page', async t => {
       const has = (text: string, yes: string[], no: string[]) => { for (const part of yes) assert.ok(text.includes(part), part); for (const part of no) assert.ok(!text.includes(part), `not expected: ${part}`); };
       has(reopened({}), ['открыта', 'Подсказки открываются по порядку.'], [hint, offer, none]);
       has(reopened({ A: item(null, { hints: 1 }) }), ['открыта', hint], [solution, offer]);
-      has(reopened({ A: item('hinted', { hints: 1 }) }), ['решено с подсказкой', hint, offer], [none]);
+      has(reopened({ A: item('hinted', { hints: 1 }) }), ['Миссия 1: решено с подсказкой', hint, offer], [none]);
       has(reopened({ A: item('alone') }), ['решено самостоятельно', 'Есть ещё один случай с другими числами.'], ['Хочешь проверить себя без подсказок?']);
       has(reopened({ A: item(null, { hints: 2, shown: true }) }), [solution, lost, offer], [none]);
       // The result was stored before the solution was opened, and it stays.

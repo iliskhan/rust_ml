@@ -66,9 +66,9 @@
   .first-steps-answers label{flex:1 1 100%}
   .first-steps-step .data-table :is(th,td){padding-inline:3px}
   /* A window of 360 × 640 holds the head and the first sentence of the example. */
-  .lesson-intro.first-steps-intro{margin-bottom:4px;line-height:1.55}
-  .first-steps-list{margin:0 0 4px}
-  #start-mission+.lesson-outline{margin-block:6px 10px}
-  .first-steps-step{padding-top:16px}
-  .first-steps-step .first-steps-position{margin-bottom:8px}
+  .lesson-intro.first-steps-intro{margin-block:-6px 0;line-height:1.55}
+  .first-steps-list{margin:0}
+  #start-mission+.lesson-outline{margin-block:4px 8px}
+  .first-steps-step{padding-top:12px}
+  .first-steps-step .first-steps-position{margin:-12px 0 4px}
 }
