@@ -64,56 +64,64 @@
 .concept-paths>div{background:#f1eee7;border:1px solid #e1d7c5;border-radius:7px;padding:14px;text-align:center;font-size:.8125rem}
 .concept-paths b{font-size:1.25rem;color:#885022}
 .concept-experiment .note{font-size:.875rem;line-height:1.75;margin-top:12px;color:#617057}
-.curriculum-intro{padding:29px 31px;border:1px solid #d4dfc9;border-radius:14px;background:#e8eedf}
-.curriculum-intro h2{font-size:clamp(1.5rem,2.3vw,2.0625rem);line-height:1.35;margin:12px 0 16px;letter-spacing:-.8px}
-.curriculum-intro p{font-size:.9375rem;max-width:74ch;color:#4c6344;line-height:1.85}
-.curriculum-route-selector{padding:14px 0 19px;border-bottom:1px solid #dce3d4}
-.curriculum-route-selector .button-row{margin-bottom:12px}
-.curriculum-route-selector p{font-size:.875rem;color:#586f4d;min-height:24px}
+.curriculum-route-selector{padding-bottom:var(--s3)}
+.curriculum-route-selector .button-row{margin-bottom:var(--s2)}
+.route-about{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);font-size:.875rem;line-height:1.5}
+.route-about p{color:var(--ink-2)}
+.route-follow{flex:none;min-height:44px;padding-inline:var(--s3);font-size:.8125rem}
+.route-follow[aria-pressed=true]::before{content:"✓ "}
 .curriculum-stages{display:flex;flex-direction:column;gap:35px}
 .curriculum-stage-heading{display:flex;align-items:flex-start;gap:17px;margin-bottom:18px}
 .curriculum-stage-heading>span{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;background:#203c2b;color:#edf4e1;border-radius:10px;font-family:Consolas,monospace;font-size:.875rem}
 .curriculum-stage-heading h2{font-size:1.4375rem;letter-spacing:-.4px}
 .curriculum-stage-heading p{margin-top:5px;color:#617254;font-size:.875rem;max-width:78ch}
-.curriculum-topics,.route-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
-.curriculum-topic{display:flex;flex-direction:column;padding:23px;background:#fffefa;border:1px solid #d9e1d2;border-radius:11px;min-width:0}
-.curriculum-topic h3{font-size:1.1875rem;margin:11px 0 12px;line-height:1.4}
-.curriculum-topic>p{font-size:.875rem;line-height:1.8;color:#48613f;margin-top:0}
-.curriculum-topic>.curriculum-topic-need{margin-top:12px}
-.curriculum-topic-example{border-left:2px solid #bacaab;padding:0 0 0 12px;margin:17px 0}
-.curriculum-topic-example>strong{font-size:.75rem;text-transform:uppercase;letter-spacing:.6px;color:#5f7951}
-.curriculum-topic-example p{font-size:.875rem;color:#53694a;line-height:1.8;margin-top:5px}
-.curriculum-concept-links{display:flex;align-items:flex-start;flex-wrap:wrap;gap:0 14px;margin:0 0 12px;font-size:.8125rem}
-.curriculum-topic .concept-link,.curriculum-dictionary-links .concept-link{min-height:44px;border-bottom:0;text-decoration:underline dashed;text-underline-offset:4px}
-.curriculum-open{margin-top:auto;font-size:.8125rem;font-weight:600;min-height:44px;padding-top:8px;width:fit-content}
-div.curriculum-open{padding-top:0}
-.curriculum-topic details{margin-top:14px;padding-top:7px}
-.curriculum-topic summary{font-size:.75rem;color:#637759}
-.curriculum-topic details p{font-size:.875rem;line-height:1.8;color:#586e4e}
-.curriculum-dictionary{margin-top:37px}
-.curriculum-dictionary h2{font-size:1.4375rem;margin-bottom:10px}
-.curriculum-dictionary>p{font-size:.875rem;color:#526a48}
-.curriculum-dictionary label{margin-top:21px;font-size:.8125rem}
-.curriculum-dictionary input{border:1px solid var(--field-border);border-radius:7px;background:#fffefa;color:#284522;padding:11px 13px;font:inherit;font-size:1rem;min-height:44px;width:100%}
-.curriculum-dictionary .curriculum-search-status{font-size:.75rem;margin:13px 0;color:var(--muted)}
-.curriculum-dictionary-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
-.curriculum-dictionary-links>div{padding:2px 0 10px;border-top:1px solid #e3e8dc;line-height:1.5;min-width:0}
-.curriculum-dictionary-links :is(a,.concept-link){font-size:.875rem;text-align:left}
-.curriculum-dictionary-links a{display:inline-block;padding-block:12px;font-weight:550}
-.curriculum-dictionary-links>div>span{display:block;font-size:.75rem;color:#5b6c52}
+.route-rows{list-style:none;margin:0;padding:0}
+/* learning-ux.css and styles.css are loaded after this file, so some rules here have a longer selector. */
+.route-row{display:grid;grid-template-columns:var(--number,0) minmax(0,1fr) auto;align-items:start;padding-block:var(--s3) var(--s1);border-top:1px solid var(--line)}
+ol.route-rows,.route-path>.route-row{--number:2rem}
+.route-row>*{grid-column:2}
+.route-number{grid-area:1/1;font:var(--t4)/1.3 var(--display);color:var(--accent)}
+.route-row h3{font-size:var(--t4);line-height:1.3}
+.route-row>p{margin-top:var(--s1);max-width:72ch;font-size:.875rem;line-height:1.5;text-wrap:pretty;color:var(--ink-2)}
+.route-row>.route-fact{color:var(--ink);font-weight:600}
+.route-row>:is(.curriculum-open,.route-start-link){grid-area:1/3/span 2;margin-left:var(--s5)}
+:is(a.curriculum-open,.route-row .route-start-link,.curriculum-open .concept-link){display:flex;align-items:center;justify-content:center;width:6rem;min-height:44px;margin-top:0;padding:0;font-size:.875rem;font-weight:600;line-height:1.45}
+.route-path>.route-row{padding-bottom:var(--s3)}
+:is(a.curriculum-open,.route-rows .curriculum-open .concept-link){border:1px solid var(--field-border);border-radius:var(--r1);background:var(--card);color:var(--deep);text-decoration:none}
+:is(a.curriculum-open,.route-rows .curriculum-open .concept-link):hover{background:var(--sunk)}
+.route-row>details{grid-column:2/-1;margin:0;padding:0;border:0}
+.route-row>details[open]{padding-bottom:var(--s4)}
+.route-row>details p{margin-top:var(--s2)}
+.route-row summary{min-height:2.25rem;padding-block:.5rem;font-size:.8125rem}
+/* ↗ is the mark of a link that leaves the site. */
+.curriculum-view .concept-link-mark{display:none}
+.curriculum-concept-links{display:flex;flex-wrap:wrap;gap:0 14px;font-size:.875rem}
+.curriculum-concept-links .concept-link{min-height:44px;border-bottom:0;text-decoration:underline dashed;text-underline-offset:4px}
+.curriculum-dictionary .curriculum-search-status{color:var(--muted)}
 .curriculum-boundary{border-left:3px solid #b69d72;padding:8px 0 8px 19px;margin-top:28px}
 .curriculum-boundary h2{font-size:1.125rem;margin-bottom:12px}
 .curriculum-boundary p{font-size:.875rem;line-height:1.85;color:#626d53}
 .curriculum-boundary a{display:inline-block;padding-block:10px}
-.route-path>h2{font-size:1.4375rem;margin-bottom:12px}
+.route-path>details>.route-rows,.curriculum-stage>.route-rows{margin-top:var(--s3)}
 .route-before{font-size:.875rem;margin-bottom:12px}
-.route-before a{display:inline-block;padding-block:10px}
-.route-steps{list-style:none;margin:0;padding:0}
-.route-steps>li{display:flex;flex-direction:column;min-width:0}
-.route-steps .curriculum-topic{flex:1}
-.route-step{font-size:.8125rem;margin-bottom:4px;color:var(--muted)}
-.route-path>details>.curriculum-topics,details.curriculum-stage>.curriculum-topics{margin-top:12px}
+.route-before a{display:inline-block;padding-block:4px}
 details.curriculum-stage{margin-top:0}
 details.curriculum-stage h2{display:inline;font-size:1.25rem;letter-spacing:-.4px}
-@media(max-width:700px){.curriculum-topics,.route-steps{grid-template-columns:1fr}.curriculum-dictionary-links{grid-template-columns:repeat(2,minmax(0,1fr))}.curriculum-intro{padding:24px}.curriculum-stage-heading h2{font-size:1.3125rem}.concept-two{gap:10px 16px}}
-@media(max-width:430px){.concept-plane text{font-size:16px}.concept-experiment{padding:15px 12px}.concept-two{grid-template-columns:1fr;gap:0}.concept-numbers>span{flex-basis:120px}.concept-idea{font-size:1rem}.concept-class-bars>div{grid-template-columns:90px minmax(16px,1fr) 59px;gap:7px;font-size:.75rem}.concept-flow{gap:8px}.concept-flow>div,.concept-flow>span{padding:12px 10px;flex-basis:85px}.concept-flow strong{font-size:1rem}.concept-paths{gap:10px}.curriculum-topic{padding:20px}.curriculum-intro{padding:21px}.curriculum-stage-heading{gap:12px}.curriculum-stage-heading>span{width:34px;height:34px}.curriculum-dictionary-links{grid-template-columns:1fr}.curriculum-route-selector button{font-size:.75rem}}
+@media(max-width:700px){.curriculum-stage-heading h2{font-size:1.3125rem}.concept-two{gap:10px 16px}}
+/* «Открыть» and «Подробнее» share the last line of a row, and an open fold keeps the whole width. */
+@media(max-width:700px){
+  .curriculum-route-selector{padding-bottom:var(--s2)}
+  .curriculum-route-selector .button-row{gap:6px}
+  /* The button follows the last word of the sentence. */
+  .route-about{display:block}
+  .route-about p{display:inline;margin-right:var(--s2)}
+  .route-follow{margin-top:var(--s1)}
+  .route-row{padding-bottom:var(--s3)}
+  .route-row>:is(.curriculum-open,details){grid-area:9/2/auto/-1}
+  .route-row>:is(.curriculum-open,.route-start-link){justify-self:start;margin-left:0}
+  .route-row>.route-start-link{grid-area:auto/2}
+  .route-row>:is(.curriculum-open,.route-start-link){margin-top:var(--s2)}
+  .route-row>.curriculum-open{z-index:1}
+  .route-row summary{min-height:3.25rem;margin-left:7rem;padding-block:1.25rem .75rem}
+}
+@media(max-width:430px){.concept-plane text{font-size:16px}.concept-experiment{padding:15px 12px}.concept-two{grid-template-columns:1fr;gap:0}.concept-numbers>span{flex-basis:120px}.concept-idea{font-size:1rem}.concept-class-bars>div{grid-template-columns:90px minmax(16px,1fr) 59px;gap:7px;font-size:.75rem}.concept-flow{gap:8px}.concept-flow>div,.concept-flow>span{padding:12px 10px;flex-basis:85px}.concept-flow strong{font-size:1rem}.concept-paths{gap:10px}.curriculum-stage-heading{gap:12px}.curriculum-stage-heading>span{width:34px;height:34px}.curriculum-route-selector button{font-size:.75rem}}

@@ -31,8 +31,9 @@ before(async () => {
 after(async () => { globalThis.window = originalWindow; console.error = originalError; await server.close(); });
 
 /** The HTML of the page and its elements, whose handlers a test can call. */
-function render(route?: StudyRoute) {
+function render(route?: StudyRoute, records: Record<string, string> = {}) {
   stored.clear();
+  for (const [key, value] of Object.entries(records)) stored.set(key, value);
   if (route) stored.set('rustml-study-route', route);
   const items: Item[] = [];
   const collect = (node: any): void => { if (Array.isArray(node)) node.forEach(collect); else if (node?.props) { items.push(node); collect(node.props.children); } };
@@ -41,16 +42,39 @@ function render(route?: StudyRoute) {
 }
 const click = (item: Item) => item.props.onClick({ button: 0, preventDefault() {}, currentTarget: { hash: item.props.href } });
 const title = (id: string) => curriculum.find(topic => topic.id === id)!.title;
+/** The rows of the ordered list: number, name, text and fact. */
+const stepRows = (html: string) => [...html.match(/<ol class="route-rows">(.*?)<\/ol>/s)![1].matchAll(/<li class="route-row"><span class="route-number">(\d)<\/span><h3>(.*?)<\/h3><p>(.*?)<\/p>(?:<p class="route-fact">(.*?)<\/p>)?/g)].map(match => match.slice(1));
 
 test('without a stored route the page shows the nine steps from zero, in order, and maths only on demand', () => {
   const { html } = render();
-  const steps = html.match(/<ol class="route-steps">(.*?)<\/ol>/s)![1];
-  assert.deepEqual([...steps.matchAll(/<li><p class="route-step">(Шаг \d из \d)<\/p><article class="curriculum-topic"><h3>(.*?)<\/h3>/g)].map(match => match.slice(1)), routeSteps('beginner').map((topic, i) => [`Шаг ${i + 1} из 9`, topic.title]));
-  assert.match(html, /<h2>Первые шаги<\/h2>.*<a class="route-start-link" href="#start">/s);
+  const steps = html.match(/<ol class="route-rows">(.*?)<\/ol>/s)![1];
+  assert.deepEqual(stepRows(html), routeSteps('beginner').map((topic, i) => [String(i + 1), topic.lesson ? lessonTitle(topic.lesson) : 'Переобучение', topic.summary, undefined]), 'names of the menu, and no fact without records');
+  assert.match(html, /<div class="route-row"><h3>Первые шаги<\/h3>.*<a class="route-start-link" href="#start">Открыть.*<ol class="route-rows">/s);
+  for (const topic of routeSteps('beginner')) assert.ok(steps.includes(`<strong>Попробуйте.</strong> ${topic.example}`) && steps.includes(`<strong>Что здесь упрощено.</strong> ${topic.limit}`), topic.id);
   const maths = html.match(/<details><summary>Математика по требованию<\/summary>(.*)<\/details><\/section>/s)![1];
   for (const id of ['numbers-shapes', 'calculus', 'probability-language']) assert.ok(maths.includes(title(id)) && !steps.includes(title(id)), id);
   assert.doesNotMatch(html, /По выбору|Нужно до начала/);
   assert.equal(stored.size, 0, 'looking at the page is not a choice');
+});
+
+test('a tab only shows a route; the button under the tabs stores it', () => {
+  const { items, html } = render('training');
+  const tabs = items.filter(item => item.type === 'button' && item.props.className !== 'route-follow');
+  assert.equal(tabs.length, 5);
+  for (const tab of tabs) { tab.props.onClick(); assert.equal(stored.get('rustml-study-route'), 'training', tab.props.children); }
+  const pressed = (page: string) => page.match(/<button class="route-follow" aria-pressed="(true|false)">Идти по этому маршруту</)![1];
+  assert.equal(pressed(html), 'true');
+  const fresh = render();
+  assert.equal(pressed(fresh.html), 'false', 'the beginner route is only shown');
+  click(fresh.items.find(item => item.props.className === 'route-follow')!);
+  assert.equal(stored.get('rustml-study-route'), 'beginner');
+});
+
+test('the steps carry the facts of the home page, and only one step is the last place', () => {
+  const facts = (place: string) => stepRows(render('beginner', { 'rustml-last-lesson': place, 'rustml-opened-v1': '["loss","network"]' }).html).map(row => row[3]);
+  assert.deepEqual(facts('#network?topic=unit.network.diagnostics'), [undefined, 'открыт', undefined, undefined, 'открыт', 'открыт', undefined, 'вы остановились здесь', undefined]);
+  assert.deepEqual(facts('#network')[4], 'вы остановились здесь', 'the first step of the section when the address names no step');
+  assert.match(render(undefined, { 'rustml-last-lesson': '#start?topic=m3' }).html, /<h3>Первые шаги<\/h3><p>[^<]*<\/p><p class="route-fact">вы остановились здесь<\/p>/);
 });
 
 test('following the first button or a step stores the shown route; other cards do not', () => {
@@ -68,16 +92,16 @@ test('without storage a step still opens', () => {
   try {
     click(items.find(item => item.props.href === '#loss')!);
     assert.equal(location.hash, '#loss');
-    assert.match(renderToStaticMarkup(h(LearningProvider, null, h(CurriculumView))), /Шаг 1 из 9/);
+    assert.match(renderToStaticMarkup(h(LearningProvider, null, h(CurriculumView))), /<span class="route-number">9<\/span>/);
   } finally { blocked = false; }
 });
 
 test('an ordered route names what to know first and keeps the other topics closed', () => {
   const training = render('training').html;
   assert.match(training, /Нужно до начала: <span><a href="#neuron">Нейрон и слои<\/a><\/span><span>, <a href="#loss">Функции потерь<\/a><\/span>/);
-  assert.equal(training.match(/<details><summary>По выбору \(13\)<\/summary>(.*)<\/details><\/section>/s)![1].match(/<article /g)!.length, 13);
+  assert.equal(training.match(/<details><summary>По выбору \(13\)<\/summary>(.*)<\/details><\/section>/s)![1].match(/<li class="route-row"/g)!.length, 13);
   const transformer = render('transformer').html;
-  assert.match(transformer, /Шаг 8 из 8/);
+  assert.equal(stepRows(transformer).length, 8);
   assert.doesNotMatch(transformer, /Нужно до начала|Математика по требованию/);
 });
 
@@ -85,11 +109,11 @@ test('the whole map is a catalogue with one open group; the topics after the bas
   const all = render('all').html;
   assert.deepEqual([...all.matchAll(/<details class="curriculum-stage"( open="")?><summary><h2>(.*?)<\/h2>/g)].map(match => [!!match[1], match[2]]).filter(([open]) => open), [[true, 'Как сеть учится (5)']]);
   assert.equal(all.match(/<details class="curriculum-stage"/g)!.length, 6);
-  assert.equal(all.match(/<article /g)!.length, curriculum.length);
+  assert.equal(all.match(/<li class="route-row"/g)!.length, curriculum.length);
   const beyond = render('beyond').html, topics = topicsForRoute('beyond').length;
   assert.match(beyond, /Порядка нет\. Выбирайте по интересу: у каждой темы написано, что нужно знать\./);
   assert.equal(beyond.match(/<strong>Нужно знать перед уроком:<\/strong> [^<]{10,}<\/p>/g)!.length, topics);
-  for (const html of [all, beyond]) assert.doesNotMatch(html, /route-steps|Новые механизмы/);
+  for (const html of [all, beyond]) assert.doesNotMatch(html, /<ol|Новые механизмы/);
   assert.ok(all.includes(`Раздел «${lessonTitle('frontiers')}» добавляет`));
 });
 
