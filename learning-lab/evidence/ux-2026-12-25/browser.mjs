@@ -1,6 +1,6 @@
 // Drives a private headless browser over the DevTools protocol. No dependencies.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 const EXE = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
@@ -43,7 +43,7 @@ export async function open({ width = 1280, height = 900, mobile = width < 768, r
     text: (selector = 'main') => evaluate(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? document.body.innerText`),
     /** Set an input, select or textarea the way React sees it. */
     set: (selector, value) => evaluate(`const e=document.querySelector(${JSON.stringify(selector)}); const p=e.tagName==='SELECT'?HTMLSelectElement:e.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement; Object.getOwnPropertyDescriptor(p.prototype,'value').set.call(e,${JSON.stringify(String(value))}); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return e.value`),
-    async close() { try { await Promise.race([send('Browser.close'), sleep(1500)]); } catch {} try { child.kill(); } catch {} },
+    async close() { try { await Promise.race([send('Browser.close'), sleep(1500)]); } catch {} try { child.kill(); } catch {} await sleep(300); try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} },
   };
   return page;
 }
