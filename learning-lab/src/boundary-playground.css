@@ -41,6 +41,8 @@
 .boundary-setup>.range-control{max-width:420px;margin-top:20px}
 .boundary-settings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:18px}
 .boundary-seeds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:20px}
+.boundary-exact{margin:0 0 16px;padding-top:0;border-block:1px solid var(--line)}
+.boundary-exact[open]{padding-bottom:14px}
 .boundary-budget{margin-top:16px;max-width:420px}
 .boundary-budget button{min-height:44px;max-width:100%;white-space:normal;margin-top:10px}
 .boundary-playground .boundary-run-status,.boundary-playground .boundary-training .note{overflow-wrap:anywhere}
@@ -52,18 +54,18 @@
 .boundary-layers legend{padding:0 6px;font-size:0.8125rem;font-weight:600;color:var(--deep)}
 .boundary-layers .range-control{margin:0 0 16px}
 .boundary-layers .range-control>span{gap:8px}
-.boundary-training{margin-bottom:18px}
 .boundary-training .button-row{margin:12px 0 0;gap:8px}
 .boundary-training .button-row button{min-height:44px;padding:9px 11px;font-size:0.8125rem}
 .boundary-architecture{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:0!important}
 .boundary-architecture strong{color:var(--deep);font-size:1.125rem}
 .boundary-architecture span{font-size:0.75rem;color:#53624d}
 .boundary-playground .boundary-current-settings{margin-top:3px;font-size:0.75rem}
-.boundary-playground .boundary-run-status{margin-top:10px;line-height:1.5}
+.boundary-playground .boundary-run-status{margin-top:10px;line-height:1.5;min-height:3em}
 .boundary-playground .boundary-reset-help{margin-top:5px;font-size:0.75rem;line-height:1.5}
 .boundary-error{padding:13px 16px;border:1px solid #c06e50;background:#fff0e9;color:#7e3115;border-radius:6px}
-.boundary-experiment-layout{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
-.boundary-experiment-layout>div{min-width:0}
+.boundary-experiment-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 28px;margin-top:22px;align-items:start}
+/* Rows 1 and 2 fit the training block and the scores, row 3 ends with the map, row 4 takes the rest. */
+@media(min-width:1001px){.boundary-playground .boundary-run-status{min-height:4.5em}.boundary-experiment-layout{grid-template:repeat(3,auto) 1fr/minmax(0,1.14fr) minmax(0,1fr)}.boundary-map-figure{grid-area:1/1/4}.boundary-map-notes{grid-area:4/1}.boundary-training,.boundary-scores{grid-column:2}.boundary-probe-controls{grid-area:3/2/5}}
 .boundary-map-figure{margin:0}
 .boundary-map-figure figcaption{font-size:0.9375rem;font-weight:600;color:var(--deep);margin-bottom:10px}
 .boundary-map{width:100%;max-width:520px;margin-inline:auto}
@@ -98,7 +100,7 @@
 .boundary-readout>div{min-width:0}
 .boundary-readout dt{color:#665a75}
 .boundary-readout dd{margin:2px 0 0;color:#332544;font-size:1.0625rem;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.boundary-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:22px}
+.boundary-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .boundary-scores>div{padding:12px 10px;background:#f4f6ed;border:1px solid #dce1d6;border-radius:6px;min-width:0}
 .boundary-scores h4{margin:0 0 7px;font-size:0.8125rem;font-weight:600;color:var(--deep)}
 .boundary-scores p{font-size:0.75rem;margin:5px 0!important;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -108,6 +110,7 @@
 .boundary-playground .formula{margin-top:15px}
 .boundary-playground .boundary-xor-note{padding-top:15px;border-top:1px solid #dce1d6;color:#53624d;font-size:0.8125rem}
 @media(max-width:1100px){.boundary-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:1000px){.boundary-experiment-layout{grid-template-columns:1fr;gap:24px}.boundary-map{max-width:510px}}
-@media(max-width:560px){.boundary-playground .boundary-setup{padding:10px 12px}.boundary-setup>summary{font-size:0.875rem}.boundary-settings{gap:12px}.boundary-layers{grid-template-columns:1fr}.boundary-training .button-row button{flex:1 1 42%;padding:9px 10px}.boundary-probe-card{padding:15px 12px}.boundary-settings>label,.boundary-layers label{font-size:0.75rem}.boundary-playground select{font-size:1rem}.boundary-playground .boundary-check{font-size:0.75rem}.boundary-scores{gap:8px}.boundary-scores>div{padding:10px 8px}.boundary-readout{gap:10px}}
-@media(max-width:380px){.boundary-settings{grid-template-columns:1fr}}
+/* A jump to the training block keeps the map above it in the window. */
+@media(max-width:1000px){.boundary-map{max-width:510px}.boundary-playground #boundary-lesson-training{scroll-margin-top:min(100vw,34rem,100vh - 17rem)}}
+@media(max-width:560px){.boundary-playground .boundary-run-status{min-height:4.5em}.boundary-playground .boundary-setup{padding:10px 12px}.boundary-setup>summary{font-size:0.875rem}.boundary-settings{gap:12px}.boundary-layers{grid-template-columns:1fr}.boundary-training .button-row button{flex:1 1 auto;padding:9px 10px}.boundary-probe-card{padding:15px 12px}.boundary-settings>label,.boundary-layers label{font-size:0.75rem}.boundary-playground select{font-size:1rem}.boundary-playground .boundary-check{font-size:0.75rem}.boundary-scores{gap:8px}.boundary-scores>div{padding:10px 8px}.boundary-readout{gap:10px}}
+@media(max-width:380px){.boundary-settings{grid-template-columns:1fr}.boundary-training .button-row button{flex-basis:42%}}
