@@ -16,15 +16,19 @@ test('narrow screens get a button that controls the lesson links instead of a li
   globalThis.window = { location: { hash: '#loss', pathname: '/', search: '' } } as unknown as Window & typeof globalThis;
   try {
     const { App } = await server.ssrLoadModule('/src/App.tsx');
-    const sidebar = renderToStaticMarkup(createElement(App)).match(/<aside.*?<\/aside>/s)![0];
+    const menu = () => renderToStaticMarkup(createElement(App)).match(/<aside.*?<\/aside>/s)![0], sidebar = menu();
     assert.doesNotMatch(sidebar, /<select/);
     assert.match(sidebar, /<button type="button" class="mobile-lesson-nav" aria-expanded="false" aria-controls="lesson-nav">Разделы: Функции потерь.*<\/button><nav id="lesson-nav" class="desktop-lesson-nav"/);
     assert.match(sidebar, /href="#loss" aria-current="page"/);
-    const links = [...sidebar.matchAll(/<a href="#([a-z0-9]+)"[^>]*><span class="nav-number" aria-hidden="true">(\d\d)<\/span><span>([^<]+)</g)].map(([, id, number, title]) => ({ id, number: Number(number), title }));
-    assert.deepEqual(links.map(link => link.number), links.map((_, i) => i + 1));
-    assert.deepEqual(links.slice(0, 5).map(link => link.id), ['map', 'curriculum', 'start', 'refresh', 'neuron']);
-    assert.deepEqual(links.slice(-3).map(link => link.id), ['frontiers', 'practice', 'sources']);
-    assert.equal(links[2].title, 'Первые шаги');
+    const links = [...sidebar.matchAll(/<a href="#([a-z0-9]+)"[^>]*><span>([^<]+)</g)].map(([, id, title]) => ({ id, title }));
+    assert.equal(links.length, 21);
+    assert.deepEqual(links, lessonList.map(({ id, title }) => ({ id, title })));
+
+    const folded = (html: string) => [...html.matchAll(/<details class="nav-group"( open="")?><summary class="nav-group-title">([^<]+)<\/summary>/g)].map(([, open, title]) => `${title}${open ? ' open' : ''}`);
+    const groups = ['После основ: виды сетей · 1', 'После основ: текст · 3', 'Генерация · 3', 'Графы и действия · 2', 'Свежие идеи (по выбору) · 1', 'Справка · 2'];
+    assert.deepEqual(folded(sidebar), groups);
+    window.location.hash = '#vae';
+    assert.deepEqual(folded(menu()), groups.map(title => title === 'Генерация · 3' ? `${title} open` : title), 'only the group of the current lesson is open');
   } finally { globalThis.window = original; await server.close(); }
 });
 
