@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
 import { BoundaryLessonStore, boundaryLessonStorageKey, createLessonRecord, currentLessonAttempt, decodeLessonRecord, newThresholdAttempt, type BoundaryLessonLock } from '../src/boundaryLessonStorage.ts';
 import { checkThresholdLesson, createLessonAttempt, hiddenComparisonMismatches, hiddenLessonMismatches, lessonEvidence, thresholdLessonQuestion, thresholdObservationMismatches, type LessonObservation } from '../src/boundaryLessonMath.ts';
-import { createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, restoreBoundaryRun, saveBoundaryRun } from '../src/boundaryExperiment.ts';
+import { advanceBoundaryExperiment, createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, restoreBoundaryRun, saveBoundaryRun, type BoundarySettings } from '../src/boundaryExperiment.ts';
 
 function memory() {
   const values = new Map<string, string>();
@@ -30,6 +34,44 @@ test('the outlines of #optimizers and #network name existing parts in page order
   };
   outline(optimizers);
   assert.equal(outline(network.replace('<BoundaryPlayground />', () => lab))[0], 'network-xor');
+  const places = ['boundary-map-figure', 'boundary-scores', 'boundary-lesson-start', 'boundary-map-notes', 'boundary-threshold'].map(name => lab.search(new RegExp(` (id|className)="${name}"`)));
+  assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), String(places));
+  const jumps = [...read('BoundaryLessons').matchAll(/targetId="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(jumps.includes('boundary-threshold'));
+  for (const id of jumps) assert.match(lab, new RegExp(` id="${id}" tabIndex=\\{-1\\}`));
+});
+
+test('the guided questions are three buttons, a question shows one step, and the sample keeps every seed', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window;
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { BoundaryLessons, boundarySampleSettings } = await server.ssrLoadModule('/src/BoundaryLessons.tsx');
+    const { params } = createBoundaryExperiment(initialBoundarySettings).optimizer;
+    const render = (mode: 'free' | 'hidden' | 'threshold') => {
+      const record = { ...createLessonRecord('guest'), mode };
+      record.attempts.forEach(attempt => { attempt.prediction = 'Старый прогноз'; });
+      globalThis.window = { localStorage: { getItem: () => JSON.stringify(record), setItem: () => assert.fail('must not write') } } as unknown as Window & typeof globalThis;
+      return renderToStaticMarkup(h(LearningProvider, null, h(BoundaryLessons, { settings: initialBoundarySettings, step: 0, threshold: .5, probe: [.5, .5], params, onApplySample() {}, onTrainTo() {} })));
+    };
+    const [free, hidden, threshold] = (['free', 'hidden', 'threshold'] as const).map(render);
+    const choice = (html: string) => [...html.matchAll(/<button type="button" aria-pressed="(\w+)">([^<]+)</g)].map(match => `${match[2]} ${match[1]}`);
+    assert.deepEqual(choice(free), ['Свободный опыт true', 'Зачем скрытый слой? false', 'Порог и обучение false']);
+    assert.deepEqual(choice(threshold), ['Свободный опыт false', 'Зачем скрытый слой? false', 'Порог и обучение true']);
+    assert.ok(!free.includes('<select') && !free.includes('Дальше'));
+    for (const html of [hidden, threshold]) assert.match(html, /Старый прогноз<\/textarea>.*Назад<.*Шаг 1 из 4<.*Дальше</s);
+    assert.match(hidden, /Сохраните текущую работу в A\/B или JSON.*Поставить условия образца</s);
+    for (const later of ['Семь раз', 'Вручную выберите', 'Объясните наблюдение']) assert.ok(!hidden.includes(later), later);
+    assert.match(threshold.replace(/<[^>]+>/g, ''), /Остановите обучение\. Ползунком «Порог решения τ» рядом с картой измените τ\. Снимите результат без изменения весов и пробы\./);
+
+    const own: BoundarySettings = { kind: 'spiral', seed: 7, initSeed: 8, batchSeed: 9, config: { layers: [{ width: 3, activation: 'relu' }], features: 'radial' }, method: 'sgd', lr: .1, batchSize: 16, lambda: .2, data: { version: 2, trainSize: 48, labelNoise: .2 } };
+    const [a, b] = [false, true].map(hiddenLayer => {
+      const run = advanceBoundaryExperiment(createBoundaryExperiment(boundarySampleSettings(own, hiddenLayer)), 700);
+      assert.deepEqual([run.settings.seed, run.settings.initSeed, run.settings.batchSeed], [7, 8, 9]);
+      return { name: '', step: run.optimizer.step, settings: run.settings, threshold: .5, probe: [.5, .5], probability: .5, params: run.optimizer.params, trainLoss: null, validationLoss: null } satisfies LessonObservation;
+    });
+    assert.deepEqual(hiddenComparisonMismatches(a, b), []);
+  } finally { globalThis.window = originalWindow; await server.close(); }
 });
 
 test('no-code roundtrip preserves identity, draft, prediction, answer exposure, help and scope separately from workspace', async () => {

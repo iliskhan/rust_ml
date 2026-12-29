@@ -271,7 +271,6 @@ export function BoundaryPlayground() {
     <span className="eyebrow">Лаборатория · данные, сеть, обучение</span>
     <h3 id="boundary-experiment" tabIndex={-1}>Лаборатория границ: данные и сеть</h3>
     <p>Запустите 100 шагов и посмотрите, как меняется граница классов — коричневая линия на карте.</p>
-    <div id="boundary-lesson-start" tabIndex={-1}><BoundaryLessons key={lessonScope} scope={lessonScope} settings={settings} step={optimizer.step} threshold={threshold} probe={probe} params={optimizer.params} metrics={scores} busy={busy} controlsId="boundary-lesson-settings" /></div>
     <p className="note boundary-save-status" role="status">{storageStatus}</p>
     {copyFailed && <p className="boundary-error" role="alert">Копию вашего опыта до ролика не удалось записать в браузер: вернуть его можно только до перезагрузки страницы. Нажмите «Вернуть мои настройки» и сохраните JSON.</p>}
     {storageError && <div className="boundary-error" role="alert"><p>Локальная копия не обновлена: {storageError} Текущий опыт доступен в памяти страницы; сохраните JSON перед закрытием.</p>{damagedRecord === null
@@ -377,6 +376,8 @@ export function BoundaryPlayground() {
         <div><h4>Обучение · train</h4><p><strong>{scores.train.correct} / {scores.train.total}</strong> верно · {fmt(100 * scores.train.accuracy, 1)}%</p><p>BCE: <strong>{fmt(scores.train.loss, 6)}</strong></p></div>
         <div><h4>Проверка · validation</h4><p><strong>{scores.validation.correct} / {scores.validation.total}</strong> верно · {fmt(100 * scores.validation.accuracy, 1)}%</p><p>BCE: <strong>{fmt(scores.validation.loss, 6)}</strong></p></div>
       </div>
+      <div id="boundary-lesson-start" tabIndex={-1}><BoundaryLessons key={lessonScope} scope={lessonScope} settings={settings} step={optimizer.step} threshold={threshold} probe={probe} params={optimizer.params} metrics={scores} busy={busy} controlsId="boundary-lesson-settings"
+        onApplySample={changeSettings} onTrainTo={step => train(Math.max(0, step - optimizer.step))} /></div>
       <div className="boundary-map-notes">
         <div className="boundary-legend" role="group" aria-label="Легенда карты">
           <span><i className="boundary-key-circle" />Цель 0</span><span><i className="boundary-key-triangle" />Цель 1</span>
@@ -398,7 +399,7 @@ export function BoundaryPlayground() {
           <p className="note boundary-reset-help">{resetHelp}</p>
           <p className="note">L2 = {fmt(boundaryL2(optimizer.params, config, training.lambda).loss, 6)} · objective на всех train = {fmt(scores.train.loss + boundaryL2(optimizer.params, config, training.lambda).loss, 6)}. BCE выше и на графике — без штрафа.</p>
         </details>
-        <Range label="Порог решения τ" value={threshold} min={.05} max={.95} step={.01} onChange={setThreshold} />
+        <div id="boundary-threshold" tabIndex={-1}><Range label="Порог решения τ" value={threshold} min={.05} max={.95} step={.01} onChange={setThreshold} /></div>
         <p className="note">p ≥ τ → класс 1, иначе класс 0. Порог меняет решения и долю верных ответов; веса и потеря BCE остаются прежними.</p>
         <div className="boundary-probe-card" id="boundary-lesson-probe" tabIndex={-1}><h4>Проверьте свою точку</h4>
           <p className="note">Нажмите на карту или двигайте ползунки, в том числе стрелками клавиатуры.</p>
