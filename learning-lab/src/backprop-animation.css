@@ -1,16 +1,22 @@
+.lesson-animation > h3 { margin-bottom: 8px; }
+
+/* The video, the caption and the chapters touch each other and look like one dark frame. */
 .lesson-animation video {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  margin-block: 18px 12px;
-  border-radius: 8px;
-  background: #101622;
+  border-radius: 14px 14px 0 0;
+  background: var(--stage, #0f1c18);
 }
 
 /* Room for two lines, on a phone for three, so that few captions move the page below. */
 .lesson-animation .film-caption {
-  min-height: 3.2em;
-  margin-block: 0 12px;
+  max-width: none;
+  min-height: calc(3.2em + 16px);
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--stage, #0f1c18);
+  color: var(--stage-ink, #f0ece2);
   font-size: .9375rem;
   line-height: 1.6;
 }
@@ -29,18 +35,28 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-block: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--stage, #0f1c18);
 }
 
-.lesson-animation-chapters button {
+.lesson-animation .lesson-animation-chapters button {
   min-height: 44px;
+  border-color: var(--stage-edge, #6d8177);
+  background: transparent;
+  color: var(--stage-ink, #f0ece2);
   text-align: left;
 }
 
-.lesson-animation-chapters [aria-current="step"] {
-  border-color: var(--green);
+.lesson-animation .lesson-animation-chapters button:hover { border-color: var(--stage-ink, #f0ece2); }
+
+.lesson-animation .lesson-animation-chapters [aria-current="step"] {
+  border-top: 3px solid var(--stage-ok, #8fd6a3);
   font-weight: 700;
 }
+
+.lesson-animation :is(video, .lesson-animation-chapters button):focus-visible { outline-color: var(--stage-focus, #f2c66d); }
+.lesson-animation video:focus-visible { outline-offset: -3px; }
 
 .lesson-animation-transcript {
   padding-inline-start: 24px;
@@ -52,7 +68,6 @@
 
 .lesson-animation-fallback {
   padding: 16px;
-  margin-block: 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -64,9 +79,38 @@
   border-radius: 8px;
 }
 
+.lesson-animation > [role="status"] > p { margin-block: 14px; }
 .lesson-animation .button-row button { min-height: 44px; }
+.panel.lesson-animation > .button-row { margin-block: 8px; }
+.panel.lesson-animation > .button-row:last-child { margin-bottom: 0; }
 .lesson-animation details { margin-block: 14px; }
+.panel.lesson-animation > details { margin-block: 0; padding-top: 0; }
+.panel.lesson-animation > details[open] { padding-bottom: 14px; }
+.lesson-animation-chapters + details { border-top: 0; }
 .lesson-animation .data-table { width: 100%; table-layout: fixed; overflow-wrap: anywhere; }
+
+@media (min-width: 1100px) {
+  .lesson-animation:has(> video) {
+    display: grid;
+    grid-template: ". ." ". ." ". ." "film steps" "caption steps" 1fr / minmax(0, 7fr) minmax(0, 3fr);
+  }
+
+  .lesson-animation > * { grid-column: 1 / -1; }
+  .lesson-animation > video { grid-area: film; border-radius: 14px 0 0; }
+  .lesson-animation > .film-caption { grid-area: caption; border-radius: 0 0 0 14px; }
+
+  .lesson-animation > video ~ .lesson-animation-chapters {
+    grid-area: steps;
+    grid-template-columns: 1fr;
+    border-radius: 0 14px 14px 0;
+  }
+}
+
+/* The question, the end panel or a message can stand between the caption and the chapters: then the frame has two parts. */
+@media (max-width: 1099px) {
+  .film-caption + :empty + .lesson-animation-chapters { border-radius: 0 0 14px 14px; }
+  .film-caption:has(+ :not(:empty)) { border-radius: 0 0 14px 14px; }
+}
 
 @media (max-width: 560px) {
   .lesson-animation video {
@@ -75,7 +119,7 @@
     object-position: center 20%;
   }
 
-  .lesson-animation .film-caption { min-height: 4.8em; }
+  .lesson-animation .film-caption { min-height: calc(4.8em + 16px); }
   .film-end { padding-inline: 12px; }
 
   .lesson-animation-question {
