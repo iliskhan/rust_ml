@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement as h, type ComponentType, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { lessonRoute, explanationHref, conceptFromHash, conceptHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace } from '../src/lesson-routing.ts';
+import { lessonRoute, explanationHref, conceptFromHash, conceptHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace, networkChapter } from '../src/lesson-routing.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
 import { practiceTopics } from '../src/practice/all-catalog.ts';
 
@@ -29,6 +29,14 @@ test('explanation links preserve the stable topic and every placed chapter resol
   assert.equal(explanationAnchor('backprop', 'unit.backprop.check'), 'backprop-check');
   assert.equal(explanationAnchor('network', 'unit.network.split'), 'boundary-experiment', 'a reader trains before the final check');
   assert.equal(explanationAnchor('network', 'unit.network.diagnostics'), 'boundary-lesson-diagnostics');
+  const networkPlaces = [
+    ['unit.network.xor', 'network-xor'],
+    ['unit.network.split', 'unit.network.boundary', 'boundary-example', 'boundary-experiment'],
+    ['unit.network.representations', 'network-representations'],
+    ['unit.network.diagnostics', 'boundary-lesson-diagnostics', 'boundary-final-evaluation'],
+  ];
+  networkPlaces.forEach((places, chapter) => places.forEach(place => assert.equal(networkChapter(place), chapter, place)));
+  for (const topic of practiceChapterIds.network) assert.equal(networkChapter(explanationAnchor('network', topic)!), networkChapter(topic), `${topic}: its heading is in the chapter that its address opens`);
   assert.equal(chapterTopic('neuron', 99), null);
   assert.equal(chapterTopic('word2vec', 0), null);
 });

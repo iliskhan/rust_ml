@@ -124,9 +124,9 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
         {form === 'hidden' ? <><p>Линейный логит складывает взвешенные входы. Скрытый слой сначала преобразует их; выход строит границу в этих новых признаках.</p><p><strong>Образец:</strong> круги, 96 train, исходные метки, два входа, Adam 0,02, batch 96, λ = 0; сначала 0 скрытых слоёв, затем один слой 8 tanh. Для обоих ровно 700 обновлений (700 эпох). Сохраните одинаковые seed данных, инициализации и batch. Число начальных весов у архитектур разное.</p></> : <p>Вероятность p получается из входа и весов; решение — класс 1, если p ≥ τ, иначе 0. BCE использует вероятность и истинную цель. Чтобы изменить веса, нужен шаг обучения.</p>}
       </details>}
       {part < 3 && (form === 'hidden' ? <>
-        {part === 0 && <p>Откройте <ControlJump targetId={controlsId}>«Данные и сеть»</ControlJump>, выберите 0 скрытых слоёв. Зафиксируйте прогноз до запуска.</p>}
-        {part === 1 && <p>Семь раз выполните <ControlJump targetId="boundary-lesson-training">«100 шагов»</ControlJump>. На шаге 700 сохраните сеть в A и снимок чисел здесь.</p>}
-        {part === 2 && <p>Вручную выберите один слой 8 tanh с теми же seed. Повторите 700 обновлений, сохраните в B и снимок здесь. Сравните карту и скрытое представление одной <ControlJump targetId="boundary-lesson-probe">пробы</ControlJump>.</p>}
+        {part === 0 && <p>Нажмите «Поставить условия образца»: 0 скрытых слоёв, шаг 0. То же можно выставить в <ControlJump targetId={controlsId}>«Данные и сеть»</ControlJump>. Зафиксируйте прогноз до запуска.</p>}
+        {part === 1 && <p>Нажмите «Обучить до шага 700» или семь раз <ControlJump targetId="boundary-lesson-training">«100 шагов»</ControlJump>. На шаге 700 сохраните сеть в A и снимок чисел здесь.</p>}
+        {part === 2 && <p>Нажмите «Поставить условия образца»: один слой 8 tanh, те же seed. Затем «Обучить до шага 700». Сохраните сеть в B и снимок здесь. Сравните карту и скрытое представление (глава 3) одной <ControlJump targetId="boundary-lesson-probe">пробы</ControlJump>.</p>}
         {part !== 1 && <p className="note">Сохраните текущую работу в A/B или JSON перед изменением настроек. Открытие вопроса её не сохраняет в слот и не сбрасывает.</p>}
         <div className="button-row">
           {part !== 1 && <button type="button" onClick={() => onApplySample(boundarySampleSettings(settings, part === 2))}>Поставить условия образца</button>}
@@ -138,7 +138,7 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
         <p className="note">Текущий бюджет: {step} / 700 обновлений.</p>
         {part === 0 && <>
           <label>Прогноз до обучения: какую границу допускает каждая сеть?<textarea value={attempt.prediction} maxLength={20000} disabled={attempt.predictionBeforeAction} onChange={e => edit(form, { prediction: e.target.value })} /></label>
-          <button disabled={busy || step !== 0 || !attempt.prediction.trim() || attempt.predictionBeforeAction} onClick={() => { edit(form, { predictionBeforeAction: true }); setNotice('Прогноз зафиксирован на шаге 0. Теперь выполните два запуска вручную.'); }}>Зафиксировать прогноз на шаге 0</button>
+          <button disabled={busy || step !== 0 || !attempt.prediction.trim() || attempt.predictionBeforeAction} onClick={() => { edit(form, { predictionBeforeAction: true }); setNotice('Прогноз зафиксирован на шаге 0. Нажмите «Дальше»: там кнопка «Обучить до шага 700».'); }}>Зафиксировать прогноз на шаге 0</button>
         </>}
         {!attempt.predictionBeforeAction && step !== 0 && <p className="note">Для прогноза до действия сохраните свою сеть, выставьте условия и явно сбросьте обучение к шагу 0.</p>}
         {part === 2 && a && b && <p role="status">{comparisonMismatch.length ? `Сравнение требует поправки: ${comparisonMismatch.join('; ')}.` : 'Данные, seed и бюджеты сравнения совпадают. Смотрите фактические BCE ниже: сходимость конкретного запуска не гарантирована.'}</p>}
