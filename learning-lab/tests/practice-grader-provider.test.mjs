@@ -113,6 +113,8 @@ test('failed cleanup prevents success; stopAttempt retries only its own scope',a
   const f=fixture();f.state.failCleanup=true
   assert.deepEqual(await f.run(),{error:'infrastructure'})
   assert.deepEqual(f.state.log.map(line=>line.step??line.stage),['stop','delete','cleanup'])
+  const both=fixture({userError:true});both.state.failCleanup=true;await both.run()
+  assert.equal(both.state.log.at(-1).stage,'prepare')
   await f.provider.stopAttempt({...scope,leaseGeneration:2});assert.equal(f.state.stops,1)
   f.state.failCleanup=false;await f.provider.stopAttempt(scope)
   assert.equal(f.state.stops,2);assert.equal(f.state.deletes,2)
@@ -205,6 +207,15 @@ test('the log takes names, codes and own words from an error, never its text',()
   assert.deepEqual(JSON.parse(JSON.stringify(cause(error))),{cause:[{name:'Error'},{name:'Error',code:'P0001',reason:'stale_lease'}]})
   assert.deepEqual(cause(undefined),{});assert.deepEqual(cause('secret'),{})
   const loop=Error('x');loop.cause=loop;assert.equal(cause(loop).cause.length,3)
+})
+test('each step of a case is named in the log when it breaks',async()=>{
+  const late=fixture();await late.run({deadline:Date.now()+3000});assert.equal(late.state.log.at(-1).stage,'deadline')
+  const lost=(async function*(){throw Error('secret transport')})()
+  for(const [stage,options] of Object.entries({compile:{abort:true},kill:{pkill:2},result:{resultChunks:lost}})){
+    const f=fixture(options),control=new AbortController();if(options.abort)setTimeout(()=>control.abort(),10)
+    assert.deepEqual(await f.run({signal:control.signal}),{error:'infrastructure'})
+    assert.equal(f.state.log.at(-1).stage,stage)
+  }
 })
 test('a finished case writes one line with its durations and no learner data',async()=>{
   const f=fixture();await f.run();assert.equal(f.state.log.length,1)

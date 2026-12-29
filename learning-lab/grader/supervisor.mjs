@@ -2,7 +2,7 @@ import { canonical, sha256 } from './digest.mjs'
 import { buildExecution } from './execution.mjs'
 import { compareCase, finishResult } from './compare.mjs'
 import { signature } from './parameters.mjs'
-import { cause } from './log.mjs'
+import { cause, writeLog } from './log.mjs'
 
 export const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 // Include every immutable runtime pin so old snapshot editions remain addressable.
@@ -25,7 +25,7 @@ function deadlineBound(promise, milliseconds) {
 // Only trusted DB/provider dependencies run here. Neither this module nor its tests
 // execute editor source on the host. Provider owns VM isolation and signal cleanup.
 export function createSupervisor({ db, provider, runtimes, now = Date.now,
-  heartbeatMs = 15000, maxJobMs = 210000, operationMs = 5000, cleanupMs = 5000, minJobMs = 60000, log = (/** @type {Record<string, unknown>} */_) => {} }) {
+  heartbeatMs = 15000, maxJobMs = 210000, operationMs = 5000, cleanupMs = 5000, minJobMs = 60000, log = writeLog }) {
   if (!db?.query || !provider?.executeCase || !provider?.stopAttempt || !runtimes ||
     heartbeatMs <= 0 || maxJobMs <= 0 || maxJobMs > 210000) throw Error('invalid_supervisor_config')
 
@@ -40,7 +40,10 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
     } catch (error) { log({ event: 'claim_failed', attempt: attemptId, ...cause(error) }); return { status: 'unavailable', code: 'infrastructure' } }
     if (!claim) return { status: 'idle' }
     if (claim.attempt_id !== attemptId || !isUuid(claim.job_id) || !isUuid(claim.lease_token) ||
-      !Number.isSafeInteger(claim.lease_generation) || claim.lease_generation < 1) return { status: 'unavailable', code: 'invalid_claim' }
+      !Number.isSafeInteger(claim.lease_generation) || claim.lease_generation < 1) {
+      log({ event: 'claim_failed', attempt: attemptId, reason: 'invalid_claim' })
+      return { status: 'unavailable', code: 'invalid_claim' }
+    }
 
     const scope = Object.freeze({ attemptId, jobId: claim.job_id, leaseGeneration: claim.lease_generation })
     const fence = [claim.job_id, claim.lease_token, claim.lease_generation]
@@ -135,7 +138,10 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
       try {
         const response = await deadlineBound(db.query('select private.finish_practice_job($1::uuid,$2::uuid,$3::integer,$4::text,$5::integer,$6::text,$7::text) as status', payload), operationMs)
         const status = response.rows[0]?.status
-        if (!['queued', 'graded', 'error'].includes(status)) return { status: 'unavailable', code: 'infrastructure' }
+        if (!['queued', 'graded', 'error'].includes(status)) {
+          failed('finish_failed', { reason: 'unexpected_status' })
+          return { status: 'unavailable', code: 'infrastructure' }
+        }
         return { status }
       } catch (error) {
         failed('finish_failed', cause(error))

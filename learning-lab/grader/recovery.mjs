@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { cause, writeLog } from './log.mjs'
 import { isUuid } from './supervisor.mjs'
 
 /** Discovery is private and bounded; every attempt still needs its budgeted/fenced claim.
@@ -20,7 +21,7 @@ export async function recoverQueue({ db, runExactAttempt, deadline, signal, now 
         if (value?.status === 'graded' || value?.status === 'error') result.completed++
         else if (value?.status === 'idle' || value?.status === 'queued') result.deferred++
         else result.failed++
-      } catch { result.failed++ }
+      } catch (error) { result.failed++; writeLog({ event: 'background_failed', attempt: id, ...cause(error) }) }
     }
   }
   await Promise.all([consume(), consume()])
@@ -50,6 +51,6 @@ export function createRecoveryHandler({ secret, recover }) {
       const keys = ['discovered', 'attempted', 'completed', 'deferred', 'failed']
       if (!result || keys.some(key => !Number.isSafeInteger(result[key]) || result[key] < 0 || result[key] > 20)) throw Error('invalid_recovery_result')
       return reply(Object.fromEntries(keys.map(key => [key, result[key]])))
-    } catch { return reply({ code: 'recovery_unavailable' }, 503) }
+    } catch (error) { writeLog({ event: 'recovery_failed', ...cause(error) }); return reply({ code: 'recovery_unavailable' }, 503) }
   }
 }

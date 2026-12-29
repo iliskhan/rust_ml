@@ -31,6 +31,7 @@ test('deployed API imports without the TypeScript catalog and fails closed witho
     assert.deepEqual(await response.json(), { code: 'grading_unavailable' });
   `], { encoding: 'utf8', timeout: 15000 })
   assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout).event, 'configuration_failed')
 })
 
 test('every file that the deployed API imports or reads is uploaded', () => {

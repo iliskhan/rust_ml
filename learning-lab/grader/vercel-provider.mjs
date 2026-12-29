@@ -1,6 +1,6 @@
 import { Sandbox } from '@vercel/sandbox'
 import { randomUUID } from 'node:crypto'
-import { cause } from './log.mjs'
+import { cause, writeLog } from './log.mjs'
 
 const USER = 'rustml'
 const WORKSPACE = '/home/rustml/work'
@@ -17,7 +17,7 @@ const ownership = scope => JSON.stringify([scope?.attemptId,scope?.jobId,scope?.
 class CaseError extends Error { constructor(category) { super(category); this.category=category } }
 
 /** The SDK retries mutations by default. AbortError/400 prevent a second create/run request. */
-export function nonRetryingMutations(fetchImpl=globalThis.fetch,log=(/** @type {Record<string, unknown>} */_)=>{}) {
+export function nonRetryingMutations(fetchImpl=globalThis.fetch,log=writeLog) {
   return async (url,options={})=>{
     const method=String(options.method??'GET').toUpperCase()
     if(!['POST','PATCH','PUT','DELETE'].includes(method))return fetchImpl(url,options)
@@ -52,7 +52,7 @@ function validate(execution, runtime, deadline, scope) {
 }
 
 /** Ephemeral microVM adapter. Mocks verify orchestration, never provider isolation. */
-export function createVercelProvider({ createSandbox = options => Sandbox.create(options), getSandbox = options => Sandbox.get(options), fetch:fetchImpl=globalThis.fetch, now = Date.now, log = (/** @type {Record<string, unknown>} */_) => {} } = {}) {
+export function createVercelProvider({ createSandbox = options => Sandbox.create(options), getSandbox = options => Sandbox.get(options), fetch:fetchImpl=globalThis.fetch, now = Date.now, log = writeLog } = {}) {
   const active = new Map()
   const removals = new WeakMap()
   async function remove(sandbox) {
@@ -90,6 +90,7 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
     try {
       validate(execution,runtime,deadline,scope)
       const remaining = Math.min(45000,runtime.caseTimeoutMs,deadline-now()-CLEANUP_MS*2)
+      stage='deadline'
       if (remaining<=0 || signal?.aborted) throw new CaseError('infrastructure')
       control = AbortSignal.any([AbortSignal.timeout(Math.floor(remaining)),...(signal?[signal]:[])])
       name=`rustml-case-${randomUUID()}`
@@ -178,11 +179,11 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
     } finally {
       const finished=now()
       // Unknown POST outcome: lookup only the preallocated name owned by this case, never create/resume again.
-      if(!sandbox && name){try {sandbox=await getSandbox({name,resume:false,signal:AbortSignal.timeout(CLEANUP_MS),fetch:nonRetryingMutations(fetchImpl,log)})}catch{}}
+      if(!sandbox && name){try {sandbox=await getSandbox({name,resume:false,signal:AbortSignal.timeout(CLEANUP_MS),fetch:nonRetryingMutations(fetchImpl,log)})}catch(error){log({event:'lookup_failed',sandbox:name,...cause(error)})}}
       if(sandbox){
         const clean=await remove(sandbox)
         if(clean){const owned=active.get(ownership(scope));owned?.delete(sandbox);if(owned && !owned.size)active.delete(ownership(scope))}
-        else {result={error:'infrastructure'};stage='cleanup'}
+        else {if(result.error!=='infrastructure')stage='cleanup';result={error:'infrastructure'}}
       }
       // One line per case: a normal duration shows how close a failed one was to its limit.
       log({event:'case',attempt:scope?.attemptId,generation:scope?.leaseGeneration,language:runtime?.language,result:result.error??'done',

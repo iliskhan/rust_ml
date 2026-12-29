@@ -1,4 +1,4 @@
-import { cause } from './log.mjs'
+import { cause, writeLog } from './log.mjs'
 import { isUuid } from './supervisor.mjs'
 
 class RequestError extends Error { constructor(status, code, reason) { super(code, { cause: reason }); this.status = status; this.code = code } }
@@ -36,7 +36,7 @@ function sqlError(error) {
 // Config and dependencies stay server-side. Response never includes private job,
 // source, manifest, owner identifier, auth token, raw SQL or provider diagnostics.
 export function createGradeHandler({ supabaseUrl, publishableKey, origins, db, runAttempt,
-  waitUntil, recover, fetch: requestFetch = globalThis.fetch, bodyLimit = 4096, authTimeoutMs = 5000, log = (/** @type {Record<string, unknown>} */_) => {} }) {
+  waitUntil, recover, fetch: requestFetch = globalThis.fetch, bodyLimit = 4096, authTimeoutMs = 5000, log = writeLog }) {
   const url = new URL(supabaseUrl)
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash ||
     typeof publishableKey !== 'string' || !publishableKey || !Array.isArray(origins) || !origins.length ||
@@ -80,7 +80,7 @@ export function createGradeHandler({ supabaseUrl, publishableKey, origins, db, r
       } catch (error) {
         const safe = sqlError(error)
         // A valid owned session may encounter a queue full of abandoned jobs.
-        if (submit && safe.code === 'submission_limit' && recover) waitUntil(Promise.resolve().then(recover).catch(() => {}))
+        if (submit && safe.code === 'submission_limit' && recover) waitUntil(Promise.resolve().then(recover).catch(error => log({ event: 'recovery_failed', ...cause(error) })))
         throw safe
       }
       if (!attempt) throw new RequestError(404, 'attempt_not_found')

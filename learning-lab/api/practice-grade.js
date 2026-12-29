@@ -1,6 +1,6 @@
 import { getDeadline, waitUntil } from '@vercel/functions'
 import { createGradeHandler } from '../grader/http-handler.mjs'
-import { cause, writeLog as log } from '../grader/log.mjs'
+import { cause, writeLog } from '../grader/log.mjs'
 import { databasePool, workerRuntime } from '../grader/server-runtime.mjs'
 import { recoverQueue, runThenRecover } from '../grader/recovery.mjs'
 
@@ -14,7 +14,7 @@ function configuredHandler() {
   // Queue workers call the unwrapped supervisor, so a sweep cannot recursively drain.
   const drain = deadline => recoverQueue({ db, runExactAttempt: rawSupervisor, deadline })
   handler = createGradeHandler({ supabaseUrl: 'https://phnjcmahugetofwvnbto.supabase.co',
-    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY, origins: [origin], db: api, waitUntil, log,
+    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY, origins: [origin], db: api, waitUntil,
     recover: () => drain(invocationDeadline()),
     runAttempt: id => {
       const deadline = invocationDeadline()
@@ -26,7 +26,7 @@ function configuredHandler() {
 export default {
   async fetch(request) {
     try { return await configuredHandler()(request) }
-    catch (error) { log({ event: 'configuration_failed', ...cause(error) }); return Response.json({ code: 'grading_unavailable' }, { status: 503, headers: {
+    catch (error) { writeLog({ event: 'configuration_failed', ...cause(error) }); return Response.json({ code: 'grading_unavailable' }, { status: 503, headers: {
       'Cache-Control': 'no-store', ...(request.headers.get('origin') === origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}),
     } }) }
   },

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
 import { attachDatabasePool } from '@vercel/functions'
-import { writeLog as log } from './log.mjs'
 import { createSupervisor } from './supervisor.mjs'
 import { createVercelProvider } from './vercel-provider.mjs'
 
@@ -24,6 +23,6 @@ export function workerRuntime() {
   const runtimes = JSON.parse(readFileSync(new URL('./runtimes.json', import.meta.url), 'utf8'))
   if (!Object.keys(runtimes).length) throw Error('runtime_not_verified')
   const db = databasePool('PRACTICE_WORKER_DATABASE_URL', 'rustml_worker')
-  worker = { db, runAttempt: createSupervisor({ db, provider: createVercelProvider({ log }), runtimes, log }) }
+  worker = { db, runAttempt: createSupervisor({ db, provider: createVercelProvider(), runtimes }) }
   return worker
 }
