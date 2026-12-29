@@ -48,7 +48,7 @@
   text-align: left;
 }
 
-.lesson-animation .lesson-animation-chapters button:hover { border-color: var(--stage-ink, #f0ece2); }
+.lesson-animation .lesson-animation-chapters button:not([aria-current]):hover { border-color: var(--stage-ink, #f0ece2); }
 
 .lesson-animation .lesson-animation-chapters [aria-current="step"] {
   border-top: 3px solid var(--stage-ok, #8fd6a3);
