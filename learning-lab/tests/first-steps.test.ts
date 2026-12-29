@@ -249,7 +249,8 @@ test('mission 8 accepts every input that tells the rules apart, and names what i
 });
 
 test('the numbers of the experiments in missions 3-8 come out as the texts say', () => {
-  const words = (id: MissionId, ...values: number[]) => missions[id].predict.lab!.view(...values).map(block => typeof block === 'string' ? block : JSON.stringify(block)).join(' ');
+  // The sentences and the tables. tests/first-steps-render.test.ts reads the pictures.
+  const words = (id: MissionId, ...values: number[]) => missions[id].predict.lab!.view(...values).filter(block => typeof block === 'string' || !('label' in block)).map(block => typeof block === 'string' ? block : JSON.stringify(block)).join(' ');
   for (const [setting, answers, fits] of [[1, [1, 2], false], [2, [2, 4], false], [3, [3, 6], true], [5, [5, 10], false]] as const) {
     const text = words('m3', setting), verdict = fits ? 'да' : 'нет';
     assert.ok(text.includes(JSON.stringify([[1, 3, answers[0], verdict], [2, 6, answers[1], verdict]])), text);

@@ -1,0 +1,419 @@
+[
+ {
+  "lens": "code",
+  "verdict": "Not ready to hand out as written. I read the code behind releases 4 and 5, and measured five current pages at 390x844. The wave table has no direct file clashes. Three packages in release 5 cannot meet their goal with the files and steps given: r5f, r5j and r5m. In release 4, the shared verdict style puts an empty orange box with a mark under every mission form. The home page gets a second main heading under the old page header. The dark stage makes slider names unreadable, at a contrast of 2.2. Most fixes are one line or one more file in a package. Checked and correct: XOR with seed 42 has 4 of 4 right after 100 steps. Not checked: release 6, print, and contrast in course styles beyond their literal text colours. I read only the summary parts of core-lessons.md, interactives.md and access-speed.md, and did not open the other six reports.",
+  "findings": [
+   {
+    "package": "r5f-neuron-loss-labs",
+    "severity": "blocks",
+    "problem": "LabStage is placed inside the result panel, so on a phone the picture stays below the sliders and does not stick beside them. The CSS of r5a needs LabStage to be a direct child of .lab-grid. This breaks the main goal of the release for #neuron and MSE.",
+    "evidence": "r5a: 'the parent .lab-grid becomes a flex column and the stage gets order -1'. r5f: 'LabStage with NeuronFigure at the top of the result panel', and the MSE Chart 'is replaced by LabStage'. In Foundations.tsx both sit inside the second <section class=panel> of .lab-grid (neuron lines 119-144, loss line 261), after the section with the sliders. A sticky element cannot leave its own panel. interactives-P1 says 'placed as a direct child of the lab grid next to the controls'.",
+    "fix": "Write in r5f, r5g and r5l: LabStage is a direct child of div.lab-grid, a sibling of the two panels. At desktop width put it in the right column above the result panel with grid placement. The ids neuron-result and loss-mse-controls stay on the panel headings."
+   },
+   {
+    "package": "r5m-stage-courses",
+    "severity": "blocks",
+    "problem": "Two of the four labs have no .lab-grid, so the LabStage CSS does nothing there: no reordering and no sticky picture in VAE chapter 1 and Diffusion chapter 1. Their style files are not in the package.",
+    "evidence": "VAECourse.tsx:115 uses <div className=\"vg-columns\">. DiffusionCourse.tsx:59 uses <div className=\"dc-columns\">. Their one-column rules are in vae-gan.css:32 and diffusion-course.css:49 as display:grid with 1fr. r5a styles only the parent .lab-grid; r5m lists four .tsx files and no css.",
+    "fix": "In r5a write the rule for the parent, not the class: ':has(> .lab-stage){display:flex;flex-direction:column;align-items:stretch}' inside the 900 px media block. Give it enough weight to beat ':is(.vae-course,.gan-course) .vg-columns' and '.diffusion-course .dc-columns' (0,2,0), for example '.lesson-body :has(> .lab-stage)' plus one more class."
+   },
+   {
+    "package": "r5j-boundary-questions",
+    "severity": "blocks",
+    "problem": "The buttons «Поставить условия образца» and «Обучить до шага 700» cannot work, because BoundaryLessons has no way to change settings or to train, and the package says BoundaryPlayground.tsx is not touched.",
+    "evidence": "BoundaryPlayground.tsx:264 passes scope, settings, step, threshold, probe, params, metrics, busy and controlsId. BoundaryLessonsProps (BoundaryLessons.tsx:11-15) has no callback. train() and changeSettings() live in BoundaryPlayground.tsx. The block also stands outside .boundary-experiment-layout (lines 264 and 328), so CSS cannot put it into the right column.",
+    "fix": "Add src/BoundaryPlayground.tsx to r5j (no other wave-2 package uses it). Pass two callbacks, for settings and for training to a step, and move the one line 264 into the right column. Add a check that the sample button leaves the seeds and the lesson draft unchanged."
+   },
+   {
+    "package": "r4a-tokens, r4h-start",
+    "severity": "serious",
+    "problem": "The new verdict box appears where there is no verdict. Every mission form on #start shows an empty orange box with ↻ before the learner has answered. Practice questions show two marks. An unfinished field gets the «miss» mark, although it is not an attempt.",
+    "evidence": "FirstSteps.tsx:178 gives the status line the class feedback-retry while answer is { passed:false, text:'', unfinished:[] }. With the plan's CSS injected at 390 px I got an empty 318x43 px box with ↻ under «Проверить». Its child <span> means :empty does not match. practice/QuizQuestion.tsx:40 already prints ' ✓ верно' and ' ✗ не совпало' in a <strong class=feedback-…>, so release 4 shows '✓ ✓ верно' and '↻ ✗ не совпало' until r6j. FirstSteps.tsx:162 uses feedback-retry for the message at an unfinished field.",
+    "fix": "In r4a limit box and mark to block verdicts: 'p.feedback-correct, p.feedback-retry' plus :not(:has(> span:only-child:empty)). Leave strong and span with colour only. Or let r4h set the class only when answer.text is not empty. Add a static-render check that a fresh #start has no feedback-retry class."
+   },
+   {
+    "package": "r4f-home, r4g-lesson-head",
+    "severity": "serious",
+    "problem": "The home page gets two h1, and the live neuron starts far down. The shell already draws a header with h1 «Начало» and a subtitle on every page, and no package removes it for #map. The first-window target at 390x844 and 320x568 is then very unlikely.",
+    "evidence": "App.tsx:174 renders div.lesson-header with <h1 tabIndex={-1}>{info.title}</h1> for all lessons, including map. Measured at 390x844: h1 «Начало», header block at y=133, 94 px high, first home section at y=241. r4f adds 'a section.stage with h1' in Overview.tsx. App.tsx belongs to r4g in the same wave, and its steps do not mention this. App.tsx:153 focuses the first h1 inside main after a route change.",
+    "fix": "Add one step to r4g: do not render .lesson-header when lesson.id === 'map'. In r4f give the h1 of the stage tabIndex={-1}, so focus after navigation still works. Assert exactly one <h1 in tests/landing.test.ts."
+   },
+   {
+    "package": "r5a-lab-stage",
+    "severity": "serious",
+    "problem": "Adding the stage height to the scroll padding of <html> moves every jump on the page, not only focus inside the lab. «В этом уроке», ?topic= links and film buttons would leave about 300 px of the previous part above the heading. The outline buttons would again scroll the page when focused.",
+    "evidence": "r5a: 'html:has(.lab-stage) gets a scroll-padding-top that includes the stage' (up to 14.5rem plus the row = about 293 px). focusLessonSection uses scrollIntoView({block:'start'}) (LessonOutline.tsx:4-8), so it obeys that padding. learning-ux.css:23-26 pairs scroll-padding-top:5rem with scroll-margin-top:-5rem on the outline buttons. tests/lesson-parts.test.ts pins that the two values are equal, but the second :has rule would bypass the pair without failing the test.",
+    "fix": "Leave html alone. Set scroll-margin-top on the controls in the lab only: ':has(> .lab-stage) > :not(.lab-stage) :is(input,select,button,summary){scroll-margin-top:15rem}' inside the same sticky media block."
+   },
+   {
+    "package": "r5a-lab-stage, r5f, r5l-backprop-shelf",
+    "severity": "serious",
+    "problem": "The stage is limited to 14.5rem (232 px), but the pictures that go into it are taller. The backprop graph and the BCE chart would be cut off or overflow over the sliders.",
+    "evidence": "Measured at 390 px: the backprop svg is 318x346 px (Foundations.tsx sets graphHeight = vertical ? 346 : 260 below 500 px). A Chart in #loss is 398 px in all, its svg 252 px. Both exceed 232 px before the «Сейчас» line is added. r5a adds a Chart height prop, but no step in r5f or r5l says which height to use. The axis labels, the legend and «Данные графика» are also part of the Chart component.",
+    "fix": "r5f: name the BCE plot height (about 110 px) and hide the legend and the data fold inside .lab-stage at phone width, or place them below the stage. r5l: use the horizontal graph layout scaled to the width, or do not make the backprop stage sticky below 500 px and drop that acceptance line."
+   },
+   {
+    "package": "r4b-live-neuron, r5f-neuron-loss-labs",
+    "severity": "serious",
+    "problem": "NeuronFigure draws only a ReLU gate, but the neuron lab lets the reader choose sigmoid or tanh. The drawing would then show a wrong output next to the right formula.",
+    "evidence": "r4b fixes the props as NeuronFigure({x1,x2,w1,w2,b}) with 'the output … grey when z is below zero'. Foundations.tsx:79-83 offers ReLU, sigmoid and tanh, and output = activate(z, kind). The film of part 2 also sets kind to 'sigmoid' (activationExample). With the start values z = 0.5: ReLU gives 0.5, sigmoid 0.622, tanh 0.462.",
+    "fix": "Add an optional prop to NeuronFigure in r4b: output and the activation name, with ReLU as default. r5f passes output and activationNames[kind]. Grey only when the output is 0. Add a test line for z = 0.5 with sigmoid."
+   },
+   {
+    "package": "r4a-tokens, r4b-live-neuron",
+    "severity": "serious",
+    "problem": "Slider names on the dark stage are almost unreadable, and the slider track is below the limit for controls. The .stage rule changes the text colour of the box, but styles.css sets explicit colours on labels, links and sliders. The planned contrast rows do not catch it.",
+    "evidence": "styles.css:2 has label{color:#405646}, input[type=range]{accent-color:var(--green)} and a{color:var(--green)}. Contrast on #0f1c18: #405646 = 2.20 (needs 4.5); #1d6b4c = 2.72 (needs 3 for controls, 4.5 for links); the range error text #913d24 = 2.41. .stage overrides --d1…--d4, --ink, --muted and --line, but not --green or the label colour.",
+    "fix": "In r4a add '.stage label,.stage a{color:inherit}' and '--green:#8fd6a3' to .stage, plus a light colour for .stage .range-control-error with weight above (0,2,0). Add these pairs to tests/ui-css.test.ts."
+   },
+   {
+    "package": "r4d-film-layout, r4l-film-behaviour",
+    "severity": "serious",
+    "problem": "After the merge the dark film frame uses the light-page colours. The fallback in var(--d4, #8fd6a3) is used only while --d4 is undefined, and r4a defines --d4 on :root as dark green. The film is not inside .stage, so no .stage rule helps its buttons, notes and focus.",
+    "evidence": "--d4 on :root is #1f7044, about 2.9:1 on #0f1c18. film-panel.test.ts pins class=\"film-caption\" and <nav class=\"lesson-animation-chapters\"> exactly, so .stage cannot be added there. The question panel contains p.note, and styles.css:55 '.panel .note{color:#5f7056}' (0,2,0) gives 3.28 on the stage and beats a rule like '.lesson-animation-question p'. .eyebrow #5b7053 gives 3.24.",
+    "fix": "In backprop-animation.css redefine the variables on the dark children themselves (.lesson-animation > :is(.film-caption,.film-end,.lesson-animation-question,.lesson-animation-chapters){--d4:#8fd6a3;--muted:…;color:…}). Set .note, .eyebrow and button colours with at least two classes. Check contrast after the merge with r4a, not in the separate copy."
+   },
+   {
+    "package": "r4a-tokens, r5a-lab-stage, r5h-loading",
+    "severity": "serious",
+    "problem": "The :has() rules also match lessons that are hidden. After a visit to #neuron the offset for the lesson row stays on for every other page, so the stage in #architectures hangs 56 px below the top. The row is also taller than the offset.",
+    "evidence": "App.tsx:178 keeps every visited lesson in the page with hidden. The plan has html:has(.lesson-outline){--bar-2:3.5rem}, html:has(.lab-stage), and .lesson-loading hiding nav.lesson-next and footer through :has. learning-ux.css:23 shows the right form: html:has(.lesson-body:not([hidden])>.lesson-outline). r5m relies on '--bar-2 is 0 there by the base rule'. Measured height of the row at 390: 61 px, not 56, so 5 px of the stage lies under it.",
+    "fix": "Use .lesson-body:not([hidden]) in all these selectors, and set --bar-2 to 3.8125rem. Check: open #neuron, then #architectures, and look at the top of the stage."
+   },
+   {
+    "package": "r5k-network-chapters, r5j-boundary-questions",
+    "severity": "serious",
+    "problem": "The guided question «Порог и обучение» stands in chapter 2, but its first step is a button that jumps to «Порог → ошибки», which r5k moves to the hidden chapter 4. The jump does nothing. Several blocks of the lab are also given to no chapter.",
+    "evidence": "BoundaryLessons.tsx has <ControlJump targetId=\"boundary-lesson-diagnostics\"> in step 1. ControlJump (lines 21-29) opens parent <details> and calls focusLessonSection, which cannot focus or scroll to an element under [hidden]. r5k hides only 'experiment; representations at 406; diagnostics 401 and final evaluation 415'. The loss chart, the 3D fold and the two theory folds that follow in the same <section> are not assigned.",
+    "fix": "Point that step to the threshold slider that already stands beside the map (Range «Порог решения τ» in .boundary-probe-controls; give it an id). Change the visible name in the step to match, and write that text in the plan. List a chapter for every remaining block of BoundaryPlayground.tsx."
+   },
+   {
+    "package": "r5d-boundary-map-first",
+    "severity": "serious",
+    "problem": "A 24 px radius around every point takes away the free test point. On a phone more than half of the map would snap to a data point, so the reader can no longer put the probe where they tap, for example near the boundary line.",
+    "evidence": "Calculated with makeBoundaryDataset(kind, 42), 128 points, and a 270 px plot (390 px screen): 58% of the circles map lies within 24 px of a point, 52% for spiral, 44% for moons. At a 430 px plot: 36, 33 and 27%. chooseProbe today sets the exact place of the tap, and the lab says «Нажмите на карту» under «Проверьте свою точку».",
+    "fix": "Use a radius of 12 px, which is a 24x24 px target. The shares fall to 28, 25 and 21% on a phone. Keep the exact place outside it. The planned check 'a tap 10 px beside a lone point selects it' still passes."
+   },
+   {
+    "package": "r4h-start",
+    "severity": "serious",
+    "problem": "Three pinned checks fail and are not named, and one help button loses keyboard focus. The plan does not say what happens to the button after «Показать решение», nor to the note «Подсказки открываются по порядку.».",
+    "evidence": "tests/first-steps-render.test.ts:159 expects judge() to return exactly 'Ты прибавил 1 один раз. …', but the plan puts 'Пока нет. ' in front. Line 110 expects 'После миссий — один маленький проект о данных.', a sentence of the paragraph that is replaced. Line 131 expects 'Подсказки открываются по порядку.' in a fresh mission. FirstSteps.tsx keeps all three buttons with aria-disabled today, so focus stays; a single button that disappears after the last help drops focus to the page.",
+    "fix": "Name the three checks and their new values. Keep the sentence about the project in the new head line or the fold. After the solution, keep the button with aria-disabled=true, or move focus to the title «Решение», and say which."
+   },
+   {
+    "package": "r4g-lesson-head, r4k-mission-pictures, r5b-prediction-task",
+    "severity": "minor",
+    "problem": "More pinned tests touch these packages, and the plan does not name them or give their file to the package.",
+    "evidence": "r4g: tests/app-navigation.test.ts:54 reads the #start card through class=\"lesson-next-step\" and expects '#neuron' for every route; a plain link without that class gives undefined. r4k: tests/first-steps.test.ts:258-259 compares the full output of view() for m4 and m5, so an added Picture block fails; only first-steps-render.test.ts is listed. r5b: the only helper that renders PredictionExperiment after a press is in tests/lesson-parts.test.ts:77, which also pins the verdict paragraphs and the dl; r5b lists action-exercise.test.ts instead.",
+    "fix": "r4g: keep the class lesson-next-step and add a second class for the plain look. r4k: add tests/first-steps.test.ts and compare only the text blocks there. r5b: add tests/lesson-parts.test.ts and put the two new render checks into it."
+   },
+   {
+    "package": "r4m-cleanup-wide",
+    "severity": "serious",
+    "problem": "The three columns do not fit at 1440 px, and labs and films become narrower on a wide screen than at 1280. The fallback also miscounts the lessons, and the file that holds the row's rules is missing from the package.",
+    "evidence": "14.5 + 2.5 + 55 + 2.5 + 12.5 = 87rem = 1392 px, plus 72 px page padding = 1464 px. At 1440 with a scrollbar the content is about 841 px, against 1083 px today and 923 px at 1280. A film panel then has 841 - 52 = 789 px, so a 70% video is about 552 px, under the 600 px that r4d needs for readable labels. LessonOutline is used by six lessons (three in Foundations.tsx, two in Experiments.tsx, #start), not three. Its sticky rule and 5rem scroll padding are in learning-ux.css:21-26, which r4m does not list; --bar-2 also stays 3.5rem there.",
+    "fix": "Start the right column at 1600 px, where the content keeps its 880 px. Or drop the column and keep only the cleanup and the plain folds. If it stays, add src/learning-ux.css and set --bar-2 to 0 from that width."
+   },
+   {
+    "package": "r5f-neuron-loss-labs",
+    "severity": "minor",
+    "problem": "The package deletes the style .neuron-live-result, but the class is used a second time in the activation panel, which stays. That «Сейчас» line would lose its background and spacing.",
+    "evidence": "Foundations.tsx:160 has <div className=\"neuron-live-result\" style={{ marginBottom: 16 }}> with «Сейчас: z = … → a = …, наклон …». r5f replaces only line 130 and then says 'Delete .neuron-live-result from learning-ux.css'.",
+    "fix": "Keep the rule, or give line 160 the class lab-now in the same step."
+   },
+   {
+    "package": "r4j-controls, r5g-xor-optimizers",
+    "severity": "minor",
+    "problem": "A Chart that begins as the empty line may never measure itself. The measuring effect runs once without an svg and runs again only when the axis range changes.",
+    "evidence": "ui.tsx: the effect returns when ref, xMeasure or yMeasure is null, and its dependencies are [xmin, xmax, ymin, ymax] (line 127). For XOR, xDomain is [0, max(1, step)] and yDomain is [0, max loss * 1.05]. One press of «Один шаг» changes the loss from 0.70573 to 0.70120, so both ranges stay the same. The svg appears with the default width 480 and no ResizeObserver.",
+    "fix": "Add the empty flag to the dependency list of that effect, and keep the early return below all hooks."
+   },
+   {
+    "package": "r4g-lesson-head, r4f-home",
+    "severity": "minor",
+    "problem": "Two style steps lose to older rules. The rule for the lesson row in landing.css has no effect, which will show in release 6. Rules in home.css can lose to landing.css and styles.css.",
+    "evidence": "learning-ux.css:21 '.lesson-body>.lesson-outline{top:0}' (0,2,0) beats landing.css '.lesson-outline{top:var(--bar-1)}' (0,1,0). r6d depends on it but does not list learning-ux.css. main.tsx imports styles.css after App, and landing.css is a late import in App.tsx (line 14); the first line of landing.css warns about this order. styles.css knows only button.primary, not a.primary, and the filled look of the first link comes from '.landing-entries>:first-child' in landing.css, which r4m deletes.",
+    "fix": "Put top:var(--bar-1) into learning-ux.css:21 and list that file in r4g. In r4f write home rules with two classes, and define '.landing-entries>a.primary' there, including hover and its text colour on the dark stage."
+   },
+   {
+    "package": "r5e-scenes-matrices",
+    "severity": "minor",
+    "problem": "The new axisNames prop needs a file that the package does not list, and two button labels would still say X–Z and X–Y after the axes are renamed. The named test cannot check the names.",
+    "evidence": "Scene3DProps is declared in src/scene3dMath.ts:8, and ThreeD.tsx passes that type on; without a change there the type check in the build fails. Scene3D.tsx has the buttons «Спереди · X–Z» and «Сверху · X–Y». tests/scene3d.test.ts imports only scene3dMath.ts and never renders Scene3D; the render is in tests/lesson-render.test.ts.",
+    "fix": "Add src/scene3dMath.ts and tests/lesson-render.test.ts to r5e. Build the two button labels from axisNames, for example «Спереди · x₁–a»."
+   }
+  ]
+ },
+ {
+  "lens": "learner",
+  "verdict": "Not ready to hand to engineers. Three findings block. The basket task text disappears as soon as the reader follows it. The neuron drawing shows a ReLU output while the lab is on sigmoid or tanh. The new verdict style puts an empty ↻ box under every mission form before any answer.\n\nEleven findings are serious. The main groups are:\n- **Untrue texts:** the home sentence, RL chapter 2, and a generic practice hint that does not fit about 260 of 379 questions.\n- **Layout and state:** a second h1 on the home page, `:has` rules that react to hidden lessons, and a result line that moves away from the sliders on low or zoomed windows.\n- **Drawing:** an axis that cuts off at −14 although an arrow reaches −15, and slider colours below 3:1 on the dark stage.\n- **Left open:** practice observation P4 (severity 3) stays unsolved although a package title promises it. Practice P8 is only partly covered.\n\nI recomputed these and they are right: 3·2 + 2·(−1) + 1 = 5; the basket gives 0 at w₁ = −2 and 0,2 at −1,9; the MSE squares average 0,5; the prediction gives 2; the optimizer steps give 1,6 and 1,28; Word2Vec has 8 three-word sentences with 4 pairs each, so 32. XOR with Adam and η = 0,03 has all four points right after 100 steps for seeds 42, 7, 1 and 1337. For seed 42 the BCE is 0,03416 at step 100 and 0,03340 at step 101, so the sample line «Шаг 101. BCE 0,23456» must not be used as expected output.\n\nNot checked: nothing was run in a browser, 23 of the 25 «Главное» sentences were not compared with their labs, and the 13 practice labels were not compared with the catalogue. All fixes are proposals and were not built.",
+  "findings": [
+   {
+    "package": "r4i-neuron-opening",
+    "severity": "blocks",
+    "problem": "The basket task disappears as soon as the learner starts it. The text says «Двигайте вес w₁ влево», but it is shown only while w₁ is exactly 2. At w₁ = 1,9 it switches to «Двигайте только смещение b…». The learner coming from the missions loses the question in the middle of the action.",
+    "evidence": "Step 4 of the package: «When the lab holds exactly the basket numbers (x1 2, x2 3, w1 2, w2 1, bias 1) it shows the basket text, otherwise the present text». The planned source check pins the same condition, w1: 2 included. The acceptance reads only the output at −1,9 and −2, so it passes while the text is gone. ReLU is also missing from the condition; the button sets it (Foundations.tsx, MissionsGreeting onBasket).",
+    "fix": "Leave w₁ out of the condition: x1 = 2, x2 = 3, w2 = 1, bias = 1, kind = 'relu'. Change the source check to match. Add to the acceptance: at w₁ = 1,9 and at w₁ = −2 the basket text is still on the page."
+   },
+   {
+    "package": "r4b-live-neuron / r5f-neuron-loss-labs",
+    "severity": "blocks",
+    "problem": "NeuronFigure always draws a ReLU gate, but the neuron lab can use sigmoid or tanh. The drawing would then show a different output from the «Сейчас» line, the formula and the result below it. The planned note «Высота оси a всегда 14…» is also false for these two activations.",
+    "evidence": "The planned props are {x1,x2,w1,w2,b}, «then the ReLU gate». The lab has a select with relu, sigmoid and tanh (Foundations.tsx, activationControl), and the film of part 2 sets kind: 'sigmoid' in the same state (activationExample). For x = [2; 1], w = [−1; 1], b = 0 the sum is −1: the figure says 0, the sigmoid lab says 0,27. In the 3D block the maximum of axis a depends on kind and is 1 for sigmoid and tanh.",
+    "fix": "Give NeuronFigure the props output and activation (name), and grey out the output only when it is 0. Test one sigmoid case. Fix the axis at 14 and show the note only for kind = 'relu'."
+   },
+   {
+    "package": "r4a-tokens",
+    "severity": "blocks",
+    "problem": "The new verdict rule draws an empty brown box with ↻ under every mission form before the learner has answered. In code practice the mark appears twice.",
+    "evidence": "FirstSteps.tsx:178 always renders the status paragraph. The start state is { passed: false, text: '' }, so its class is feedback-retry with an empty span. The rule adds padding, tint, edge and ::before «↻ » to it. QuizQuestion.tsx:40 puts the same classes on an inline <strong> whose text is already « ✓ верно» or « ✗ не совпало», so it reads «✓ ✓ верно» and «↻ ✗ не совпало» until r6j ships in release 6. r4h owns FirstSteps.tsx but does not mention the empty paragraph.",
+    "fix": "Limit the box to block paragraphs with content: p.feedback-correct and p.feedback-retry, and in r4h render the class only when answer.text is not empty. Add to the acceptance: a clean mission shows no verdict box, and a practice answer has one mark."
+   },
+   {
+    "package": "r4f-home / r4g-lesson-head",
+    "severity": "serious",
+    "problem": "The shell still prints its own header above the new stage. The home page keeps the stacked slogans and gets two h1 headings. This is severity-3 observation nav-o4, and no package removes the header.",
+    "evidence": "App.tsx renders div.lesson-header for every page: eyebrow «От первого нейрона до внимания», h1 «Начало», subtitle «Связать части в одну систему». r4f puts another h1 inside section.stage, but App.tsx is not in its files. r4g edits App.tsx without a step for #map. On a phone these lines also push the slider down. The fate of .learning-hint («Незнакомое слово — точка входа…») is not stated either.",
+    "fix": "In r4g: for lesson.id === 'map' do not render the shell header, so the stage h1 is the only h1 and still gets focus after a route change (tabIndex −1). In r4f say that .learning-hint stays below the contents."
+   },
+   {
+    "package": "r4a-tokens / r5a-lab-stage / r5h-loading / r6k-return-next",
+    "severity": "serious",
+    "problem": "The new :has rules also react to lessons that are hidden. After one visit to #neuron the offsets of its bar and stage apply on every other page. A picture then sticks 56 px below the top with a gap, and headings land too low. A hidden lesson that is still loading can remove the footer and the next card of the open one.",
+    "evidence": "App.tsx keeps visited lessons in the page: visited.map(… hidden={id !== lesson.id}). The present css accounts for this: html:has(.lesson-body:not([hidden])>.lesson-outline) in learning-ux.css:23. The plan writes html:has(.lesson-outline){--bar-2:3.5rem} and html:has(.lab-stage). r5m's claim that --bar-2 is 0 on #architectures is false after any base lesson. The stage padding (about 56 + 232 = 288 px) would also apply to every jump of «В этом уроке».",
+    "fix": "Write every such selector with .lesson-body:not([hidden]): outline, lab stage, lesson-loading, data-more-chapters. Put the stage offset on the controls of that lab as scroll-margin-top, not on html. Acceptance: open #neuron, then #architectures, and measure the stage top."
+   },
+   {
+    "package": "r5a-lab-stage / r5f-neuron-loss-labs",
+    "severity": "serious",
+    "problem": "In windows lower than 700 px and at 200 % zoom the result moves away from the sliders. The «Сейчас» line goes from under the sliders to the top of the lab, and there it does not stick. For the lower sliders of the neuron lab this is worse than today.",
+    "evidence": "r5a makes the stage sticky only from min-height 700 px, and r5f deletes .neuron-live-result. By the interactives report the line is 121 px below the b slider today and visible. The x₁ row stands about 364 px above b (485 − 121). In a 640 px window with b centred only 320 px are visible above it, so a line above x₁ is out of view. 360×640 is one of the study's own sizes. access-speed AS-01 counts 26 of 45 sliders with only off-screen effects at 640×400, and neither the packages nor `dropped` mention that case. Phone browser bars also reduce an 844 px screen; I did not measure this.",
+    "fix": "Keep the «Сейчас» line at the bottom of the controls panel, where it is now, and let LabStage hold only the picture. Between 400 and 700 px of height make that one line sticky at the bottom, or put it inside .action-check when a task is open. Check 360×640 and 640×400."
+   },
+   {
+    "package": "r4b-live-neuron",
+    "severity": "serious",
+    "problem": "The axis −14…16 cuts off an arrow on the home page and is far too coarse for the lab. In the lab the first picture is three arrows a few pixels long, and one slider step cannot be seen.",
+    "evidence": "Home, weights (−3, −3): 3·(−3) = −9, then 2·(−3) = −6, so the second arrow ends at −15, outside the axis; only the final dot is at −14. The planned test checks −14 and 16 only. Lab: 318 px over 30 units is 10,6 px per unit. The start values give contributions 0,8, −0,8 and 0,5, so arrows of about 8, 8 and 5 px; a step of 0,1 in b moves the dot by about 1 px. interactives-P2 asked for −4…4 while all points fit, and the plan drops this without a reason.",
+    "fix": "Use two scales: −4…4 while 0, both partial sums and z fit, otherwise −15…16. Print the scale marks. Test axisX(−15), and test that the lab start values use the small scale."
+   },
+   {
+    "package": "r4f-home",
+    "severity": "serious",
+    "problem": "The lesson tiles bring back the expert abbreviations that the package removes with the four «depth» cards. A beginner meets them on the first page without explanation. The fact «сейчас здесь» is also untrue there, because the reader is on the home page.",
+    "evidence": "Tiles show `hint` from lessonList.ts: «Dense, CNN, RNN, LSTM, GRU, Transformer», «Полный Transformer, BPE, LoRA, ViT, MoE, MLA, SSM и DiT», «CLIP, flow matching, EGNN, DPO, JEPA, KAN…», «Реконструкция, распределение и вариационная граница», «Награды, Bellman, Q-learning…». Observations N10 and ref-09 criticise exactly such words. The same file has plain `gain` texts, for example «Объяснять, как сеть убирает шум…» for Diffusion in similar words.",
+    "fix": "Show the existing `gain` text on the tiles of the 15 topics, with one line above the grid: «Чему научитесь в каждом уроке». Keep `hint` in the lesson header. On home use «вы остановились здесь» for the last place. Leave #map itself out of the contents: 20 links, not 21."
+   },
+   {
+    "package": "r4f-home / r4b-live-neuron",
+    "severity": "serious",
+    "problem": "The main sentence of the home page is false in many slider positions: «Число изменилось — изменился ответ». When the sum is zero or less, the output stays 0. The first screen also uses вес, w₁, смещение and выход without saying what they are, right under «Начать можно без алгебры и кода».",
+    "evidence": "Calculation over all weights −3…3 with 3·w₁ + 2·w₂ + 1: the output is 0 in 23 of 49 positions, and 34 of 84 single slider steps do not change it (for example w₂ = −1 and w₁ from −1 to −2). The sum changes in every step, by 3 or 2.",
+    "fix": "Caption: «Это один нейрон. Он умножает каждое входное число на его вес и складывает. Подвиньте вес: сумма изменится.» Line below: «Вес изменился — изменилась сумма, а от неё зависит ответ. Нейросеть учится, подбирая такие числа.» Slider names without letters: «Вес первого входа», «Вес второго входа». Instead of «Смещение: 1.» write «В конце прибавляем ещё 1.»; #neuron introduces the word смещение in its own text."
+   },
+   {
+    "package": "r4b-live-neuron / r4a-tokens",
+    "severity": "serious",
+    "problem": "The two sliders on the dark stage stay dark green and are hard to see, and so is their error text. The caption says «Голубой — первый вход, жёлтый — второй», but in release 4 the sliders have neither colour.",
+    "evidence": "styles.css: input[type=range]{accent-color:var(--green)}, and --green becomes #1d6b4c. On --stage #0f1c18 that is 2,72:1, below the limit of 3 for controls. .range-control-error is #913d24, which gives 2,41:1 on the stage, below 4,5 for text. .stage in the plan overrides neither. The tone property of Range comes only in r5a, in release 5.",
+    "fix": "In live-neuron.css set accent-color var(--d1) for the first slider and var(--d2) for the second. Set the error text on .stage to var(--stage-ink). Add both pairs to tests/ui-css.test.ts."
+   },
+   {
+    "package": "r6j-practice-answers",
+    "severity": "serious",
+    "problem": "The new message for a first miss does not fit most questions. «Подставьте числа из вопроса в формулу» sends the learner to numbers that are not there. The remembered sentence «верно с первой попытки» also contradicts the present rule for yes/no questions.",
+    "evidence": "Count over the catalogue: 379 of 412 exercises have no miss text of their own, and 260 of these have no digit in the question and no given example (a digit search, so approximate). Examples: «Нулевой dot обязательно означает, что один вектор нулевой?», «Что меняет observation noise?», «Контроль B: найдите неверное утверждение…». For guessable questions QuizQuestion.tsx says «этот вопрос не входит в счёт «с первой попытки»». The plan also gives no list of the exercises whose formula nearly gives the answer.",
+    "fix": "Use one text that is true everywhere: «Не совпало. Сверьте свой ответ с формулой или объяснением и выберите снова:». For guessableQuiz exercises remember only «Вы уже отвечали: верно. Можно ответить ещё раз.» List the exercises that keep the plain text."
+   },
+   {
+    "package": "r6a-chapter-shell",
+    "severity": "serious",
+    "problem": "The «Главное» line of RL chapter 2 states a wrong calculation. It leaves out the discount γ and the averaging over possible outcomes. A learner who counts by hand gets other numbers than the lab.",
+    "evidence": "Plan: «ценность клетки можно посчитать: награда за ход плюс ценность следующей клетки». rlMath.ts:6 has gamma .9, slip .1, stepReward −.04. rlMath.ts:34 sums probability · (reward + gamma · value). With a next value of 1 and no slip the lab gives −0,04 + 0,9·1 = 0,86; the sentence gives 0,96. The same course has a slider for γ.",
+    "fix": "«Когда правила мира известны, ценность клетки можно посчитать: награда за ход плюс ценность следующей клетки, умноженная на γ. Если исходов несколько, берут среднее по их вероятностям.» Make the check of all 25 lines against the labs an acceptance step of r6a and r6f–r6g, not only an owner question."
+   },
+   {
+    "package": "r4h-start / r4g-lesson-head",
+    "severity": "serious",
+    "problem": "The progress strip on #start says different things to different readers. After a shown solution the picture means «разобрано с решением», but the hidden text says «открыта». Work done alone and work done with a hint look the same, and a mission that was never opened has no look in the legend. After the project the only link below still says «Пропустить миссии».",
+    "evidence": "The hidden text comes from missionLabel, and firstStepsRecord.ts returns only «не открыта», «открыта» and three «решено…» labels, with the comment that a shown solution is not a result. novice-P6 asked to derive new words in the strip. The package fills every solved mark, while its acceptance wants «three different marks» for alone, hint and solution. FirstSteps.tsx ends the project with its own link «Дальше: один нейрон считает так же →», directly above the card. The plan also does not say where focus goes when the single help button disappears after «Показать решение».",
+    "fix": "Define the states in one place: number only = не открыта or открыта; ✓ = решено самостоятельно or после исправления; ✓ with a dot = решено с подсказкой; dashed edge = решение показано. Hidden text for the last: «Миссия 3: разобрано с решением». Legend: «✓ — решено. ✓ с точкой — решено с подсказкой. Пунктир — разобрано с решением. Кольцо — эта миссия.» Card: «Другой раздел» and «Сразу к уроку «Нейрон и слои» →». After the solution opens, move focus to its title."
+   },
+   {
+    "package": "r6b-practice-top",
+    "severity": "serious",
+    "problem": "Practice observation P4 (severity 3) stays open without a word: the task and the code editor never share a screen. The title promises «requirements beside the editor», but no step puts anything there. Of P8 one misleading message also stays: it asks the learner to compare with a value that the page never shows.",
+    "evidence": "The r6b steps only move selectors and size the text field. r6j renders a contract block that is empty until practice-05, which can be dropped. `dropped` lists from practice-P4 only Tab, the starter button and the button order, not the formula and example above the editor. By the practice report the editor starts 1294 px (1280) and 1586 px (390) below the statement. grading.ts, gradeMessage: «…и сравните с тем, что возвращает ваш код»; grading.ts is not on the do-not-touch list.",
+    "fix": "In r6b show exercise.formula and the first example «Дано → нужно» once more directly above the text field, plus a link «К условию ↑». In grading.ts end the message with: «Посчитайте каждый пример руками в блоке «Посчитайте сами». Что вернул ваш код, эта страница не показывает: запустите его у себя и сравните.»"
+   },
+   {
+    "package": "r4i-neuron-opening",
+    "severity": "minor",
+    "problem": "The live neuron at the top of #neuron answers the film question that comes next. For readers from the missions it is also almost their basket with the inputs swapped, which adds one more neuron to the chain that N04 criticises.",
+    "evidence": "Task: «Попробуйте получить сумму меньше нуля. Что покажет выход?», plus the note «Сумма меньше нуля — выход 0.» Film question (NeuronAnimation.tsx:24): «При z = −1 какой выход даст ReLU?», answer 0. Weights 0 and −1 give exactly 3·0 + 2·(−1) + 1 = −1. The acceptance claims that the numbers differ from the film question. The basket has inputs 2 and 3 with +1; the live neuron has 3 and 2 with +1.",
+    "fix": "Task for #neuron: «Сделайте сумму равной 8. Есть два способа. Какие веса подошли?» Check: 3·1 + 2·2 + 1 = 8 and 3·3 + 2·(−1) + 1 = 8, the only two in the range. Add to the caption: «Это новый пример: входы 3 и 2.»"
+   },
+   {
+    "package": "r5c-opener-figures",
+    "severity": "minor",
+    "problem": "The backprop opener contradicts the paragraph above it, and two openers show numbers that a beginner cannot derive. The paragraph says that p grows about 7 times as much as q; with a slider step of 1 the reader sees 8.",
+    "evidence": "Intro (Foundations.tsx, BackpropLesson): q from 3 to 3,1 gives p = 12,71, «примерно в 7 раз больше», 6 + 1. The slider «q» 1…4 with step 1 gives p(4) − p(3) = 20 − 12 = 8 and p(3) − p(2) = 6. OptimizerOpener shows «градиент 4» and then «градиент 3,2» without the rule. LossOpener gives a text only for the answer 5, while the slider goes from 0 to 6 and gives negative misses.",
+    "fix": "BackpropOpener: q from 2 to 4 with step 0,1, so that 3,1 gives 9,61 + 3,1 = 12,71 as in the text. OptimizerOpener: add «Кривая: L = x·x. Её градиент здесь равен 2·x.» LossOpener below 3: «Правильный ответ 3, модель сказала 1. Промах: 1 − 3 = −2. Квадрат промаха: (−2)·(−2) = 4.» At 3: «Промах 0. Квадрат промаха: 0.»"
+   },
+   {
+    "package": "r5g-xor-optimizers / r5c-opener-figures",
+    "severity": "minor",
+    "problem": "Outside #neuron the film and the lab keep different colours for the same thing. This is observation V4 (severity 3) and the lead's «one number, one colour». The reason given for leaving it is mostly not true, and the colours of the MSE squares are not named.",
+    "evidence": "Decision: «The chart colours are pinned by ui-css.test.ts». The test pins only #b75d24 of these (line 67); #27694e, #0e9b8a and #6974ec are not in it. Experiments.tsx, colors: SGD green, momentum orange, while by the visual report the film shows SGD blue and momentum gold. The MSE film has a green target and a gold prediction. `dropped` has no entry for the #loss, #optimizers and boundary parts of visual-P6.",
+    "fix": "Experiments.tsx: colors = { sgd: '#0b6e8f', momentum: '#8f5a00', adam: '#6a52a0' }; the dash patterns stay. MseSquares: target var(--d4), prediction var(--d2), each with its word. Put the boundary map into `dropped` with a true reason."
+   },
+   {
+    "package": "r5k-network-chapters",
+    "severity": "minor",
+    "problem": "After the split some sentences point to things that are no longer on the screen. Training or a film can also go on in a chapter that the reader has left.",
+    "evidence": "BoundaryPlayground.tsx:306 «…используйте отдельную итоговую проверку ниже» stays in chapter 2, while the final check moves to chapter 4. Line 429 («метрики выше») needs the same check. The intro still says «В уроке два отдельных опыта». Auto training stops only when the whole lesson is inactive (useLearningActive in Experiments.tsx), and hidden chapters stay mounted. The plan has no step for either. The chapter of the loss curve (line 413) is not named.",
+    "fix": "Line 306: «…используйте итоговую проверку в главе 4 «Честная проверка».» Intro: add «Урок разделён на четыре главы.» On a chapter change stop auto training and pause both films. Name the chapter of the loss curve (4) and search the texts for «выше» and «ниже»."
+   },
+   {
+    "package": "r5h-loading",
+    "severity": "minor",
+    "problem": "Readers who switch animations off see a false alarm on every normal load: «Страница не открылась? Проверьте подключение и обновите её.» appears at once, although the page is only loading.",
+    "evidence": "The package accepts this («with reduced motion it shows at once»). The cause is styles.css:138, animation:none!important for all elements. By the access report the first text comes after 1,5–2,4 s on a slow connection, so the wrong message stands that long.",
+    "fix": "Put the delay on the element itself with !important: style=\"animation:late 0s 8s both!important\" with @keyframes late{from{visibility:hidden}}. An inline important declaration wins over the stylesheet, and nothing moves. Acceptance: with reduced motion the line is absent at 2 s and present after 8 s when the script is blocked."
+   },
+   {
+    "package": "r6a-chapter-shell / r6f-diffusion-shell",
+    "severity": "minor",
+    "problem": "The new vocabulary says «глава» for a part and «раздел» for a page of the menu, but course texts still send the reader to «раздел 2» and «раздел 3». After the change this means another page of the textbook.",
+    "evidence": "DiffusionCourse.tsx:178, 190 and 217 («обучите сеть в разделе 2»), VAECourse.tsx:121 and 205 («в разделе 3»), GANCourse.tsx:215, transformerOpenings.ts:14 («о них раздел 2»), and lessonList.ts:54 («Для раздела 4 — «Обратный проход»»). No package lists these places.",
+    "fix": "Change «раздел N» to «глава N» in the right grammatical form in the package that owns each course file. Give lessonList.ts:54 («Для главы 4 — «Обратный проход».») to r6g and transformerOpenings.ts to r6h. Add one test that no course text contains «раздел» followed by a number."
+   }
+  ]
+ },
+ {
+  "lens": "design",
+  "verdict": "The direction works on all 21 pages, but release 4 is not ready to build as written. I injected the token block into the running site on every route. Closed-state and opened-details text on light surfaces had no contrast failure at 1280 and 390, and there was no sideways scroll at 390 on all pages or at 320 on the 9 pages I tried. The faults are in the dark parts, the home page and a few cascade gaps.\n\nTHREE CHANGES FIRST\n1. Keep the film question and end panels light. Give the stage its own text and slider colours in release 4.\n2. Remove the old page header from the home page. Use three rows of five tiles, as in the mock-up.\n3. Limit the verdict box to paragraphs that have text. Today's code would show an empty box with a mark in every mission before any answer.\n\nPAGES THAT LOOK HALF-FINISHED AFTER RELEASE 4\n- Every page: the header and the row «В этом уроке» stay white bands on the warm page. One css rule fixes it.\n- #network: bold sans 22 px h4 headings stand above serif 20 px h3 headings. Add h4 to the heading rule and cap one size.\n- Every page with a main button: the button stays near-black, the same as a pressed option, not the green of the mock-up. One rule fixes it.\n\nWHAT CAN GO\n- The right column from 1440 px in r4m.\n- The taskParts seam in r6j, before the owner has said yes.\n- LossOpener as a separate drawing: it is MseSquares with one example.\n- Tokens that no rule uses.\n\nWHAT THE OWNER WOULD MISS MOST\nThe blue and gold slider rows on the first screen, and the even 3x5 picture grid. The plan as written delivers neither in release 4.\n\nLIMITS\nThe film-panel and home-page pictures are my own approximations of r4d and r4f, not built packages. Pictures are in <scratch>/critic-design/shots/. Not checked: Safari, Firefox, real phones, open dialogs, 3D scenes in detail, and most inner chapters.",
+  "findings": [
+   {
+    "package": "r4d-film-layout (all 71 films)",
+    "severity": "blocks",
+    "problem": "The package puts the question panel and the end panel on the dark stage but names no text colours for them, and its acceptance has no contrast check. The DOM does not change, so the .stage rules do not apply there. The question of every film becomes unreadable. The dark caption strip also ends early, because panel paragraphs are capped at 72ch.",
+    "evidence": "Literal colours in src/styles.css win. .panel p #455b43 on #0f1c18 = 2.36:1. .panel .note #5f7056 = 3.28. The question h4 inherits #14241d = 1.08. The pressed answer has background #14241d on #0f1c18 = 1.08, so the choice disappears. Picture of my approximation of r4d on #neuron with the question open: <scratch>/critic-design/shots/question.jpg. In it the caption strip stops at x=915 while the video runs to x=1202.",
+    "fix": "Make only the video, the caption and the chapter row dark. Leave .lesson-animation-question and .film-end as light cards: less css and no recolouring. For the caption add max-width:none and color var(--stage-ink, #f0ece2). For the chapter buttons set transparent background, light text and the stage edge. Add an acceptance line: open the question, choose an answer, every text at least 4.5:1."
+   },
+   {
+    "package": "r4b-live-neuron, r4a-tokens",
+    "severity": "serious",
+    "problem": "The two sliders of LiveNeuron stay green and their labels stay dark green on the dark stage in release 4. The option that colours a slider (tone) comes only in r5a. So the first screen breaks 'one number, one colour', and the labels fail contrast. This is also the visible change the owner would miss most against the mock-up.",
+    "evidence": "src/styles.css line 2: label{color:#405646} gives 2.20:1 on #0f1c18. input[type=range]{accent-color:var(--green)} = #1d6b4c gives 2.72:1, below 3. The .stage block in design_tokens sets neither. The mock-up shows a blue and a gold slider (ux2/visual/mock-home-1280.jpg). My render of the plan shows both green: <scratch>/critic-design/shots/home-1280-01.jpg (there I had to add a label colour myself).",
+    "fix": "Add to the .stage block in r4a: .stage label{color:var(--stage-ink)}. Add two lines to live-neuron.css in r4b that set accent-color to var(--d1) for the first slider and var(--d2) for the second. styles.css loads after component css, so use a selector longer than input[type=range]. Add to the acceptance: labels 4.5:1, slider colour 3:1 on the stage."
+   },
+   {
+    "package": "r4a-tokens",
+    "severity": "serious",
+    "problem": "The verdict rule styles the two class names everywhere, but they are not only used on paragraphs with text. Every mission shows an empty yellow box with the mark ↻ before the reader has answered. The rule also boxes the inline hint inside a form label and the small word beside a chosen quiz option, which already carries its own ✓ or ✗.",
+    "evidence": "src/FirstSteps.tsx:178 gives the status line the class feedback-retry whenever the answer is not passed, also at the start with empty text. Measured with the plan's css on #start, clean profile: P.feedback-retry, text \"\", 640x43 px, background rgb(251,240,223). After an unfinished check the span .first-steps-gap (line 162) becomes a 288x64 box. src/practice/QuizQuestion.tsx:40 uses <strong> with ' ✓ верно' / ' ✗ не совпало', so a miss would read '↻ ✗ не совпало' until r6j.",
+    "fix": "Use p.feedback-correct and p.feedback-retry in the rule and in ::before. In src/FirstSteps.tsx:178 give no verdict class while answer.text is empty (r4h owns that file in wave 2; r4a can add :not(:has(> span:empty)) until then). Acceptance: a clean #start shows no verdict box."
+   },
+   {
+    "package": "r4f-home, r4g-lesson-head",
+    "severity": "serious",
+    "problem": "No package removes the old page header from the home page. App.tsx draws «От первого нейрона до внимания», the h1 «Начало» and «Связать части в одну систему» above every page. r4f puts a second h1 in the stage and does not own App.tsx. r4g owns App.tsx in the same wave and does not mention it. The page keeps the stacked slogans that navigation nav-o4 complains about, and has two h1.",
+    "evidence": "src/App.tsx, the div.lesson-header in LearningShell is rendered for index 0 too. My render of the plan: 2 h1 elements, stage starts at y=259 at 1280 and y=241 at 390. In the mock-up it starts at y=97 and y=143. Picture: <scratch>/critic-design/shots/home-1280-01.jpg. App.tsx also moves focus to main h1 after a page change.",
+    "fix": "Add one step to r4g: do not render div.lesson-header when the lesson is map. Add to r4f: the stage h1 gets tabIndex={-1}, because the shell focuses it. Test: the static render of #map has exactly one h1."
+   },
+   {
+    "package": "r4f-home",
+    "severity": "serious",
+    "problem": "The contents grid will look ragged, not like the approved mock-up. The groups of lessonList have 5, 1, 3, 3, 2 and 1 topic lessons, so two rows hold a single tile. The column rule also gives six tracks at 1280, not five, so even the full row ends with a hole. The old four cards were criticised for exactly this (visual V10: the fourth card stands alone).",
+    "evidence": "src/lessonList.ts: groups with a level are Основы 5, виды сетей 1, текст 3, Генерация 3, Графы и действия 2, Свежие идеи 1. The main column is 923 px at 1280; with minmax(8.5rem,1fr) = 136 px and a 14 px gap, (923+14)/(136+14) = 6.2, so 6 columns. Seen in <scratch>/critic-design/shots/home-1280-01.jpg. At 320 the column is 284 px, so two tiles fit only with a gap of 12 px or less. The mock-up joins the groups into three rows of five.",
+    "fix": "Use three headings as in the mock-up: «Основы: как сеть учится»; «После основ: виды сетей, текст, свежие идеи»; «Генерация, графы и действия». Each has 5 lessons. Set grid-template-columns: repeat(5,minmax(0,1fr)) from 900 px and repeat(2,minmax(0,1fr)) below, and let the fifth tile span both columns on phones. Put the six service pages in one line of links."
+   },
+   {
+    "package": "r4f-home and release-4 acceptance",
+    "severity": "serious",
+    "problem": "Two acceptance numbers cannot be met with the content the package lists. The phone page will not be shorter than today, because the contents are added and the cycle block stays. At 320x568 the slider and the main button cannot both be in the first window. The plan also does not say that the main button stands before the live neuron; if the entries follow the stage, the button falls below the first window at 390 too.",
+    "evidence": "My render of the plan's texts, tiles with title and hint (an estimate, not the built page). At 390: page 4808 px against 2889 today; the cycle block alone is 655 px; stage ends at 1178; button at 544 and slider at 683 only because I placed the button before the neuron. At 320x568: button at 664, slider at 820; removing the old header saves about 110 px, which is not enough. Script: <scratch>/critic-design/home.mjs.",
+    "fix": "State the order in the stage: h1, one sentence, buttons, LiveNeuron. On phones show the tile without its hint and hide the caption sentence. Replace the two checks: at 390x844 button and slider in the first window; at 320x568 only the button; contents start above 1100 px at 390. Drop 'shorter than 2889 px'."
+   },
+   {
+    "package": "r4a-tokens",
+    "severity": "serious",
+    "problem": "The place given for the new rules makes some of them lose. The step says to replace the :root rules on lines 1 and 8 and to add the other rules 'there'. Later rules of the same weight in the same file then win, including the two contrast repairs that the plan itself calculated. If the block goes to line 1, the heading weight 600 on line 2 also wins.",
+    "evidence": "src/styles.css:100 footer{color:#65735b} and :35 .nav-group-title{color:#64705d} come after line 8 with equal weight. The plan's own numbers are 4.47:1 for each. h1,h2,h3 have font-weight:600 on line 2. My injected audit passed only because my block stood after the whole file. tests/ui-css.test.ts has no row for either colour.",
+    "fix": "Edit the literals in place: the footer colour on line 100, the group title colour on line 35, weight and letter-spacing of h1–h3 on line 2. Put only :root and @font-face at the top and the new blocks (.stage, verdict) at the end of the file. Add test rows for footer on page and .nav-group-title on page."
+   },
+   {
+    "package": "r4a-tokens",
+    "severity": "serious",
+    "problem": "The type scale exists only as names. No rule uses --t1 to --t7, so titles keep the old sizes, and they keep the tight letter-spacing made for Segoe UI. Most --s tokens are unused as well. If someone later applies the 34 px phone title, one lesson title breaks inside a word at 320 px.",
+    "evidence": "Computed after injection: h1 40.96 px with letter-spacing −1.3 px in Georgia; the mock-up uses 44 px and −0.01em (−0.44 px). Phone h1 stays 30 px with −0.8 px. A search of the plan finds --t* only in the token block, and of --s* only --s2 and --s3 in the verdict rule. «последовательности» at 34 px is 309–317 px wide in a 284 px column; at 30 px it fits.",
+    "fix": "In line 2 of styles.css set h1{font-size:var(--t7)}, h2{font-size:var(--t5)}, h3{font-size:var(--t4)} and letter-spacing:-.01em for all three, and remove the phone override of h1 on line 137. Set --t7 to 1.875rem at 360 px and below. Delete the --s and --t names that no rule uses."
+   },
+   {
+    "package": "r4a-tokens",
+    "severity": "serious",
+    "problem": "The filled button does not get the new accent. The token comment calls --accent 'the one filled button', but no step changes the rule. button.primary, a pressed option and the next-lesson button all stay the same near-black, so 'one filled button per card' (r5b, r6k) cannot be told from a selected option.",
+    "evidence": "src/styles.css:2 has one rule for button[aria-pressed=true] and button.primary with background var(--deep) = #14241d. src/landing.css .lesson-next-step also uses var(--deep). The mock-up css has .btn.p{background:var(--accent)}. In the injected picture of #curriculum and #start the pressed tab and the open mission are black slabs with the look of a main button: <scratch>/critic-design/s1.jpg.",
+    "fix": "One rule in styles.css: button.primary, a.primary, nav.lesson-next .lesson-next-step get background and border var(--accent), white text (6.44:1). Pressed options keep --deep. Use this rule for the home button outside the stage too."
+   },
+   {
+    "package": "r4a-tokens (all 21 pages)",
+    "severity": "serious",
+    "problem": "The header and the sticky row «В этом уроке» stay white bands across the warm page. They are the first and the most constant things on each page, so the new look seems unfinished everywhere. In the mock-up the header has the page colour and only a hairline.",
+    "evidence": "src/styles.css:2 .site-header{background:var(--paper)} and src/learning-ux.css:14 .lesson-outline{background:var(--paper)}; the plan sets --paper to #ffffff. Pictures with the token block: <scratch>/critic-design/shots/net-h4.jpg and s1.jpg in the folder above it, against ux2/visual/mock-neuron-1280.jpg.",
+    "fix": "Set background:var(--page) in both rules. learning-ux.css is not in the file list of r4a; add it there, or let r4g do it, which already changes the outline."
+   },
+   {
+    "package": "r4a-tokens (#network, practice, films)",
+    "severity": "minor",
+    "problem": "Only h1–h3 become serif. On #network a bold sans h4 is larger than the light serif h3 of the panel that contains it, so the order of headings looks reversed. This is the page that core-14 already names as the outlier, and it is rebuilt only in release 5.",
+    "evidence": "Computed after injection on #network: h4 Segoe UI 700, 22 px («Как сеть преобразует точки») beside h3 Georgia 400, 20 px. The size comes from src/hidden-representations.css:2 (1.375rem). Picture: <scratch>/critic-design/shots/net-h4.jpg.",
+    "fix": "Add h4 to the heading font rule in r4a and set .hidden-representations h4 to 1.125rem. Small h4 labels of 13–15 px (.boundary-scores, .boundary-probe-card) keep the text font by one :is() exception."
+   },
+   {
+    "package": "r5f-neuron-loss-labs, r4b-live-neuron",
+    "severity": "serious",
+    "problem": "One fixed axis from −14 to 16 suits the whole numbers of the home page, but in the neuron lab it makes the starting picture almost invisible. The drawing is the main repair of that lab, and one slider step would move it by about one pixel. The researcher who proposed the figure asked for two ranges for this reason.",
+    "evidence": "src/Foundations.tsx:60-64 starts with x 1 and 2, w 0,8 and −0,4, b 0,5: contributions 0,8, −0,8 and 0,5. The axis has 30 units. On a phone figure of about 284 px one unit is 9.5 px, so the arrows are 7.6, 7.6 and 4.7 px long, about the size of an arrow head, and a step of 0,1 moves the end by 0.9 px. interactives-P2: «Use −4…4 while all points fit, otherwise −14…14».",
+    "fix": "Let axisX choose between two ranges: −4…4 while zero and all partial sums fit, otherwise −14…16, with the numbers printed on the axis. On −4…4 the first arrow is 28 px. Home always uses the wide range. Add the two cases to tests/live-neuron.test.ts."
+   },
+   {
+    "package": "r4a-tokens, r4g-lesson-head, r5a-lab-stage, r5m-stage-courses, r6d-phone-row",
+    "severity": "serious",
+    "problem": "The offsets for sticky parts will not work as described. The selector for --bar-2 also matches lessons that were opened before and are only hidden, so pages without the row keep its offset. The value is smaller than the row. And the rule for the row's own position loses to an existing one, so in release 6 the row would slide under the phone header.",
+    "evidence": "src/App.tsx keeps every visited lesson mounted with hidden, so html:has(.lesson-outline) stays true on #architectures after a visit to #neuron; r5m says --bar-2 is 0 there. 3.5rem is 56 px; the row was measured at 0..61 px (navigation nav-o3) and is 60 px in my pictures. src/learning-ux.css:21 .lesson-body>.lesson-outline{top:0} has more weight than r4g's .lesson-outline{top:var(--bar-1)} in landing.css.",
+    "fix": "Use the selector that learning-ux.css:23 already has: html:has(.lesson-body:not([hidden])>.lesson-outline){--bar-2:3.8125rem}, inside the same min-height:561px rule. Change top:0 to top:var(--bar-1) in learning-ux.css:21 instead of adding a rule to landing.css. Do both in r5a and r6d, where they are first needed, not in release 4."
+   },
+   {
+    "package": "r5c-opener-figures",
+    "severity": "minor",
+    "problem": "Two of the four figures draw the same idea for the same page. LossOpener is a target dot, an answer dot, the gap and a square on it. MseSquares draws exactly that for three examples. Building both costs a second drawing, a second set of tests and two looks for one idea on #loss.",
+    "evidence": "Plan text of r5c: LossOpener «a number line with the right answer 3 and a slider … the gap and a square on it»; MseSquares «each with the target dot, the prediction dot, the gap and a square whose side is the gap». Both are placed in LossLesson by r5f.",
+    "fix": "Drop LossOpener as a drawing. Render <MseSquares targets={[3]} predictions={[answer]} /> with one Range (0…6, start 5) and the planned sentence. Keep the test (5 − 3)² = 4."
+   },
+   {
+    "package": "r6j-practice-answers, r6o-practice-05",
+    "severity": "minor",
+    "problem": "r6j builds a function that returns the whole statement and always an empty contract, only so that practice-05 can use it later. practice-05 still waits for the owner's yes and may be dropped. Then a function with no effect, an empty panel block and a test with an invented contract stay in the code.",
+    "evidence": "r6j: «taskParts(exercise) returns { task: the whole statement, contract: '' }» and «a contract block rendered from a stubbed non-empty contract». owner question 4 is still open. r6o is planned beside r6l, which owns PracticePanel.tsx in that wave.",
+    "fix": "Remove the function, the text «Точные требования к коду» and its test from r6j. If the owner says yes, r6o adds the list, the function and the two render lines after r6l is merged. It is the last package anyway."
+   },
+   {
+    "package": "r4m-cleanup-wide",
+    "severity": "minor",
+    "problem": "The right column from 1440 px can be cut without most readers noticing. It serves only the six pages that have the row «В этом уроке», so the layout would change width between pages. One of those pages loses the row in the next release. The researcher marked it as not built and warned about spacing in every body with an outline.",
+    "evidence": "LessonOutline is rendered only in Foundations.tsx (3 lessons), Experiments.tsx (2) and FirstSteps.tsx (1). r5k replaces the #network row by a chapter bar, although r4m names #network in its acceptance. visual-P8: «a grid stops margin collapsing between blocks … Not built in the mock-up».",
+    "fix": "Keep from visual-P8 only the header width: give the inner header the same maximum width as .app-layout, so the logo and the menu line up at 1920. Drop the third column and its checks. Keep the rest of r4m (dead rules, folds as plain rows)."
+   },
+   {
+    "package": "r4a-tokens (design_tokens)",
+    "severity": "minor",
+    "problem": "The dark stage is described twice. --stage-ink, --stage-muted and --stage-line hold the same values that .stage gives to --ink, --muted and --line. Redefining --ink inside the stage also makes any verdict placed there unreadable, because the verdict box stays light.",
+    "evidence": "design_tokens: --stage-ink #f0ece2 = .stage --ink; --stage-muted #a9b8b0 = .stage --muted; --stage-line #33473f = .stage --line. --stage-2 is used by no rule. .feedback-correct uses color var(--ink) on --ok-bg: #f0ece2 on #e3f1e6 = 1.01:1, and 1.05:1 on --retry-bg.",
+    "fix": "Keep the --stage-* names for the film css, which has no .stage wrapper, and delete --stage-2. In .stage write --ink:var(--stage-ink), --muted:var(--stage-muted), --line:var(--stage-line). In the verdict rule use color:var(--deep) instead of var(--ink)."
+   }
+  ]
+ }
+]

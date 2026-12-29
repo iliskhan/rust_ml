@@ -21,6 +21,7 @@ const value = (file: string, selector: string, property: string) => {
   return found[1];
 };
 const root = (name: string) => value('styles.css', ':root', name);
+const colour = (selector: string) => value('styles.css', selector, 'color').replace(/^var\((--[\w-]+)\)$/, (_, name) => root(name));
 const luminance = (hex: string) => {
   assert.match(hex, /^#[0-9a-f]{6}$/i);
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
@@ -30,7 +31,7 @@ const contrast = (a: string, b: string) => {
   const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (light + .05) / (dark + .05);
 };
-const page = root('background'), paper = root('--paper'), deep = root('--deep');
+const page = root('background'), paper = root('--paper');
 
 test('CSS: contrast formula gives the known WCAG values', () => {
   assert.equal(contrast('#000000', '#ffffff'), 21);
@@ -38,14 +39,28 @@ test('CSS: contrast formula gives the known WCAG values', () => {
 });
 
 test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () => {
-  const equation = value('styles.css', '.hero-equation', 'background'), accent = value('transformer-course.css', '.transformer-course', '--tc-accent');
+  const accent = value('transformer-course.css', '.transformer-course', '--tc-accent');
   const flow = value('vae-gan.css', ':is(.vae-course,.gan-course) .vg-flow > b', 'color'), operator = value('concept-lessons.css', '.concept-flow>b', 'color');
   const field = root('--field-border'), node = 'network-flow3d.css', canvasEdge = '#eef3e9';
   assert.ok(value(node, '.network-flow-canvas', 'background').includes(canvasEdge));
-  const pairs: [name: string, foreground: string, background: string, minimum: number][] = [
-    ['lesson number in the menu', value('styles.css', '.nav-number', 'color'), page, 4.5],
-    ['number of the current lesson', value('styles.css', '.sidebar nav a[aria-current=page] .nav-number', 'color'), deep, 4.5],
-    ...['.equation-label', '.equation-arrow', '.equation-caption', '.hero-inputs small'].map(selector => [selector, value('styles.css', selector, 'color'), equation, 4.5] as [string, string, string, number]),
+  const verdictEdge = (selector: string) => value('styles.css', selector, 'border-left').split(' ').at(-1)!;
+  type Pair = [name: string, foreground: string, background: string, minimum: number];
+  const on = (names: string[], backgrounds: string[], minimum: number) => names.flatMap(name => backgrounds.map(background => [`${name} on ${background}`, root(name), root(background), minimum] as Pair));
+  const pairs: Pair[] = [
+    ...on(['--ink', '--ink-2', '--muted', '--accent'], ['--page', '--card', '--sunk'], 4.5),
+    ...on(['--d1', '--d2', '--d3', '--d4'], ['--card', '--page'], 4.5),
+    ...on(['--stage-ink', '--stage-muted'], ['--stage'], 4.5),
+    ...on(['--stage'], ['--stage-ok'], 4.5),
+    ...on(['--deep'], ['--ok-bg', '--retry-bg'], 4.5),
+    ...on(['--stage-edge', '--stage-focus', '--stage-ok'], ['--stage'], 3),
+    ...on(['--field-border'], ['--sunk'], 3),
+    ...['--d1', '--d2', '--d3', '--d4'].map(name => [`${name} of the stage`, value('styles.css', '.stage', name), root('--stage'), 4.5] as Pair),
+    ...['.feedback-correct', '.feedback-retry'].flatMap(selector => [page, paper].map(background => [selector, colour(selector), background, 4.5] as Pair)),
+    ['edge of a right answer', verdictEdge('p.feedback-correct'), root('--ok-bg'), 3],
+    ['edge of a wrong answer', verdictEdge('p.feedback-retry'), root('--retry-bg'), 3],
+    ['white text of the filled button', '#ffffff', root('--accent'), 4.5],
+    ['footer', colour('footer'), page, 4.5],
+    ['title of a menu group', colour('.nav-group-title'), page, 4.5],
     ['table header', value('styles.css', '.data-table thead th', 'color'), paper, 4.5],
     ['operator in a concept flow', operator, paper, 4.5],
     ['operator in a VAE/GAN flow', flow, paper, 4.5],
@@ -60,9 +75,9 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     ['probability track', value('inference-frontier.css', '.inference-frontier .if-bar', 'border').split(' ').at(-1)!, paper, 3],
     ['rejected draft token', root('--orange'), value('transformer-course.css', '.transformer-course', '--tc-soft'), 3],
     ['focus ring on the page', value('styles.css', ':focus-visible', 'outline').split(' ').at(-1)!, page, 3],
-    ['focus ring on the current lesson', value('styles.css', '.sidebar a[aria-current=page]:focus-visible', 'outline-color'), deep, 3],
+    ['focus ring on the current lesson', value('styles.css', ':focus-visible', 'outline').split(' ').at(-1)!, root('--sunk'), 3],
     // Level lines, then the two axes.
-    ...[...read('Experiments.tsx').matchAll(/<(?:ellipse|line)\b[^>]* stroke="([^"]+)"/g)].map(([, stroke]) => ['line of the optimizer plot', stroke, paper, 3] as [string, string, string, number]),
+    ...[...read('Experiments.tsx').matchAll(/<(?:ellipse|line)\b[^>]* stroke="([^"]+)"/g)].map(([, stroke]) => ['line of the optimizer plot', stroke, paper, 3] as Pair),
     // Colours of lines drawn in Foundations.tsx and GNNCourse.tsx.
     ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#6f8375', paper, 3],
     // Contours and the ∇L label drawn in ConceptLesson.tsx.

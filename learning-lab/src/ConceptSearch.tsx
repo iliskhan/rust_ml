@@ -86,7 +86,7 @@ export function ConceptSearch({ open, onOpenChange, lessonId }: {
     onOpenChange(false);
     openExplanation(event);
     // The open lesson does not change, so nothing else moves to its heading.
-    if (hit.kind === 'lesson' && hit.id === lessonId) requestAnimationFrame(() => document.querySelector<HTMLElement>('.lesson-header h1')?.focus());
+    if (hit.kind === 'lesson' && hit.id === lessonId) requestAnimationFrame(() => document.querySelector<HTMLElement>('main h1')?.focus());
   }
 
   return <>

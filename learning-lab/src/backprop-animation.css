@@ -1,19 +1,53 @@
+.lesson-animation > h3 { margin-bottom: 8px; }
+
+/* The video, the caption and the chapters touch each other and look like one dark frame. */
 .lesson-animation video {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  margin-block: 18px 12px;
-  border-radius: 8px;
-  background: #101622;
+  border-radius: 14px 14px 0 0;
+  background: var(--stage);
 }
 
-/* Room for two lines, on a phone for three, so that few captions move the page below. */
-.lesson-animation .film-caption {
-  min-height: 3.2em;
-  margin-block: 0 12px;
+/* The card lies on the player until the first play. The margin moves the video up under the card. There is no poster: it would show the answer. */
+.lesson-animation .film-start {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  aspect-ratio: 16 / 9;
+  margin-bottom: -56.25%;
+  padding: 16px;
+  border-radius: 14px 14px 0 0;
+  text-align: center;
+}
+
+.lesson-animation .film-start p {
+  margin: 0;
+  color: inherit;
   font-size: .9375rem;
   line-height: 1.6;
 }
+
+.lesson-animation .film-start-phone { display: none; }
+
+/* Room for two lines, on a phone for three or four, so that few captions move the page below. */
+.lesson-animation .film-caption {
+  max-width: none;
+  min-height: calc(3.2em + 16px);
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--stage);
+  color: var(--stage-ink);
+  font-size: .9375rem;
+  line-height: 1.6;
+}
+
+/* The longest caption of all films needs one more line. */
+.lesson-animation video[src$="/exactsoftmax.mp4"] + .film-caption { min-height: calc(4.8em + 16px); }
+.lesson-animation:not(.film-started) > .film-caption { display: none; }
 
 .film-end {
   padding: 16px;
@@ -29,18 +63,30 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-block: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--stage);
 }
 
-.lesson-animation-chapters button {
+.lesson-animation .lesson-animation-chapters button {
   min-height: 44px;
+  border-color: var(--stage-edge);
+  background: transparent;
+  color: var(--stage-ink);
   text-align: left;
 }
 
-.lesson-animation-chapters [aria-current="step"] {
-  border-color: var(--green);
+.lesson-animation .lesson-animation-chapters button:not([aria-current]):hover { border-color: var(--stage-ink); }
+
+.lesson-animation .lesson-animation-chapters [aria-current="step"] {
+  border-top: 3px solid var(--stage-ok);
   font-weight: 700;
 }
+
+.film-step-now { display: none; }
+
+.lesson-animation :is(video, .lesson-animation-chapters button):focus-visible { outline-color: var(--stage-focus); }
+.lesson-animation video:focus-visible { outline-offset: -3px; }
 
 .lesson-animation-transcript {
   padding-inline-start: 24px;
@@ -52,7 +98,6 @@
 
 .lesson-animation-fallback {
   padding: 16px;
-  margin-block: 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -64,18 +109,95 @@
   border-radius: 8px;
 }
 
+.lesson-animation > [role="status"] > p { margin-block: 14px; }
 .lesson-animation .button-row button { min-height: 44px; }
+.panel.lesson-animation > .button-row { margin-block: 8px; }
+.panel.lesson-animation > .button-row:last-child { margin-bottom: 0; }
 .lesson-animation details { margin-block: 14px; }
+.panel.lesson-animation > details { margin-block: 0; padding-top: 0; }
+.panel.lesson-animation > details[open] { padding-bottom: 14px; }
+.lesson-animation-chapters + details { border-top: 0; }
 .lesson-animation .data-table { width: 100%; table-layout: fixed; overflow-wrap: anywhere; }
 
+@media (min-width: 1100px) {
+  .lesson-animation:has(> video) {
+    display: grid;
+    grid-template: ". ." ". ." ". ." "film steps" "caption steps" 1fr / minmax(0, 7fr) minmax(0, 3fr);
+  }
+
+  /* Fills the frame under the video where the chapters are taller. */
+  .lesson-animation:has(> video)::before {
+    content: "";
+    grid-area: film-start / film-start / caption-end / steps-end;
+    border-radius: 14px;
+    background: var(--stage);
+  }
+
+  .lesson-animation > * { grid-column: 1 / -1; }
+  .lesson-animation > :is(video, .film-start) { grid-area: film; margin: 0; border-radius: 14px 0 0; }
+  .lesson-animation:not(.film-started) > :is(video, .film-start) { border-bottom-left-radius: 14px; }
+  .lesson-animation > .film-caption { grid-area: caption; border-radius: 0 0 0 14px; }
+
+  .lesson-animation > video ~ .lesson-animation-chapters {
+    grid-area: steps;
+    grid-template-columns: 1fr;
+    border-radius: 0 14px 14px 0;
+  }
+}
+
+/* The question, the end panel or a message can stand between the caption and the chapters: then the frame has two parts. */
+@media (max-width: 1099px) {
+  .film-caption + :empty + .lesson-animation-chapters { border-radius: 0 0 14px 14px; }
+  .film-caption:has(+ :not(:empty)) { border-radius: 0 0 14px 14px; }
+}
+
+/* A row of numbers. The name of the current one stands above it. */
+@media (max-width: 600px) {
+  .lesson-animation .film-start-phone { display: block; }
+
+  .lesson-animation-chapters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 6px;
+  }
+
+  .lesson-animation .film-step-now {
+    display: block;
+    flex: 1 0 100%;
+    margin: 0;
+    padding-inline: 2px;
+    color: var(--stage-ink);
+    font-size: .9375rem;
+  }
+
+  .lesson-animation .lesson-animation-chapters button {
+    flex: 1 0 2.75rem;
+    padding: 0;
+    text-align: center;
+  }
+
+  .film-step-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 560px) {
+  .lesson-animation .film-start { aspect-ratio: 1; margin-bottom: -100%; }
+
   .lesson-animation video {
     aspect-ratio: 1;
     object-fit: contain;
     object-position: center 20%;
   }
 
-  .lesson-animation .film-caption { min-height: 4.8em; }
+  .lesson-animation .film-caption { min-height: calc(4.8em + 16px); padding-inline: 8px; }
+  .lesson-animation video[src$="/exactsoftmax.mp4"] + .film-caption { min-height: calc(6.4em + 16px); }
   .film-end { padding-inline: 12px; }
 
   .lesson-animation-question {
@@ -83,8 +205,8 @@
     border-inline: 0;
     border-radius: 0;
   }
+}
 
-  .lesson-animation-chapters {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 360px) {
+  .lesson-animation .film-caption { min-height: calc(6.4em + 16px); }
 }

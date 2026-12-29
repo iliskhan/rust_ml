@@ -1,9 +1,10 @@
-.first-steps-list{margin-bottom:28px}
-.first-steps-list>[role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:9px}
+.first-steps-list{margin:-12px 0 14px;padding:0;border:0}
+.first-steps-list[open]{margin-bottom:24px}
+.first-steps-list>[role=group]{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:9px}
 .first-steps-list button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left}
 .first-steps-list button strong{font-size:1rem;font-weight:650}
 .first-steps-list button span{font-weight:400}
-.first-steps-list .note{margin-top:12px;font-size:.875rem;color:var(--muted)}
+.first-steps-list+[role=status] .note{margin-block:12px 14px;font-size:.875rem;color:var(--muted)}
 .first-steps-step :is(ol,ul){margin:14px 0;padding-left:1.4rem;max-width:72ch;line-height:1.7}
 .first-steps-step li+li{margin-top:6px}
 .first-steps-step .first-steps-position{margin:-8px 0 14px}
@@ -53,5 +54,21 @@
 .first-steps-setting .range-control{margin-top:12px}
 .first-steps-scheme{display:grid;gap:4px;margin:16px 0;padding:14px 16px;background:var(--soft);border-radius:7px}
 .first-steps-step>div+p,.first-steps-step>p+button,.first-steps-search>div+p,.first-steps-setting>div+p{margin-top:12px}
+/* The marks differ by a sign, a dot and a dashed edge, so also without colour. */
+.first-steps-step .mission-strip{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 0;padding:0;list-style:none;font-size:.875rem}
+.first-steps-step .mission-strip li{display:grid;place-content:center;min-width:2.125rem;height:2.125rem;margin:0;padding:0 2px;border:1px solid transparent;border-radius:var(--r1);background:var(--sunk);white-space:nowrap}
+.first-steps-step .mission-strip li:last-child{padding-inline:8px}
+.first-steps-step .mission-strip .solved{background:var(--ok-bg)}
+.first-steps-step .mission-strip .shown{border:2px dashed var(--deep)}
+.first-steps-step .mission-strip [aria-current]{outline:2px solid var(--deep);outline-offset:1px}
 .first-steps-bridge{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
-@media(max-width:560px){.first-steps-answers label{flex:1 1 100%}.first-steps-step .data-table :is(th,td){padding-inline:3px}}
+@media(max-width:560px){
+  .first-steps-answers label{flex:1 1 100%}
+  .first-steps-step .data-table :is(th,td){padding-inline:3px}
+  /* A window of 360 × 640 holds the head and the first sentence of the example. */
+  .lesson-intro.first-steps-intro{margin-block:-6px 0;line-height:1.55}
+  .first-steps-list{margin:0}
+  #start-mission+.lesson-outline{margin-block:4px 8px}
+  .first-steps-step{padding-top:12px}
+  .first-steps-step .first-steps-position{margin:-12px 0 4px}
+}

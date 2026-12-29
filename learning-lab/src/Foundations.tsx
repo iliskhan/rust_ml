@@ -13,6 +13,7 @@ import { PracticeSection } from './practice/PracticeCloudProvider'
 import { NEURON_PRACTICE_START, MSE_PRACTICE_START, BACKPROP_PRACTICE_START, checkNeuronPractice, checkMsePractice, checkBackpropPractice } from './actionExerciseMath'
 import { BackpropAnimation } from './BackpropAnimation'
 import { NeuronAnimation } from './NeuronAnimation'
+import { LiveNeuron } from './LiveNeuron'
 import { useAnimationExample } from './useAnimationExample'
 import { TopicAnimation } from './TopicAnimation'
 import activationFilm from '../animations/activations/fixture.json'
@@ -32,24 +33,25 @@ function MissionsGreeting({ onBasket }: { onBasket: () => void }) {
   // Closed, it is one line at 390 px, so the lesson itself stays on the first screen of other readers.
   return <details className="panel" style={{ padding: '4px clamp(10px, 2vw, 26px)' }} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary style={{ fontSize: 'clamp(.8125rem, 2vw, .9375rem)' }}>Пришли из «Первых шагов»? Здесь новая корзина</summary>
-    <p>В миссиях вы считали баллы за корзину. Сумму нейрон считает так же, меняются слова.</p>
-    <table className="data-table"><caption>Тот же расчёт, другие слова</caption><thead><tr><th scope="col">В миссиях</th><th scope="col">Здесь</th><th scope="col">Короткая запись</th></tr></thead><tbody>
-      <tr><th scope="row">сколько штук</th><td>вход</td><td>x₁, x₂</td></tr>
-      <tr><th scope="row">баллы за одну штуку</th><td>вес</td><td>w₁, w₂</td></tr>
-      <tr><th scope="row">добавка</th><td>смещение</td><td>b</td></tr>
-      <tr><th scope="row">итог</th><td>взвешенная сумма</td><td>z</td></tr>
+    <p>Это тот же расчёт: штуки — входы, баллы — веса, добавка — смещение.</p>
+    <table className="data-table" style={{ overflowWrap: 'break-word' }}><caption>Тот же расчёт, другие слова</caption><thead><tr><th scope="col">В миссиях</th><th scope="col">Здесь</th><th scope="col">Короткая запись</th><th scope="col">Наша корзина</th></tr></thead><tbody>
+      <tr><th scope="row">сколько штук</th><td>вход</td><td>x₁, x₂</td><td>2 и 3</td></tr>
+      <tr><th scope="row">баллы за одну штуку</th><td>вес</td><td>w₁, w₂</td><td>2 и 1</td></tr>
+      <tr><th scope="row">добавка</th><td>смещение</td><td>b</td><td>1</td></tr>
+      <tr><th scope="row">итог</th><td>взвешенная сумма</td><td>z</td><td>8</td></tr>
     </tbody></table>
-    <p>Добавка — это число, которое прибавляют один раз ко всему итогу.</p>
-    <p>Маленькая цифра внизу — это номер: x₁ — первый вход, x₂ — второй. Буква — просто короткое имя числа.</p>
     <p><strong>Корзина для этого урока:</strong> 2 яблока по 2 балла, 3 груши по 1 баллу, добавка 1. Итог: <span style={unbroken}>2 × 2 + 3 × 1 + 1 = 8.</span></p>
     <div className="button-row"><button type="button" onClick={onBasket}>Поставить числа корзины в лабораторию ↓</button></div>
-    <p><strong>Что здесь новое — по одному:</strong></p>
+    <details><summary>Что здесь новое</summary>
+    <p>Добавка — это число, которое прибавляют один раз ко всему итогу.</p>
+    <p>Маленькая цифра внизу — это номер: x₁ — первый вход, x₂ — второй. Буква — просто короткое имя числа.</p>
     <ol>
       <li>Числа бывают дробными (0,8) и меньше нуля (−0,4). Если вход больше нуля, вес меньше нуля уменьшает итог, а не увеличивает.</li>
       <li>После суммы стоит ещё один шаг — активация. ReLU оставляет число как есть, если оно больше нуля, и превращает в ноль, если меньше. Для нашей корзины: было 8 — осталось 8.</li>
       <li>Слова «вектор», «скалярное произведение» и «производная» можно пока пропустить. Блок «Практика кодом — по желанию» — про код; его можно пропустить.</li>
     </ol>
     <p><a href="#start" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Вернуться к «Первым шагам»</a></p>
+    </details>
   </details>
 }
 
@@ -75,6 +77,10 @@ export function NeuronLesson() {
   const batch = [[x1, x2], [-1, 0.5]]
   const weights = [[w1, w2], [0.5, -1]]
   const batchZ = linear(batch, weights, [bias, 0.25]).map(row => row.map(snapToGrid))
+  // Without w1: the basket task asks to move it.
+  const basketTask = x1 === 2 && x2 === 3 && w2 === 1 && bias === 1 && kind === 'relu'
+  // The bias slider ends at ±2, so it can switch the output only for these sums.
+  const weighted = snapToGrid(x1 * w1 + x2 * w2), biasSwitches = weighted > -2 && weighted <= 2
   const biasControl = <Range label="Смещение b" value={bias} min={-2} max={2} step={0.1} onChange={setBias} />
   const activationControl = <label>Активация <select value={kind} onChange={event => setKind(event.target.value as Activation)}>
     <option value="relu">ReLU — оставить положительную часть</option>
@@ -84,14 +90,15 @@ export function NeuronLesson() {
 
   return <>
     <MissionsGreeting onBasket={() => { filmExample.apply({ x1: 2, x2: 3, w1: 2, w2: 1, bias: 1, kind: 'relu' }); focusLessonSection('neuron-task') }} />
-    <p className="lesson-intro">Нейрон — это маленький расчёт. Он умножает каждое входное число на свой вес, складывает результаты и прибавляет ещё одно число — смещение. Пример: входы 1 и 2, веса 1 и −1, смещение 2. Считаем: <span style={unbroken}>1·1 + 2·(−1) + 2 = 1.</span> Последний шаг — активация: правило, которое решает, что выдать наружу. Правило ReLU пропускает число больше нуля, а остальные заменяет нулём. Здесь выход равен 1.</p>
-    <p className="note">Точные названия, когда понадобятся: <ConceptLink concept="vector">вектор</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>, <ConceptLink concept="derivative">производная</ConceptLink>.</p>
+    <p className="lesson-intro">Нейрон — это маленький расчёт. Он умножает каждое входное число на свой вес, складывает результаты и прибавляет ещё одно число — смещение. Последний шаг — активация ReLU: число больше нуля она пропускает, а остальные заменяет нулём.</p>
+    <LiveNeuron task="Сделайте сумму равной 8. Есть два способа. Какие веса подошли?" caption="Это новый пример: входы 3 и 2. Голубой — первый вход, жёлтый — второй, фиолетовый — смещение 1. Те же цвета — в ролике." />
+    <p className="note" style={{ marginTop: 'var(--s4)' }}>Точные названия, когда понадобятся: <ConceptLink concept="vector">вектор</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>, <ConceptLink concept="derivative">производная</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'neuron-part-1', label: '1. Один нейрон' }, { id: 'neuron-part-2', label: '2. Активация' }, { id: 'neuron-batch', label: '3. Несколько нейронов' }, { id: 'neuron-summary', label: 'Итог' }]} />
     <h3 id="neuron-part-1" {...partHeading}>Часть 1. Один нейрон</h3>
     <NeuronAnimation videoRef={animationVideo} z={z} output={output} activation={activationNames[kind]} example={filmExample} onPlayback={()=>activationVideo.current?.pause()} />
     <div onFocusCapture={() => {animationVideo.current?.pause();activationVideo.current?.pause()}} onPointerDownCapture={() => {animationVideo.current?.pause();activationVideo.current?.pause()}}>
     <PredictionExperiment headingLevel={3} unsure="Пока не знаю"
-      question="Опыт поставит входы x = [3; 1], веса w = [1; −2] и активацию ReLU. Смещение b вырастет с −2 до 1. Каким станет выход a?"
+      question="Опыт поставит входы 3 и 1, веса 1 и −2 и активацию ReLU. Смещение b вырастет с −2 до 1. Каким станет выход (его обозначают a)?"
       options={['Останется 0', 'Станет 1', 'Станет 2', 'Станет 3']}
       run={prediction => {
         const fixed = { x1: 3, x2: 1, w1: 1, w2: -2, kind: 'relu' as const }
@@ -115,7 +122,7 @@ export function NeuronLesson() {
       onStart={() => { const start = NEURON_PRACTICE_START; setX1(start.x1); setX2(start.x2); setW1(start.w1); setW2(start.w2); setBias(start.bias); setKind(start.kind) }}
       check={() => checkNeuronPractice({ x1, x2, w1, w2, bias, kind })}
       stateKey={JSON.stringify([x1, x2, w1, w2, bias, kind])}>
-    <p id="neuron-task" className="lesson-intro lesson-anchor" tabIndex={-1}><strong>Попробуйте.</strong> Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля. С числами корзины из начала урока такого места нет: сначала поставьте вес w₁ = −2.</p>
+    <p id="neuron-task" className="lesson-intro lesson-anchor" tabIndex={-1}><strong>Попробуйте.</strong> {basketTask ? 'Корзина даёт 8. Двигайте вес w₁ влево. При каком w₁ выход станет нулём?' : kind !== 'relu' ? 'Эта активация меняет выход плавно и не держит его на нуле. Двигайте только смещение b и следите за выходом a. Чтобы найти место включения, выберите ReLU.' : biasSwitches ? 'Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля.' : `Сейчас x₁w₁ + x₂w₂ = ${fmt(weighted)}. Смещения от −2 до 2 мало, чтобы переключить выход: сначала измените вес или вход.`}</p>
     <div className="lab-grid">
       <section className="panel">
         <h3 id="neuron-controls" className="lesson-anchor" tabIndex={-1}>Соберите один нейрон</h3>
