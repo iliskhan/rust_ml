@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { checkMission, missionTitles, pageTitles, roleNames, searchRows, type InstanceId, type MissionId } from './firstStepsMath';
 import { missions, searchTable, type Block, type Lab } from './firstStepsMissions';
@@ -28,7 +28,7 @@ export function judge(id: MissionId, instance: InstanceId, answers: number[], be
   const [first] = unfinished, role = roles[first - fields.length];
   if (unfinished.length) return { passed: false, text: fields[first] ? `«${fields[first]}»: введи целое число цифрами.` : role ? `«${role}» — выбери, что это.` : `«${choice!.question}» — выбери один ответ.`, unfinished };
   const { passed, message } = checkMission(id, instance, answers), result = write(passed ? 'right' : 'wrong');
-  const text = !passed ? message : before ? 'Верно. Отметка остаётся прежней.' : result ? verdicts[result] : 'Верно. Но решение уже показано, поэтому отметки нет.';
+  const text = !passed ? `Пока нет. ${message}` : before ? 'Верно. Отметка остаётся прежней.' : result ? verdicts[result] : 'Верно. Но решение уже показано, поэтому отметки нет.';
   return { passed, text, unfinished };
 }
 
@@ -129,7 +129,8 @@ function Blocks({ blocks }: { blocks: Block[] }) {
 
 /** The menus name the roles in another order than the rows. */
 const roleOrder = [1, 3, 0, 2];
-const helpButtons = ['Подсказка 1: на что смотреть', 'Подсказка 2: как считать', 'Показать решение'];
+const helpButtons = ['Подсказка 1 из 2', 'Подсказка 2 из 2', 'Показать решение'];
+const helpTitles = ['Подсказка 1: на что смотреть', 'Подсказка 2: как считать', 'Решение'];
 /** What is open comes from the record, so after a reload the learner sees the hints that already count. */
 function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: (instance: InstanceId, event: MissionEvent) => Mission }) {
   const [instance, setInstance] = useState<InstanceId>('A');
@@ -153,10 +154,12 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
     setLeft(false);
   }
   // A click with `detail` above 1 belongs to a double click: the first click has moved the page, so another button can be under the pointer.
-  function openHelp(index: number, { detail }: { detail: number }) {
-    if (index !== opened || detail > 1) return;
-    flushSync(() => { write(instance, index < 2 ? 'hint' : 'show'); });
-    help.current?.children[index].scrollIntoView({ block: 'nearest' });
+  function openHelp({ detail, currentTarget }: MouseEvent<HTMLButtonElement>) {
+    if (shown || detail > 1) return;
+    flushSync(() => { write(instance, opened < 2 ? 'hint' : 'show'); });
+    // The new text pushes the button down. When a low window cannot hold both, the text stays in view.
+    currentTarget.scrollIntoView({ block: 'nearest' });
+    help.current?.children[opened].scrollIntoView({ block: 'nearest' });
   }
   // A long form hides the status line, so its message also stands at the first unfinished answer. The status line speaks it once; the answer refers to it only after the focus has left, so the same text does not come at once as a description and as a status.
   const gap = (index: number) => answer.unfinished[0] === index && <span className="feedback-retry first-steps-gap" aria-hidden="true">{answer.text}</span>;
@@ -175,14 +178,14 @@ function NewCase({ id, entry, write }: { id: MissionId; entry?: Mission; write: 
       <button className="primary">Проверить</button>
     </form>
     {/* The key makes the same text a new message, so a screen reader reads it again. */}
-    <p id={`${id}-message`} role="status" className={answer.unfinished.length ? 'first-steps-spoken' : answer.passed ? 'feedback-correct' : 'feedback-retry'}><span key={answer.check}>{answer.text}</span></p>
-    <div className="button-row">{helpButtons.map((label, index) => <button key={label} type="button" aria-disabled={index !== opened || undefined}
-      onClick={event => openHelp(index, event)}>{label}</button>)}</div>
-    {opened === 0 && <p className="note">Подсказки открываются по порядку.</p>}
+    <p id={`${id}-message`} role="status" className={!answer.text || answer.unfinished.length ? 'first-steps-spoken' : answer.passed ? 'feedback-correct' : 'feedback-retry'}><span key={answer.check}>{answer.text}</span></p>
     <div ref={help} aria-live="polite">
-      {[...hints, solution].slice(0, opened).map((text, index) => <p key={index}>{text}</p>)}
+      {[...hints, solution].slice(0, opened).map((text, index) => <p key={index}><strong>{helpTitles[index]}</strong><br />{text}</p>)}
       {shown && <p className="note">Решение показано. {result ? 'Отметка остаётся прежней.' : 'Этот случай уже не считается самостоятельным.'}</p>}
     </div>
+    {/* One button opens all three helps, so a held Enter must not run through to the solution. */}
+    <div className="button-row"><button type="button" aria-disabled={shown || undefined} onClick={openHelp} onKeyDown={event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}>{helpButtons[Math.min(opened, 2)]}</button></div>
+    {opened === 0 && <p className="note">Подсказки открываются по порядку.</p>}
     {(result || shown) && (entry && otherItem && (otherItem.result || otherItem.shown)
       // The second sentence is true only when this case did not raise the label.
       ? <p>Новых случаев здесь пока нет.{missionLabel(entry) === missionLabel({ ...entry, instances: { [other]: otherItem } }) && ' Отметка остаётся прежней.'}</p>
@@ -200,8 +203,27 @@ function Sliders({ lab: { legend, fixed, ranges, view }, values, free, onChange 
   </fieldset>;
 }
 
+/** «Проект» is masculine, «миссия» is feminine. */
+const stateLabel = (id: MissionId, entry?: Mission) => missionIds.includes(id) ? missionLabel(entry) : missionLabel(entry).replace(/открыта$/, 'открыт');
+const hasResult = (entry?: Mission) => Object.values(entry?.instances ?? {}).some(({ result }) => result);
+
+/** The best result over both cases, as in missionLabel. Only here a shown solution differs from an opened mission. */
+function MissionStrip({ current, entries }: { current: MissionId; entries: Record<string, Mission> }) {
+  return <>
+    <ol className="mission-strip">{pageIds.map((id, index) => {
+      const entry = entries[id], items = Object.values(entry?.instances ?? {}), solved = hasResult(entry), shown = !solved && items.some(item => item.shown);
+      const name = index < missionIds.length ? `${index + 1}` : 'Проект', alone = items.some(({ result }) => result && result !== 'hinted');
+      return <li key={id} className={solved ? 'solved' : shown ? 'shown' : undefined} aria-current={id === current ? 'step' : undefined}>
+        <span aria-hidden="true">{name}{solved && (alone ? ' ✓' : ' ✓•')}</span>
+        <span className="visually-hidden">{`${index < missionIds.length ? 'Миссия ' : ''}${name}: ${shown ? 'разобрано с решением' : stateLabel(id, entry)}`}</span>
+      </li>;
+    })}</ol>
+    <p className="note">✓ — решено. ✓ с точкой — решено с подсказкой. Пунктир — разобрано с решением. Кольцо — эта миссия.</p>
+  </>;
+}
+
 /** `started`: the learner has already worked on a case of this page. */
-function MissionBody({ id, started, newCase, next }: { id: MissionId; started: boolean; newCase: ReactNode; next: (id: MissionId) => void }) {
+function MissionBody({ id, started, newCase, strip, next }: { id: MissionId; started: boolean; newCase: ReactNode; strip: ReactNode; next: (id: MissionId) => void }) {
   const { example, predict: { intro, question, options, correct, lucky, before, after, explanations, unsure, lab, outcome }, summary, bridge } = missions[id];
   const [done, setDone] = useState(false);
   const [values, setValues] = useState(() => lab?.ranges.map(({ from }) => from) ?? []);
@@ -224,6 +246,7 @@ function MissionBody({ id, started, newCase, next }: { id: MissionId; started: b
     <Step mission={id} step="summary">
       {closed ? <p>Итог откроется после прогноза.</p> : <Blocks blocks={summary} />}
       <p>{bridge}</p>
+      {strip}
       {following ? <button type="button" className="primary" onClick={() => next(following)}>{missionIds.includes(following) ? 'Следующая миссия: ' : 'Дальше — '}«{pageTitles[following]}» →</button>
         : <p><a className="first-steps-bridge" href="#neuron">Дальше: один нейрон считает так же →</a></p>}
     </Step>
@@ -279,24 +302,24 @@ export function FirstSteps() {
     setSaved(saved);
     return saved.record.missions[id];
   }
+  const position = missionIds.indexOf(mission) + 1;
   return <>
-    <div className="lesson-intro">
-      <p>Здесь восемь коротких миссий. Нужно уметь только складывать, вычитать и умножать небольшие числа. Букв вместо чисел, формул и кода не будет. Каждая миссия — одна мысль. Начать можно с любой. После миссий — один маленький проект о данных.</p>
+    <p className="lesson-intro first-steps-intro">Восемь миссий и маленький проект. Нужно только складывать, вычитать и умножать целые числа. В каждой миссии четыре коротких шага.</p>
+    <details className="first-steps-list">
+      <summary>{position ? `Миссия ${position} из ${missionIds.length}` : 'Проект'} · решено {missionIds.filter(id => hasResult(record.missions[id])).length}{!position && ` из ${missionIds.length}`} · все миссии</summary>
       <p>После восьми миссий ты будешь понимать, что такое правило с настройками, как настройку подбирают по примерам и зачем проверять правило на новом. Это ещё не вся нейросеть. Дроби, числа меньше нуля, графики и то, как настоящая сеть подбирает настройки маленькими шагами, — в следующих уроках.</p>
-    </div>
-    <div className="first-steps-list">
+      <p>После миссий — один маленький проект о данных.</p>
       <div role="group" aria-label="Миссии и проект">{pageIds.map((id, index) => <button key={id} type="button" aria-pressed={id === mission} onClick={() => choose(id)}>
-        {/* «Проект» is masculine, «миссия» is feminine. */}
-        <strong>{index < missionIds.length && `${index + 1}. `}{pageTitles[id]}</strong> <span>{index < missionIds.length ? missionLabel(record.missions[id]) : missionLabel(record.missions[id]).replace(/открыта$/, 'открыт')}</span>
+        <strong>{index < missionIds.length && `${index + 1}. `}{pageTitles[id]}</strong> <span>{stateLabel(id, record.missions[id])}</span>
       </button>)}</div>
       <p className="note">Отметки никуда не отправляются. Это твои заметки о работе, а не оценка.</p>
-      <div role="status">{storageNotes[status] && <p className="note">{storageNotes[status]}</p>}</div>
-    </div>
+    </details>
+    <div role="status">{storageNotes[status] && <p className="note">{storageNotes[status]}</p>}</div>
     <h2 id="start-mission" className="lesson-anchor" tabIndex={-1}>{pageTitles[mission]}</h2>
     <LessonOutline items={stepIds.map(step => ({ id: `${mission}-${step}`, label: steps[step] }))} />
     {/* The other missions stay in the page, so their predictions, sliders and typed answers are there after a switch. */}
     {pageIds.map(id => <div key={id} hidden={id !== mission}>
-      <MissionBody id={id} started={Object.keys(record.missions[id]?.instances ?? {}).length > 0} next={choose} newCase={<NewCase id={id} entry={record.missions[id]} write={(instance, event) => write(id, instance, event)} />} />
+      <MissionBody id={id} started={Object.keys(record.missions[id]?.instances ?? {}).length > 0} next={choose} strip={<MissionStrip current={id} entries={record.missions} />} newCase={<NewCase id={id} entry={record.missions[id]} write={(instance, event) => write(id, instance, event)} />} />
     </div>)}
   </>;
 }
