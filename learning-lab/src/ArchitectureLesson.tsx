@@ -4,6 +4,7 @@ import { lazy, memo, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { Range, Exercise, TableScroll, fmt } from './ui';
 import { architectureFamilies, denseForward, conv2d, pool2d, rnnForward, lstmForward, gruForward, transformerForward, transformerMatrices } from './architectures';
 import type { Activation, TransformerMode } from './architectures';
+import { LabStage } from './LabStage';
 import { ConceptLink, LearningActivity } from './learning-context';
 import { Scene3D, type Vec3 } from './ThreeD';
 import { cnnSpatialTrace } from './spatialSceneMath';
@@ -46,6 +47,7 @@ function DenseLab() {
   const [x, setX] = useState(0.7), [scale, setScale] = useState(1), [bias, setBias] = useState(0.1), [layer, setLayer] = useState(0), [neuron, setNeuron] = useState(0);
   const layers = Array.from({ length: depth }, (_, l) => ({ weights: Array.from({ length: width }, (_, j) => Array.from({ length: l ? width : 2 }, (_, i) => scale * Math.sin((l + 1) * (j + 1) + i) / Math.sqrt(l ? width : 2))), bias: Array(width).fill(bias) as number[] }));
   const trace = denseForward([x, -0.4], layers, activation), selectedLayer = Math.min(layer, depth - 1), selectedNeuron = Math.min(neuron, width - 1), selected = trace[selectedLayer];
+  const activated = `a = ${activation}(${fmt(selected.z[selectedNeuron])}) = ${fmt(selected.output[selectedNeuron])}`;
   const columns = [[x, -0.4], ...trace.map(t => t.output)];
   const vertical = diagram.width < 580;
   const diagramHeight = vertical ? columns.length * 88 : 300;
@@ -57,15 +59,16 @@ function DenseLab() {
       <Range label="Число слоёв" value={depth} min={1} max={3} step={1} onChange={setDepth} /><Range label="Нейронов в каждом слое" value={width} min={1} max={5} step={1} onChange={setWidth} />
       <label>Активация <select value={activation} onChange={e => setActivation(e.target.value as Activation)}>{['linear', 'relu', 'tanh', 'sigmoid'].map(a => <option key={a}>{a}</option>)}</select></label>
       <Range label="Вход x₁" value={x} min={-2} max={2} step={0.1} onChange={setX} /><Range label="Масштаб всех весов" value={scale} min={-2} max={2} step={0.1} onChange={setScale} /><Range label="Bias каждого нейрона" value={bias} min={-1} max={1} step={0.1} onChange={setBias} />
-    </section><section className="panel"><h3>Сеть и значения активаций</h3>
+    </section><LabStage loose now={activated}>
       <div ref={diagram.ref} style={{ width: '100%' }}><svg viewBox={`0 0 ${diagram.width} ${diagramHeight}`} role="img" aria-label={`Полносвязная сеть. Входов: 2, слоёв: ${depth}, нейронов в слое: ${width}. Числа внутри узлов — активации. Данные идут ${vertical ? 'сверху вниз' : 'слева направо'}.`} style={{ width: '100%', height: diagramHeight, display: 'block' }}>
         {columns.slice(1).flatMap((column, l) => column.flatMap((_, j) => columns[l].map((_, i) => <line key={`${l}-${j}-${i}`} x1={nodeX(l, i)} y1={nodeY(l, i)} x2={nodeX(l + 1, j)} y2={nodeY(l + 1, j)} stroke="currentColor" opacity={0.16} />)))}
         {columns.flatMap((column, l) => column.map((value, i) => <g key={`${l}-${i}`}><circle cx={nodeX(l, i)} cy={nodeY(l, i)} r={22} fill={l - 1 === selectedLayer && i === selectedNeuron ? '#d5eff0' : '#eef2f6'} stroke="#286577" strokeWidth={l - 1 === selectedLayer && i === selectedNeuron ? 3 : 1} /><text x={nodeX(l, i)} y={nodeY(l, i) + 4} textAnchor="middle" fill="#173344" fontSize={12}>{fmt(value, 2)}</text></g>))}
         {columns.map((_, l) => <text key={l} x={vertical ? 4 : nodeX(l, 0)} y={vertical ? 17 + l * 88 : 286} textAnchor={vertical ? 'start' : 'middle'} fill="currentColor" fontSize={13}>{l === 0 ? 'Вход' : `Слой ${l}`} {vertical ? '↓' : '→'}</text>)}
       </svg></div>
+    </LabStage><section className="panel"><h3>Сеть и значения активаций</h3>
       <div className="button-row">{trace.map((_, l) => <button key={l} aria-pressed={l === selectedLayer} onClick={() => setLayer(l)}>Слой {l + 1}</button>)}</div>
       <Range label="Нейрон для разбора" value={selectedNeuron + 1} min={1} max={width} step={1} onChange={n => setNeuron(n - 1)} />
-      <p className="formula">z = {selected.input.map((v, i) => `(${fmt(v, 2)}) × (${fmt(selected.weights[selectedNeuron][i], 2)})`).join(' + ')} + ({fmt(bias, 2)}) = {fmt(selected.z[selectedNeuron])}<br />a = {activation}({fmt(selected.z[selectedNeuron])}) = {fmt(selected.output[selectedNeuron])}</p>
+      <p className="formula">z = {selected.input.map((v, i) => `(${fmt(v, 2)}) × (${fmt(selected.weights[selectedNeuron][i], 2)})`).join(' + ')} + ({fmt(bias, 2)}) = {fmt(selected.z[selectedNeuron])}<br />{activated}</p>
       <p className="note">В формулах числа округлены, вычисления используют полную точность. Один Dense без нелинейности — аффинное преобразование; композиция linear-слоёв остаётся аффинной.</p>
       <details><summary>Все веса выбранного слоя и размерности</summary><Matrix label="W: строки — нейроны выхода, столбцы — входы" values={selected.weights} /><p className="note">{signLegend}</p><p>Входов: {selected.input.length}, выходов: {selected.output.length}; параметров слоя: {selected.input.length * selected.output.length + selected.output.length}. Каждый bias = {fmt(bias)}.</p><p>Residual MLP добавляет вход к выходу совместимой размерности; dropout при обучении случайно обнуляет часть активаций. Здесь эти варианты не вычисляются.</p></details>
     </section></div>
