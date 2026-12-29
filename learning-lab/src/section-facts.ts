@@ -45,7 +45,7 @@ export function sectionFacts(storage: Pick<Storage, 'getItem' | 'length' | 'key'
   }
   try {
     const started = startedChapters(storage, chapters, ownerId);
-    if (started) facts.push(`есть ответы или код: ${started} из ${chapters.length} тем`);
+    if (started) facts.push(`практика начата: ${started} из ${chapters.length} тем`);
   } catch { /* Storage that refuses to list its keys gives no fact. */ }
   return facts;
 }

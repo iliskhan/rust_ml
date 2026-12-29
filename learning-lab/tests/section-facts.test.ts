@@ -51,7 +51,7 @@ test('one solved mission and one answer about loss mark exactly these two sectio
   solve(storage, 'm1');
   assert.deepEqual(withFacts(storage, null), ['start', 'loss']);
   assert.deepEqual(sectionFacts(storage, 'start', null), ['решено 1 из 8']);
-  assert.deepEqual(sectionFacts(storage, 'loss', null), ['есть ответы или код: 1 из 2 тем']);
+  assert.deepEqual(sectionFacts(storage, 'loss', null), ['практика начата: 1 из 2 тем']);
 });
 
 test('only missions with a result count, each of them once, and the project is not a mission', () => {
@@ -66,12 +66,12 @@ test('only missions with a result count, each of them once, and the project is n
 test('practice is counted by chapter and stays with its owner', () => {
   const [first, second] = practiceChapterIds.gan;
   const storage = memory({ [practice(`${first}.guided`)]: '', [practice(`${first}.transfer-a`)]: '', [practice(`${second}.guided`)]: '{damaged', [practice(`${second}.guided`, 'user-a')]: '' });
-  assert.deepEqual(sectionFacts(storage, 'gan', null), ['есть ответы или код: 2 из 5 тем']);
-  assert.deepEqual(sectionFacts(storage, 'gan', null, 'user-a'), ['есть ответы или код: 1 из 5 тем']);
+  assert.deepEqual(sectionFacts(storage, 'gan', null), ['практика начата: 2 из 5 тем']);
+  assert.deepEqual(sectionFacts(storage, 'gan', null, 'user-a'), ['практика начата: 1 из 5 тем']);
   assert.deepEqual(sectionFacts(storage, 'gan', null, 'user-b'), []);
   // The id of the chapter `cnn` is the beginning of the id of `cnn-training`.
   const training = { [practice('unit.architecture.cnn-training.guided')]: '' }, both = { ...training, [practice('unit.architecture.cnn.guided')]: '' };
-  assert.deepEqual([training, both].map(records => sectionFacts(memory(records), 'architectures', null)), [['есть ответы или код: 1 из 9 тем'], ['есть ответы или код: 2 из 9 тем']]);
+  assert.deepEqual([training, both].map(records => sectionFacts(memory(records), 'architectures', null)), [['практика начата: 1 из 9 тем'], ['практика начата: 2 из 9 тем']]);
   // «N из M тем»: these words are right for every number of chapters except 1, 21, 31…
   for (const [id, chapters] of Object.entries(practiceChapterIds)) assert.ok(chapters.length > 1 && chapters.length < 21, id);
 });
