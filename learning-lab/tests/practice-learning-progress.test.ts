@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
 import { guessableQuiz, practiceTopics, practiceRelease } from '../src/practice/all-catalog.ts'
 import { LocalPracticeStore, practiceStorageKey, primaryLanguageKey, type PracticeScope, type StorageLike } from '../src/practice/local-progress.ts'
 import { countFirstTries, describeTopicWork, readLearningProgress, readAccountProgress } from '../src/practice/progress/learning-progress.ts'
@@ -133,6 +137,47 @@ test('a topic row states stored facts of all languages, and the first try is the
   assert.match(describeTopicWork(readLearningProgress(store, [repeat], practiceRelease).topics[0], [{ ...server, topicId: repeat.id, completed: 0 }]), /код: проверен сервером/, 'here the server withholds independence without any help')
   values.set(practiceStorageKey(at(first, 'javascript')), '{broken')
   assert.equal(row(), ' — часть записей не читается, поэтому счёта ответов нет; код: черновик (Rust)')
+})
+
+test('the map gives each started topic one mark per question, the code state and the question to continue', async context => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } })
+  context.after(() => server.close())
+  const { PracticeProgress } = await server.ssrLoadModule('/src/practice/progress/PracticeProgress.tsx')
+  const { store, storage, values } = setup()
+  const view = (props = {}) => {
+    const html = renderToStaticMarkup(createElement(PracticeProgress, { store: new LocalPracticeStore(storage), onOpenExercise() {}, ...props })), plain = (part: string) => part.replace(/<[^>]*>/g, '')
+    const [shown, rules] = html.split(/<button type="button" class="practice-progress-rules" aria-expanded="(?=false)/)
+    return { shown: plain(shown), rules, sections: shown.split('<h4>').slice(1).map(part => [plain(part.split('</h4>')[0]), ...part.split('<li><strong>').slice(1).map(row => [
+      plain(row.split('</strong>')[0]), [...row.split('</ol>')[0].matchAll(/hidden">([^<]+)</g)].map(match => match[1]).join(', '), plain(row.split('</ol>')[1].split('</span>')[0]), plain(/<button.*?<\/button>/.exec(row)![0])])]) }
+  }
+  const at = (exerciseId: string, language: PracticeScope['language'] = 'python', ownerId?: string) => ({ ...scope, exerciseId, language, ownerId })
+  const empty = view()
+  assert.match(empty.shown, /Записей о практике пока нет\. Откройте любую тему: порядок свободный\.Показать все 136 тем$/); assert.deepEqual(empty.sections, [])
+
+  await store.recordQuiz(at('concept.dot-product.guided'), 1, true); await store.recordQuiz(at('concept.dot-product.guided'), 0, false)
+  await store.recordQuiz(at('unit.loss.mse.guided'), 0, false)
+  for (const id of ['guided', 'transfer-a', 'transfer-b']) await store.recordQuiz(at(`unit.loss.mse.${id}`, 'rust'), 1, true)
+  await store.recordQuiz(at('unit.neuron.affine.guided'), 1, true); await store.recordQuiz(at('unit.neuron.affine.transfer-a'), 0, false); await store.recordQuiz(at('unit.neuron.affine.transfer-b'), 1, true)
+  await store.saveDraft(at('unit.neuron.dense.transfer-b', 'rust'), 'mine', 0)
+  await store.recordQuiz(at('unit.gan.game.guided', 'python', 'user-a'), 1, true)
+  const guest = view()
+  assert.deepEqual(guest.sections, [
+    ['Нейрон и слои', ['Linear для пакета', 'нет ответа, нет ответа, нет ответа', 'код: черновик (Rust)', 'Продолжить: Сохранить оси batch и output'],
+      ['Взвешенная сумма и bias', 'ответ верный, можно вернуться, ответ верный', 'код: нет', 'Продолжить: Контроль A · подобрать bias под новый target']],
+    ['Функции потерь', ['MSE и средняя ошибка', 'ответ верный, ответ верный, ответ верный', 'код: нет', 'Продолжить: Квадраты ошибок и mean reduction']],
+    ['Математические основания', ['Скалярное произведение', 'можно вернуться, нет ответа, нет ответа', 'код: нет', 'Продолжить: Контроль A · ортогональные направления']],
+  ], 'the last answer decides, in whatever language it was given')
+  const moved = [practiceRelease, 'Гостевые записи на этом устройстве.', 'Черновик и верный ответ не подтверждают', 'с первой попытки', 'Подтверждение в аккаунте', 'Обновить прогресс']
+  for (const text of moved) { assert.ok(!guest.shown.includes(text), text); assert.ok(guest.rules.split(' hidden="">')[1].includes(text), text) }
+  assert.doesNotMatch(guest.shown, /%|освоен|подряд|уров/i)
+
+  const cloud = { session: { user: { id: 'user-a' } }, gradingAvailable: true }, owner = view({ ownerId: 'user-a', cloud, accountCatalog: catalog })
+  assert.deepEqual(owner.sections.map(([name, ...rows]) => [name, rows.length]), [['GAN', 1]], 'the guest records stay apart'); assert.match(owner.shown, /Подтверждение в аккаунтеЗагружаем прогресс текущего аккаунта…$/)
+
+  values.set(practiceStorageKey(at('unit.neuron.affine.transfer-b', 'rust')), '{broken')
+  const html = renderToStaticMarkup(createElement(PracticeProgress, { store, onOpenExercise() {} }))
+  assert.match(html, /запись не читается<\/span><\/li><\/ol><span>код: нет сведений<\/span><p class="note">Запись не читается\. Откройте задание: там её можно скачать и начать заново\.<\/p><button type="button">Продолжить<span class="visually-hidden">: Контроль B · компенсировать сдвиг входа</)
+  assert.match(html, /aria-expanded="true"[^>]*>Что здесь записано/, 'the alert names a button that stands there')
 })
 
 test('the review takes one met question per topic, the topic that rested longest first, and never a question that is easy to guess', async () => {
