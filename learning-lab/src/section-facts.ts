@@ -1,10 +1,12 @@
 import { readFirstSteps } from './firstStepsRecord.ts';
 import { lessonRoute } from './lesson-routing.ts';
 import { missionTitles } from './lessonList.ts';
-import { hasStoredPractice } from './practice/local-progress.ts';
+import { browserStorage, hasStoredPractice } from './practice/local-progress.ts';
 import { practiceChapterIds } from './practice/placement.ts';
 
 const openedKey = 'rustml-opened-v1';
+/** `browserStorage` that can also list its keys. Reading `window.localStorage` itself may throw, so it is read inside each call. */
+export const factStorage = { ...browserStorage, key: (index: number) => window.localStorage.key(index), get length() { return window.localStorage.length; } };
 
 function openedIds(storage: Pick<Storage, 'getItem'> | undefined): unknown[] {
   try {
@@ -30,7 +32,7 @@ function startedChapters(storage: Pick<Storage, 'length' | 'key'>, chapters: str
 }
 
 /** All true facts about the reader's work in a section, in a fixed order. `last` is the result of lastPlace.
- *  Pass `window.localStorage`: `browserStorage` cannot list the keys of the practice records. */
+ *  Pass `factStorage`: `browserStorage` cannot list the keys of the practice records. */
 export function sectionFacts(storage: Pick<Storage, 'getItem' | 'length' | 'key'> | undefined, id: string, last: string | null, ownerId?: string): string[] {
   if (!storage) return [];
   const facts: string[] = [], chapters = practiceChapterIds[id] ?? [];

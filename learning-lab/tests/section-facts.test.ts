@@ -6,7 +6,7 @@ import { lastPlace, rememberPlace } from '../src/lesson-routing.ts';
 import { lessonList } from '../src/lessonList.ts';
 import { practiceStorageKey } from '../src/practice/local-progress.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
-import { rememberOpened, sectionFacts } from '../src/section-facts.ts';
+import { factStorage, rememberOpened, sectionFacts } from '../src/section-facts.ts';
 
 type Stub = Parameters<typeof sectionFacts>[0];
 const memory = (values: Record<string, string> = {}) => ({
@@ -26,6 +26,19 @@ test('a clean profile, blocked storage and a storage with only getItem give no f
   assert.deepEqual(withFacts(undefined, '#loss'), []);
   for (const storage of [undefined, blocked]) assert.doesNotThrow(() => rememberOpened(storage, 'loss'));
   for (const damaged of ['{', '{}', 'null', '7', '"loss"']) assert.deepEqual(withFacts(memory({ 'rustml-opened-v1': damaged, 'rustml-first-steps-v1': damaged }), null), [], damaged);
+});
+
+test('factStorage reads the browser at each call, also when the browser refuses it', () => {
+  const original = globalThis.window;
+  const browser = (localStorage: () => unknown) => { globalThis.window = { get localStorage() { return localStorage(); } } as Window & typeof globalThis; };
+  try {
+    browser(() => { throw new DOMException('denied', 'SecurityError'); });
+    assert.deepEqual(withFacts(factStorage, null), []);
+    assert.doesNotThrow(() => rememberOpened(factStorage, 'loss'));
+    const stored = memory({ [practice('unit.loss.mse.guided')]: '' }); browser(() => stored);
+    rememberOpened(factStorage, 'gan');
+    assert.deepEqual(withFacts(factStorage, null), ['loss', 'gan']);
+  } finally { globalThis.window = original; }
 });
 
 test('records that a storage without a key list can read still give their facts', () => {
