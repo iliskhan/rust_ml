@@ -1,7 +1,7 @@
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
-import { createElement as h, useState, type ReactElement } from 'react'
+import { cloneElement, createElement as h, isValidElement, useState, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer, type ViteDevServer } from 'vite'
 import { practiceRelease, practiceTopics } from '../src/practice/all-catalog.ts'
@@ -28,12 +28,14 @@ test('a damaged record still counts as stored work', () => {
   assert.equal(hasStoredPractice(damaged, started), true)
 })
 
-let server: ViteDevServer, PracticeSection: (props: object) => ReactElement<any>
+type View = (props: object) => ReactElement<any>
+let server: ViteDevServer, PracticeSection: View, PracticeCloudProvider: View, PracticeWorkspace: View
 const originalWindow = globalThis.window
 const useStorage = (window: object) => { globalThis.window = window as Window & typeof globalThis }
 before(async () => {
   server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
-  ({ PracticeSection } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx'))
+  ({ PracticeSection, PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx'));
+  ({ PracticeWorkspace } = await server.ssrLoadModule('/src/practice/PracticeWorkspace.tsx'))
 })
 after(async () => { globalThis.window = originalWindow; await server.close() })
 
@@ -104,14 +106,57 @@ test('blocked storage leaves the closed card usable', () => {
   assert.ok(!isClosed(shown(started, section => openButton(section).props.onClick())))
 })
 
-test('the practice page starts with the last work, then the account', async () => {
-  const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx')
-  const { PracticeWorkspace } = await server.ssrLoadModule('/src/practice/PracticeWorkspace.tsx')
+/** A window for the whole #practice page, and a store that writes to the same records. */
+function practicePage() {
   const records = storage({})
   useStorage({ localStorage: records, location: { origin: 'http://localhost', pathname: '/', search: '', hash: '#practice' }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} })
-  const page = () => renderToStaticMarkup(h(PracticeCloudProvider, null, h(PracticeWorkspace)))
-  const blocks = () => [...page().matchAll(/practice-resume|Ваши черновики и аккаунт|practice-navigation|practice-closed/g)].map(match => match[0])
-  assert.deepEqual(blocks(), ['Ваши черновики и аккаунт', 'practice-navigation'])
-  await new LocalPracticeStore(records, async (_name, action) => action()).saveDraft({ releaseId: practiceRelease, exerciseId: started + '.guided', language: 'rust' }, 'fn main() {}', 0)
-  assert.deepEqual(blocks(), ['practice-resume', 'Ваши черновики и аккаунт', 'practice-navigation'])
+  return new LocalPracticeStore(records, async (_name, action) => action())
+}
+const work = (exerciseId: string, ownerId?: string) => ({ releaseId: practiceRelease, exerciseId, language: 'rust' as const, ownerId })
+
+test('the practice page starts with the last work and the chooser, and the account stands last', async () => {
+  const store = practicePage()
+  const blocks = () => renderToStaticMarkup(h(PracticeCloudProvider, null, h(PracticeWorkspace)))
+    .match(/practice-resume|Аккаунт и черновики ↓|practice-navigation|Загружаем практику|practice-review|Ваши черновики и аккаунт/g)
+  const page = ['Аккаунт и черновики ↓', 'practice-navigation', 'Загружаем практику', 'Ваши черновики и аккаунт']
+  assert.deepEqual(blocks(), page)
+  await store.saveDraft(work(started + '.guided'), 'fn main() {}', 0)
+  assert.deepEqual(blocks(), ['practice-resume', ...page])
+  const [first, second, third] = [started, 'unit.loss.mse', 'concept.dot-product'].map(topic => work(topic + '.guided'))
+  await store.recordQuiz(first, 0, false); await store.recordQuiz(second, 0, false)
+  assert.deepEqual(blocks(), ['practice-resume', ...page], 'two met topics are not enough for a review, so nothing is shown')
+  await store.recordQuiz(third, 0, false)
+  assert.deepEqual(blocks(), ['practice-resume', ...page.slice(0, 3), 'practice-review', ...page.slice(3)])
+})
+
+test('the result of a login stands above the chooser, and an error wins over the status', async () => {
+  const store = practicePage()
+  await store.saveDraft(work(started + '.guided', 'user-a'), 'fn main() {}', 0)
+  const page = (account: object) => renderToStaticMarkup(h(() => {
+    const provider = PracticeCloudProvider({ children: h(PracticeWorkspace) })
+    return cloneElement(provider, { value: { ...provider.props.value, cloud: {}, ...account } })
+  }))
+  const order = (html: string, ...texts: string[]) => { const at = texts.map(text => html.indexOf(text)); assert.ok(at[0] >= 0); assert.deepEqual(at, [...at].sort((a, b) => a - b), texts.join(', ')) }
+  const signedIn = { user: { id: 'user-a', email: 'a@example.com' }, status: 'Аккаунт подключён.' }
+  order(page(signedIn), 'Последняя работа этого аккаунта', '<span role="status">Аккаунт подключён.</span>', 'Практика по темам', 'Вы вошли: a@example.com')
+  order(page({ status: 'Аккаунт подключён.', error: 'Вход через GitHub не завершён. Повторите вход.' }), '<span role="status">Вход через GitHub не завершён. Повторите вход.</span>', 'Практика по темам')
+})
+
+test('one click on a search result opens its exercise', () => {
+  practicePage()
+  const all = (node: ReactNode, match: (element: ReactElement<any>) => boolean): ReactElement<any>[] => Array.isArray(node) ? node.flatMap(child => all(child, match))
+    : isValidElement<{ children?: ReactNode }>(node) ? [...match(node) ? [node] : [], ...all(node.props.children, match)] : []
+  const results = () => all(page, element => element.type === 'li').map(row => row.props.children as ReactElement<any>)
+  let page!: ReactElement<any>
+  const acts = [
+    () => all(page, element => element.props.type === 'search')[0].props.onChange({ target: { value: 'градиент' } }),
+    () => {
+      assert.ok(results().length > 1); assert.ok(results().every(button => button.type === 'button' && button.props.type === 'button'))
+      assert.equal(renderToStaticMarkup(results()[1].props.children[0]) + renderToStaticMarkup(results()[1].props.children[1]), '<strong>Один шаг SGD</strong><span>Оптимизаторы</span>')
+      results()[1].props.onClick()
+    },
+  ]
+  renderToStaticMarkup(h(PracticeCloudProvider, null, h(() => { page = PracticeWorkspace({}); acts.shift()?.(); return page })))
+  const { lessonId, initialSelection } = all(page, element => element.type === PracticeSection)[0].props
+  assert.deepEqual([lessonId, initialSelection.topicId, initialSelection.scope.exerciseId], ['optimizers', 'unit.optimizer.sgd', 'unit.optimizer.sgd.guided'])
 })
