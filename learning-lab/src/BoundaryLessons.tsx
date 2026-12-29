@@ -139,8 +139,8 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
         {part === 0 && <>
           <label>Прогноз до обучения: какую границу допускает каждая сеть?<textarea value={attempt.prediction} maxLength={20000} disabled={attempt.predictionBeforeAction} onChange={e => edit(form, { prediction: e.target.value })} /></label>
           <button disabled={busy || step !== 0 || !attempt.prediction.trim() || attempt.predictionBeforeAction} onClick={() => { edit(form, { predictionBeforeAction: true }); setNotice('Прогноз зафиксирован на шаге 0. Теперь выполните два запуска вручную.'); }}>Зафиксировать прогноз на шаге 0</button>
-          {!attempt.predictionBeforeAction && step !== 0 && <p className="note">Для прогноза до действия сохраните свою сеть, выставьте условия и явно сбросьте обучение к шагу 0.</p>}
         </>}
+        {!attempt.predictionBeforeAction && step !== 0 && <p className="note">Для прогноза до действия сохраните свою сеть, выставьте условия и явно сбросьте обучение к шагу 0.</p>}
         {part === 2 && a && b && <p role="status">{comparisonMismatch.length ? `Сравнение требует поправки: ${comparisonMismatch.join('; ')}.` : 'Данные, seed и бюджеты сравнения совпадают. Смотрите фактические BCE ниже: сходимость конкретного запуска не гарантирована.'}</p>}
       </> : <>
         {part === 0 && <>
