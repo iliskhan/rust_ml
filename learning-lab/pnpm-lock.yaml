@@ -13,8 +13,8 @@ importers:
   .:
     dependencies:
       '@vercel/functions':
-        specifier: 4.0.7
-        version: 4.0.7
+        specifier: 4.0.8
+        version: 4.0.8
       '@vercel/sandbox':
         specifier: 5.4.1
         version: 5.4.1
@@ -455,9 +455,6 @@ packages:
   '@vercel/cli-config@0.6.1':
     resolution: {integrity: sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww==}
 
-  '@vercel/cli-config@0.6.3':
-    resolution: {integrity: sha512-dnXAmYu1qQwAorYnPvD/8A1RwAabbwBlbd1PZv/xwuc/NG1k95DecHoQG/3VT0IMiPNuD00Y0IafNwPUGzWw7w==}
-
   '@vercel/cli-config@0.6.4':
     resolution: {integrity: sha512-uzzTXQs08K3hrLRXQyk1d2D/5vc8+X4huEpi+p1q4kOka815Cruj2cuaQYeRqTOoxGSU6Vyzl7qTgEWq160g/Q==}
 
@@ -481,8 +478,8 @@ packages:
     resolution: {integrity: sha512-5N0is2/xNfOOzFtKP2xNKj+wgjf8XLkl82d1ZBKRMeI305VqWJE/BoP7wPdGAFnkhPT3JAqySHW8aJCmswfhpg==}
     engines: {node: '>=22.19.0'}
 
-  '@vercel/functions@4.0.7':
-    resolution: {integrity: sha512-Awj4HK0skKRqzhjaAbLFrPOvqhNXAdb6UARXLiu6mc9EVON62macRlgUrNthF6bUgxi7XdbjVNLo3llHi6OFhg==}
+  '@vercel/functions@4.0.8':
+    resolution: {integrity: sha512-RsywMiyBhqSvBKWfxjUL6V+jiwWknMReBg6+rQQQU3zEsG8jEzDbHWGc5ZV5zQsCUDpqjhQa+FdoUI3A6k9Azw==}
     engines: {node: '>= 22'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
@@ -495,10 +492,6 @@ packages:
 
   '@vercel/oidc@6.0.3':
     resolution: {integrity: sha512-fZ1vuZwhE7QKQgMJyyS4gb/cE8nWrQx1GdANKe6IoflYa0LwzC6PvUW2F3tWQkWMgKoEQ31ouZP6ZugBhKVsaA==}
-    engines: {node: '>= 22'}
-
-  '@vercel/oidc@6.0.7':
-    resolution: {integrity: sha512-PqpMfte/FAuhwsRyXIrhl/kGip2cYNqnBF9FjyxN3ixs5D03vwKMXIenOsRxvY+QtNC1/hyA3honabkqwAmujg==}
     engines: {node: '>= 22'}
 
   '@vercel/oidc@6.0.8':
@@ -1123,11 +1116,6 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.6
 
-  '@vercel/cli-config@0.6.3':
-    dependencies:
-      xdg-app-paths: 5.1.0
-      zod: 4.6.6
-
   '@vercel/cli-config@0.6.4':
     dependencies:
       xdg-app-paths: 5.1.0
@@ -1157,19 +1145,14 @@ snapshots:
       undici: 8.14.1
       zod: 4.6.7
 
-  '@vercel/functions@4.0.7':
+  '@vercel/functions@4.0.8':
     dependencies:
-      '@vercel/oidc': 6.0.7
+      '@vercel/oidc': 6.0.8
 
   '@vercel/oidc@6.0.3':
     dependencies:
       '@vercel/cli-config': 0.6.1
       '@vercel/cli-exec': 2.0.2
-
-  '@vercel/oidc@6.0.7':
-    dependencies:
-      '@vercel/cli-config': 0.6.3
-      '@vercel/cli-exec': 2.0.4
 
   '@vercel/oidc@6.0.8':
     dependencies:
