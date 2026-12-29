@@ -19,8 +19,8 @@
 .scene3d-legend li{display:flex;align-items:center;gap:5px;min-width:0}
 .scene3d-legend svg{flex-shrink:0}
 .scene3d-legend span{overflow-wrap:anywhere}
-.scene3d .scene3d-data{margin-top:12px;padding-top:7px}
-.scene3d-data summary{font-size:.8125rem}
+.scene3d details{margin-top:12px;padding-top:7px}
+.scene3d summary{font-size:.8125rem}
 .scene3d-table-wrap{overflow-x:auto;max-width:100%;margin-top:7px}
 .scene3d-data table{border-collapse:collapse;width:100%;font-size:.75rem;text-align:left;line-height:1.6}
 .scene3d-data caption{text-align:left;margin-bottom:7px;color:#53674b}
@@ -28,4 +28,4 @@
 .scene3d-data th{font-weight:550}
 .scene3d-data td{font-variant-numeric:tabular-nums}
 .scene3d .scene3d-render-note{margin-top:12px}
-@media(max-width:600px){.scene3d-controls{grid-template-columns:1fr;gap:5px}.scene3d-buttons button{flex:1 1 125px}.scene3d-axis-key{display:block}.scene3d-axis-key li+li{margin-top:3px}}
+@media(max-width:600px){.scene3d-controls{grid-template-columns:1fr;gap:5px}.scene3d-buttons button{flex:auto}.scene3d-axis-key{display:block}.scene3d-axis-key li+li{margin-top:3px}}

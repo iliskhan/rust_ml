@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { cnnShiftComparison, SHIFT_FILTER } from './cnnShiftMath';
 import { PredictionExperiment } from './PredictionExperiment';
+import { signColor } from './sign-color';
 import { Range, TableScroll, fmt } from './ui';
 import { useLearningActive } from './learning-context';
 import './cnn-shift-lab.css';
@@ -15,7 +16,7 @@ function Grid({ label, values, scale = 1, marked, onSelect }: { label: string; v
   return <TableScroll label={label} className="cnn-shift-grid-scroll">
     <table className="data-table"><caption>{label}</caption><thead><tr><th scope="col">y\x</th>{values[0]?.map((_, x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
       <tbody>{values.map((row, y) => <tr key={y}><th scope="row">{y}</th>{row.map((value, x) => <td key={x} className={marked?.(y, x) ? 'cnn-shift-marked' : undefined}
-        style={{ backgroundColor: value === 0 ? undefined : `rgba(${value > 0 ? '39, 105, 78' : '183, 93, 36'}, ${0.28 * Math.min(1, Math.abs(value) / scale)})` }}>
+        style={{ backgroundColor: signColor(value, scale) }}>
         {onSelect ? <button type="button" aria-label={`${label}, y=${y}, x=${x}, значение ${fmt(value)}`} aria-pressed={!!marked?.(y, x)} onClick={() => onSelect(y, x)}>{fmt(value, 2)}</button> : <>{fmt(value, 2)}{marked?.(y, x) ? ' ◂' : ''}</>}
       </td>)}</tr>)}</tbody></table>
   </TableScroll>;
@@ -52,7 +53,7 @@ function ShiftLab({ active: _active }: { active: boolean }) {
     <p className="note">Каждая кнопка задаёт сдвиг от исходного узора; сейчас Δx={cells}. Освободившиеся ячейки заполнены нулями,
       выходящие справа значения обрезаны. У изображения 7×7 координаты x — столбец, y — строка, с 0.
       Вход и выходы имеют собственные сетки; шаг сетки выхода во входных ячейках: {stride}.</p>
-    <p className="note cnn-shift-scale"><span className="cnn-shift-positive">Зелёный: +</span>; <span className="cnn-shift-negative">оранжевый: −</span>; 0 без заливки.
+    <p className="note cnn-shift-scale"><span className="cnn-shift-positive">Зелёное — больше нуля</span>, <span className="cnn-shift-negative">коричневое — меньше</span>, белое — ноль.
       Насыщенность пропорциональна модулю: общая шкала двух входов 0…{fmt(inputScale)}, всех выходов и разности −{fmt(outputScale)}…+{fmt(outputScale)}.
       Числа сохраняют точные значения; рамки обозначают выбранные окна или ячейки.</p>
     <div className="cnn-shift-matrices">

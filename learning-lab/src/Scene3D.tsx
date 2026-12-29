@@ -5,12 +5,11 @@ import { axisBehind, buildSceneGeometry, dragAngles, inCube, normalizePoint, pro
 import './scene3d.css';
 
 const initialCamera = { yaw: 35, pitch: 25, zoom: 1 };
-const axisNames = ['X', 'Y', 'Z'];
 const axisColors = ['#27694e', '#9f4a19', '#6a52a0'];
 // One shared array: a new [] on every render would defeat the geometry memo.
 const EMPTY: never[] = [];
 
-export default function Scene3D({ title, description, axes, surfaces = EMPTY, lines = EMPTY, points = EMPTY, showLegend = true }: Scene3DProps) {
+export default function Scene3D({ title, description, axes, axisNames = ['X', 'Y', 'Z'], surfaces = EMPTY, lines = EMPTY, points = EMPTY, showLegend = true }: Scene3DProps) {
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; yaw: number; pitch: number; touch: boolean } | null>(null);
@@ -121,20 +120,20 @@ export default function Scene3D({ title, description, axes, surfaces = EMPTY, li
         </g>
       </svg>}
     </div>
+    <div className="scene3d-buttons">
+      <button onClick={() => setCamera({ yaw: 0, pitch: 0, zoom: 1 })}>{`Спереди · ${axisNames[0]}–${axisNames[2]}`}</button>
+      <button onClick={() => setCamera({ yaw: 0, pitch: 90, zoom: 1 })}>{`Сверху · ${axisNames[0]}–${axisNames[1]}`}</button>
+      <button onClick={() => setCamera(initialCamera)}>Сбросить вид</button>
+    </div>
     <ul className="scene3d-axis-key">{axes.map((axis, i) => <li key={i}><strong>{axisNames[i]}</strong> — {axis.label}: {fmt(axis.min)}…{fmt(axis.max)}</li>)}</ul>
     <p className="scene3d-note">{axes.every(axis => axis.max - axis.min === axes[0].max - axes[0].min)
       ? 'Масштаб единицы одинаков на всех осях. Проекция на экран искажает видимые длины и углы; сравнивайте исходные числа.'
       : 'Оси масштабируются независимо. По видимым углам и длинам нельзя сравнивать исходные величины.'}</p>
-    <div className="scene3d-controls">
+    <details><summary>Повернуть точнее</summary><div className="scene3d-controls">
       <Range label="Поворот, °" value={camera.yaw} min={-180} max={180} step={1} onChange={yaw => setCamera(current => ({ ...current, yaw }))} />
       <Range label="Наклон, °" value={camera.pitch} min={-85} max={90} step={1} onChange={pitch => setCamera(current => ({ ...current, pitch }))} />
       <Range label="Масштаб" value={camera.zoom} min={.65} max={1.8} step={.05} onChange={zoom => setCamera(current => ({ ...current, zoom }))} />
-    </div>
-    <div className="scene3d-buttons">
-      <button onClick={() => setCamera(initialCamera)}>Сбросить вид</button>
-      <button onClick={() => setCamera({ yaw: 0, pitch: 0, zoom: 1 })}>Спереди · X–Z</button>
-      <button onClick={() => setCamera({ yaw: 0, pitch: 90, zoom: 1 })}>Сверху · X–Y</button>
-    </div>
+    </div></details>
     <p className="scene3d-note">Мышь: перетаскивайте сцену. На сенсорном экране: движение вбок вращает, вверх и вниз прокручивает страницу. Все настройки доступны с клавиатуры через ползунки.</p>
     {camera.zoom > 1 && <p className="scene3d-note">При увеличении часть сцены может выйти за рамку. «Сбросить вид» вернёт её целиком.</p>}
     {geometry.outside > 0 && <p className="scene3d-note">Часть данных выходит за диапазон осей: линии и поверхности отсечены на границах, внешние точки скрыты.</p>}
@@ -143,7 +142,7 @@ export default function Scene3D({ title, description, axes, surfaces = EMPTY, li
       <svg viewBox="0 0 24 16" width="24" height="16" aria-hidden="true">{item.kind === 'surface' ? <rect x="4" y="3" width="16" height="10" fill={item.color} fillOpacity=".7" /> : item.kind === 'line' ? <line x1="1" x2="23" y1="8" y2="8" stroke={item.color} strokeWidth="2.5" strokeDasharray={'dashed' in item && item.dashed ? '5 3' : undefined} /> : 'shape' in item && item.shape === 'triangle' ? <path d="M12,2l6,11H6Z" fill={'hollow' in item && item.hollow ? 'var(--paper)' : item.color} stroke={item.color} /> : <circle cx="12" cy="8" r="4" fill={'hollow' in item && item.hollow ? 'var(--paper)' : item.color} stroke={item.color} />}</svg>
       <span>{item.name}{'dashed' in item && item.dashed ? ' · пунктир' : ''}</span></li>)}</ul>}
     {points.length > 0 && !geometry.error && <details className="scene3d-data"><summary>Координаты отмеченных точек ({Math.min(24, points.length)}{points.length > 24 ? ` из ${points.length}` : ''})</summary>
-      <TableScroll label="Координаты отмеченных точек" className="scene3d-table-wrap"><table><caption>Исходные значения до масштабирования осей. {points.length > 24 ? 'Показаны первые 24 точки.' : 'Все отмеченные точки.'}</caption><thead><tr><th scope="col">Точка</th>{axisNames.map(name => <th scope="col" key={name}>{name}</th>)}<th scope="col">В диапазоне</th></tr></thead><tbody>{points.slice(0, 24).map((point, i) => {
+      <TableScroll label="Координаты отмеченных точек" className="scene3d-table-wrap"><table><caption>Исходные значения до масштабирования осей. {points.length > 24 ? 'Показаны первые 24 точки.' : 'Все отмеченные точки.'}</caption><thead><tr><th scope="col">Точка</th>{axisNames.map((name, i) => <th scope="col" key={i}>{name}</th>)}<th scope="col">В диапазоне</th></tr></thead><tbody>{points.slice(0, 24).map((point, i) => {
         const position = normalizePoint(point.position, axes);
         return <tr key={i}><th scope="row">{point.name}</th>{point.position.map((value, j) => <td key={j}>{fmt(value, 4)}</td>)}<td>{!position ? 'Нет: нечисловое значение' : inCube(position) ? 'Да' : 'Нет'}</td></tr>;
       })}</tbody></table></TableScroll></details>}
