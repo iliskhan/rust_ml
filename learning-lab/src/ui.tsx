@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { answerFeedback } from './animationInteraction.ts';
 import { autoDomain, axisTicks, fitTicks, linePath, seriesDashes, type ChartPoint } from './chartScale.ts';
 import { exact, fmt, outOfRange, plural } from './format.ts';
@@ -8,9 +8,9 @@ import './chart-data.css';
 
 export { exact, fmt, fmtPlain, fmtVector, percent, plural, trainingStatus } from './format.ts';
 
-/** `slider={false}` leaves only the number field: a range such as all 32-bit seeds has more values than a slider has pixels. */
-export function Range({ label, value, min, max, step = 0.1, slider = true, onChange }: {
-  label: string; value: number; min: number; max: number; step?: number; slider?: boolean; onChange: (n: number) => void;
+/** `slider={false}` leaves only the number field: a range such as all 32-bit seeds has more values than a slider has pixels. `tone` is the data colour --d1…--d4 of the quantity. */
+export function Range({ label, value, min, max, step = 0.1, slider = true, tone, onChange }: {
+  label: string; value: number; min: number; max: number; step?: number; slider?: boolean; tone?: 1 | 2 | 3 | 4; onChange: (n: number) => void;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
     setInvalid(false);
     if (next !== value) onChange(next);
   }
-  return <div className="range-control">
+  return <div className={tone ? 'range-control range-control-toned' : 'range-control'} style={tone && { '--tone': `var(--d${tone})` } as CSSProperties}>
     <span className="range-control-heading">
       <label htmlFor={id}>{label}</label>
       {/* A computed value can have 16 digits. The field shows six decimals; the model keeps them all, because only a draft is committed. */}
