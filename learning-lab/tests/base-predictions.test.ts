@@ -90,12 +90,25 @@ test('the final question stands above the summary, which holds its answer', asyn
 
 test('the task line above the sliders has an answer inside their ranges', async () => {
   const output = (w1: number, b: number) => activate(linear([[2, 3]], [[w1, 1]], [b])[0][0], 'relu');
-  assert.ok(output(2, -2) > 0, 'with the basket a is never zero, and the line says so');
-  assert.deepEqual([output(-2, 1), output(-2, 1.1) > 0], [0, true]);
-  assert.match(await render('Foundations', 'NeuronLesson'), /С числами корзины из начала урока такого места нет: сначала поставьте вес w₁ = −2\./);
+  assert.ok(output(2, -2) > 0, 'with the basket b alone never gives zero, so the basket has its own task');
+  assert.deepEqual([output(2, 1), +output(-1.9, 1).toFixed(9), output(-2, 1)], [8, .2, 0]);
+  const start = (b: number) => activate(linear([[1, 2]], [[.8, -.4]], [b])[0][0], 'relu');
+  assert.deepEqual([start(0), start(.1) > 0], [0, true], 'the other text, with the first numbers of the lab');
+  assert.match(await render('Foundations', 'NeuronLesson'), /<strong>Попробуйте\.<\/strong> Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля\.<\/p>/);
+  // The basket task asks to move w₁, so w₁ must not switch it off.
+  const source = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8');
+  assert.match(source, /const basketTask = x1 === 2 && x2 === 3 && w2 === 1 && bias === 1 && kind === 'relu'\r?\n/);
+  assert.match(source, /<\/strong> \{basketTask \? 'Корзина даёт 8\. Двигайте вес w₁ влево\. При каком w₁ выход станет нулём\?' : /);
   const zeros = Array.from({ length: 61 }, (_, i) => (i - 30) / 10).filter(w => sharedGraph(1, w, 2).values.loss < 1e-12);
   assert.deepEqual(zeros, [-2, 1]);
   assert.match(await render('Foundations', 'BackpropLesson'), /Поставьте x = 1 и y = 2\. Двигайте только вес w и найдите два места, где потеря L равна нулю\./);
+});
+
+test('the live neuron stands between the definition and the film, and its task has two answers', async () => {
+  const html = await render('Foundations', 'NeuronLesson');
+  assert.match(html, /заменяет нулём\.<\/p><div class="stage live-neuron">[^]*Сделайте сумму равной 8\. Есть два способа\. Какие веса подошли\?[^]*Это новый пример: входы 3 и 2\.[^]*id="neuron-part-1"/);
+  const weights = [-3, -2, -1, 0, 1, 2, 3];
+  assert.deepEqual(weights.flatMap(w1 => weights.map(w2 => [w1, w2])).filter(w => linear([[3, 2]], [w], [1])[0][0] === 8), [[1, 2], [3, -1]]);
 });
 
 test('the check of an action task stands after its lab, and its live region is there before the first message', async () => {
@@ -125,8 +138,8 @@ test('the greeting opens only after a mission and its basket gives 8', async () 
   stored = null;
   assert.match(attributes, /open=""/);
   assert.ok(html.replace(/<[^>]*>/g, '').includes('2 яблока по 2 балла, 3 груши по 1 баллу, добавка 1. Итог: 2 × 2 + 3 × 1 + 1 = 8.'));
-  assert.match(html, /<tr><th scope="row">добавка<\/th><td>смещение<\/td><td>b<\/td><\/tr>/);
-  // The button leads to the task with the warning, not to the sliders below it, where the sticky row hides both.
+  assert.match(html, /<tr><th scope="row">добавка<\/th><td>смещение<\/td><td>b<\/td><td>1<\/td><\/tr>/);
+  // The button leads to the basket task, not to the sliders below it, where the sticky row hides both.
   assert.match(readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8'), /onBasket=.*focusLessonSection\('neuron-task'\)[^]*<p id="neuron-task"[^>]*tabIndex=\{-1\}><strong>Попробуйте/);
   const basket = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8').match(/onBasket=.*?apply\(\{ x1: (\d), x2: (\d), w1: (\d), w2: (\d), bias: (\d), kind: 'relu' \}\)/)!.slice(1).map(Number);
   assert.deepEqual(basket, [2, 3, 2, 1, 1]);
