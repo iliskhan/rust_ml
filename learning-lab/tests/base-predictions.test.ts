@@ -6,6 +6,7 @@ import { createElement as h, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer, type Plugin, type ViteDevServer } from 'vite';
 import { activate, linear, mse, optimizerStep, createOptimizerState, quadratic, sharedGraph } from '../src/math.ts';
+import { neuronHeight } from '../src/lessonSceneMath.ts';
 import type { PredictionResult } from '../src/PredictionExperiment.tsx';
 
 type Shown = { question: string; options: string[]; unsure?: string; headingLevel?: number; run: (prediction: number) => PredictionResult };
@@ -54,9 +55,10 @@ for (const { file, name, right, before, after, lab, shows } of lessons) test(`${
   assert.deepEqual([unsure, headingLevel], ['Пока не знаю', 3]);
   // Prediction, then the task with a check (not in the optimizer lesson), then the task line and the sliders.
   assert.match(html, file === 'Experiments' ? /\[prediction\]<p class="lesson-intro"><strong>Попробуйте\.<\/strong>/ : /\[prediction\]<section class="action-exercise"/);
-  assert.match(html, /<strong>Попробуйте\.<\/strong> [^<]+<\/p><div class="lab-grid">/);
+  assert.match(html, name === 'LossLesson' ? /<div class="lab-grid"><section class="panel"><h3 [^>]*>[^<]+<\/h3><p><strong>Попробуйте\.<\/strong> [^<]+<\/p>/ : /<strong>Попробуйте\.<\/strong> [^<]+<\/p><div class="lab-grid">/);
   const results = options.map((_, choice) => run(choice)), guess = run(-1);
   assert.deepEqual(results.map(result => result.correct), options.map(option => option === right));
+  if (file === 'Foundations') assert.deepEqual([...new Set([...results, guess].map(result => options[result.right ?? -1]))], [right], 'the result names what happened, also without a guess');
   assert.deepEqual([...results, guess].filter(result => result.before !== before || result.after !== after), []);
   assert.ok([...results, guess].every(result => result.explanation), question);
   assert.ok(results.every(result => result.explanation !== guess.explanation));
@@ -110,6 +112,30 @@ test('the live neuron stands between the definition and the film, and its task h
   assert.match(html, /заменяет нулём\.<\/p><div class="stage live-neuron">[^]*Сделайте сумму равной 8\. Есть два способа\. Какие веса подошли\?[^]*Это новый пример: входы 3 и 2\.[^]*id="neuron-part-1"/);
   const weights = [-3, -2, -1, 0, 1, 2, 3];
   assert.deepEqual(weights.flatMap(w1 => weights.map(w2 => [w1, w2])).filter(w => linear([[3, 2]], [w], [1])[0][0] === 8), [[1, 2], [3, -1]]);
+});
+
+// Seen in a browser with real keys: every slider changes the picture at 320, 390 and 1280 px, and at 390×844 the picture stays in view.
+test('the picture of a lab stands between its panels with a status of its own, and the line «Сейчас» repeats the result', async () => {
+  const neuron = await render('Foundations', 'NeuronLesson'), loss = await render('Foundations', 'LossLesson'), status = '<p class="visually-hidden" role="status"></p></div>';
+  assert.match(neuron, new RegExp(`Сейчас: z = <strong>0,5</strong> → a = <strong>0,5</strong></p><button[^>]*>[^<]*</button></div></section><div class="lab-stage"><svg class="neuron-figure" role="img" aria-label="Три стрелки на числовой оси: 0,8, −0,8 и 0,5\\. Сумма 0,5, выход 0,5\\.">[^]*?</svg>${status}<section class="panel"><h3 id="neuron-result"`));
+  assert.match(neuron, /<details><summary>Тот же расчёт таблицей<\/summary><table/);
+  assert.match(loss, new RegExp(`</section><div class="lab-stage"><div class="mse-squares">[^]*?MSE = \\(0,25 \\+ 0,25 \\+ 1\\) / 3 = 0,5</p>[^]*?${status}<section class="panel">`));
+  assert.match(loss, /Сейчас: MSE = <strong>0,5<\/strong><\/p><div class="formula">[^]*?L = \(0,25 \+ 0,25 \+ 1\) \/ 3 = 0,5<\/div>/);
+  assert.match(loss, new RegExp(`Сейчас: BCE = <strong>0,356675</strong></p>[^]*?<div class="lab-stage lab-stage-loose"><div class="chart">[^]*?${status}`));
+  assert.equal((-Math.log(.7)).toFixed(6), '0.356675');
+});
+
+test('the parts and the summary of the three lessons are level 2, and no level is skipped', async () => {
+  for (const [name, ids] of [['NeuronLesson', ['neuron-part-1', 'neuron-part-2', 'neuron-batch', 'neuron-summary']], ['LossLesson', ['loss-part-1', 'loss-part-2', 'loss-summary']], ['BackpropLesson', ['backprop-part-1', 'backprop-check', 'backprop-summary']]] as const) {
+    const html = await render('Foundations', name), levels = [...html.matchAll(/<h([1-6])\b/g)].map(match => Number(match[1]));
+    assert.deepEqual([...html.matchAll(/<h2\b[^>]*? id="([^"]+)"/g)].map(match => match[1]), ids);
+    assert.deepEqual(levels.filter((level, i) => level > (levels[i - 1] ?? 1) + 1), [], name);
+  }
+});
+
+test('the fixed height of the neuron surface holds every ReLU output of the sliders', () => {
+  assert.equal(neuronHeight(3, 3, 2, 2, 2, 'relu'), 14);
+  assert.match(readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8'), /max:kind==='relu'\?14:1\}\]\} axisNames=\{\['x₁','x₂','a'\]\}/);
 });
 
 test('the check of an action task stands after its lab, and its live region is there before the first message', async () => {
