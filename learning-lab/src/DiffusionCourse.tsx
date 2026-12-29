@@ -5,6 +5,7 @@ import { practiceChapter } from './practice/placement';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ConceptLink, useLearningActive } from './learning-context';
 import { Chart, Exercise, Range, TableScroll, fmt, trainingStatus } from './ui';
+import { LabStage } from './LabStage';
 import { Scene3D } from './ThreeD';
 import { diffusionDensityScene } from './generativeSceneMath';
 import {
@@ -52,6 +53,7 @@ function ForwardLesson({ filmState, setFilmModel, pauseFilm, schedule }: { sched
   const [t, setT] = useState(24), [x0, setX0] = useState(1.5), [epsilon, setEpsilon] = useState(-0.8), [seed, setSeed] = useState(17);
   const [showDensityScene, setShowDensityScene] = useState(false);
   const bar = schedule.alphaBar[t], signal = Math.sqrt(bar) * x0, noise = Math.sqrt(1 - bar) * epsilon;
+  const groups = `Центры групп: ±${fmt(Math.sqrt(bar) * DATA_MEAN)}. Их стандартное отклонение: ${fmt(Math.sqrt(bar * DATA_STD ** 2 + 1 - bar))}.`;
   const path = useMemo(() => forwardTrajectory(x0, schedule, seed), [x0, schedule, seed]);
   return <><p className="dc-idea">Сначала научимся портить данные предсказуемым способом. Наши данные — одно число: чаще около −1,5 или +1,5. На каждом шаге его немного сжимаем к нулю и добавляем <ConceptLink concept="gaussian">гауссов шум</ConceptLink>. Две группы постепенно смешиваются.</p>
     <GenerativeTopicFilm slug="diffusionforward" current={{ before: filmState, t, x0, epsilon, seed }} update={value => { setFilmModel(value.before, true); setT(value.t); setX0(value.x0); setEpsilon(value.epsilon); setSeed(value.seed); }} fixed={{ before: null, t:24, x0:1.5, epsilon:-.8, seed:17 }} onPlayback={pauseFilm} /><h3 id="diffusionforward-lab" tabIndex={-1}>Ваш опыт</h3>
@@ -64,9 +66,10 @@ function ForwardLesson({ filmState, setFilmModel, pauseFilm, schedule }: { sched
       <p className="formula">xₜ = √ᾱₜ · x₀ + √(1−ᾱₜ) · ε<br />= {fmt(Math.sqrt(bar))} × {fmt(x0)} + {fmt(Math.sqrt(1 - bar))} × {fmt(epsilon)}</p>
       <p>ε — обычное число из N(0,1); его стандартное отклонение равно 1. Множитель √(1−ᾱₜ) задаёт масштаб добавленного шума. Ползунок выбирает пример ε вручную.</p>
       <Numbers items={[{ label: 'αₜ · один шаг', value: schedule.alpha[t] }, { label: 'ᾱₜ · накопленный сигнал', value: bar }, { label: 'Условная дисперсия', value: 1 - bar }]} />
-    </section><section className="panel"><h4>Что происходит со всеми данными</h4>
+    </section><LabStage loose now={groups}>
       <Chart series={[{ name: 'Чистые данные q₀', points: curve(x => noisyDataDensity(x, 0, schedule)), dashed: true }, { name: `Зашумлённые qₜ, t=${t}`, points: curve(x => noisyDataDensity(x, t, schedule)), color: '#a45b27' }]} xLabel="Значение x" yLabel="Плотность" xDomain={[-4, 4]} yDomain={[0, 1]} />
-      <p className="dc-answer">Центры групп: ±{fmt(Math.sqrt(bar) * DATA_MEAN)}. Их стандартное отклонение: {fmt(Math.sqrt(bar * DATA_STD ** 2 + 1 - bar))}.</p>
+    </LabStage><section className="panel"><h4>Что происходит со всеми данными</h4>
+      <p className="dc-answer">{groups}</p>
       <p>Кривая показывает распределение всех возможных примеров, поэтому ползунки x₀ и ε её не меняют. Высота — плотность, а <ConceptLink concept="probability">вероятность</ConceptLink> интервала равна площади под кривой.</p>
       <p className="note">Данные: ½ N(−1,5; 0,28²) + ½ N(+1,5; 0,28²). В N(μ; σ²) второе число — дисперсия. При t=64 распределение близко к N(0,1), но при конечном ᾱₜ&gt;0 совпадение не точное.</p>
     </section></div>

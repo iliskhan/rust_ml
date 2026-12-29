@@ -59,6 +59,15 @@ export function explanationAnchor(lessonId: string, topicId: string | null) {
   return anchors[lessonId]?.[topicChapter(lessonId, topicId)];
 }
 
+/** The chapters of #network in reading order. The first place is the topic that the address of the chapter names. */
+export const networkChapters = [
+  { title: 'XOR по шагам', heading: 'network-xor', places: ['unit.network.xor'] },
+  { title: 'Граница на своих данных', heading: 'boundary-example', places: ['unit.network.boundary', 'unit.network.split', 'boundary-experiment'] },
+  { title: 'Что видит скрытый слой', heading: 'network-hidden-layer', places: ['unit.network.representations', 'network-representations'] },
+  { title: 'Честная проверка', heading: 'network-final-check', places: ['unit.network.diagnostics', 'boundary-lesson-diagnostics', 'boundary-final-evaluation'] },
+];
+export const networkChapter = (topicOrAnchor: string) => networkChapters.findIndex(({ heading, places }) => heading === topicOrAnchor || places.includes(topicOrAnchor));
+
 export function openExplanation(event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; currentTarget: HTMLAnchorElement; preventDefault: () => void }) {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();

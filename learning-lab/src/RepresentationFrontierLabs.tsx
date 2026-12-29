@@ -1,6 +1,7 @@
 import { useFrontierFilm } from './FrontierTopicFilms';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Chart, Range, TableScroll, fmt } from './ui';
+import { LabStage } from './LabStage';
 import { PredictionExperiment } from './PredictionExperiment';
 import { Scene3D, type SceneAxes, type Vec3 } from './ThreeD';
 import {
@@ -53,9 +54,11 @@ export function ClipLab() {
         <p className="formula">sᵢⱼ = zᵢ · tⱼ / τ<br />L = (CE по строкам + CE по столбцам) / 2<br />Цель каждой строки и каждого столбца — совпадающая пара на диагонали.</p>
         <p>||θ − θ₀||₂ = {fmt(parameterChange, 5)}; обучаемых весов 27 + 12 = 39. Используются аналитические градиенты, включая производную нормировки.</p>
       </section>
+      <LabStage loose>
+        <Chart xLabel="Шаг SGD (индекс)" yLabel="Симметричный contrastive CE" series={[{ name: 'Текущая температура', points: trained.history.map(h => ({ x: h.step, y: h.loss })) }]} />
+      </LabStage>
       <section className="panel"><h4>До и после обучения</h4>
         <Table label="Контрастивная ошибка и поиск"><table className="data-table"><caption>Фиксированные четыре пары</caption><thead><tr><th scope="col">Состояние</th><th scope="col">L</th><th scope="col">Картинка → текст</th><th scope="col">Текст → картинка</th></tr></thead><tbody>{[['Начало', before], ['Сейчас', current]].map(([name, metrics]) => { const m = metrics as typeof current; return <tr key={name as string}><th scope="row">{name as string}</th><td>{fmt(m.loss, 6)}</td><td>{m.imageAccuracy * 4} / 4</td><td>{m.textAccuracy * 4} / 4</td></tr>; })}</tbody></table></Table>
-        <Chart xLabel="Шаг SGD (индекс)" yLabel="Симметричный contrastive CE" series={[{ name: 'Текущая температура', points: trained.history.map(h => ({ x: h.step, y: h.loss })) }]} />
       </section>
     </div>
     <section className="panel"><h4>Все совпадения и один поисковый запрос</h4>
