@@ -1,23 +1,10 @@
 /* styles.css is loaded after this file, so a rule that changes one of its rules needs a longer selector. */
-.landing-entries{display:grid;gap:12px;margin-top:16px}
 .landing-entries>*{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:44px;padding:14px 18px;border:1px solid var(--field-border);border-radius:9px;background:var(--paper);color:var(--deep);font-size:.875rem;font-weight:400;line-height:1.5;text-align:left;text-decoration:none;overflow-wrap:anywhere}
 .landing-entries strong{font-size:1.125rem;font-weight:600;line-height:1.35}
-.landing-entries>:hover{background:var(--soft);border-color:var(--deep)}
-.landing-entries>:first-child{border-color:var(--deep);background:var(--deep);color:#fffefa}
-.landing-entries>:first-child:hover{background:var(--green)}
-.landing-entries+.hero-secondary{font-size:.875rem}
-@media(min-width:1000px){.landing-entries{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
-/* A shorter hero keeps the entries in the first screen of a phone. */
-@media(max-width:560px){
-  .overview-hero.overview-hero{padding:18px 20px}
-  .overview-hero .hero-kicker{display:none}
-  .overview-hero.overview-hero h2{margin-top:0;font-size:1.3125rem}
-  .landing-entries{gap:10px;margin-top:12px}
-  .landing-entries>*{padding:11px 16px}
-}
 .lesson-route{margin-top:6px;font-size:.875rem;color:var(--muted)}
-.lesson-meta{margin-top:14px;padding:0 16px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
-.lesson-meta summary{width:auto;padding-block:11px;font-size:.875rem;line-height:1.6}
+.lesson-meta{margin-top:14px}
+/* The size of the fold that follows it in #neuron. */
+.lesson-meta summary{font-size:clamp(.8125rem,2vw,.9375rem)}
 .lesson-meta dl{margin:0;padding-bottom:14px;font-size:.875rem;line-height:1.6}
 .lesson-meta dt{color:var(--muted)}
 .lesson-meta dd{margin:0 0 10px}

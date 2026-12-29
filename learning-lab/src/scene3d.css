@@ -13,7 +13,6 @@
 .scene3d .scene3d-note{font-size:.75rem;line-height:1.65;color:#53674b;margin-top:9px}
 .scene3d-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;margin-top:15px}
 .scene3d-controls .range-control>span{display:flex;justify-content:space-between;gap:6px;align-items:center;line-height:1.5}
-.scene3d-controls .range-control output{font-size:.75rem;flex-shrink:0}
 .scene3d-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .scene3d-buttons button{font-size:.75rem;padding:8px 11px;min-height:44px}
 .scene3d-legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 17px;margin:13px 0 0;padding:0;font-size:.75rem;line-height:1.55;color:#3f573b}

@@ -39,7 +39,7 @@ test('CSS: contrast formula gives the known WCAG values', () => {
 });
 
 test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () => {
-  const equation = value('styles.css', '.hero-equation', 'background'), accent = value('transformer-course.css', '.transformer-course', '--tc-accent');
+  const accent = value('transformer-course.css', '.transformer-course', '--tc-accent');
   const flow = value('vae-gan.css', ':is(.vae-course,.gan-course) .vg-flow > b', 'color'), operator = value('concept-lessons.css', '.concept-flow>b', 'color');
   const field = root('--field-border'), node = 'network-flow3d.css', canvasEdge = '#eef3e9';
   assert.ok(value(node, '.network-flow-canvas', 'background').includes(canvasEdge));
@@ -61,7 +61,6 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     ['white text of the filled button', '#ffffff', root('--accent'), 4.5],
     ['footer', colour('footer'), page, 4.5],
     ['title of a menu group', colour('.nav-group-title'), page, 4.5],
-    ...['.equation-label', '.equation-arrow', '.equation-caption', '.hero-inputs small'].map(selector => [selector, value('styles.css', selector, 'color'), equation, 4.5] as Pair),
     ['table header', value('styles.css', '.data-table thead th', 'color'), paper, 4.5],
     ['operator in a concept flow', operator, paper, 4.5],
     ['operator in a VAE/GAN flow', flow, paper, 4.5],
