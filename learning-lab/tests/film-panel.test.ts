@@ -26,7 +26,7 @@ test('the film panel: caption line under the video, start card, closed new case 
     assert.match(html, /<span class="eyebrow">Новый случай<\/span>/)
     assert.match(renderToStaticMarkup(h(Exercise, { question: '?', options: ['1', '2'], correct: 0, explanation: '' })), /<span class="eyebrow">Проверьте себя<\/span>/)
 
-    // Only the two helpers are folded: the text version and the return of the settings stay in sight.
+    // Only the two helpers are folded: the text version and the return of the settings keep a place of their own.
     const help = html.slice(html.indexOf('<details class="film-service">'))
     assert.match(help, /^<details class="film-service"><summary>Помощь с видео<\/summary><button type="button">Видео не запускается\?<\/button><details><summary>Просмотр и возврат настроек<\/summary><p class="note">[^<]*<\/p><\/details><\/details>/)
     assert.doesNotMatch(html, /Ролик закончился/)
