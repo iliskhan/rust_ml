@@ -18,12 +18,17 @@
 .lesson-anchor{scroll-margin-top:24px}
 /* A focused control and a heading stop below the row. Without :has() only the headings do. */
 @media(min-height:561px){
-  .lesson-body>.lesson-outline{position:sticky;top:0;z-index:2}
+  .lesson-body>.lesson-outline{position:sticky;top:var(--bar-1);z-index:2}
   .lesson-anchor{scroll-margin-top:5rem}
   html:has(.lesson-body:not([hidden])>.lesson-outline){scroll-padding-top:5rem}
   html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-anchor{scroll-margin-top:0}
   /* The buttons of the row lie inside this padding, so without it a focus on them scrolls the page. */
   html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-outline button{scroll-margin-top:-5rem}
+}
+/* The same pair with the header row of a phone above. */
+@media(max-width:800px) and (min-height:561px){
+  html:has(.lesson-body:not([hidden])>.lesson-outline){scroll-padding-top:calc(5rem + var(--bar-1))}
+  html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-outline button{scroll-margin-top:calc(-5rem - var(--bar-1))}
 }
 .neuron-live-result{margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:7px}
 .neuron-live-result p{font-size:.9375rem;font-variant-numeric:tabular-nums}
