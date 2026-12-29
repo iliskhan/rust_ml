@@ -26,7 +26,7 @@ const contents = [
   { title: 'Генерация, графы и действия', ids: ['vae', 'gan', 'diffusion', 'gnn', 'rl'] },
 ];
 
-/** Chrome does not hyphenate Russian words by itself, and this one is wider than a narrow tile. */
+/** This word is wider than a narrow tile, and with `hyphens: auto` alone headless Chrome cut it without a hyphen. */
 const tileTitle = (id: string) => lessonTitle(id).replace('последовательности', 'последова\u00ADтель\u00ADности');
 
 function placeName(place: string) {
