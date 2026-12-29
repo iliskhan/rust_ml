@@ -55,7 +55,7 @@ for (const { file, name, right, before, after, lab, shows } of lessons) test(`${
   assert.deepEqual([unsure, headingLevel], ['Пока не знаю', 3]);
   // Prediction, then the task with a check (not in the optimizer lesson), then the task line and the sliders.
   assert.match(html, file === 'Experiments' ? /\[prediction\]<p class="lesson-intro"><strong>Попробуйте\.<\/strong>/ : /\[prediction\]<section class="action-exercise"/);
-  assert.match(html, name === 'LossLesson' ? /<div class="lab-grid"><section class="panel"><h3 [^>]*>[^<]+<\/h3><p><strong>Попробуйте\.<\/strong> [^<]+<\/p>/ : /<strong>Попробуйте\.<\/strong> [^<]+<\/p><div class="lab-grid">/);
+  assert.match(html, ['LossLesson', 'BackpropLesson'].includes(name) ? /<div class="lab-grid"><section class="panel"><h3[^>]*>[^<]+<\/h3><p><strong>Попробуйте\.<\/strong> [^<]+<\/p>/ : /<strong>Попробуйте\.<\/strong> [^<]+<\/p><div class="lab-grid">/);
   const results = options.map((_, choice) => run(choice)), guess = run(-1);
   assert.deepEqual(results.map(result => result.correct), options.map(option => option === right));
   if (file === 'Foundations') assert.deepEqual([...new Set([...results, guess].map(result => options[result.right ?? -1]))], [right], 'the result names what happened, also without a guess');
@@ -116,13 +116,32 @@ test('the live neuron stands between the definition and the film, and its task h
 
 // Seen in a browser with real keys: every slider changes the picture at 320, 390 and 1280 px, and at 390×844 the picture stays in view.
 test('the picture of a lab stands between its panels with a status of its own, and the line «Сейчас» repeats the result', async () => {
-  const neuron = await render('Foundations', 'NeuronLesson'), loss = await render('Foundations', 'LossLesson'), status = '<p class="visually-hidden" role="status"></p></div>';
-  assert.match(neuron, new RegExp(`Сейчас: z = <strong>0,5</strong> → a = <strong>0,5</strong></p><button[^>]*>[^<]*</button></div></section><div class="lab-stage"><svg class="neuron-figure" role="img" aria-label="Три стрелки на числовой оси: 0,8, −0,8 и 0,5\\. Сумма 0,5, выход 0,5\\.">[^]*?</svg>${status}<section class="panel"><h3 id="neuron-result"`));
+  const neuron = await render('Foundations', 'NeuronLesson'), loss = await render('Foundations', 'LossLesson'), backprop = await render('Foundations', 'BackpropLesson'), status = '<p class="visually-hidden" role="status"></p></div>';
+  assert.match(neuron, new RegExp(`Сейчас: z = <strong>0,5</strong> → a = <strong>0,5</strong></p><button[^>]*>[^<]*</button></div></section><div class="lab-stage"><svg class="neuron-figure" role="img" aria-label="Три слагаемых на числовой оси: 0,8, −0,8 и 0,5\\. Сумма 0,5, выход 0,5\\.">[^]*?</svg>${status}<section class="panel"><h3 id="neuron-result"`));
   assert.match(neuron, /<details><summary>Тот же расчёт таблицей<\/summary><table/);
   assert.match(loss, new RegExp(`</section><div class="lab-stage"><div class="mse-squares">[^]*?MSE = \\(0,25 \\+ 0,25 \\+ 1\\) / 3 = 0,5</p>[^]*?${status}<section class="panel">`));
   assert.match(loss, /Сейчас: MSE = <strong>0,5<\/strong><\/p><div class="formula">[^]*?L = \(0,25 \+ 0,25 \+ 1\) \/ 3 = 0,5<\/div>/);
   assert.match(loss, new RegExp(`Сейчас: BCE = <strong>0,356675</strong></p>[^]*?<div class="lab-stage lab-stage-loose"><div class="chart">[^]*?${status}`));
   assert.equal((-Math.log(.7)).toFixed(6), '0.356675');
+  assert.match(backprop, new RegExp(`Сейчас: L = <strong>0,389</strong></p>[^]*?</section><div class="lab-stage lab-stage-loose"><div[^>]*><svg class="chart"[^]*?</svg></div>${status}<section class="panel">`));
+});
+
+test('#backprop opens with the live graph of its first example', async () => {
+  assert.match(await render('Foundations', 'BackpropLesson'), /влияния по разным путям складываются\.<\/p><div class="stage live-neuron lesson-opener">[^]*q = 3: q·q = 9, плюс q = 3\.[^]*Итого p = 12\.[^]*id="backprop-part-1"/);
+});
+
+test('every part ends with one shelf «По желанию», and its practice buttons name their topics', async () => {
+  const shelf = 'По желанию</h3>', scene = '<summary>3D: ', card = 'practice-closed', practice = [shelf, card], withScene = [shelf, scene, card];
+  for (const [name, parts, topics] of [
+    ['NeuronLesson', [withScene, practice, practice], ['сумма и смещение', 'активация', 'слой для пакета примеров']],
+    ['LossLesson', [withScene, practice], ['MSE', 'BCE']],
+    ['BackpropLesson', [practice, practice], ['два пути к одной ошибке', 'проверка градиента']],
+  ] as const) {
+    const html = await render('Foundations', name), chunks = html.split(/<h2\b/).slice(1, -1);
+    assert.deepEqual(chunks.map(chunk => chunk.match(/По желанию<\/h3>|<summary>3D: |practice-closed/g)), parts, name);
+    for (const chunk of chunks) assert.doesNotMatch(chunk.slice(chunk.indexOf(shelf)), /<video|type="range"|class="lab-/, name);
+    assert.deepEqual([...html.matchAll(/<button[^>]*>(Открыть практику.*?)<\/button>/g)].map(match => match[1].replace(/<[^>]*>/g, '')), topics.map(topic => `Открыть практику: ${topic}`));
+  }
 });
 
 test('the parts and the summary of the three lessons are level 2, and no level is skipped', async () => {

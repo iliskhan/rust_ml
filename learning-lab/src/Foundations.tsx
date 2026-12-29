@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { activate, activationDerivative, linear, mse, bceProbability, bceLogit, sharedGraph, finiteDifference } from './math'
 import type { Activation } from './math'
 import { Range, Chart, Exercise, fmt, fmtPlain } from './ui'
@@ -15,7 +16,7 @@ import { NEURON_PRACTICE_START, MSE_PRACTICE_START, BACKPROP_PRACTICE_START, che
 import { BackpropAnimation } from './BackpropAnimation'
 import { NeuronAnimation } from './NeuronAnimation'
 import { LiveNeuron, NeuronFigure } from './LiveNeuron'
-import { LossOpener, MseSquares } from './LessonOpener'
+import { BackpropOpener, LossOpener, MseSquares } from './LessonOpener'
 import { useAnimationExample } from './useAnimationExample'
 import { TopicAnimation } from './TopicAnimation'
 import activationFilm from '../animations/activations/fixture.json'
@@ -29,6 +30,14 @@ const partHeading = { className: 'lesson-anchor lesson-part', tabIndex: -1 }
 const summaryHeading = { className: 'lesson-anchor', tabIndex: -1, style: { fontSize: 'var(--t4)', lineHeight: 1.4, marginBottom: 14 } }
 // A short formula inside a sentence moves to the next line as a whole.
 const unbroken = { display: 'inline-block' }
+
+/** The end of a part: what a reader may skip. */
+function Shelf({ children }: { children: ReactNode }) {
+  return <div>
+    <h3 style={{ margin: 'var(--s5) 0 var(--s3)' }}>По желанию</h3>
+    {children}
+  </div>
+}
 
 const openedMissions = () => Object.keys(readFirstSteps().record.missions).length > 0
 
@@ -157,13 +166,15 @@ export function NeuronLesson() {
       </section>
     </div>
     </ActionExercise>
+    <Shelf>
     <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: два входа и высота ответа нейрона</summary>
       <p>Выберите место по двум входам. Высота показывает, что ответит нейрон именно там. Меняйте веса и смещение выше: наклон и граница реакции меняются. ReLU делает сгиб, а sigmoid и tanh плавно выходят на плато.</p>
       {sceneOpened && <Scene3D title="Поверхность ответа одного нейрона" description="Каждая точка имеет координаты x₁, x₂ и вычисленный выход a=activation(w₁x₁+w₂x₂+b). Третья ось — выход, а не новый вход." axes={[{label:'Вход x₁',min:-3,max:3},{label:'Вход x₂',min:-3,max:3},{label:'Выход a',min:kind==='tanh'?-1:0,max:kind==='relu'?14:1}]} axisNames={['x₁','x₂','a']} surfaces={[{name:activationNames[kind],rows:functionSurface([-3,3],[-3,3],(a,b)=>neuronHeight(a,b,w1,w2,bias,kind))}]} points={[{name:'Текущие входы',position:[x1,x2,output]}]} />}
       {kind === 'relu' && <p className="note">Высота оси a всегда 14, чтобы большие веса выглядели круче.</p>}
       <p className="note">Рядом остаются точные числа и плоский график активации. <ConceptLink concept="derivative">Производная</ConceptLink> объясняет местный наклон, а <ConceptLink concept="gradient">градиент</ConceptLink> собирает наклоны по обоим входам.</p>
     </details>
-    <PracticeSection lessonId="neuron" topicId="unit.neuron.affine" />
+    <PracticeSection lessonId="neuron" topicId="unit.neuron.affine" label="сумма и смещение" />
+    </Shelf>
     <h2 id="neuron-part-2" {...partHeading}>Часть 2. Активация: что выдать наружу</h2>
     <TopicAnimation film={activationFilm.lesson} videoRef={activationVideo} example={activationExample} onPlayback={()=>animationVideo.current?.pause()} />
     <section className="panel">
@@ -184,7 +195,7 @@ export function NeuronLesson() {
         <p>Сигмоида σ(z) = 1 / (1 + exp(−z)); σ′(z) = σ(z)(1 − σ(z)). tanh′(z) = 1 − tanh²(z). exp — экспонента. У сигмоиды и tanh большие по модулю входы дают маленькие производные.</p>
       </details>
     </section>
-    <PracticeSection lessonId="neuron" topicId="unit.neuron.activation" />
+    <Shelf><PracticeSection lessonId="neuron" topicId="unit.neuron.activation" label="активация" /></Shelf>
     <h2 id="neuron-batch" {...partHeading}>Часть 3. Несколько нейронов сразу</h2>
     <section className="panel">
       <p>Тот же расчёт для пакета и двух нейронов. Пакет (batch) — несколько примеров, обработанных вместе. Строки X — примеры; строки W — нейроны. Второй пример и второй нейрон фиксированы, первый использует ползунки.</p>
@@ -194,7 +205,7 @@ export function NeuronLesson() {
       </tbody></table>
       <details><summary>Почему W транспонирована?</summary><p>У X размер [пакет, входы], у W — [выходы, входы]. Транспонирование Wᵀ меняет строки и столбцы, поэтому [2, 2] · [2, 2] даёт [пакет, выходы]. b прибавляется к каждой строке. Это соглашение о хранении весов нужно проверять при работе с API.</p></details>
     </section>
-    <PracticeSection lessonId="neuron" topicId="unit.neuron.dense" />
+    <Shelf><PracticeSection lessonId="neuron" topicId="unit.neuron.dense" label="слой для пакета примеров" /></Shelf>
     <Exercise eyebrow="Проверьте себя" question="При z = −2 какой выход даёт ReLU?" options={['−2', '0', '2']} correct={1} explanation="ReLU оставляет положительную часть: max(0, −2) = 0. На отрицательной стороне её производная тоже равна 0." />
     <section className="panel lesson-summary">
       <h2 id="neuron-summary" {...summaryHeading}>Итог урока</h2>
@@ -267,7 +278,7 @@ export function LossLesson() {
         <h3 id="loss-mse-controls" className="lesson-anchor" tabIndex={-1}>MSE: насколько промахнулись числа</h3>
         <p><strong>Попробуйте.</strong> Двигайте только ŷ₃. Насколько вырастет MSE, если промах вырастет с 1 до 2?</p>
         <p>Средняя квадратичная ошибка (mean squared error, MSE) усредняет квадраты отклонений. Цели y = [1; 2; 3].</p>
-        <div className="controls">{predictions.map((value, i) => <Range key={i} label={`Предсказание ŷ${i + 1}, цель ${targets[i]}`} value={value} min={-1} max={5} step={0.1} onChange={next => setPredictions(current => current.map((item, index) => index === i ? next : item))} />)}</div>
+        <div className="controls">{predictions.map((value, i) => <Range key={i} label={`Предсказание ŷ${i + 1}, цель ${targets[i]}`} value={value} min={-1} max={5} step={0.1} tone={2} onChange={next => setPredictions(current => current.map((item, index) => index === i ? next : item))} />)}</div>
         <p className="lab-now">Сейчас: MSE {equals} <strong>{fmt(loss)}</strong></p>
         <div className="formula">L = (1/3) Σ(ŷᵢ − yᵢ)²<br />L = ({squared.terms.map(term => fmt(term)).join(' + ')}) / 3 {equals} {fmt(loss)}</div>
         <table className="data-table"><caption>Каждый вклад и градиент по предсказанию</caption><thead><tr><th scope="col">i</th><th scope="col">ŷ − y</th><th scope="col">(ŷ − y)²</th><th scope="col">∂L/∂ŷ</th></tr></thead><tbody>
@@ -277,19 +288,21 @@ export function LossLesson() {
       </section>
       <LabStage now={`Сейчас: MSE ${equals} ${fmt(loss)}`}><MseSquares targets={targets} predictions={predictions} /></LabStage>
       <section className="panel">
-        <h3>Предсказания рядом с целями</h3>
+        <h3>Итог MSE</h3>
         <p className="result">MSE {equals} <strong>{fmt(loss)}</strong></p>
         <p className="note">Большой промах штрафуется сильнее: ошибка 2 даёт квадрат 4, ошибка 1 — квадрат 1.</p>
       </section>
     </div>
     </ActionExercise>
     </div>
+    <Shelf>
     <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: чаша MSE для двух предсказаний</summary>
       <p>Двигаем первые два предсказания, третье удерживаем на его текущем значении. Внизу чаши первые два попали в цели 1 и 2. Если третье всё ещё ошибается, высота внизу останется больше нуля.</p>
-      {sceneOpened && <Scene3D title="Срез MSE по двум предсказаниям" description="Высота ((ŷ₁−1)²+(ŷ₂−2)²+(ŷ₃−3)²)/3. ŷ₃ берётся из ползунка выше и фиксируется во всём срезе. Это два предсказания и потеря, не поверхность всех весов сети." axes={[{label:'Предсказание ŷ₁',min:-1,max:5},{label:'Предсказание ŷ₂',min:-1,max:5},{label:'MSE',min:0,max:mseHeight(5,-1,predictions[2])}]} surfaces={[{name:'MSE · третье предсказание фиксировано',rows:functionSurface([-1,5],[-1,5],(a,b)=>mseHeight(a,b,predictions[2]))}]} points={[{name:'Текущие предсказания',position:[predictions[0],predictions[1],squared.loss]},{name:'Минимум этого среза',position:[1,2,mseHeight(1,2,predictions[2])]}]} />}
+      {sceneOpened && <Scene3D title="Срез MSE по двум предсказаниям" description="Высота ((ŷ₁−1)²+(ŷ₂−2)²+(ŷ₃−3)²)/3. ŷ₃ берётся из ползунка выше и фиксируется во всём срезе. Это два предсказания и потеря, не поверхность всех весов сети." axes={[{label:'Предсказание ŷ₁',min:-1,max:5},{label:'Предсказание ŷ₂',min:-1,max:5},{label:'MSE',min:0,max:mseHeight(5,-1,predictions[2])}]} axisNames={['ŷ₁','ŷ₂','L']} surfaces={[{name:'MSE · третье предсказание фиксировано',rows:functionSurface([-1,5],[-1,5],(a,b)=>mseHeight(a,b,predictions[2]))}]} points={[{name:'Текущие предсказания',position:[predictions[0],predictions[1],squared.loss]},{name:'Минимум этого среза',position:[1,2,mseHeight(1,2,predictions[2])]}]} />}
       <p className="note">Минимальная высота этого среза: {fmt(mseHeight(1,2,predictions[2]))}. Ползунки и таблица выше позволяют проверить числа без 3D.</p>
     </details>
-    <PracticeSection lessonId="loss" topicId="unit.loss.mse" />
+    <PracticeSection lessonId="loss" topicId="unit.loss.mse" label="MSE" />
+    </Shelf>
     <h2 id="loss-part-2" {...partHeading}>Часть 2. BCE — потеря для ответов «да или нет»</h2>
     <TopicAnimation film={bceFilm.lesson} videoRef={bceVideo} example={bceExample} onPlayback={()=>mseVideo.current?.pause()} />
     <section className="panel" onFocusCapture={pauseFilms} onPointerDownCapture={pauseFilms}>
@@ -326,7 +339,7 @@ export function LossLesson() {
         <p>Точность классификации (accuracy) — доля верных классов при выбранном пороге. Для y = 1 вероятности 0,51 и 0,99 обе дают правильный класс, но BCE ≈ 0,673 и 0,010. По одному верному классу нельзя заключить, что сеть уверенно обучилась.</p>
       </details>
     </section>
-    <PracticeSection lessonId="loss" topicId="unit.loss.bce" />
+    <Shelf><PracticeSection lessonId="loss" topicId="unit.loss.bce" label="BCE" /></Shelf>
     <Exercise eyebrow="Проверьте себя" question="Почему BCE от логита удобна при большом |z|?" options={['Она всегда равна accuracy', 'Она считает устойчивую формулу без ln округлённой вероятности', 'Она не зависит от истинного класса']} correct={1} explanation="Формула через логит избегает ln(0) из-за округления сигмоиды. Она всё равно зависит от метки и уверенности предсказания." />
     <section className="panel lesson-summary">
       <h2 id="loss-summary" {...summaryHeading}>Итог урока</h2>
@@ -388,7 +401,8 @@ export function BackpropLesson() {
 
   return <>
     <p className="lesson-intro">Обратный проход отвечает на вопрос: если чуть изменить одно число внутри расчёта, насколько изменится ошибка? Пример: <span style={unbroken}>p = q·q + q.</span> Число q участвует в расчёте дважды. При <span style={unbroken}>q = 3</span> получаем <span style={unbroken}>p = 3·3 + 3 = 12.</span> Увеличим q до 3,1: <span style={unbroken}>p = 3,1·3,1 + 3,1 = 12,71.</span> Число q выросло на 0,1, а p — на 0,71, примерно в 7 раз больше. Эта семёрка складывается из двух путей: 6 даёт q·q и 1 даёт q. Главное правило урока: влияния по разным путям складываются.</p>
-    <p className="note">Точные названия, когда понадобятся: <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>, <ConceptLink concept="gradient">градиент</ConceptLink>, <ConceptLink concept="chain-rule">правило цепочки</ConceptLink>.</p>
+    <BackpropOpener />
+    <p className="note" style={{ marginTop: 'var(--s4)' }}>Точные названия, когда понадобятся: <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>, <ConceptLink concept="gradient">градиент</ConceptLink>, <ConceptLink concept="chain-rule">правило цепочки</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'backprop-part-1', label: '1. Два пути' }, { id: 'backprop-check', label: '2. Проверка' }, { id: 'backprop-summary', label: 'Итог' }]} />
     <h2 id="backprop-part-1" {...partHeading}>Часть 1. Два пути к одной ошибке</h2>
     <BackpropAnimation videoRef={animationVideo} x={x} w={w} target={target} example={filmExample} />
@@ -415,20 +429,20 @@ export function BackpropLesson() {
       task="меняйте только w, нужна L&nbsp;<&nbsp;0,05. Потом пройдите до шага&nbsp;4."
       onStart={() => { const start = BACKPROP_PRACTICE_START; setX(start.x); setW(start.w); setTarget(start.target); setStep(start.step) }}
       check={() => checkBackpropPractice({ x, w, target, step })} stateKey={JSON.stringify([x, w, target, step])}>
-    <p className="lesson-intro"><strong>Попробуйте.</strong> Поставьте x = 1 и y = 2. Двигайте только вес w и найдите два места, где потеря L равна нулю.</p>
     <div className="lab-grid">
       <section className="panel">
         <h3>Один промежуточный узел, два пути</h3>
+        <p><strong>Попробуйте.</strong> Поставьте x = 1 и y = 2. Двигайте только вес w и найдите два места, где потеря L равна нулю.</p>
         <div className="controls">
           <Range label="Вход x" value={x} min={-2} max={2} step={0.1} onChange={value => resetOnChange(setX, value)} />
           <Range label="Вес w" value={w} min={-3} max={3} step={0.1} onChange={value => resetOnChange(setW, value)} />
           <Range label="Цель y" value={target} min={-2} max={4} step={0.1} onChange={value => resetOnChange(setTarget, value)} />
         </div>
+        <p className="lab-now">Сейчас: L = <strong>{show(loss)}</strong></p>
         <div className="formula">q = xw = ({show(x)})·({show(w)}) = {show(q)}<br />p = q² + q = {show(q * q)} + ({show(q)}) = {show(p)}<br />L = ½(p − y)² = ½({show(p)} − ({show(target)}))² = {show(loss)}</div>
         <p className="note">q — общий узел графа, p — предсказание, y — цель. Здесь потеря с коэффициентом ½: он сокращает двойку в производной квадрата.</p>
       </section>
-      <section className="panel">
-        <h3>Граф вычисления</h3>
+      <LabStage loose now={`Сейчас: L = ${show(loss)}`}>
         <div ref={graphRef} style={{ width: '100%', minWidth: 0 }}>
         <svg className="chart" viewBox={`0 0 ${graphWidth} ${graphHeight}`} width={graphWidth} height={graphHeight} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={`Вход x = ${show(x)} и вес w = ${show(w)} образуют q = ${show(q)}. От q идут две ветви: q в квадрате = ${show(q * q)} и q без изменения = ${show(q)}. Их сумма p = ${show(p)} сравнивается с целью y = ${show(target)} в потере L = ${show(loss)}.${step < 2 ? '' : ` Назад к q приходят вклады: ${branches[0].value} по ветви квадрата и ${branches[1].value} по ветви тождества.`}`}>
           <defs><marker id="backprop-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" /></marker></defs>
@@ -450,6 +464,9 @@ export function BackpropLesson() {
           <g fill="currentColor" textAnchor="middle" fontSize="12"><text x={nodes[2].x} y={vertical ? 209 : 104}>{vertical ? 'квадрат' : 'ветвь квадрата'}</text><text x={nodes[3].x} y={vertical ? 209 : 225}>{vertical ? 'тождество' : 'ветвь тождества'}</text></g>
         </svg>
         </div>
+      </LabStage>
+      <section className="panel">
+        <h3>Граф вычисления</h3>
         <p className="note">Оба прямоугольника, в которые ведут стрелки из q, используют одно и то же значение. На шагах 3 и 4 разбора рядом с этими стрелками стоят вклады двух ветвей в ∂L/∂q. Это ориентированный ациклический граф (DAG): стрелки не образуют цикл.</p>
       </section>
     </div>
@@ -473,7 +490,7 @@ export function BackpropLesson() {
     </section>
     </ActionExercise>
     </div>
-    <PracticeSection lessonId="backprop" topicId="unit.backprop.shared" />
+    <Shelf><PracticeSection lessonId="backprop" topicId="unit.backprop.shared" label="два пути к одной ошибке" /></Shelf>
     <h2 id="backprop-check" {...partHeading}>Часть 2. Проверка: чуть изменить и сравнить</h2>
     <section className="panel">
       <p>Проверка конечной разностью независимо оценивает наклон: немного увеличим и уменьшим параметр, каждый раз пересчитаем весь прямой проход. Остальные параметры остаются фиксированными.</p>
@@ -484,7 +501,7 @@ export function BackpropLesson() {
       </tbody></table>
       <p className="note">Маленькая разница подтверждает градиент в этой точке. Большое ε искажает наклон, слишком маленькое усиливает округление. Нулевой градиент в особой точке сам по себе не проверяет все ветви — сравните несколько x и w.</p>
     </section>
-    <PracticeSection lessonId="backprop" topicId="unit.backprop.check" />
+    <Shelf><PracticeSection lessonId="backprop" topicId="unit.backprop.check" label="проверка градиента" /></Shelf>
     <Exercise eyebrow="Проверьте себя" question="У q две исходящие ветви. Что делать с градиентами, пришедшими назад?" options={['Оставить последний', 'Сложить вклады обеих ветвей', 'Всегда перемножить вклады']} correct={1} explanation="Градиенты складываются в общем узле. Для p = q² + q получаем ∂L/∂q = (p − y)·(2q + 1)." />
     <section className="panel lesson-summary">
       <h2 id="backprop-summary" {...summaryHeading}>Итог урока</h2>
