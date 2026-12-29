@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { chapterTopic, explanationAnchor, explanationHref, lessonRoute, rememberPlace, topicChapter } from './lesson-routing';
 import { focusLessonSection } from './LessonOutline';
+import { lessonTitle } from './lessonList';
 import { browserStorage } from './practice/local-progress';
 
 /** A topic link opens its chapter and moves to the heading. A tab change only rewrites the address, marked with `tab` in history.state. */
@@ -33,6 +34,12 @@ export function useCourseSection(lessonId: string, defaultSection = 0) {
     });
     return () => cancelAnimationFrame(frame);
   }, [request]);
+  // Without a list of dependencies: the shell renders every lesson when it opens another one, and then the title of this lesson needs its chapter again.
+  useEffect(() => {
+    // In #optimizers and #architectures the heading is the same for all chapters.
+    if (!heading.current || heading.current.closest('[hidden]') || ['optimizers', 'architectures'].includes(lessonId)) return;
+    document.title = `${heading.current.textContent} · ${lessonTitle(lessonId).split(':')[0]} · RustML`;
+  });
   function choose(next: number) {
     setSection(next);
     const topic = chapterTopic(lessonId, next);

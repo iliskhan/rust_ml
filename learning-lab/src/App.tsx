@@ -1,7 +1,6 @@
 import { useExplanationAnchor } from './useCourseSection';
 import { explanationHref, lessonRoute, rememberPlace } from './lesson-routing';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
-import { flushSync } from 'react-dom';
 import { ConceptLink, LearningActivity, LearningProvider, useLearning } from './learning-context';
 import { ConceptSearch } from './ConceptSearch';
 import { LessonPicture } from './LessonPicture';
@@ -89,7 +88,7 @@ function routePlace(lessonId: string) {
 /** Remembers the reading place by the last heading above it: practice that opens in a hidden lesson makes the text above longer. */
 function readingPlace(main: HTMLElement | null) {
   const y = window.scrollY, topOf = (heading: Element) => heading.getClientRects()[0]?.top;
-  const heading = [...main?.querySelectorAll('h1, h2, h3') ?? []].filter(e => !e.closest('details') && topOf(e) <= 100).at(-1);
+  const heading = [...main?.querySelectorAll('h1, h2, h3') ?? []].filter(e => !e.closest('details') && topOf(e) <= 140).at(-1);
   const offset = heading && topOf(heading);
   return () => { const top = heading && topOf(heading); return top === undefined ? y : window.scrollY + top - offset!; };
 }
@@ -110,13 +109,10 @@ function LearningShell() {
   const routeChanged = useRef(false);
   const [navOpen, setNavOpen] = useState(false);
   const navButton = useRef<HTMLButtonElement>(null);
-  const navOpenedAt = useRef(0);
-  // The open list of a phone moves the lesson down. The page returns to where the list was opened, and handle() below stores that position for the lesson.
   function closeNav() {
     if (!navOpen) return;
-    flushSync(() => setNavOpen(false));
+    setNavOpen(false);
     navButton.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: navOpenedAt.current, behavior: 'instant' });
   }
   const { navigation, close, returnFocus } = useLearning();
   const closeExplorer = useRef(close);
@@ -149,8 +145,6 @@ function LearningShell() {
   }, []);
   // Before the page itself is scrolled below. The link is not displayed while the list of a phone is closed.
   useLayoutEffect(() => {
-    // The browser keeps the lesson in place when the list opens above it, and so moves the list out of the window.
-    if (navOpen) window.scrollTo({ top: navOpenedAt.current, behavior: 'instant' });
     const row = document.querySelector('#lesson-nav [aria-current=page]');
     // The next lesson of the same group leaves `open` true, so React does not open a group that the reader folded.
     row?.closest('details')?.setAttribute('open', '');
@@ -167,14 +161,15 @@ function LearningShell() {
     routeChanged.current = false;
     return () => { cancelAnimationFrame(restore); cancelAnimationFrame(afterResize); };
   }, [lesson.id]);
-  useEffect(() => { document.title = `${info.title} · RustML`; }, [info]);
+  // Before the effect of useCourseSection, which adds the chapter.
+  useLayoutEffect(() => { document.title = `${info.title} · RustML`; }, [info]);
   const index = lessons.indexOf(lesson), topics = practiceChapterIds[lesson.id]?.length ?? 0;
   const place = routePlace(lesson.id), neighbour = lessonList.slice(index + 1).find(item => item.id !== 'refresh');
   const next = place ? place.next : neighbour && { href: `#${neighbour.id}`, title: neighbour.title };
   return <>
     <a className="skip-link" href="#content" onClick={e => { e.preventDefault(); main.current?.focus(); }}>Перейти к уроку</a>
     <header className="site-header"><a className="brand" href="#map" aria-label="RustML: начало"><span className="brand-mark">r<span>·</span></span><span>RustML<small>Лаборатория нейросетей</small></span></a><span className="header-note">Сначала понять. Затем посчитать.</span><div className="header-actions"><ConceptSearch open={searchOpen} onOpenChange={setSearchOpen} lessonId={lesson.id} /><a className="header-link" href="#sources">Источники</a></div></header>
-    <div className="app-layout"><aside className="sidebar" onKeyDown={event => { if (event.key === 'Escape' && navOpen) closeNav(); }}><button ref={navButton} type="button" className="mobile-lesson-nav" aria-expanded={navOpen} aria-controls="lesson-nav" onClick={() => { navOpenedAt.current = window.scrollY; setNavOpen(open => !open); }}>Разделы: {info.title}<span aria-hidden="true">{navOpen ? '▴' : '▾'}</span></button><nav id="lesson-nav" className={`desktop-lesson-nav${navOpen ? ' open' : ''}`} aria-label="Уроки">{lessonGroups.map((group, i) => {
+    <div className="app-layout"><aside className="sidebar" onKeyDown={event => { if (event.key === 'Escape' && navOpen) closeNav(); }} onClick={event => { if (event.target === event.currentTarget) closeNav(); }} onBlur={event => { if (main.current?.contains(event.relatedTarget)) setNavOpen(false); }}><button ref={navButton} type="button" className="mobile-lesson-nav" aria-expanded={navOpen} aria-controls="lesson-nav" onClick={() => setNavOpen(open => !open)}>Разделы: {info.title}<span aria-hidden="true">{navOpen ? '▴' : '▾'}</span></button><nav id="lesson-nav" className={`desktop-lesson-nav${navOpen ? ' open' : ''}`} aria-label="Уроки">{lessonGroups.map((group, i) => {
       const links = lessonList.filter(item => item.group === group).map(l => <a key={l.id} href={`#${l.id}`} aria-current={lesson.id === l.id ? 'page' : undefined} onClick={event => {
         closeNav();
         // The page would not change, but the address would lose its open chapter and the history would get one more entry.

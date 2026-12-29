@@ -97,12 +97,26 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
 });
 
 // No DOM in these tests: the behaviour itself was seen in a browser at 1280, 390 and 320 px.
-test('the shell keeps the address of the open chapter, the last place and the position left through the phone list', () => {
+test('the shell keeps the address of the open chapter and the last place, and the tab title names the chapter', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /if \(l\.id === lesson\.id && !\([^)]*\)\) event\.preventDefault\(\)/, 'a click on the current lesson must not drop ?topic');
   assert.match(app, /if \(id !== 'refresh' && lessonInfo\.has\(id\)\) rememberPlace\(/, '«Продолжить» leads to the last lesson, not to the cards');
   assert.match(app, /if \(lessonInfo\.has\(id\)\) rememberOpened\(browserStorage, id\);/, 'an unknown address is not an opened lesson');
   assert.match(app, /closest\('details'\)\?\.setAttribute\('open', ''\)/, 'a group that the reader folded opens for the next lesson in it');
   assert.match(app, /const handle = \(\) => \{\s*remember\(\);[^}]*if \(next\.id === previousRoute\.current\) return;/, 'a chapter link inside the open lesson is a new place too');
-  assert.match(app, /focus\(\{ preventScroll: true \}\);\s*window\.scrollTo\(\{ top: navOpenedAt\.current/, 'focus on the button of the list must not become the stored position');
+  assert.match(app, /useLayoutEffect\(\(\) => \{ document\.title = /, 'the title of the lesson comes first');
+  assert.match(readFileSync(new URL('../src/useCourseSection.ts', import.meta.url), 'utf8'), /useEffect\(\(\) => \{[^;]*heading\.current\.closest\('\[hidden\]'\)[^;]*return;\s*document\.title = [^;]*;\s*\}\);/, 'then the open course adds its chapter, also when the reader returns to it; a hidden course does not');
+});
+
+// Seen in a browser at 700, 390 and 320 px with real Tab and Shift+Tab keys and with a mouse.
+test('on a phone the page keeps the height of the header row free for every jump and focus', () => {
+  const read = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const styles = read('styles.css'), ux = read('learning-ux.css'), sticky = '(max-width:800px) and (min-height:561px){\n';
+  const row = styles.match(/#root>\.site-header\{height:([\d.]+rem)/)![1];
+  assert.ok(styles.includes(`@media screen and ${sticky}  :root{--bar-1:${row}}\n  html{scroll-padding-top:calc(var(--bar-1) + `), 'pages without the row of the lesson too');
+  assert.ok(styles.includes(`@media screen and ${sticky}  .site-header,.sidebar{position:fixed}\n`), 'the row sticks exactly where the page knows its height');
+  assert.ok(ux.includes('.lesson-body>.lesson-outline{position:sticky;top:var(--bar-1);'));
+  const phone = ux.split(`@media${sticky}`)[1].split('\n}')[0];
+  assert.match(phone, /\{scroll-padding-top:calc\(5rem \+ var\(--bar-1\)\)\}/);
+  assert.match(phone, /\.lesson-outline button\{scroll-margin-top:calc\(-5rem - var\(--bar-1\)\)\}/, 'the opposite of the padding: "-calc(...)" is not valid CSS');
 });
