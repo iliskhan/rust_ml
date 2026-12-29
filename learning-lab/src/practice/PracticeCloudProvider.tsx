@@ -8,6 +8,7 @@ import { useLearningSync } from './useLearningSync';
 import { createGrading, type GradeCode, type GradingSnapshot } from './grading';
 import { createCloudDrafts } from './cloud-drafts';
 import { SectionBoundary } from '../SectionBoundary';
+import './practice.css';
 const PracticePanel = lazy(() => import('./PracticePanel').then(module => ({ default: module.PracticePanel })));
 
 type AccountState = Omit<PracticeAccountPanelProps, 'cloudAvailable'> & { cloud: PracticeCloud | null; saveDraft?: SaveCloudDraft; loadDraft?: LoadCloudDraft; gradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean };
