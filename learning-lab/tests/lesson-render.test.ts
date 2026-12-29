@@ -77,7 +77,7 @@ test('charts, scenes and concept pages name and mark up their parts correctly', 
       const slider = render({ min: -2, max: 1.5 });
       assert.match(slider, /<input type="number" aria-label="Seed \(точное значение\)"[^]*type="range"/);
       assert.doesNotMatch(slider, /<output/, 'the number field shows the value once');
-      assert.deepEqual([...slider.matchAll(/<small aria-hidden="true">([^<]+)</g)].map(match => match[1]), ['-2', '1,5']);
+      assert.deepEqual([...slider.matchAll(/<small aria-hidden="true">([^<]+)</g)].map(match => match[1]), ['−2', '1,5']);
       assert.match(render({ value: .6711409395973155, max: 1, step: .1 }), /<input type="number"[^>]* value="0\.671141"/);
     });
     await t.test('a scene explains clipped and missing points in a quiet note', async () => {

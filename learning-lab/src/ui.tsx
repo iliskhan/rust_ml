@@ -16,6 +16,7 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const pressed = useRef('');
+  const [low, high] = [min, max].map(end => fmt(end, 4).replaceAll('-', '−'));
   useEffect(() => {
     setDraft(null);
     setInvalid(false);
@@ -48,15 +49,15 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, onCha
         }} />
     </span>
     {slider && <div className="range-control-track">
-      <small aria-hidden="true">{fmt(min, 4)}</small>
+      <small aria-hidden="true">{low}</small>
       <input id={id} type="range" value={value} min={min} max={max} step={step} onChange={e => {
         setDraft(null);
         setInvalid(false);
         onChange(Number(e.target.value));
       }} />
-      <small aria-hidden="true">{fmt(max, 4)}</small>
+      <small aria-hidden="true">{high}</small>
     </div>}
-    {invalid && <p id={`${id}-error`} className="range-control-error" role="alert">Нужно число от {fmt(min, 4)} до {fmt(max, 4)} с шагом {fmt(step, 4)}. Esc — отменить.</p>}
+    {invalid && <p id={`${id}-error`} className="range-control-error" role="alert">Нужно число от {low} до {high} с шагом {fmt(step, 4)}. Esc — отменить.</p>}
   </div>;
 }
 
@@ -185,7 +186,7 @@ export function Chart({ series, xLabel, yLabel, xDomain, yDomain, emptyText, chi
   </div>;
 }
 
-export function Exercise({ question, options, correct, explanation, eyebrow = 'Предскажи → измени → проверь' }: { question: string; options: string[]; correct: number; explanation: string; eyebrow?: string }) {
+export function Exercise({ question, options, correct, explanation, eyebrow = 'Проверьте себя' }: { question: string; options: string[]; correct: number; explanation: string; eyebrow?: string }) {
   const [answer, setAnswer] = useState<number | null>(null);
   return <section className="exercise" aria-label="Небольшое упражнение">
     <span className="eyebrow">{eyebrow}</span>
