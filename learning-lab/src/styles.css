@@ -122,6 +122,9 @@ p.formula{max-width:none}
 .lesson-next span{font-size:.875rem;color:#5d7053}
 .source-list p{font-size:.875rem;color:#5e7155}
 footer{font-size:.75rem;color:var(--muted)}
+/* While the open lesson loads, nothing is shown below it. A visited lesson stays in the page with `hidden`. */
+.lesson-loading{min-height:100vh}
+main:has(.lesson-body:not([hidden]) .lesson-loading) :is(nav.lesson-next,footer){display:none}
 
 
 
