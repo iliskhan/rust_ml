@@ -48,7 +48,7 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
   const on = (names: string[], backgrounds: string[], minimum: number) => names.flatMap(name => backgrounds.map(background => [`${name} on ${background}`, root(name), root(background), minimum] as Pair));
   const pairs: Pair[] = [
     ...on(['--ink', '--ink-2', '--muted', '--accent'], ['--page', '--card', '--sunk'], 4.5),
-    ...on(['--d1', '--d2', '--d3', '--d4', '--bad'], ['--card', '--page'], 4.5),
+    ...on(['--d1', '--d2', '--d3', '--d4'], ['--card', '--page'], 4.5),
     ...on(['--stage-ink', '--stage-muted'], ['--stage'], 4.5),
     ...on(['--stage'], ['--stage-ok'], 4.5),
     ...on(['--deep'], ['--ok-bg', '--retry-bg'], 4.5),

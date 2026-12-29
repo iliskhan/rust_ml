@@ -57,7 +57,7 @@ export function Range({ label, value, min, max, step = 0.1, slider = true, tone,
       }} />
       <small aria-hidden="true">{high}</small>
     </div>}
-    {invalid && <p id={`${id}-error`} className="range-control-error" role="alert">Нужно число от {low} до {high} с шагом {fmt(step, 4)}. Esc — отменить.</p>}
+    {invalid && <p id={`${id}-error`} className="range-control-error" role="alert">Нужно число от {low} до {high} с шагом {fmt(step, 4)}.<span className="keyboard-hint"> Esc — отменить.</span></p>}
   </div>;
 }
 

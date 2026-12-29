@@ -204,18 +204,19 @@ export function Sliders({ lab: { legend, fixed, ranges, view }, values, free, on
 }
 
 /** «Проект» is masculine, «миссия» is feminine. */
-const stateLabel = (id: MissionId, entry?: Mission) => missionIds.includes(id) ? missionLabel(entry) : missionLabel(entry).replace(/открыта$/, 'открыт');
+const stateLabel = (id: MissionId, entry?: Mission) => shownOnly(entry) ? 'разобрано с решением' : missionIds.includes(id) ? missionLabel(entry) : missionLabel(entry).replace(/открыта$/, 'открыт');
 const hasResult = (entry?: Mission) => Object.values(entry?.instances ?? {}).some(({ result }) => result);
+const shownOnly = (entry?: Mission) => !hasResult(entry) && Object.values(entry?.instances ?? {}).some(({ shown }) => shown);
 
 /** The best result over both cases, as in missionLabel. Only here a shown solution differs from an opened mission. */
 function MissionStrip({ current, entries }: { current: MissionId; entries: Record<string, Mission> }) {
   return <>
     <ol className="mission-strip">{pageIds.map((id, index) => {
-      const entry = entries[id], items = Object.values(entry?.instances ?? {}), solved = hasResult(entry), shown = !solved && items.some(item => item.shown);
+      const entry = entries[id], items = Object.values(entry?.instances ?? {}), solved = hasResult(entry), shown = shownOnly(entry);
       const name = index < missionIds.length ? `${index + 1}` : 'Проект', alone = items.some(({ result }) => result && result !== 'hinted');
       return <li key={id} className={solved ? 'solved' : shown ? 'shown' : undefined} aria-current={id === current ? 'step' : undefined}>
         <span aria-hidden="true">{name}{solved && (alone ? ' ✓' : ' ✓•')}</span>
-        <span className="visually-hidden">{`${index < missionIds.length ? 'Миссия ' : ''}${name}: ${shown ? 'разобрано с решением' : stateLabel(id, entry)}`}</span>
+        <span className="visually-hidden">{`${index < missionIds.length ? 'Миссия ' : ''}${name}: ${stateLabel(id, entry)}`}</span>
       </li>;
     })}</ol>
     <p className="note">✓ — решено. ✓ с точкой — решено с подсказкой. Пунктир — разобрано с решением. Кольцо — эта миссия.</p>
