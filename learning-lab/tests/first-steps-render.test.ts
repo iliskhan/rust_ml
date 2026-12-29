@@ -18,7 +18,7 @@ test('the missions page', async t => {
   // The server renderer warns about effects; browsers do not use this renderer.
   console.error = () => {};
   try {
-    const { FirstSteps, judge } = await server.ssrLoadModule('/src/FirstSteps.tsx');
+    const { FirstSteps, Sliders, judge } = await server.ssrLoadModule('/src/FirstSteps.tsx');
     const missionIds = Object.keys(missions) as MissionId[];
     const render = (hash: string) => { location.hash = hash; const html = renderToStaticMarkup(h(FirstSteps)); return { html, text: html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') }; };
 
@@ -71,6 +71,31 @@ test('the missions page', async t => {
       assert.deepEqual([...text.matchAll(/Дальше — «[^»]+» →/g)].map(match => match[0]), ['Дальше — «Проект: сколько часов светит фонарик» →']);
       assert.ok(html.indexOf('>Дальше — ') > html.indexOf('id="m8-summary"') && html.indexOf('>Дальше — ') < html.indexOf('id="p1-example"'));
       assert.ok(html.indexOf('href="#neuron"') > html.indexOf('id="p1-summary"') && html.split('href="#neuron"').length === 2);
+    });
+
+    await t.test('mission 1 draws the new basket above its question, and in missions 2, 4 and 5 the picture follows the slider', () => {
+      const { html } = render('#start'), basket = html.indexOf('aria-label="Новая корзина: три яблока, на каждом число 4, и шесть груш, на каждой число 2."');
+      assert.ok(basket > html.indexOf('id="m1-predict"') && basket < html.indexOf('Что принесло больше баллов'));
+      const picture = (id: MissionId, ...values: number[]) => {
+        const [, label, shapes] = renderToStaticMarkup(h(Sliders, { lab: missions[id].predict.lab, values, free: true, onChange() {} })).match(/role="img" aria-label="([^"]*)">(.*)<p>/s)!;
+        return { label, count: (shape: string) => shapes.split(shape).length - 1 };
+      };
+      for (const points of [1, 5]) {
+        const { label, count } = picture('m2', points);
+        assert.ok(label.endsWith(`На грушах число 2 зачёркнуто, рядом число ${points}.`), label);
+        assert.equal(count(`<s>2</s>${points}</span>`), 4);
+      }
+      assert.equal(picture('m2', 2).count('<s>'), 0);
+      for (const [tokens, words] of [[1, '1 жетон — 3 наклейки.'], [6, '6 жетонов — 18 наклеек.']] as const) {
+        const { label, count } = picture('m4', tokens);
+        assert.ok(label.endsWith(words), label);
+        assert.equal(count('<span></span>'), tokens + 3 * tokens);
+      }
+      for (const [bonus, points] of [[0, 5], [10, 1]]) {
+        const { label, count } = picture('m5', bonus, points);
+        assert.ok(label.endsWith(`рядом число ${points}. У корзины отдельный ярлык «плюс ${bonus} за корзину».`), label);
+        assert.deepEqual([count(`<b>+${bonus} за корзину</b>`), count(`<s>2</s>${points}</span>`)], [1, 4]);
+      }
     });
 
     await t.test('the case and the summary of the project wait for its prediction, so nothing on the page gives it away', () => {
