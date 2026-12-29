@@ -54,3 +54,31 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+.chart .chart-empty {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r1);
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: var(--t2);
+  line-height: 1.5;
+}
+
+/* A wide table (only it is a region) has a shadow at its right edge. The cover scrolls with the table and hides the shadow at its end. */
+.table-scroll[role=region] {
+  background:
+    linear-gradient(to left, var(--under, var(--page)) 1rem, transparent) right / 1.5rem 100% no-repeat local,
+    linear-gradient(to left, #14241d38, transparent) right / 1rem 100% no-repeat scroll;
+}
+
+/* The cover has the colour of the surface under the table. */
+.panel,
+.concept-experiment {
+  --under: var(--card);
+}
+
+@media (forced-colors: active) {
+  .table-scroll[role=region] {
+    background: none;
+  }
+}

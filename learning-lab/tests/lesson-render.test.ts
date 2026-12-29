@@ -61,13 +61,23 @@ test('charts, scenes and concept pages name and mark up their parts correctly', 
       assert.ok(html.includes(`role="img" aria-label="${name}"`) && html.includes(`<title>${name}</title>`), html.slice(0, 400));
       assert.doesNotMatch(html, /в зависимости от/);
     });
+    await t.test('a chart with an empty text shows it instead of the axes until a series has a second point', async () => {
+      const { Chart } = await server.ssrLoadModule('/src/ui.tsx');
+      const point = { x: 0, y: 1 }, render = (points: object[], emptyText?: string) => renderToStaticMarkup(h(Chart, { series: [{ name: 'Потеря', points }, { name: 'Проверка', points: [] }], xLabel: 'Шаг', yLabel: 'Потери', emptyText }));
+      const text = 'Нажмите «100 шагов» — здесь появится кривая.';
+      for (const points of [[], [point]]) assert.equal(render(points, text), `<div class="chart"><p class="chart-empty">${text}</p></div>`);
+      for (const html of [render([point]), render([point, { x: 1, y: 0 }], text)]) assert.ok(html.includes('<svg') && html.includes('<details') && !html.includes('chart-empty'));
+    });
     await t.test('a range without a slider is one number field named by the visible label', async () => {
       const { Range } = await server.ssrLoadModule('/src/ui.tsx');
       const render = (props: object) => renderToStaticMarkup(h(Range, { label: 'Seed', value: 42, min: 0, max: 4294967295, step: 1, onChange() {}, ...props }));
       const html = render({ slider: false });
       assert.doesNotMatch(html, /type="range"|<output|aria-label/);
       assert.equal(html.match(/<label for="([^"]+)">Seed</)![1], html.match(/<input type="number" id="([^"]+)"/)![1]);
-      assert.match(render({}), /type="range"[^]*<input type="number" aria-label="Seed \(точное значение\)"/);
+      const slider = render({ min: -2, max: 1.5 });
+      assert.match(slider, /<input type="number" aria-label="Seed \(точное значение\)"[^]*type="range"/);
+      assert.doesNotMatch(slider, /<output/, 'the number field shows the value once');
+      assert.deepEqual([...slider.matchAll(/<small aria-hidden="true">([^<]+)</g)].map(match => match[1]), ['-2', '1,5']);
       assert.match(render({ value: .6711409395973155, max: 1, step: .1 }), /<input type="number"[^>]* value="0\.671141"/);
     });
     await t.test('a scene explains clipped and missing points in a quiet note', async () => {
