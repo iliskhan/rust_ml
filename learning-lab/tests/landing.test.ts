@@ -53,7 +53,7 @@ test('the first page offers a start, a search and, after a visit, first of all t
     assert.match(first, /<summary>Чуть подробнее<\/summary><p>Обозначение: <code>W, b, a</);
     assert.doesNotMatch(closed, /[ŷ∂Δ]|<code>/, 'signs wait behind «Чуть подробнее»');
 
-    const stored = 'Если браузер разрешает хранение, в нём остаются отметки миссий и проекта, ответы и напоминания в карточках, ответы на вопросы в разборах понятий, последний раздел, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
+    const stored = 'Если браузер разрешает хранение, в нём остаются отметки миссий и проекта, ответы и напоминания в карточках, ответы на вопросы в разборах понятий, последний раздел, список открытых разделов, выбранный маршрут, лаборатория границ и черновики практики. Числа в остальных опытах живут до перезагрузки страницы.';
     assert.equal(first.split(stored).length - 1, 1, 'only the footer');
     assert.equal(page('#sources', null).split(stored).length - 1, 2, 'and the page about the limits');
     assert.equal(first.split('<h1').length - 1, 1, 'the stage holds the only h1');

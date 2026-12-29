@@ -27,7 +27,11 @@
 .home-tiles a:hover strong{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .home-tiles small{display:block;margin-top:var(--s1);font-size:var(--t1);color:var(--muted)}
 .home-more{display:flex;flex-wrap:wrap;gap:0 var(--s4);margin-top:var(--s5)}
-@media(max-width:560px){.home-stage{margin-inline:-.5rem}}
+@media(max-width:560px){
+  .home-stage{margin-inline:-.5rem}
+  .home-stage .live-neuron{row-gap:var(--s2)}
+  .home-stage .ln-controls{gap:var(--s1)}
+}
 @media(max-width:899px){
   .home-tiles li:last-child{grid-column:1/-1}
   .home-tiles li:last-child a{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;column-gap:var(--s3)}
