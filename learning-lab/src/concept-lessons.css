@@ -76,7 +76,6 @@
 .curriculum-stage-heading h2{font-size:1.4375rem;letter-spacing:-.4px}
 .curriculum-stage-heading p{margin-top:5px;color:#617254;font-size:.875rem;max-width:78ch}
 .route-rows{list-style:none;margin:0;padding:0}
-/* learning-ux.css and styles.css are loaded after this file, so some rules here have a longer selector. */
 .route-row{display:grid;grid-template-columns:var(--number,0) minmax(0,1fr) auto;align-items:start;padding-block:var(--s3) var(--s1);border-top:1px solid var(--line)}
 ol.route-rows,.route-path>.route-row{--number:2rem}
 .route-row>*{grid-column:2}
@@ -97,6 +96,7 @@ ol.route-rows,.route-path>.route-row{--number:2rem}
 .curriculum-view .concept-link-mark{display:none}
 .curriculum-concept-links{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:var(--s1);font-size:.875rem}
 .curriculum-concept-links .concept-link{min-height:2.25rem;border-bottom:0;text-decoration:underline dashed;text-underline-offset:4px}
+/* Only tests/ui-css.test.ts still reads this rule. */
 .curriculum-dictionary .curriculum-search-status{color:var(--muted)}
 .curriculum-boundary{border-left:3px solid #b69d72;padding:8px 0 8px 19px;margin-top:28px}
 .curriculum-boundary h2{font-size:1.125rem;margin-bottom:12px}

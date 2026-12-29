@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { concepts } from '../src/concepts.ts';
-import { isSearchShortcut, searchAll, searchConcepts, searchEntries, searchEntry } from '../src/searchConcepts.ts';
+import { lessonList } from '../src/lessonList.ts';
+import { contents, isSearchShortcut, searchAll, searchConcepts, searchEntries, searchEntry } from '../src/searchConcepts.ts';
 
 test('concept search accepts titles, IDs and Russian case independently of route', () => {
   assert.ok(searchConcepts('  ЛОГАРИФМ  ').some(item => item.id === 'logarithm'));
@@ -88,6 +89,10 @@ test('without a full match the search gives at most five places with the most wo
   const kinds = searchAll('как сеть запоминает прошлые слова').hits.map(hit => ['lesson', 'chapter', 'concept'].indexOf(hit.kind));
   assert.deepEqual(kinds, [...kinds].sort(), 'the order of the dialog, so Enter opens the first one');
   for (const query of ['галлюцинации', 'погода в москве', 'не от котлет', 'как работает']) assert.deepEqual(searchAll(query), { hits: [] }, query);
+});
+
+test('before a query the lesson list comes first and the concepts below', () => {
+  assert.deepEqual(contents.map(hit => hit.id), [...lessonList, ...concepts].map(item => item.id));
 });
 
 test('the search shortcut follows the physical K key under a non-Latin layout only', () => {
