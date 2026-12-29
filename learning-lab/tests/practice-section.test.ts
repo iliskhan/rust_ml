@@ -88,6 +88,16 @@ test('opening and collapsing move the focus, and a section that is always open h
   }
 })
 
+test('a label names the topic in the heading and in the button, and without it the card keeps its text', () => {
+  useStorage({ localStorage: storage({}) })
+  const names = (props: object) => {
+    const card = renderToStaticMarkup(h(() => PracticeSection({ lessonId: 'neuron', topicId: untouched, ...props })))
+    return ['h3', 'button'].map(tag => card.match(new RegExp(`<${tag}[^>]*>(.*?)</${tag}>`))![1].replace(/<[^>]*>/g, ''))
+  }
+  assert.deepEqual(names({ label: 'активация' }), ['Практика кодом — по желанию: активация', 'Открыть практику: активация'])
+  assert.deepEqual(names({}), ['Практика кодом — по желанию', 'Открыть практику'])
+})
+
 test('blocked storage leaves the closed card usable', () => {
   useStorage({ get localStorage() { throw new Error('blocked') } })
   assert.ok(isClosed(shown(started)))
