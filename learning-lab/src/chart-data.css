@@ -64,20 +64,21 @@
   line-height: 1.5;
 }
 
-/* The shadow stays at the right edge. The cover scrolls with the table and hides the shadow at its end. */
-.table-scroll {
-  --under: var(--page);
+/* A wide table (only it is a region) has a shadow at its right edge. The cover scrolls with the table and hides the shadow at its end. */
+.table-scroll[role=region] {
   background:
-    linear-gradient(to left, var(--under) 1rem, transparent) right / 1.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--under, var(--page)) 1rem, transparent) right / 1.5rem 100% no-repeat local,
     linear-gradient(to left, #14241d38, transparent) right / 1rem 100% no-repeat scroll;
 }
 
-.panel .table-scroll {
+/* The cover has the colour of the surface under the table. */
+.panel,
+.concept-experiment {
   --under: var(--card);
 }
 
 @media (forced-colors: active) {
-  .table-scroll {
+  .table-scroll[role=region] {
     background: none;
   }
 }
