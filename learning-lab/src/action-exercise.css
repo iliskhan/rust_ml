@@ -1,9 +1,9 @@
 .action-exercise {
   margin-block: 1rem;
   padding: 1rem;
-  border: 1px solid var(--line, #bac8c1);
-  border-radius: 14px;
-  background: var(--paper, #fffefa);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
   min-width: 0;
   overflow-wrap: anywhere;
 }

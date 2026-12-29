@@ -25,7 +25,7 @@ export function ActionExercise({ title, goal, startingConditions, hint, task, on
       <p>{goal}</p>
       <p className="note">Кнопка ниже задаст начало: {startingConditions}</p>
       <div className="button-row">
-        <button ref={startButton} type="button" onClick={() => { onStart(); setActive(true); setDirected(false); setChecked(null) }}>{active ? 'Начать заново' : 'Начать задание'}</button>
+        <button ref={startButton} type="button" className={active ? undefined : 'primary'} onClick={() => { onStart(); setActive(true); setDirected(false); setChecked(null) }}>{active ? 'Начать заново' : 'Начать задание'}</button>
         {active && <button type="button" onClick={() => { setActive(false); setChecked(null); startButton.current?.focus() }}>Завершить практику</button>}
       </div>
       <details><summary>Подсказка к действию</summary><p>{hint}</p></details>
