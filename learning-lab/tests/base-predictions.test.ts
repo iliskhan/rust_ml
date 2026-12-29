@@ -117,7 +117,7 @@ test('the live neuron stands between the definition and the film, and its task h
 // Seen in a browser with real keys: every slider changes the picture at 320, 390 and 1280 px, and at 390×844 the picture stays in view.
 test('the picture of a lab stands between its panels with a status of its own, and the line «Сейчас» repeats the result', async () => {
   const neuron = await render('Foundations', 'NeuronLesson'), loss = await render('Foundations', 'LossLesson'), status = '<p class="visually-hidden" role="status"></p></div>';
-  assert.match(neuron, new RegExp(`Сейчас: z = <strong>0,5</strong> → a = <strong>0,5</strong></p><button[^>]*>[^<]*</button></div></section><div class="lab-stage"><svg class="neuron-figure" role="img" aria-label="Три стрелки на числовой оси: 0,8, −0,8 и 0,5\\. Сумма 0,5, выход 0,5\\.">[^]*?</svg>${status}<section class="panel"><h3 id="neuron-result"`));
+  assert.match(neuron, new RegExp(`Сейчас: z = <strong>0,5</strong> → a = <strong>0,5</strong></p><button[^>]*>[^<]*</button></div></section><div class="lab-stage"><svg class="neuron-figure" role="img" aria-label="Три слагаемых на числовой оси: 0,8, −0,8 и 0,5\\. Сумма 0,5, выход 0,5\\.">[^]*?</svg>${status}<section class="panel"><h3 id="neuron-result"`));
   assert.match(neuron, /<details><summary>Тот же расчёт таблицей<\/summary><table/);
   assert.match(loss, new RegExp(`</section><div class="lab-stage"><div class="mse-squares">[^]*?MSE = \\(0,25 \\+ 0,25 \\+ 1\\) / 3 = 0,5</p>[^]*?${status}<section class="panel">`));
   assert.match(loss, /Сейчас: MSE = <strong>0,5<\/strong><\/p><div class="formula">[^]*?L = \(0,25 \+ 0,25 \+ 1\) \/ 3 = 0,5<\/div>/);
