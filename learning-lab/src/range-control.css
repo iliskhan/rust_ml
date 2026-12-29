@@ -42,6 +42,26 @@
   margin: 0;
 }
 
+.range-control-toned input[type=range] {
+  accent-color: var(--tone);
+}
+
+/* The global label is a flex column. */
+.range-control-toned .range-control-heading > label {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.range-control-toned .range-control-heading > label::before {
+  content: "";
+  flex: none;
+  width: .625rem;
+  height: .625rem;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
 /* In a narrow column the marks go under the track. */
 @container (max-width: 10rem) {
   .range-control-track input[type=range] {
