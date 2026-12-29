@@ -14,7 +14,8 @@ section.practice-closed>.button-row{margin:0}
 .practice-navigation p{overflow-wrap:anywhere}
 .practice-panel h2{font-size:1.4375rem;margin:8px 0 14px}
 .practice-panel h3{font-size:1.25rem;margin:24px 0 8px}
-.practice-panel>:is(h2,h3){margin:0}
+.practice-panel>h3{margin:8px 0 14px}
+.practice-panel>:has(+.practice-source){margin:0}
 .practice-panel>.practice-source{margin:0}
 .practice-source a{display:inline-block;padding-block:4px}
 .practice-panel h4{font-size:1.0625rem;margin-bottom:10px}

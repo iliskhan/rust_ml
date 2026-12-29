@@ -377,7 +377,7 @@ function PracticeEditor({ topic, exercise, explanation, settings, keepCodeOpen, 
     <Title ref={title} tabIndex={-1}>{exercise.title}</Title>
     <div className="practice-statement">
       <div className="formula">{exercise.formula}</div><p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}
-      {original && <details><summary>Исходное условие этой функции</summary><div className="formula">{original.formula}</div><p>{original.prompt}</p>{original.contractNote && <p className="note">{original.contractNote}</p>}</details>}
+      {original && <details><summary>Исходное условие этой функции</summary><p>{original.prompt}</p>{original.contractNote && <p className="note">{original.contractNote}</p>}<div className="formula">{original.formula}</div></details>}
       {!examplesLast && examples}
     </div>
     <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => setExplained(true)} onAnswer={async (answer, right) => { setAnswers([...answers, right]); setRecord(await recordAnswer(store, scope, answers, answer, right)) }}>{nextStep}</QuizQuestion>
