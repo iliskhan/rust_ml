@@ -2,6 +2,7 @@ import { canonical, sha256 } from './digest.mjs'
 import { buildExecution } from './execution.mjs'
 import { compareCase, finishResult } from './compare.mjs'
 import { signature } from './parameters.mjs'
+import { cause } from './log.mjs'
 
 export const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 // Include every immutable runtime pin so old snapshot editions remain addressable.
@@ -24,7 +25,7 @@ function deadlineBound(promise, milliseconds) {
 // Only trusted DB/provider dependencies run here. Neither this module nor its tests
 // execute editor source on the host. Provider owns VM isolation and signal cleanup.
 export function createSupervisor({ db, provider, runtimes, now = Date.now,
-  heartbeatMs = 15000, maxJobMs = 210000, operationMs = 5000, cleanupMs = 5000, minJobMs = 60000 }) {
+  heartbeatMs = 15000, maxJobMs = 210000, operationMs = 5000, cleanupMs = 5000, minJobMs = 60000, log = (/** @type {Record<string, unknown>} */_) => {} }) {
   if (!db?.query || !provider?.executeCase || !provider?.stopAttempt || !runtimes ||
     heartbeatMs <= 0 || maxJobMs <= 0 || maxJobMs > 210000) throw Error('invalid_supervisor_config')
 
@@ -36,13 +37,14 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
     try {
       const response = await deadlineBound(db.query('select private.claim_practice_job($1::uuid) as job', [attemptId]), operationMs)
       claim = response.rows[0]?.job
-    } catch { return { status: 'unavailable', code: 'infrastructure' } }
+    } catch (error) { log({ event: 'claim_failed', attempt: attemptId, ...cause(error) }); return { status: 'unavailable', code: 'infrastructure' } }
     if (!claim) return { status: 'idle' }
     if (claim.attempt_id !== attemptId || !isUuid(claim.job_id) || !isUuid(claim.lease_token) ||
       !Number.isSafeInteger(claim.lease_generation) || claim.lease_generation < 1) return { status: 'unavailable', code: 'invalid_claim' }
 
     const scope = Object.freeze({ attemptId, jobId: claim.job_id, leaseGeneration: claim.lease_generation })
     const fence = [claim.job_id, claim.lease_token, claim.lease_generation]
+    const failed = (event, fields) => log({ event, attempt: attemptId, generation: claim.lease_generation, ...fields })
     const control = new AbortController()
     let missedRenewals = 0, leaseLost = false, deadlineReached = false, stopped = false, heartbeatTimer, heartbeatWork
     let wallDeadline = Math.min(now() + maxJobMs, options.deadline ?? Infinity)
@@ -59,7 +61,7 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
         heartbeatWork = deadlineBound(db.query('select private.renew_practice_job($1::uuid,$2::uuid,$3::integer) as renewed', fence), operationMs)
           .then(response => { missedRenewals = 0; if (response.rows[0]?.renewed !== true) { leaseLost = true; control.abort() } })
           // The SQL lease outlives several heartbeats, so one failed query does not lose it.
-          .catch(() => { if (++missedRenewals >= 3) { leaseLost = true; control.abort() } })
+          .catch(error => { failed('renewal_failed', cause(error)); if (++missedRenewals >= 3) { leaseLost = true; control.abort() } })
           .finally(() => { if (!stopped && !control.signal.aborted) heartbeat() })
       }, heartbeatMs)
     }
@@ -112,7 +114,8 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
       }
       if (control.signal.aborted || now() >= wallDeadline) { deadlineReached = !leaseLost; throw abortError() }
       verdict = finishResult(claim, results)
-    } catch {
+    } catch (error) {
+      failed('attempt_failed', { lease_lost: leaseLost, deadline_reached: deadlineReached, ...cause(error) })
       // Deadline/invocation failure is infrastructure unless provider proves a
       // learner resource limit. No raw DB/SDK/source context escapes this module.
       verdict = infrastructure()
@@ -122,7 +125,7 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
       options.signal?.removeEventListener('abort', externalAbort)
       control.abort()
       if (heartbeatWork) await heartbeatWork
-      try { await deadlineBound(provider.stopAttempt(scope), cleanupMs) } catch { verdict = infrastructure() }
+      try { await deadlineBound(provider.stopAttempt(scope), cleanupMs) } catch (error) { failed('stop_failed', cause(error)); verdict = infrastructure() }
     }
     if (leaseLost) return { status: 'aborted', code: 'lease_lost' }
     if (deadlineReached) verdict = infrastructure()
@@ -135,6 +138,7 @@ export function createSupervisor({ db, provider, runtimes, now = Date.now,
         if (!['queued', 'graded', 'error'].includes(status)) return { status: 'unavailable', code: 'infrastructure' }
         return { status }
       } catch (error) {
+        failed('finish_failed', cause(error))
         if (typeof error?.message === 'string' && error.message.includes('stale_lease')) return { status: 'aborted', code: 'lease_lost' }
       }
     }

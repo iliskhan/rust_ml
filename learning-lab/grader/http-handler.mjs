@@ -1,6 +1,7 @@
+import { cause } from './log.mjs'
 import { isUuid } from './supervisor.mjs'
 
-class RequestError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code } }
+class RequestError extends Error { constructor(status, code, reason) { super(code, { cause: reason }); this.status = status; this.code = code } }
 const answer = (status, body, origin) => new Response(JSON.stringify(body), { status, headers: {
   'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}),
 } })
@@ -29,13 +30,13 @@ function sqlError(error) {
     ['invalid_submission',400], ['invalid_attempt',400], ['draft_conflict',409], ['idempotency_key_reused_with_different_request',409], ['session_not_found',404], ['attempt_not_found',404]]) {
     if (message.includes(code)) return new RequestError(status, code)
   }
-  return new RequestError(503, 'infrastructure')
+  return new RequestError(503, 'infrastructure', error)
 }
 
 // Config and dependencies stay server-side. Response never includes private job,
 // source, manifest, owner identifier, auth token, raw SQL or provider diagnostics.
 export function createGradeHandler({ supabaseUrl, publishableKey, origins, db, runAttempt,
-  waitUntil, recover, fetch: requestFetch = globalThis.fetch, bodyLimit = 4096, authTimeoutMs = 5000 }) {
+  waitUntil, recover, fetch: requestFetch = globalThis.fetch, bodyLimit = 4096, authTimeoutMs = 5000, log = (/** @type {Record<string, unknown>} */_) => {} }) {
   const url = new URL(supabaseUrl)
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash ||
     typeof publishableKey !== 'string' || !publishableKey || !Array.isArray(origins) || !origins.length ||
@@ -62,7 +63,7 @@ export function createGradeHandler({ supabaseUrl, publishableKey, origins, db, r
       if (!submit && !resume) throw new RequestError(400, 'invalid_body')
       let auth
       try { auth = await requestFetch(`${url.origin}/auth/v1/user`, { headers: { apikey: publishableKey, Authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.timeout(authTimeoutMs) }) }
-      catch { throw new RequestError(503, 'auth_unavailable') }
+      catch (error) { throw new RequestError(503, 'auth_unavailable', error) }
       if (!auth.ok) throw new RequestError(auth.status === 401 || auth.status === 403 ? 401 : 503, auth.status === 401 || auth.status === 403 ? 'unauthenticated' : 'auth_unavailable')
       let owner
       try { owner = (await auth.json()).id } catch { throw new RequestError(503, 'auth_unavailable') }
@@ -86,12 +87,13 @@ export function createGradeHandler({ supabaseUrl, publishableKey, origins, db, r
       if (attempt.id !== attemptId || !['queued', 'running', 'graded', 'error'].includes(attempt.status)) throw new RequestError(503, 'infrastructure')
       if (attempt.status === 'queued' || attempt.status === 'running') {
         // waitUntil must retain the promise; never launch an untracked task.
-        waitUntil(Promise.resolve().then(() => runAttempt(attemptId)).catch(() => ({ status: 'unavailable' })))
+        waitUntil(Promise.resolve().then(() => runAttempt(attemptId)).catch(error => { log({ event: 'background_failed', attempt: attemptId, ...cause(error) }); return { status: 'unavailable' } }))
       }
       return answer(attempt.status === 'graded' || attempt.status === 'error' ? 200 : 202,
         { attempt_id: attemptId, status: attempt.status }, origin)
     } catch (error) {
-      const safe = error instanceof RequestError ? error : new RequestError(503, 'infrastructure')
+      const safe = error instanceof RequestError ? error : new RequestError(503, 'infrastructure', error)
+      if (safe.status === 503) log({ event: 'request_failed', reason: safe.code, ...cause(safe.cause) })
       return answer(safe.status, { code: safe.code }, origin)
     }
   }

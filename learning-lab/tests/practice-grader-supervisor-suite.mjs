@@ -23,7 +23,7 @@ function job(item) {
     limits: { vcpus: 1, memory_mb: 2048, case_timeout_ms: 45000, stdout_bytes: 16384, result_bytes: 65536 } }
 }
 function harness(options = {}) {
-  const calls = [], active = job(options.item ?? item), executions = [], stopped = []
+  const calls = [], active = job(options.item ?? item), executions = [], stopped = [], log = []
   const db = { async query(sql, values) {
     calls.push({ sql, values: [...values] })
     if (sql.includes('claim_practice_job')) return { rows: [{ job: options.claim === undefined ? active : options.claim }] }
@@ -52,13 +52,15 @@ function harness(options = {}) {
   }
   const runtimes = { [runtimeKey('javascript', digest)]: { image, language: 'javascript', caseTimeoutMs: 45000 } }
   const run = createSupervisor({ db, provider, runtimes, heartbeatMs: 5, operationMs: options.operationMs ?? 50,
-    maxJobMs: options.maxJobMs ?? 1000, cleanupMs: 50 })
-  return { calls, active, executions, stopped, runtimes, run }
+    maxJobMs: options.maxJobMs ?? 1000, cleanupMs: 50, log: line => log.push(line) })
+  return { calls, active, executions, stopped, runtimes, run, log }
 }
 
 test('supervisor exact claim, trusted compare, cleanup and same-payload finish retry', async () => {
   const state = harness({ lostFinish: true })
   assert.deepEqual(await state.run(attemptId), { status: 'graded' })
+  assert.deepEqual(state.log.map(line => line.event), ['finish_failed'])
+  assert.doesNotMatch(JSON.stringify(state.log), /secret|network lost/)
   assert.deepEqual(state.calls[0].values, [attemptId])
   assert.equal(state.executions.length, state.active.expected_tests)
   assert.equal(state.stopped.length, 1)
@@ -134,6 +136,8 @@ test('lease loss aborts provider and never publishes stale verdict; deadline abo
   assert.deepEqual(await deadline.run(attemptId), { status: 'queued' })
   assert.equal(deadline.stopped.length, 1)
   assert.equal(deadline.calls.at(-1).values[3], 'infrastructure')
+  assert.deepEqual([lost, deadline].map(({ log }) => [log[0].event, log[0].lease_lost, log[0].deadline_reached]),
+    [['attempt_failed', true, false], ['attempt_failed', false, true]])
 })
 
 test('a job that runs into its claim deadline still returns to the queue while the lease is live', async () => {
@@ -256,7 +260,7 @@ test('recovery respects deadlines, rejects malformed discovery, authenticates cr
 })
 
 function httpHarness(options = {}) {
-  const calls = [], background = [], authCalls = [], launched = []
+  const calls = [], background = [], authCalls = [], launched = [], log = []
   const handler = createGradeHandler({ supabaseUrl: 'https://project.supabase.co', publishableKey: 'public-key', origins: ['https://rustml.test'],
     bodyLimit: options.bodyLimit ?? 131072,
     fetch: async (url, init) => {
@@ -269,9 +273,9 @@ function httpHarness(options = {}) {
       if (sql.includes('submit_practice')) return { rows: [{ id: attemptId }] }
       return { rows: [{ attempt: options.foreign ? null : { id: attemptId, status: options.status ?? 'queued' } }] }
     } }, runAttempt: async id => { launched.push(id); return { status: 'graded' } }, recover: options.recover,
-    waitUntil: promise => background.push(promise),
+    waitUntil: promise => background.push(promise), log: line => log.push(line),
   })
-  return { handler, calls, background, authCalls, launched }
+  return { handler, calls, background, authCalls, launched, log }
 }
 const submitBody = { action: 'submit', session: sessionId, key, revision: 2 }
 function request(body = submitBody, options = {}) {
@@ -346,6 +350,8 @@ test('HTTP rejects origin/body/auth/client controls and redacts infrastructure e
     [{ sqlFailure: true }, 503, 'infrastructure'], [{ sqlFailure: 'grading_budget_exhausted secret' }, 429, 'grading_budget_exhausted']]) {
     const state = httpHarness(options), response = await state.handler(request())
     assert.equal(response.status, status); assert.deepEqual(await response.json(), { code })
+    assert.deepEqual(state.log.map(line => line.reason), status === 503 ? [code] : [])
+    assert.doesNotMatch(JSON.stringify(state.log), /secret|postgres|token/)
     assert.equal(state.background.length, 0)
   }
   const preflight = await httpHarness().handler(request(null, { method: 'OPTIONS' }))

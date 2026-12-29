@@ -5,13 +5,14 @@ import { createServer } from 'node:http'
 import { createVercelProvider, nonRetryingMutations, pinSession } from '../grader/vercel-provider.mjs'
 import { Sandbox } from '@vercel/sandbox'
 import { buildExecution } from '../grader/execution.mjs'
+import { cause } from '../grader/log.mjs'
 
 const runtime={language:'javascript',image:'vercel/sandbox/universal@sha256:'+'a'.repeat(64),caseTimeoutMs:45000}
 const scope={attemptId:'10000000-0000-4000-8000-000000000001',jobId:'20000000-0000-4000-8000-000000000001',leaseGeneration:1}
 const execution=buildExecution('function solve(x){return x}',{language:'javascript',protocol:1,adapter:'rustml-public-values-v1',entrypoint:'solve',parameters:[{name:'x'}]},{id:'case1',input:{x:2}})
 const raw='{"protocol":1,"case_id":"case1","value":2}'
 function fixture(options={}) {
-  const state={clock:0,creates:[],commands:[],stops:0,deletes:0,deleteOptions:[],reads:0,writes:[],root:[],stats:0,failCleanup:false}
+  const state={clock:0,creates:[],commands:[],stops:0,deletes:0,deleteOptions:[],reads:0,writes:[],root:[],stats:0,failCleanup:false,log:[]}
   const survivors=[...options.survivors??[1]]
   const user={async mkDir(path){assert.equal(path,'/home/rustml/work')},async writeFiles(files){state.writes=files},async runCommand(command){
     state.commands.push(command)
@@ -33,7 +34,7 @@ function fixture(options={}) {
     readFile,
     async stop(){state.stops++;if(state.failCleanup)throw Error('stop failed')},async delete(params){state.deletes++;state.deleteOptions.push(params);if(state.failCleanup)throw Error('delete failed')},
   }
-  const provider=createVercelProvider({createSandbox:async params=>{state.creates.push(params);if(options.createDelay)await new Promise(resolve=>setTimeout(resolve,10));if(options.createError)throw Error('secret provision error');return sandbox},getSandbox:async()=>{if(options.recoverCreate)return sandbox;throw Error('not found')},...(options.took?{now:()=>state.clock}:{})})
+  const provider=createVercelProvider({log:line=>state.log.push(line),createSandbox:async params=>{state.creates.push(params);if(options.createDelay)await new Promise(resolve=>setTimeout(resolve,10));if(options.createError)throw Error('secret provision error');return sandbox},getSandbox:async()=>{if(options.recoverCreate)return sandbox;throw Error('not found')},...(options.took?{now:()=>state.clock}:{})})
   const run=(changes={})=>provider.executeCase({execution,runtime,scope,deadline:Date.now()+45000,...changes})
   return {state,provider,run,sandbox}
 }
@@ -106,11 +107,12 @@ test('external lease abort does not classify a learner failure and still cleans 
   assert.deepEqual(await pending,{error:'infrastructure'});assert.equal(f.state.stops,1);assert.equal(f.state.deletes,1)
 })
 test('provisioning/setup/metadata failures redact SDK context and retain honest infrastructure status',async()=>{
-  for(const options of [{createError:true},{userError:true},{vcpus:2}]){const f=fixture(options);assert.deepEqual(await f.run(),{error:'infrastructure'});if(!options.createError){assert.equal(f.state.stops,1);assert.equal(f.state.deletes,1)}}
+  for(const [stage,options] of Object.entries({create:{createError:true},prepare:{userError:true},policy:{vcpus:2}})){const f=fixture(options);assert.deepEqual(await f.run(),{error:'infrastructure'});const line=f.state.log.at(-1);assert.equal(line.event,'case');assert.equal(line.stage,stage);assert.equal(line.attempt,scope.attemptId);assert.doesNotMatch(JSON.stringify(f.state.log),/secret|private|token/);if(!options.createError){assert.equal(f.state.stops,1);assert.equal(f.state.deletes,1)}}
 })
 test('failed cleanup prevents success; stopAttempt retries only its own scope',async()=>{
   const f=fixture();f.state.failCleanup=true
   assert.deepEqual(await f.run(),{error:'infrastructure'})
+  assert.deepEqual(f.state.log.map(line=>line.step??line.stage),['stop','delete','cleanup'])
   await f.provider.stopAttempt({...scope,leaseGeneration:2});assert.equal(f.state.stops,1)
   f.state.failCleanup=false;await f.provider.stopAttempt(scope)
   assert.equal(f.state.stops,2);assert.equal(f.state.deletes,2)
@@ -187,4 +189,25 @@ test('normal, recovered unknown-create and retried cleanup always preserve pinne
     assert.equal(f.state.creates[0].persistent,false)
     assert.deepEqual(f.state.creates[0].source,{type:'snapshot',snapshotId})
   }
+})
+
+test('the log keeps the real status and network code that the SDK never sees',async()=>{
+  const lines=[],url='https://api.vercel.com/v1/sandboxes?teamId=private-team',log=line=>lines.push(line)
+  assert.equal((await nonRetryingMutations(async()=>new Response('secret body',{status:503}),log)(url,{method:'POST',body:'secret source'})).status,400)
+  const lost=new TypeError('secret address',{cause:Object.assign(Error('secret address'),{code:'ECONNRESET'})})
+  await assert.rejects(nonRetryingMutations(async()=>{throw lost},log)(url,{method:'DELETE'}),{name:'AbortError'})
+  assert.deepEqual(JSON.parse(JSON.stringify(lines)),[
+    {event:'provider_request_failed',method:'POST',path:'https://api.vercel.com/v1/sandboxes',status:503},
+    {event:'provider_request_failed',method:'DELETE',path:'https://api.vercel.com/v1/sandboxes',cause:[{name:'TypeError'},{name:'Error',code:'ECONNRESET'}]}])
+})
+test('the log takes names, codes and own words from an error, never its text',()=>{
+  const error=Object.assign(Error('password is hunter2'),{code:'secret value',response:{status:'401 secret'},cause:Object.assign(Error('stale_lease'),{code:'P0001'})})
+  assert.deepEqual(JSON.parse(JSON.stringify(cause(error))),{cause:[{name:'Error'},{name:'Error',code:'P0001',reason:'stale_lease'}]})
+  assert.deepEqual(cause(undefined),{});assert.deepEqual(cause('secret'),{})
+  const loop=Error('x');loop.cause=loop;assert.equal(cause(loop).cause.length,3)
+})
+test('a finished case writes one line with its durations and no learner data',async()=>{
+  const f=fixture();await f.run();assert.equal(f.state.log.length,1)
+  const {ms,cleanup_ms,...line}=f.state.log[0];assert.ok(ms>=0&&cleanup_ms>=0)
+  assert.deepEqual(line,{event:'case',attempt:scope.attemptId,generation:1,language:'javascript',result:'done'})
 })

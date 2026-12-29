@@ -1,5 +1,6 @@
 import { Sandbox } from '@vercel/sandbox'
 import { randomUUID } from 'node:crypto'
+import { cause } from './log.mjs'
 
 const USER = 'rustml'
 const WORKSPACE = '/home/rustml/work'
@@ -16,14 +17,17 @@ const ownership = scope => JSON.stringify([scope?.attemptId,scope?.jobId,scope?.
 class CaseError extends Error { constructor(category) { super(category); this.category=category } }
 
 /** The SDK retries mutations by default. AbortError/400 prevent a second create/run request. */
-export function nonRetryingMutations(fetchImpl=globalThis.fetch) {
+export function nonRetryingMutations(fetchImpl=globalThis.fetch,log=(/** @type {Record<string, unknown>} */_)=>{}) {
   return async (url,options={})=>{
-    if(!['POST','PATCH','PUT','DELETE'].includes(String(options.method??'GET').toUpperCase()))return fetchImpl(url,options)
+    const method=String(options.method??'GET').toUpperCase()
+    if(!['POST','PATCH','PUT','DELETE'].includes(method))return fetchImpl(url,options)
+    // The SDK sees a neutral 400 or AbortError, so the real reason is written here or lost.
+    const report=fields=>log({event:'provider_request_failed',method,path:String(url).split('?')[0],...fields})
     try {
       const response=await fetchImpl(url,options)
-      if(response.status===429 || response.status>=500){await response.body?.cancel();return new Response('{"error":{"code":"provider_mutation_failed"}}',{status:400,headers:{'content-type':'application/json'}})}
+      if(response.status===429 || response.status>=500){report({status:response.status});await response.body?.cancel();return new Response('{"error":{"code":"provider_mutation_failed"}}',{status:400,headers:{'content-type':'application/json'}})}
       return response
-    } catch { throw new DOMException('provider_mutation_unknown','AbortError') }
+    } catch(error) { report(cause(error)); throw new DOMException('provider_mutation_unknown','AbortError') }
   }
 }
 /** Pin all command/file operations to the original Session; Sandbox wrappers auto-resume on stopped errors. */
@@ -48,16 +52,18 @@ function validate(execution, runtime, deadline, scope) {
 }
 
 /** Ephemeral microVM adapter. Mocks verify orchestration, never provider isolation. */
-export function createVercelProvider({ createSandbox = options => Sandbox.create(options), getSandbox = options => Sandbox.get(options), fetch:fetchImpl=globalThis.fetch, now = Date.now } = {}) {
+export function createVercelProvider({ createSandbox = options => Sandbox.create(options), getSandbox = options => Sandbox.get(options), fetch:fetchImpl=globalThis.fetch, now = Date.now, log = (/** @type {Record<string, unknown>} */_) => {} } = {}) {
   const active = new Map()
   const removals = new WeakMap()
   async function remove(sandbox) {
     if(removals.has(sandbox))return removals.get(sandbox)
     const pending=(async()=>{
-      let stopped=false, deleted=false
-      try { await sandbox.stop({signal:AbortSignal.timeout(CLEANUP_MS)}); stopped=true } catch {}
+      let stopped=false, deleted=false, started=now()
+      const failed=(step,error)=>log({event:'cleanup_failed',step,sandbox:sandbox.name,ms:now()-started,...cause(error)})
+      try { await sandbox.stop({signal:AbortSignal.timeout(CLEANUP_MS)}); stopped=true } catch(error) {failed('stop',error)}
+      started=now()
       // Cases are nonpersistent; preserve reusable trusted source snapshots.
-      try { await sandbox.delete({deleteOrphanSnapshots:false,signal:AbortSignal.timeout(CLEANUP_MS)}); deleted=true } catch {}
+      try { await sandbox.delete({deleteOrphanSnapshots:false,signal:AbortSignal.timeout(CLEANUP_MS)}); deleted=true } catch(error) {failed('delete',error)}
       if(!stopped || !deleted)removals.delete(sandbox)
       return stopped && deleted
     })()
@@ -79,13 +85,17 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
     let sandbox, control, name
     /** @type {{raw?: string, error?: string}} */
     let result={error:'infrastructure'}
+    const begun=now()
+    let stage='validate', failure
     try {
       validate(execution,runtime,deadline,scope)
       const remaining = Math.min(45000,runtime.caseTimeoutMs,deadline-now()-CLEANUP_MS*2)
       if (remaining<=0 || signal?.aborted) throw new CaseError('infrastructure')
       control = AbortSignal.any([AbortSignal.timeout(Math.floor(remaining)),...(signal?[signal]:[])])
       name=`rustml-case-${randomUUID()}`
-      sandbox = await createSandbox({name,...(runtime.snapshotId?{source:{type:'snapshot',snapshotId:runtime.snapshotId}}:{image:runtime.image}),resources:{vcpus:1},timeout:Math.floor(remaining),networkPolicy:'deny-all',persistent:false,ports:[],env:{},tags:{rustml_attempt:scope.attemptId,rustml_job:scope.jobId,rustml_generation:String(scope.leaseGeneration)},signal:control,fetch:nonRetryingMutations(fetchImpl)})
+      stage='create'
+      sandbox = await createSandbox({name,...(runtime.snapshotId?{source:{type:'snapshot',snapshotId:runtime.snapshotId}}:{image:runtime.image}),resources:{vcpus:1},timeout:Math.floor(remaining),networkPolicy:'deny-all',persistent:false,ports:[],env:{},tags:{rustml_attempt:scope.attemptId,rustml_job:scope.jobId,rustml_generation:String(scope.leaseGeneration)},signal:control,fetch:nonRetryingMutations(fetchImpl,log)})
+      stage='policy'
       const owned = active.get(ownership(scope)) ?? new Set(); owned.add(sandbox); active.set(ownership(scope),owned)
       /** @type {any} */
       const policy=sandbox.currentSession().networkPolicy
@@ -96,12 +106,14 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
       await onCreated?.({name:sandbox.name,sessionId:sandbox.currentSession().sessionId,scope})
       control.throwIfAborted()
       pinSession(sandbox)
+      stage='prepare'
       const user = await sandbox.createUser(USER,{signal:control})
       await user.mkDir(WORKSPACE,{signal:control})
       await user.writeFiles(Object.entries(execution.files).map(([path,content])=>({path:`${WORKSPACE}/${path}`,content,mode:0o600})),{signal:control})
       const root = sandbox.asUser('root')
       let logsSize=0
       async function command(argv, category) {
+        stage=category==='compile_error'?'compile':'run'
         const cpuSeconds=runtime.language==='rust'?15:5
         // V8 reserves a large virtual address cage; physical RAM is capped by the 2GB microVM.
         const addressSpace=runtime.language==='javascript'?8589934592:1073741824
@@ -125,6 +137,7 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
       await command(execution.run,'runtime_error')
       // Kill all descendants before inspecting paths. no-new-privs prevents a UID escape via setuid/sudo.
       // A child forked during one pass can survive it. Only learner processes run under this UID.
+      stage='kill'
       for(let pass=1;;pass++) {
         const killed = await root.runCommand('/usr/bin/pkill',['-KILL','-u',USER],{signal:control,timeoutMs:1000})
         if(![0,1].includes(killed.exitCode))throw new CaseError('infrastructure')
@@ -133,6 +146,7 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
         if(survivors.exitCode!==0)throw new CaseError('infrastructure')
         if(pass===5)throw new CaseError('runtime_error')
       }
+      stage='result'
       // The user cannot replace /home/rustml itself because /home is root-owned.
       const homePermission=await root.runCommand('/usr/bin/chmod',['0755','/home/rustml'],{signal:control,timeoutMs:1000})
       if(homePermission.exitCode!==0)throw new CaseError('infrastructure')
@@ -160,14 +174,19 @@ export function createVercelProvider({ createSandbox = options => Sandbox.create
     } catch(error) {
       // Shared SDK/deadline abort does not prove learner CPU/OOM; never turn transport uncertainty into a failed grade.
       result={error:error instanceof CaseError?error.category:'infrastructure'}
+      failure=error
     } finally {
+      const finished=now()
       // Unknown POST outcome: lookup only the preallocated name owned by this case, never create/resume again.
-      if(!sandbox && name){try {sandbox=await getSandbox({name,resume:false,signal:AbortSignal.timeout(CLEANUP_MS),fetch:nonRetryingMutations(fetchImpl)})}catch{}}
+      if(!sandbox && name){try {sandbox=await getSandbox({name,resume:false,signal:AbortSignal.timeout(CLEANUP_MS),fetch:nonRetryingMutations(fetchImpl,log)})}catch{}}
       if(sandbox){
         const clean=await remove(sandbox)
         if(clean){const owned=active.get(ownership(scope));owned?.delete(sandbox);if(owned && !owned.size)active.delete(ownership(scope))}
-        else result={error:'infrastructure'}
+        else {result={error:'infrastructure'};stage='cleanup'}
       }
+      // One line per case: a normal duration shows how close a failed one was to its limit.
+      log({event:'case',attempt:scope?.attemptId,generation:scope?.leaseGeneration,language:runtime?.language,result:result.error??'done',
+        ...(result.error==='infrastructure'?{stage,...cause(failure)}:{}),ms:finished-begun,cleanup_ms:now()-finished})
     }
     return result
   }
