@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { ConceptLink } from './learning-context';
+import { LessonPicture } from './LessonPicture';
 import { lastPlace, lessonRoute } from './lesson-routing';
-import { lessonList, lessonTitle } from './lessonList';
+import { lessonList, lessonTitle, missionTitles } from './lessonList';
+import { LiveNeuron } from './LiveNeuron';
 import { browserStorage } from './practice/local-progress';
+import { usePracticeAccount } from './practice/PracticeCloudProvider';
+import { factStorage, sectionFacts } from './section-facts';
+import './home.css';
 
 function navigate(id: string) { window.location.hash = id; }
 
@@ -15,27 +19,53 @@ const pipeline = [
   { label: 'Шаг веса', symbol: 'W ← W + ΔW', id: 'optimizers', text: 'Оптимизатор использует градиент, чтобы изменить параметры. Потом сеть делает новый прямой проход, и цикл повторяется.', detail: 'Скорость обучения задаёт масштаб шага. Momentum хранит инерцию, Adam — средние градиента и его квадрата. Слишком крупный шаг может увеличить потерю.' },
 ];
 
+/** The headings of the home page. The sidebar keeps the groups of lessonList. */
+const contents = [
+  { title: 'Основы: как сеть учится', ids: ['neuron', 'loss', 'backprop', 'optimizers', 'network'] },
+  { title: 'После основ: виды сетей, текст, свежие идеи', ids: ['architectures', 'word2vec', 'transformer', 'advanced', 'frontiers'] },
+  { title: 'Генерация, графы и действия', ids: ['vae', 'gan', 'diffusion', 'gnn', 'rl'] },
+];
+
+/** This word is wider than a narrow tile, and with `hyphens: auto` alone headless Chrome cut it without a hyphen. */
+const tileTitle = (id: string) => lessonTitle(id).replace('последовательности', 'последова\u00ADтель\u00ADности');
+
+function placeName(place: string) {
+  const { lessonId, topicId } = lessonRoute(place), missions = Object.entries(missionTitles);
+  const mission = lessonId === 'start' ? missions.findIndex(([id]) => id === topicId) : -1;
+  return `${lessonTitle(lessonId)}${mission < 0 ? '' : `: миссия ${mission + 1} из ${missions.length}, «${missions[mission][1]}»`}`;
+}
+
 export function Overview({ openSearch }: { openSearch: () => void }) {
   const [selected, setSelected] = useState(1);
   const block = pipeline[selected];
   const place = lastPlace(browserStorage, lessonList.map(lesson => lesson.id));
+  const ownerId = usePracticeAccount()?.user?.id;
+  /** «открыт» stands alone or not at all: every other fact says more. */
+  const facts = (id: string) => sectionFacts(factStorage, id, place, ownerId).filter((fact, _, all) => fact !== 'открыт' || all.length === 1).join(' · ');
   return <>
-    <section className="overview-hero"><div><span className="hero-kicker">Одна идея. Шесть связанных шагов.</span><h2>Нейросеть становится понятнее,<br />когда числа можно менять.</h2><p>Посмотрите, как вход превращается в предсказание, ошибка — в <ConceptLink concept="gradient">градиент</ConceptLink>, а градиент — в новый вес. Каждый график строится по настоящим вычислениям.</p></div><div className="hero-equation" role="img" aria-label="Пример: входы 1 и 2, веса 0,8 и минус 0,4, смещение 0,5 дают взвешенную сумму 0,5"><span className="equation-label">Заглянем внутрь</span><div className="hero-inputs"><span>1 <small>× 0,8</small></span><span>2 <small>× −0,4</small></span></div><span className="equation-arrow">↓ сумма + 0,5</span><strong>0,5</strong><span className="equation-caption">Первый нейрон уже посчитан</span></div></section>
-    <nav className="landing-entries" aria-label="С чего начать">
-      <a href="#start"><strong>С нуля</strong><span>Восемь коротких миссий на целых числах, потом один нейрон.</span></a>
-      <button type="button" aria-haspopup="dialog" onClick={openSearch}><strong>Одна тема</strong><span>Найти раздел, главу или понятие по слову.</span></button>
-      {place && <a href={place}><strong>Продолжить</strong><span>Последний открытый раздел: {lessonTitle(lessonRoute(place).lessonId)}</span></a>}
-      <a href="#refresh"><strong>Вспомнить</strong><span>Десять коротких карточек: сначала вопрос, потом правило.</span></a>
-    </nav>
-    <a className="hero-secondary" href="#curriculum">Все маршруты и карта тем →</a>
+    <section className="stage home-stage">
+      <div>
+        <h1 tabIndex={-1}>Нейросеть становится понятнее, когда числа можно менять.</h1>
+        <p>Интерактивный учебник: как устроены и как учатся нейросети. Начать можно без алгебры и кода.</p>
+        <nav className="landing-entries" aria-label="С чего начать">
+          {place && <a className="primary" href={place}><strong>Продолжить</strong><span>{placeName(place)}</span></a>}
+          <a className={place ? undefined : 'primary'} href="#start"><strong>Начать с нуля</strong>{!place && <span>Восемь миссий, в каждой четыре коротких шага</span>}</a>
+          <button type="button" aria-haspopup="dialog" onClick={openSearch}><strong>Найти тему</strong></button>
+        </nav>
+      </div>
+      <LiveNeuron caption="Это один нейрон. Он умножает каждое входное число на его вес и складывает. Подвиньте вес: сумма изменится." />
+      <p>Вес изменился — изменилась сумма, а от неё зависит выход — ответ нейрона. Нейросеть учится, подбирая такие числа.</p>
+    </section>
+    <ul className="home-ways"><li><a href="#refresh">Быстро вспомнить →</a></li><li><a href="#curriculum">Маршруты по темам →</a></li><li><a href="#practice">Практика кодом →</a></li></ul>
+    <section className="home-contents">
+      <h2>Что есть в учебнике</h2>
+      {contents.map(({ title, ids }) => <div key={title}><h3>{title}</h3><ul className="home-tiles">{ids.map(id => {
+        const fact = facts(id);
+        return <li key={id}><a href={`#${id}`}><LessonPicture id={id} /><span><strong>{tileTitle(id)}</strong>{fact && <small>{fact}</small>}</span></a></li>;
+      })}</ul></div>)}
+      <p className="home-more">Ещё: {['start', 'curriculum', 'refresh', 'practice', 'sources'].map(id => <a key={id} href={`#${id}`}>{lessonTitle(id)}</a>)}</p>
+    </section>
     <div className="learning-hint"><span aria-hidden="true">↳</span><p><strong>Незнакомое слово — точка входа.</strong> Нажмите на подчёркнутый термин, разберите его основы на любом уровне и вернитесь к тем же числам и месту в уроке.</p></div>
     <section className="pipeline-section"><div className="section-heading"><h2>Как проходит один шаг обучения</h2><span>Выберите блок для разбора</span></div><div className="pipeline" role="group" aria-label="Блоки цикла обучения">{pipeline.map((p, i) => <button key={p.label} aria-pressed={selected === i} onClick={() => setSelected(i)}><span className="pipeline-index">0{i + 1}</span><strong>{p.label}</strong></button>)}</div><div className="pipeline-detail" aria-live="polite"><div><span className="eyebrow">Блок 0{selected + 1} · {block.label}</span><p>{block.text}</p><details><summary>Чуть подробнее</summary><p>Обозначение: <code>{block.symbol}</code></p><p>{block.detail}</p></details></div><button onClick={() => navigate(block.id)}>Открыть эксперимент →</button></div><p className="cycle-note">После шага веса возвращаемся к прямому проходу ↺</p></section>
-    <section className="routes"><div className="section-heading"><h2>Выберите глубину исследования</h2></div><div className="route-grid">{[
-      { id: 'backprop', tag: 'Понять математику', title: 'Одна ошибка, несколько путей', text: 'Пошаговый граф, правило цепочки и проверка производной конечной разностью.' },
-      { id: 'network', tag: 'Собрать всё вместе', title: 'Обучите сеть на XOR', text: 'Фиксированный seed, реальный обратный проход и карта предсказаний.' },
-      { id: 'transformer', tag: 'Разобрать по шагам', title: 'Как работает Transformer', text: 'Токены, векторы, внимание и обучение. Для каждого нового понятия можно открыть его основы.' },
-      { id: 'frontiers', tag: 'Связать свежие идеи', title: 'От CLIP до нейронных полей', text: 'Представления, геометрия, генерация и обучение малых ViT, MoE, SSM, U-Net и DiT.' },
-    ].map(r => <a key={r.id} href={`#${r.id}`} className="route-card"><span className="eyebrow">{r.tag}</span><h3>{r.title}</h3><p>{r.text}</p><span className="route-arrow">Исследовать ↗</span></a>)}</div></section>
-    <p className="local-note">Учебник считает на TypeScript в вашем браузере. Он помогает понять математику RustML; подключения к незавершённому Rust API здесь пока нет.</p>
   </>;
 }

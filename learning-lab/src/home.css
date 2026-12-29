@@ -1,0 +1,53 @@
+/* landing.css and styles.css are loaded after this file, so a rule that changes one of theirs needs a longer selector. */
+.home-stage{display:grid;gap:var(--s3);padding:var(--s4)}
+.home-stage>*{min-width:0}
+.home-stage h1{font-size:var(--t6);line-height:1.22}
+.home-stage h1+p{margin-top:var(--s2);font-size:var(--t3);line-height:1.5;color:var(--ink-2);text-wrap:pretty}
+.home-stage .live-neuron{gap:var(--s3) var(--s4)}
+.home-stage>p{font-size:var(--t2);line-height:1.5}
+
+.home-stage .landing-entries{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+.home-stage .landing-entries>*{flex:1 1 auto;justify-content:center;padding:var(--s2) var(--s4);border-color:var(--stage-edge);border-radius:var(--r1);background:transparent;color:var(--stage-ink);font-size:var(--t1)}
+.home-stage .landing-entries>:hover{border-color:var(--stage-ink);background:var(--stage-line)}
+.home-stage .landing-entries>a.primary{flex-basis:100%;border-color:var(--stage-ok);background:var(--stage-ok);color:var(--stage)}
+.home-stage .landing-entries>a.primary:hover{border-color:var(--stage-ink);background:var(--stage-ink)}
+.home-stage .landing-entries strong{font-size:var(--t3)}
+
+.home-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3);margin:var(--s3) 0 0;padding:0;list-style:none}
+.home-ways a{display:block;height:100%;min-height:2.75rem;padding-top:var(--s2);border-top:2px solid var(--ink);color:var(--ink);font:clamp(var(--t1),3.9vw,var(--t2))/1.4 var(--display);text-decoration:none;text-wrap:balance}
+.home-ways a:hover{color:var(--accent);border-color:var(--accent)}
+
+.home-contents{margin-block:var(--s5) var(--s4)}
+.home-contents h3{margin:var(--s5) 0 var(--s3);color:var(--ink-2);font:var(--t2)/1.4 var(--ui)}
+.home-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);margin:0;padding:0;list-style:none}
+.home-tiles a{display:flex;flex-direction:column;height:100%;overflow:hidden;border-radius:var(--r2);background:var(--card);color:var(--ink);text-decoration:none}
+.home-tiles a>span{display:block;padding:var(--s2) var(--s3) var(--s3);line-height:1.35}
+.home-tiles .lesson-picture{max-width:13.75rem;margin-inline:auto}
+.home-tiles strong{display:block;font-size:var(--t2);font-weight:600;overflow-wrap:anywhere;hyphens:auto}
+.home-tiles a:hover strong{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.home-tiles small{display:block;margin-top:var(--s1);font-size:var(--t1);color:var(--muted);text-wrap:balance}
+.home-more{display:flex;flex-wrap:wrap;gap:0 var(--s4);margin-top:var(--s5)}
+@media(max-width:560px){
+  .home-stage{margin-inline:-.5rem}
+  .home-stage .live-neuron{row-gap:var(--s2)}
+  .home-stage .ln-controls{gap:var(--s1)}
+}
+@media(max-width:899px){
+  .home-tiles li:last-child{grid-column:1/-1}
+  .home-tiles li:last-child a{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;column-gap:var(--s3)}
+}
+@media(min-width:600px){
+  .home-stage{gap:var(--s5);padding:var(--s5)}
+  .home-stage h1+p{margin-top:var(--s4)}
+  .home-stage .landing-entries{gap:var(--s3);margin-top:var(--s5)}
+  .home-ways{gap:var(--s6);margin-top:var(--s5)}
+  .home-ways a{font-size:var(--t3)}
+  .home-contents{margin-top:var(--s6)}
+}
+@media(min-width:900px){.home-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:900px) and (max-width:1099px){.home-tiles a>span{padding-inline:var(--s2)}.home-tiles strong{font-size:var(--t1)}}
+@media(min-width:1200px){
+  .home-stage{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:var(--s5) 2.5rem;padding:var(--s6) 2.5rem var(--s5)}
+  .home-stage>p{grid-column:1/-1;padding-top:var(--s4);border-top:1px solid var(--line)}
+  .home-ways a{font-size:var(--t4)}
+}
