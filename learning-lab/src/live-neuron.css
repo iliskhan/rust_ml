@@ -15,13 +15,13 @@
 .neuron-figure .nf-step{stroke:var(--muted);stroke-dasharray:2 3}
 .neuron-figure rect{fill:var(--line)}
 .neuron-figure .nf-out,.neuron-figure text.nf-sum{font-weight:600}
-@media(min-width:901px){.neuron-figure{font-size:.9375rem}}
+@media(min-width:1200px){.neuron-figure{font-size:.9375rem}}
 
 /* Two columns as soon as both have 20rem, without a query: the block stands in half of the first screen and across a lesson. */
 .live-neuron{display:flex;flex-wrap:wrap;gap:1.25rem 2.5rem;padding:clamp(1rem,4vw,1.5rem);color-scheme:dark;background:var(--stage,#0f1c18);color:var(--stage-ink,#f0ece2)}
 .stage .live-neuron{padding:0}
 .live-neuron>*{flex:1 1 20rem;min-width:0}
-.live-neuron>.ln-picture{align-self:center}
+.live-neuron>.ln-picture{align-self:center;container-type:inline-size}
 .live-neuron>.ln-caption{flex-basis:100%}
 .live-neuron p{margin:0;font-size:.9375rem;line-height:1.5}
 .live-neuron p:is(.ln-inputs,.ln-note,.ln-caption){color:var(--stage-muted,#a9b8b0)}
@@ -33,6 +33,6 @@
 .live-neuron .ln-formula b{font-weight:600;white-space:nowrap}
 /* The place of the note is kept, so the page does not move when the sum passes zero. */
 .live-neuron p.ln-note{min-height:1.5em}
-/* A long formula needs two lines here. The answer always takes the second one, so the height stays the same. */
-@media(max-width:379px){.live-neuron .ln-formula>b{display:block}}
+/* A long formula needs two lines in a narrow column. The answer always takes the second one, so the height stays the same. */
+@container(max-width:18.5rem){.live-neuron .ln-formula>b{display:block}}
 @media(forced-colors:active){.neuron-figure,.neuron-figure svg{forced-color-adjust:auto}.neuron-figure rect{fill:Canvas;stroke:CanvasText}}
