@@ -6,13 +6,25 @@ import { focusLessonSection } from './LessonOutline';
 import { TableScroll, fmt } from './ui';
 import { checkThresholdLesson, hiddenComparisonMismatches, hiddenLessonMismatches, lessonEvidence, thresholdLessonQuestion, thresholdObservationMismatches, type BoundaryLessonAttempt, type BoundaryLessonForm, type BoundaryLessonMode, type LessonObservation } from './boundaryLessonMath';
 import { BoundaryLessonStore, currentLessonAttempt, newThresholdAttempt, retainLessonDisclosure, type BoundaryLessonRecord } from './boundaryLessonStorage';
+import './lab-stage.css';
 import './boundary-lessons.css';
 
 export type BoundaryLessonsProps = {
   settings: BoundarySettings; step: number; threshold: number; probe: [number, number]; params: number[];
   metrics?: { train: { loss: number }; validation: { loss: number } };
   scope?: string; busy?: boolean; controlsId?: string;
+  onApplySample: (settings: BoundarySettings) => void; onTrainTo: (step: number) => void;
 };
+
+const modes: [BoundaryLessonMode, string][] = [['free', 'Свободный опыт'], ['hidden', 'Зачем скрытый слой?'], ['threshold', 'Порог и обучение']];
+const actions = ['После порога', 'После входа', 'После обучения'];
+const partCount = 4;
+
+/** The conditions that hiddenLessonMismatches expects. Every seed stays. */
+export function boundarySampleSettings(settings: BoundarySettings, hiddenLayer: boolean): BoundarySettings {
+  return { ...settings, kind: 'circles', method: 'adam', lr: .02, batchSize: 96, lambda: 0, data: { version: 2, trainSize: 96, labelNoise: 0 },
+    config: { layers: hiddenLayer ? [{ width: 8, activation: 'tanh' }] : [] } };
+}
 
 export function BoundaryLessons(props: BoundaryLessonsProps) {
   return <BoundaryLessonsSession key={props.scope ?? 'guest'} {...props} />;
@@ -23,13 +35,12 @@ function ControlJump({ targetId, children }: { targetId: string; children: React
     const target = document.getElementById(targetId);
     let ancestor: HTMLElement | null = target;
     while (ancestor) { if (ancestor instanceof HTMLDetailsElement) ancestor.open = true; ancestor = ancestor.parentElement; }
-    if (targetId === 'boundary-lesson-diagnostics') { const details = target?.querySelector('details'); if (details) details.open = true; }
     if (target) target.tabIndex = -1;
     focusLessonSection(targetId);
   }}>{children}</button>;
 }
 
-function BoundaryLessonsSession({ settings, step, threshold, probe, params, metrics, scope = 'guest', busy = false, controlsId = 'boundary-lesson-settings' }: BoundaryLessonsProps) {
+function BoundaryLessonsSession({ settings, step, threshold, probe, params, metrics, scope = 'guest', busy = false, controlsId = 'boundary-lesson-settings', onApplySample, onTrainTo }: BoundaryLessonsProps) {
   const id = useId();
   const learning = useLearning();
   const [store] = useState(() => new BoundaryLessonStore({ getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value) }, scope));
@@ -37,6 +48,7 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
   const [error, setError] = useState(store.error);
   const [saving, setSaving] = useState(0);
   const [notice, setNotice] = useState('');
+  const [part, setPart] = useState(0);
   const disclosurePending = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -89,6 +101,10 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
   const mismatch = hiddenLessonMismatches(settings);
   const comparisonMismatch = a && b ? hiddenComparisonMismatches(a, b) : [];
   const before = attempt.observations.find(s => s.name === 'До действия');
+  function go(next: number) {
+    if (next < 0 || next >= partCount) return;
+    setPart(next); setNotice('');
+  }
   function answer(index: number, value: string) {
     const answers = Array.from({ length: form === 'threshold' ? 8 : 2 }, (_, i) => attempt.answers[i] ?? '');
     answers[index] = value; edit(form, { answers, checked: null });
@@ -100,67 +116,73 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
   }
   return <section className="boundary-lessons" aria-labelledby={`${id}-title`}>
     <h4 id={`${id}-title`}>Короткий опыт без кода</h4>
-    <label>Режим лаборатории<select value={mode} onChange={e => { save({ ...record, mode: e.target.value as BoundaryLessonMode }); setNotice(''); }}>
-      <option value="free">Свободный опыт</option><option value="hidden">Зачем скрытый слой?</option><option value="threshold">Порог и обучение</option>
-    </select></label>
+    <div className="boundary-lesson-modes" role="group" aria-label="Режим лаборатории">{modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value}
+      onClick={() => { if (value === mode) return; save({ ...record, mode: value }); go(0); }}>{label}</button>)}</div>
     {error && <p role="alert" className="boundary-lesson-error">Учебный черновик доступен только в памяти страницы: {error} История самостоятельности не подтверждена. Модель и её JSON сохраняются отдельно.</p>}
     {mode !== 'free' && <>
-      <p className="boundary-lesson-goal"><strong>Цель:</strong> {form === 'hidden' ? 'связать форму границы с преобразованием входов, отличая возможность сети от успеха обучения.' : 'отличить решение по порогу, вычисление ответа и обучение параметров.'}</p>
-      {form === 'hidden' ? <>
-        <p>Линейный логит складывает взвешенные входы. Скрытый слой сначала преобразует их; выход строит границу в этих новых признаках.</p>
-        <p><strong>Образец:</strong> круги, 96 train, исходные метки, два входа, Adam 0,02, batch 96, λ = 0; сначала 0 скрытых слоёв, затем один слой 8 tanh. Для обоих ровно 700 обновлений (700 эпох). Сохраните одинаковые seed данных, инициализации и batch. Число начальных весов у архитектур разное.</p>
-        <p className="note">Сохраните текущую работу в A/B или JSON перед изменением настроек. Открытие вопроса её не сохраняет в слот и не сбрасывает.</p>
+      {part === 0 && <details className="boundary-lesson-goal"><summary><strong>Цель:</strong> {form === 'hidden' ? 'связать форму границы с преобразованием входов, отличая возможность сети от успеха обучения.' : 'отличить решение по порогу, вычисление ответа и обучение параметров.'}</summary>
+        {form === 'hidden' ? <><p>Линейный логит складывает взвешенные входы. Скрытый слой сначала преобразует их; выход строит границу в этих новых признаках.</p><p><strong>Образец:</strong> круги, 96 train, исходные метки, два входа, Adam 0,02, batch 96, λ = 0; сначала 0 скрытых слоёв, затем один слой 8 tanh. Для обоих ровно 700 обновлений (700 эпох). Сохраните одинаковые seed данных, инициализации и batch. Число начальных весов у архитектур разное.</p></> : <p>Вероятность p получается из входа и весов; решение — класс 1, если p ≥ τ, иначе 0. BCE использует вероятность и истинную цель. Чтобы изменить веса, нужен шаг обучения.</p>}
+      </details>}
+      {part < 3 && (form === 'hidden' ? <>
+        {part === 0 && <p>Откройте <ControlJump targetId={controlsId}>«Данные и сеть»</ControlJump>, выберите 0 скрытых слоёв. Зафиксируйте прогноз до запуска.</p>}
+        {part === 1 && <p>Семь раз выполните <ControlJump targetId="boundary-lesson-training">«100 шагов»</ControlJump>. На шаге 700 сохраните сеть в A и снимок чисел здесь.</p>}
+        {part === 2 && <p>Вручную выберите один слой 8 tanh с теми же seed. Повторите 700 обновлений, сохраните в B и снимок здесь. Сравните карту и скрытое представление одной <ControlJump targetId="boundary-lesson-probe">пробы</ControlJump>.</p>}
+        {part !== 1 && <p className="note">Сохраните текущую работу в A/B или JSON перед изменением настроек. Открытие вопроса её не сохраняет в слот и не сбрасывает.</p>}
+        <div className="button-row">
+          {part !== 1 && <button type="button" onClick={() => onApplySample(boundarySampleSettings(settings, part === 2))}>Поставить условия образца</button>}
+          {part !== 0 && <button type="button" aria-disabled={busy || step >= 700} onClick={() => { if (!busy && step < 700) onTrainTo(700); }}>Обучить до шага 700</button>}
+          {part === 1 && <button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !!mismatch.length || settings.config.layers.length !== 0} onClick={() => capture('A: линейная')}>Снять A: линейная, шаг 700</button>}
+          {part === 2 && <button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !!mismatch.length || settings.config.layers.length !== 1} onClick={() => capture('B: 8 tanh')}>Снять B: 8 tanh, шаг 700</button>}
+        </div>
         <p role="status">{mismatch.length ? `Условия образца расходятся: ${mismatch.join('; ')}.` : 'Текущие настройки подходят одной из двух частей образца.'}</p>
         <p className="note">Текущий бюджет: {step} / 700 обновлений.</p>
-        <label>Прогноз до обучения: какую границу допускает каждая сеть?<textarea value={attempt.prediction} maxLength={20000} disabled={attempt.predictionBeforeAction} onChange={e => edit(form, { prediction: e.target.value })} /></label>
-        <button disabled={busy || step !== 0 || !attempt.prediction.trim() || attempt.predictionBeforeAction} onClick={() => { edit(form, { predictionBeforeAction: true }); setNotice('Прогноз зафиксирован на шаге 0. Теперь выполните два запуска вручную.'); }}>Зафиксировать прогноз на шаге 0</button>
+        {part === 0 && <>
+          <label>Прогноз до обучения: какую границу допускает каждая сеть?<textarea value={attempt.prediction} maxLength={20000} disabled={attempt.predictionBeforeAction} onChange={e => edit(form, { prediction: e.target.value })} /></label>
+          <button disabled={busy || step !== 0 || !attempt.prediction.trim() || attempt.predictionBeforeAction} onClick={() => { edit(form, { predictionBeforeAction: true }); setNotice('Прогноз зафиксирован на шаге 0. Теперь выполните два запуска вручную.'); }}>Зафиксировать прогноз на шаге 0</button>
+        </>}
         {!attempt.predictionBeforeAction && step !== 0 && <p className="note">Для прогноза до действия сохраните свою сеть, выставьте условия и явно сбросьте обучение к шагу 0.</p>}
-        <ol>
-          <li>Откройте <ControlJump targetId={controlsId}>«Данные и сеть»</ControlJump>, выберите 0 скрытых слоёв. Зафиксируйте прогноз до запуска.</li>
-          <li>Семь раз выполните <ControlJump targetId="boundary-lesson-training">«100 шагов»</ControlJump>. На шаге 700 сохраните сеть в A и снимок чисел здесь.</li>
-          <li>Вручную выберите один слой 8 tanh с теми же seed. Повторите 700 обновлений, сохраните в B и снимок здесь. Сравните карту и скрытое представление одной <ControlJump targetId="boundary-lesson-probe">пробы</ControlJump>.</li>
-        </ol>
-        <div className="button-row"><button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !!mismatch.length || settings.config.layers.length !== 0} onClick={() => capture('A: линейная')}>Снять A: линейная, шаг 700</button><button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !!mismatch.length || settings.config.layers.length !== 1} onClick={() => capture('B: 8 tanh')}>Снять B: 8 tanh, шаг 700</button></div>
-        {a && b && <p role="status">{comparisonMismatch.length ? `Сравнение требует поправки: ${comparisonMismatch.join('; ')}.` : 'Данные, seed и бюджеты сравнения совпадают. Смотрите фактические BCE ниже: сходимость конкретного запуска не гарантирована.'}</p>}
+        {part === 2 && a && b && <p role="status">{comparisonMismatch.length ? `Сравнение требует поправки: ${comparisonMismatch.join('; ')}.` : 'Данные, seed и бюджеты сравнения совпадают. Смотрите фактические BCE ниже: сходимость конкретного запуска не гарантирована.'}</p>}
       </> : <>
-        <p>Вероятность p получается из входа и весов; решение — класс 1, если p ≥ τ, иначе 0. BCE использует вероятность и истинную цель. Чтобы изменить веса, нужен шаг обучения.</p>
-        <label>Прогноз: что изменится при смене порога, входа и после шага обучения?<textarea maxLength={20000} value={attempt.prediction} disabled={attempt.predictionBeforeAction} onChange={e => edit(form, { prediction: e.target.value })} /></label>
-        <button disabled={busy || !attempt.prediction.trim() || attempt.predictionBeforeAction} onClick={() => { edit(form, { predictionBeforeAction: true, observations: [observation('До действия')] }); setNotice('Прогноз и исходные числа зафиксированы. Выполняйте по одному действию.'); }}>Зафиксировать прогноз и числа до действия</button>
-        <ol>
-          <li>Остановите обучение. В <ControlJump targetId="boundary-lesson-diagnostics">«Порог → ошибки»</ControlJump> измените τ. Снимите результат без изменения весов и пробы.</li>
-          <li>Измените только <ControlJump targetId="boundary-lesson-probe">вход пробы</ControlJump>. Снимите результат: ответ пробы может измениться, BCE всей выборки при тех же весах прежняя.</li>
-          <li>Нажмите <ControlJump targetId="boundary-lesson-training">«1 шаг»</ControlJump>, снимите числа. Шаг может изменить параметры; не обязан менять каждую вероятность или каждый вес.</li>
-        </ol>
-        <div className="button-row">{['После порога', 'После входа', 'После обучения'].map((name, i) => <button key={name} disabled={busy || !before || (i > 0 && !attempt.observations.some(s => s.name === ['После порога', 'После входа'][i - 1]))} onClick={() => capture(name)}>Снять: {name.toLowerCase()}</button>)}</div>
-        {before && attempt.observations.filter(s => s !== before).map(s => {
+        {part === 0 && <>
+          <label>Прогноз: что изменится при смене порога, входа и после шага обучения?<textarea maxLength={20000} value={attempt.prediction} disabled={attempt.predictionBeforeAction} onChange={e => edit(form, { prediction: e.target.value })} /></label>
+          <button disabled={busy || !attempt.prediction.trim() || attempt.predictionBeforeAction} onClick={() => { edit(form, { predictionBeforeAction: true, observations: [observation('До действия')] }); setNotice('Прогноз и исходные числа зафиксированы. Выполняйте по одному действию.'); }}>Зафиксировать прогноз и числа до действия</button>
+          <p>Остановите обучение. Ползунком <ControlJump targetId="boundary-threshold">«Порог решения τ»</ControlJump> рядом с картой измените τ. Снимите результат без изменения весов и пробы.</p>
+        </>}
+        {part === 1 && <p>Измените только <ControlJump targetId="boundary-lesson-probe">вход пробы</ControlJump>. Снимите результат: ответ пробы может измениться, BCE всей выборки при тех же весах прежняя.</p>}
+        {part === 2 && <p>Нажмите <ControlJump targetId="boundary-lesson-training">«1 шаг»</ControlJump>, снимите числа. Шаг может изменить параметры; не обязан менять каждую вероятность или каждый вес.</p>}
+        <button disabled={busy || !before || (part > 0 && !attempt.observations.some(s => s.name === actions[part - 1]))} onClick={() => capture(actions[part])}>Снять: {actions[part].toLowerCase()}</button>
+        {before && attempt.observations.filter(s => s.name === actions[part]).map(s => {
           const previousName = s.name === 'После порога' ? 'До действия' : s.name === 'После входа' ? 'После порога' : 'После входа';
           const previous = attempt.observations.find(o => o.name === previousName);
           const reasons = previous ? thresholdObservationMismatches(previous, s, s.name === 'После порога' ? 'threshold' : s.name === 'После входа' ? 'input' : 'training') : ['предыдущий снимок отсутствует'];
           return <p className="note" key={s.name}>{s.name}: параметры относительно исходных {JSON.stringify(s.params) === JSON.stringify(before.params) ? 'те же' : 'отличаются'}, шаг {s.step}; вход {s.probe.map(v => fmt(v, 5)).join('; ')}, τ = {fmt(s.threshold, 2)}. {reasons.length ? `Условия отдельного действия расходятся: ${reasons.join('; ')}. Исправьте условия и обновите снимок.` : 'Изменено только заданное действие.'}</p>;
         })}
-      </>}
+      </>)}
       {!!attempt.observations.length && <TableScroll label="Снимки опыта" className="boundary-lesson-table"><table><caption>Снимки чисел; последующие действия их не пересчитывают</caption><thead><tr><th scope="col">Снимок</th><th scope="col">Шаг</th><th scope="col">p пробы</th><th scope="col">Решение</th><th scope="col">BCE train</th><th scope="col">BCE validation</th></tr></thead><tbody>{attempt.observations.map(s => <tr key={s.name}><th scope="row">{s.name}</th><td>{s.step}</td><td>{fmt(s.probability, 5)}</td><td>{Number(s.probability >= s.threshold)} (τ {fmt(s.threshold, 2)})</td><td>{s.trainLoss === null ? 'нет числа' : fmt(s.trainLoss, 5)}</td><td>{s.validationLoss === null ? 'нет числа' : fmt(s.validationLoss, 5)}</td></tr>)}</tbody></table></TableScroll>}
-      <label>Объясните наблюдение своими словами<textarea maxLength={20000} value={attempt.explanation} onChange={e => edit(form, { explanation: e.target.value })} /></label>
-      <p className="note">Этот текст — ваш черновик. Автоматической оценки объяснения нет.</p>
-      <div className="boundary-lesson-help"><button type="button" className="concept-link" aria-haspopup="dialog" disabled={saving > 0} onClick={event => { void disclose('help', event.currentTarget); }}>Открыть содержательную помощь и вернуться к опыту</button></div>
-      <fieldset><legend>{form === 'hidden' ? 'Другой рисунок: проверить ограничение модели' : `Новый численный случай · ${attempt.instanceId}`}</legend>
-        {form === 'hidden' ? <>
-          <p>Центр квадрата должен иметь класс 1, все четыре угла — класс 0. Возможно ли точно разделить эти пять точек одной прямой? Это другой рисунок, без повторного обучения на кругах.</p>
-          <label>Одна прямая<select value={attempt.answers[0] ?? ''} onChange={e => answer(0, e.target.value)}><option value="">Выберите ответ</option><option value="possible">Возможно при достаточно долгом обучении</option><option value="impossible">Невозможно: прямая не отделит центр от всех четырёх углов</option><option value="threshold">Достаточно изменить порог линейного выхода</option></select></label>
-          <label>Исправьте причинную схему скрытого слоя<select value={attempt.answers[1] ?? ''} onChange={e => answer(1, e.target.value)}><option value="">Выберите ответ</option><option value="features">Вход → нелинейные признаки → линейный логит → вероятность</option><option value="threshold">Вход → новый порог → новые обученные веса</option><option value="guarantee">Скрытый слой → гарантированное решение за 700 шагов</option></select></label>
-        </> : <>
-          <p>У отдельной фиксированной модели три вероятности: {question.probabilities.map(p => fmt(p, 5)).join('; ')}. Вычислите решения при двух порогах; равенство относится к классу 1. Это другие числа, не текущая проба.</p>
-          <div className="boundary-lesson-answers">{question.thresholds.flatMap((t, ti) => question.probabilities.map((p, pi) => <label key={`${ti}-${pi}`}>p = {fmt(p, 5)}, τ = {fmt(t, 2)}<select value={attempt.answers[ti * 3 + pi] ?? ''} onChange={e => answer(ti * 3 + pi, e.target.value)}><option value="">Класс?</option><option value="0">0</option><option value="1">1</option></select></label>))}</div>
-          <label>BCE всей той же выборки после смены только порога<select value={attempt.answers[6] ?? ''} onChange={e => answer(6, e.target.value)}><option value="">Выберите ответ</option><option value="same">Не меняется</option><option value="less">Обязательно уменьшается</option><option value="greater">Обязательно растёт</option></select></label>
-          <label>Какое действие может обновить параметры?<select value={attempt.answers[7] ?? ''} onChange={e => answer(7, e.target.value)}><option value="">Выберите ответ</option><option value="threshold">Смена порога</option><option value="input">Смена входа пробы</option><option value="training">Шаг обучения по градиенту</option></select></label>
-        </>}
-        <div className="button-row"><button disabled={attempt.answers.filter(Boolean).length !== (form === 'hidden' ? 2 : 8)} onClick={check}>Проверить объективные ответы</button><button disabled={saving > 0} onClick={() => { void disclose('exposed'); }}>Показать разбор ответа</button></div>
-        {attempt.checked !== null && <p role="status">{attempt.checked ? 'Объективные ответы верны.' : 'Есть расхождение с правилом.'} Объяснение автоматически не оценено.</p>}
-        {attempt.exposed && <p>{form === 'hidden' ? 'Центр — среднее четырёх углов. Линейный логит в центре равен среднему логитов углов: если все углы ниже порога, центр тоже ниже. Нелинейные признаки могут изменить это ограничение; успешное обучение всё ещё нужно проверить.' : `По порядку полей классы: ${question.answers.slice(0, 3).join(', ')} при τ = 0,35; ${question.answers.slice(3).join(', ')} при τ = 0,65. Порог не входит в BCE. Вход меняет вычисленный ответ, градиентный шаг может изменить параметры.`}</p>}
-      </fieldset>
-      <p className="note">{lessonEvidence(attempt, store.verified)}</p>
-      {form === 'threshold' && <><button disabled={saving > 0} onClick={() => { try { save(newThresholdAttempt(record)); setNotice('Создан другой список вероятностей с новым ID. Ранее раскрытые ответы остались в истории.'); } catch (reason) { setNotice(reason instanceof Error ? reason.message : 'Новый экземпляр недоступен.'); } }}>Другой численный случай</button><p className="note">Другое задание создаёт новый ID и другие числа. Это не подтверждение переноса знания. Перезагрузка и повторное открытие сохраняют текущий ID.</p></>}
-      <details><summary>История учебных экземпляров ({record.attempts.filter(a => a.form === form).length})</summary>{record.attempts.filter(a => a.form === form).map(a => <p key={a.instanceId}>{a.instanceId}: {a.exposed ? 'ответ раскрыт' : a.help ? 'с помощью' : a.checked === true ? 'объективные ответы верны' : 'черновик'}; {a.explanation ? 'объяснение сохранено без оценки' : 'объяснения нет'}.</p>)}</details>
+      {part === 3 && <>
+        <label>Объясните наблюдение своими словами<textarea maxLength={20000} value={attempt.explanation} onChange={e => edit(form, { explanation: e.target.value })} /></label>
+        <p className="note">Этот текст — ваш черновик. Автоматической оценки объяснения нет.</p>
+        <div className="boundary-lesson-help"><button type="button" className="concept-link" aria-haspopup="dialog" disabled={saving > 0} onClick={event => { void disclose('help', event.currentTarget); }}>Открыть содержательную помощь и вернуться к опыту</button></div>
+        <fieldset><legend>{form === 'hidden' ? 'Другой рисунок: проверить ограничение модели' : `Новый численный случай · ${attempt.instanceId}`}</legend>
+          {form === 'hidden' ? <>
+            <p>Центр квадрата должен иметь класс 1, все четыре угла — класс 0. Возможно ли точно разделить эти пять точек одной прямой? Это другой рисунок, без повторного обучения на кругах.</p>
+            <label>Одна прямая<select value={attempt.answers[0] ?? ''} onChange={e => answer(0, e.target.value)}><option value="">Выберите ответ</option><option value="possible">Возможно при достаточно долгом обучении</option><option value="impossible">Невозможно: прямая не отделит центр от всех четырёх углов</option><option value="threshold">Достаточно изменить порог линейного выхода</option></select></label>
+            <label>Исправьте причинную схему скрытого слоя<select value={attempt.answers[1] ?? ''} onChange={e => answer(1, e.target.value)}><option value="">Выберите ответ</option><option value="features">Вход → нелинейные признаки → линейный логит → вероятность</option><option value="threshold">Вход → новый порог → новые обученные веса</option><option value="guarantee">Скрытый слой → гарантированное решение за 700 шагов</option></select></label>
+          </> : <>
+            <p>У отдельной фиксированной модели три вероятности: {question.probabilities.map(p => fmt(p, 5)).join('; ')}. Вычислите решения при двух порогах; равенство относится к классу 1. Это другие числа, не текущая проба.</p>
+            <div className="boundary-lesson-answers">{question.thresholds.flatMap((t, ti) => question.probabilities.map((p, pi) => <label key={`${ti}-${pi}`}>p = {fmt(p, 5)}, τ = {fmt(t, 2)}<select value={attempt.answers[ti * 3 + pi] ?? ''} onChange={e => answer(ti * 3 + pi, e.target.value)}><option value="">Класс?</option><option value="0">0</option><option value="1">1</option></select></label>))}</div>
+            <label>BCE всей той же выборки после смены только порога<select value={attempt.answers[6] ?? ''} onChange={e => answer(6, e.target.value)}><option value="">Выберите ответ</option><option value="same">Не меняется</option><option value="less">Обязательно уменьшается</option><option value="greater">Обязательно растёт</option></select></label>
+            <label>Какое действие может обновить параметры?<select value={attempt.answers[7] ?? ''} onChange={e => answer(7, e.target.value)}><option value="">Выберите ответ</option><option value="threshold">Смена порога</option><option value="input">Смена входа пробы</option><option value="training">Шаг обучения по градиенту</option></select></label>
+          </>}
+          <div className="button-row"><button disabled={attempt.answers.filter(Boolean).length !== (form === 'hidden' ? 2 : 8)} onClick={check}>Проверить объективные ответы</button><button disabled={saving > 0} onClick={() => { void disclose('exposed'); }}>Показать разбор ответа</button></div>
+          {attempt.checked !== null && <p role="status">{attempt.checked ? 'Объективные ответы верны.' : 'Есть расхождение с правилом.'} Объяснение автоматически не оценено.</p>}
+          {attempt.exposed && <p>{form === 'hidden' ? 'Центр — среднее четырёх углов. Линейный логит в центре равен среднему логитов углов: если все углы ниже порога, центр тоже ниже. Нелинейные признаки могут изменить это ограничение; успешное обучение всё ещё нужно проверить.' : `По порядку полей классы: ${question.answers.slice(0, 3).join(', ')} при τ = 0,35; ${question.answers.slice(3).join(', ')} при τ = 0,65. Порог не входит в BCE. Вход меняет вычисленный ответ, градиентный шаг может изменить параметры.`}</p>}
+        </fieldset>
+        <p className="note">{lessonEvidence(attempt, store.verified)}</p>
+        {form === 'threshold' && <><button disabled={saving > 0} onClick={() => { try { save(newThresholdAttempt(record)); setNotice('Создан другой список вероятностей с новым ID. Ранее раскрытые ответы остались в истории.'); } catch (reason) { setNotice(reason instanceof Error ? reason.message : 'Новый экземпляр недоступен.'); } }}>Другой численный случай</button><p className="note">Другое задание создаёт новый ID и другие числа. Это не подтверждение переноса знания. Перезагрузка и повторное открытие сохраняют текущий ID.</p></>}
+        <details><summary>История учебных экземпляров ({record.attempts.filter(a => a.form === form).length})</summary>{record.attempts.filter(a => a.form === form).map(a => <p key={a.instanceId}>{a.instanceId}: {a.exposed ? 'ответ раскрыт' : a.help ? 'с помощью' : a.checked === true ? 'объективные ответы верны' : 'черновик'}; {a.explanation ? 'объяснение сохранено без оценки' : 'объяснения нет'}.</p>)}</details>
+      </>}
+      <div className="boundary-lesson-steps"><button type="button" aria-disabled={part === 0} onClick={() => go(part - 1)}>Назад</button><span role="status">Шаг {part + 1} из {partCount}</span><button type="button" aria-disabled={part === partCount - 1} onClick={() => go(part + 1)}>Дальше</button></div>
     </>}
     <p role="status" className="note">{notice}</p>
   </section>;
