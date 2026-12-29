@@ -25,6 +25,18 @@ test('the openers repeat the numbers of the lesson texts, and the side of a squa
     assert.equal(downhill(first).next, 1.28);
     assert.equal(stepLines(2).join(' '), 'Число 2, градиент 4. Шаг: 0,1 · 4 = 0,4. Новое число: 1,6.');
     assert.equal(stepLines(first).join(' '), 'Число 1,6, градиент 3,2. Шаг: 0,1 · 3,2 = 0,32. Новое число: 1,28.');
+    // The path of the button «Один шаг»: every printed line can be recomputed from the printed numbers.
+    const read = (text: string) => Number(text.replace(',', '.').replace(/\.$/, ''));
+    let x = 2, presses = 0;
+    for (; x >= .01; x = downhill(x).next, presses++) {
+      const [now, gradient, rate, factor, step, next] = stepLines(x).join(' ').match(/\d+(?:,\d+)?/g)!.map(read);
+      assert.deepEqual([now, rate, factor], [x, .1, gradient]);
+      assert.equal(gradient, Number((2 * now).toFixed(3)));
+      assert.ok(Math.abs(step - rate * gradient) <= .000501, `${rate} · ${gradient} gives ${step}`);
+      assert.equal(next, Number((now - step).toFixed(3)));
+      assert.equal(next, downhill(x).next);
+    }
+    assert.ok(presses < 30, `${presses} presses`);
     assert.match(stepLines(1.024).join(' '), /Шаг: 0,1 · 2,048 ≈ 0,205\./, 'a rounded product is not called equal');
 
     const squares = (predictions: number[], targets = [1, 2, 3]) => {
@@ -44,6 +56,8 @@ test('the openers repeat the numbers of the lesson texts, and the side of a squa
     const one = squares([5], [3]);
     assert.deepEqual(one.sides, [2]);
     assert.doesNotMatch(one.text, /MSE/, 'one example has no mean');
+    assert.deepEqual(squares([1], [3]).sides, one.sides, 'the answers 1 and 5 give the same square');
+    for (const end of [0, 6]) assert.deepEqual(squares([end], [3]).sides, [3]);
 
     globalThis.window = { location: { hash: '', pathname: '/', search: '' } } as unknown as Window & typeof globalThis;
     for (const [opener, lines] of [[LossOpener, lossLines(5)], [BackpropOpener, pathLines(3)], [OptimizerOpener, stepLines(2)]]) {

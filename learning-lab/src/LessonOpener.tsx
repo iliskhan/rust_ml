@@ -9,8 +9,9 @@ import './lesson-opener.css';
 
 const num = (value: number) => fmtPlain(value).replaceAll('-', '−');
 const factor = (value: number) => value < 0 ? `(${num(value)})` : num(value);
+const printed = (value: number) => Number(value.toFixed(3));
 /** A printed number has three decimals. When it is rounded, the sign before it says so. */
-const equals = (value: number) => `${value === Number(value.toFixed(3)) ? '=' : '≈'} ${num(value)}`;
+const equals = (value: number) => `${value === printed(value) ? '=' : '≈'} ${num(value)}`;
 const em = (value: number) => `${value}em`;
 
 /** Side of the square: the miss without its sign. */
@@ -138,10 +139,10 @@ export function BackpropOpener() {
 }
 
 const START = 2, RATE = .1;
-/** One step down the curve L = x·x. */
+/** One step down the curve L = x·x. The new number is the old one minus the printed step, so a reader can check every line. */
 export function downhill(x: number) {
   const gradient = snapToGrid(2 * x), step = snapToGrid(RATE * gradient);
-  return { gradient, step, next: snapToGrid(x - step) };
+  return { gradient, step, next: snapToGrid(x - printed(step)) };
 }
 export function stepLines(x: number): string[] {
   const { gradient, step, next } = downhill(x);
