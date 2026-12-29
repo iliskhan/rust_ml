@@ -11,7 +11,7 @@
   :has(>.lab-stage){grid-template-rows:auto 1fr}
   :has(>.lab-stage)>:first-child{grid-row:span 2}
 }
-@media(max-width:900px){.lab-stage{order:-1}}
+@media(max-width:900px){.lab-stage{order:-1;grid-column:1/-1}}
 @media(max-width:900px) and (min-height:700px){
   .lab-stage:not(.lab-stage-loose){position:sticky;top:calc(var(--bar-1) + var(--bar-2));z-index:1;max-height:14.5rem}
   /* A focused control and the heading of a panel stop below the stage. The attribute gives the heading more weight than the 0 in learning-ux.css. */
