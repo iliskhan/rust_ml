@@ -3,6 +3,8 @@
 **Декабрь 2026.** В production действуют SQL010 (27.12), новый API с cron восстановления очереди
 (27.12, commit `b660a03`) и manifests edition 2 (28–29.12: 1076 новых, 160 вариантов остались на edition 1).
 29.12 прошли три настоящих решения: JavaScript, Python и Rust. Скрипт hosted smoke не запускался.
+**29.12, вечер:** выпущен API из commit `eeddbf5` с журналом сбоев и новыми `@vercel/*`; те же три решения прошли снова.
+Прежний выпуск для отката — `dpl_FEuha51rpbaTNf7BD9PsQFHiCDYr`.
 [Что сверено и что нет](../../PROGRESS.md).
 
 Состояние 2026-10-16, 15:17:10 UTC: серверная проверка работает в production.
@@ -67,6 +69,24 @@ login и load вернули точный starter без тестовых мар
 mobile 390×844 без горизонтального overflow; console warnings/errors и alerts — 0.
 История первого auto-review отказа и browser deny есть в
 [PROGRESS.md](../../PROGRESS.md); они уже сняты и не блокируют текущую работу.
+
+## Журнал сервера
+
+Каждый пример пишет одну строку JSON, каждый сбой — свою. Читать нужно сразу: на бесплатном тарифе
+Vercel отдаёт записи за 25 минут, а за час уже отказывает.
+
+```sh
+vercel logs --project rustml-grader --since 25m --json
+```
+
+| Поле | Что значит |
+|---|---|
+| `event` | `case` — пример закончен; `attempt_failed`, `claim_failed`, `renewal_failed`, `stop_failed`, `finish_failed` — сбой проверки; `provider_request_failed`, `cleanup_failed`, `lookup_failed` — сбой Vercel Sandbox; `request_failed`, `background_failed`, `recovery_failed`, `configuration_failed` — сбой API |
+| `stage` | Шаг, который сломался первым: `validate`, `deadline`, `create`, `policy`, `prepare`, `compile`, `run`, `kill`, `result`, `cleanup` |
+| `cause` | Имя ошибки, короткий код и HTTP-статус, до трёх уровней |
+| `ms`, `cleanup_ms` | Время примера и уборки. Обычно около 5 с и 1,5 с; на остановку и удаление среды отведено по 4 с |
+
+Текст ошибок, код ученика, ключи и адреса базы туда не пишутся: см. [log.mjs](../grader/log.mjs) и его тесты.
 
 ## Frontend: GitHub Pages
 
