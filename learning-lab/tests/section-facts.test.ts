@@ -23,6 +23,7 @@ test('a clean profile, blocked storage and a storage with only getItem give no f
   const blocked = { get length() { return refuse(); }, key: refuse, getItem: refuse, setItem: refuse };
   const onlyGetItem = { getItem: () => null } as unknown as Stub;
   for (const storage of [undefined, memory(), blocked, onlyGetItem]) assert.deepEqual(withFacts(storage, null), []);
+  assert.deepEqual(withFacts(undefined, '#loss'), []);
   for (const storage of [undefined, blocked]) assert.doesNotThrow(() => rememberOpened(storage, 'loss'));
   for (const damaged of ['{', '{}', 'null', '7', '"loss"']) assert.deepEqual(withFacts(memory({ 'rustml-opened-v1': damaged, 'rustml-first-steps-v1': damaged }), null), [], damaged);
 });
@@ -55,8 +56,9 @@ test('practice is counted by chapter and stays with its owner', () => {
   assert.deepEqual(sectionFacts(storage, 'gan', null), ['есть ответы или код: 2 из 5 тем']);
   assert.deepEqual(sectionFacts(storage, 'gan', null, 'user-a'), ['есть ответы или код: 1 из 5 тем']);
   assert.deepEqual(sectionFacts(storage, 'gan', null, 'user-b'), []);
-  // The id of the chapter «CNN» is the beginning of this one.
-  assert.deepEqual(sectionFacts(memory({ [practice('unit.architecture.cnn-training.guided')]: '' }), 'architectures', null), ['есть ответы или код: 1 из 9 тем']);
+  // The id of the chapter `cnn` is the beginning of the id of `cnn-training`.
+  const training = { [practice('unit.architecture.cnn-training.guided')]: '' }, both = { ...training, [practice('unit.architecture.cnn.guided')]: '' };
+  assert.deepEqual([training, both].map(records => sectionFacts(memory(records), 'architectures', null)), [['есть ответы или код: 1 из 9 тем'], ['есть ответы или код: 2 из 9 тем']]);
   // «N из M тем»: these words are right for every number of chapters except 1, 21, 31…
   for (const [id, chapters] of Object.entries(practiceChapterIds)) assert.ok(chapters.length > 1 && chapters.length < 21, id);
 });
