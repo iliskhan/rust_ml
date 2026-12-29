@@ -25,7 +25,7 @@ import bceFilm from '../animations/bce/fixture.json'
 const activationNames: Record<Activation, string> = { relu: 'ReLU', sigmoid: 'Сигмоида', tanh: 'tanh' }
 // Heading of a lesson part: larger than the headings of the panels below it.
 const partHeading = { className: 'lesson-anchor lesson-part', tabIndex: -1 }
-// A level 2 heading inside a panel with the size of the level 3 headings of other panels.
+// styles.css sets the size of a level 3 heading inside a panel, but not of a level 2 heading.
 const summaryHeading = { className: 'lesson-anchor', tabIndex: -1, style: { fontSize: 'var(--t4)', lineHeight: 1.4, marginBottom: 14 } }
 // A short formula inside a sentence moves to the next line as a whole.
 const unbroken = { display: 'inline-block' }
