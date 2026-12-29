@@ -10,8 +10,8 @@
   --field-border:#6f8267;--orange:#9f4a19;
   /* dark stage: the live neuron and the films */
   --stage:#0f1c18;--stage-line:#33473f;--stage-ink:#f0ece2;--stage-muted:#a9b8b0;--stage-edge:#6d8177;--stage-focus:#f2c66d;--stage-ok:#8fd6a3;
-  /* first input, second input, bias, output, miss */
-  --d1:#0b6e8f;--d2:#8f5a00;--d3:#6b4fb3;--d4:#1f7044;--bad:#a8361f;
+  /* first input, second input, bias, output */
+  --d1:#0b6e8f;--d2:#8f5a00;--d3:#6b4fb3;--d4:#1f7044;
   /* verdict backgrounds */
   --ok-bg:#e3f1e6;--retry-bg:#fbf0df;
   /* old names of the same colours */
@@ -63,7 +63,7 @@ h1:focus:not(:focus-visible),.explorer-title h2:focus:not(:focus-visible){outlin
 .sidebar{max-height:100dvh;overflow:auto;padding:30px 0 24px}
 .nav-group+div.nav-group{margin-top:1rem}
 details.nav-group{margin:0;padding:0;border:0}
-.nav-group-title{padding:0 12px 5px;font-size:.75rem;font-weight:650;letter-spacing:.5px;color:var(--ink-2)}
+.nav-group-title{padding:0 12px 5px;font-size:.75rem;font-weight:650;letter-spacing:.5px;color:var(--ink-2);text-wrap:balance}
 summary.nav-group-title{width:auto;min-height:2.75rem;padding-block:.75rem}
 summary.nav-group-title:hover{background:var(--soft)}
 .sidebar nav a{min-height:44px;font-size:.8125rem;padding:10px 12px}
@@ -77,7 +77,7 @@ summary.nav-group-title:hover{background:var(--soft)}
 .eyebrow{color:#5b7053;font-size:.75rem;letter-spacing:1.1px}
 .panel{padding:26px;border-radius:12px}
 /* A closed fold is a row with a hairline, not a card. */
-.panel:has(> details:only-child),details.panel:not([open]){padding:0;border:0;border-radius:0;background:none;--under:var(--page)}
+details.panel:not([open]){padding:0;border:0;border-radius:0;background:none;--under:var(--page)}
 /* The greeting of #neuron sets its padding inline. */
 details.panel:not([open]){padding:13px 0 0!important;border-top:1px solid var(--line)}
 /* An open fold is a card, so its triangle moves to the right. A second click at the old place still closes it. */
@@ -188,6 +188,7 @@ kbd{font:.75rem Consolas,monospace;padding:2px 5px;border:1px solid #c4cdbb;bord
 button.primary,a.primary,nav.lesson-next .lesson-next-step{background:var(--accent);border-color:var(--accent);color:#fff}
 
 .stage{background:var(--stage);color:var(--stage-ink);border-radius:var(--r2);--d1:#72d8ee;--d2:#f2c66d;--d3:#b3a0e0;--d4:#8fd6a3;--ink:var(--stage-ink);--ink-2:#d3dbd3;--muted:var(--stage-muted);--line:var(--stage-line);--green:var(--stage-ok)}
+.stage,.lesson-animation{print-color-adjust:exact}
 .stage label,.stage a{color:inherit}
 .stage .range-control .range-control-error{color:var(--stage-ink)}
 .stage :focus-visible{outline-color:var(--stage-focus)}
@@ -197,8 +198,8 @@ button.primary,a.primary,nav.lesson-next .lesson-next-step{background:var(--acce
 /* The verdict box. Only a paragraph gets it: a strong in a quiz prints its own mark. The edge is a literal, because .stage changes --d2 and --d4. */
 p.feedback-correct,.panel p.feedback-correct{color:var(--deep);background:var(--ok-bg);border-left:.25rem solid #1f7044;border-radius:var(--r1);padding:var(--s2) var(--s3)}
 p.feedback-retry,.panel p.feedback-retry{color:var(--deep);background:var(--retry-bg);border-left:.25rem solid #8f5a00;border-radius:var(--r1);padding:var(--s2) var(--s3)}
-p.feedback-correct::before{content:"✓ ";font-weight:700;color:#1f7044}
-p.feedback-retry::before{content:"↻ ";font-weight:700;color:#8f5a00}
+p.feedback-correct::before{content:"✓ ";content:"✓ " / "";font-weight:700;color:#1f7044}
+p.feedback-retry::before{content:"↻ ";content:"↻ " / "";font-weight:700;color:#8f5a00}
 
 .sidebar nav a[aria-current=page]{background:var(--sunk);color:var(--ink);box-shadow:inset 3px 0 var(--accent)}
 .lab-grid>.controls{margin-top:0}

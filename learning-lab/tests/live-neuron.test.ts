@@ -27,7 +27,7 @@ test('the live neuron: sum, scale, names of the parts, and grey only for the out
 
     const figure = (props: object) => renderToStaticMarkup(h(NeuronFigure, props));
     const start = figure({ x1: 3, x2: 2, w1: 2, w2: -1, b: 1, wide: true });
-    assert.match(start, /^<svg class="neuron-figure" role="img" aria-label="Три стрелки на числовой оси: 6, −2 и 1\. Сумма 5, выход 5\."/);
+    assert.match(start, /^<svg class="neuron-figure" role="img" aria-label="Три слагаемых на числовой оси: 6, −2 и 1\. Сумма 5, выход 5\."/);
     for (const text of ['3·2 = 6', '2·(−1) = −2', '+1', 'сумма 5', 'ReLU', '→ выход 5', '−15', '0', '16']) assert.ok(start.includes(`>${text}</text>`), text);
     assert.equal(start.split('stroke-dasharray').length - 1, 1, 'only the negative arrow is dashed');
     assert.doesNotMatch(start, /nf-off/);

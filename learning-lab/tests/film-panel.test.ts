@@ -47,3 +47,21 @@ test('a film refused before the first render shows the message, and the end is r
   assert.match(source, /if \(ended === 'focus'\) endPanel\.current\?\.focus\(\)/);
   assert.match(source, /\(playMessage \|\| ended === 'status'\) && <p>/);
 });
+
+// Checked in a browser; here only the source, because these tests have no DOM.
+test('the answer stays hidden before the first play, and a seek or a play shows the caption line', () => {
+  const film = readFileSync(new URL('../src/LessonAnimation.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(film, /\bposter=/, 'the poster shows the answer');
+  assert.match(film, /onSeeking=\{\(\) => \{ setEnded\(false\); setStarted\(true\) \}\}/);
+  assert.match(film, /else \{ setStarted\(true\); setQuestionOpen\(false\)/);
+  assert.match(film, /onFocus=\{\(\) => setOpened\(true\)\}/);
+  assert.match(film, /function continueVideo\(\) \{\s*setOpened\(true\)/);
+});
+
+test('a chart measures itself again, a status settles, both sliders and the menu groups stay connected', () => {
+  const source = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+  assert.match(source('ui.tsx'), /\[xmin, xmax, ymin, ymax, empty\]/);
+  assert.match(source('useSettled.ts'), /setSettled\(text\)/);
+  assert.match(source('LiveNeuron.tsx'), /value=\{w2\}[^>]*onChange=\{setW2\}/);
+  assert.match(source('App.tsx'), /key=\{`\$\{group\}\/\$\{info\.group\}`\}/);
+});

@@ -122,7 +122,7 @@ export function NeuronLesson() {
       onStart={() => { const start = NEURON_PRACTICE_START; setX1(start.x1); setX2(start.x2); setW1(start.w1); setW2(start.w2); setBias(start.bias); setKind(start.kind) }}
       check={() => checkNeuronPractice({ x1, x2, w1, w2, bias, kind })}
       stateKey={JSON.stringify([x1, x2, w1, w2, bias, kind])}>
-    <p id="neuron-task" className="lesson-intro lesson-anchor" tabIndex={-1}><strong>Попробуйте.</strong> {basketTask ? 'Корзина даёт 8. Двигайте вес w₁ влево. При каком w₁ выход станет нулём?' : biasSwitches ? 'Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля.' : `Сейчас x₁w₁ + x₂w₂ = ${fmt(weighted)}. Смещения от −2 до 2 мало, чтобы переключить выход: сначала измените вес или вход.`}</p>
+    <p id="neuron-task" className="lesson-intro lesson-anchor" tabIndex={-1}><strong>Попробуйте.</strong> {basketTask ? 'Корзина даёт 8. Двигайте вес w₁ влево. При каком w₁ выход станет нулём?' : kind !== 'relu' ? 'Эта активация меняет выход плавно и не держит его на нуле. Двигайте только смещение b и следите за выходом a. Чтобы найти место включения, выберите ReLU.' : biasSwitches ? 'Двигайте только смещение b и найдите место, где выход a меняется с нуля на число больше нуля.' : `Сейчас x₁w₁ + x₂w₂ = ${fmt(weighted)}. Смещения от −2 до 2 мало, чтобы переключить выход: сначала измените вес или вход.`}</p>
     <div className="lab-grid">
       <section className="panel">
         <h3 id="neuron-controls" className="lesson-anchor" tabIndex={-1}>Соберите один нейрон</h3>

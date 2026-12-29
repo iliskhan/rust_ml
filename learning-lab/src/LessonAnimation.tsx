@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { useLearningActive } from './learning-context'
 import { focusLessonSection } from './LessonOutline'
 import { Exercise } from './ui'
@@ -64,7 +65,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
     videoRef.current?.focus()
     setQuestionOpen(false)
     setPlayMessage('')
-    videoRef.current?.play().catch(() => setPlayMessage('Продолжите кнопкой воспроизведения в самом видео.'))
+    videoRef.current?.play().catch((error: DOMException) => { if (error.name === 'NotAllowedError') setPlayMessage('Продолжите кнопкой воспроизведения в самом видео.') })
   }
 
   function playAgain() {
@@ -135,7 +136,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       <p className="film-start-phone">Мелко? Откройте ролик во весь экран кнопкой плеера и поверните телефон.</p>
     </div>}
     {!failed && <video ref={videoRef} controls playsInline preload="metadata"
-      src={`${mediaBase}${media}.mp4`} poster={`${mediaBase}poster.png`}
+      src={`${mediaBase}${media}.mp4`}
       aria-label={label} aria-describedby={`${id}-description`}
       onError={showFallback}
       onLoadedMetadata={readLength}
@@ -146,7 +147,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
         if (!active || document.hidden) event.currentTarget.pause()
         else { setStarted(true); setQuestionOpen(false); setEnded(false); setPlayMessage(''); onPlayback?.() }
       }}
-      onSeeking={() => setEnded(false)}
+      onSeeking={() => { setEnded(false); setStarted(true) }}
       onSeeked={event => seeked(event.currentTarget.currentTime)}
       onTimeUpdate={event => {
         const video = event.currentTarget
@@ -174,7 +175,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
       <p className="eyebrow">Пауза перед объяснением</p>
       <h4 id={`${id}-question`} ref={questionHeading} tabIndex={-1}>{question.question}</h4>
       <div className="button-row">{optionOrder(question.options).map(index => <button key={question.options[index]} type="button" aria-pressed={answer === index} onClick={() => setAnswer(index)}>{question.options[index]}</button>)}</div>
-      <div role="status">{answer !== null && <p>{answerFeedback(question, answer)}</p>}</div>
+      <div role="status">{answer !== null && <p className={answer === question.correct ? 'feedback-correct' : 'feedback-retry'}>{answerFeedback(question, answer)}</p>}</div>
       <button type="button" onClick={continueVideo}>{answer === null ? 'Пропустить вопрос и продолжить' : 'Продолжить видео'}</button>
       <p className="note">Это пробный прогноз: он не меняет прогресс или оценки. Можно продолжить и без ответа.</p>
     </section>}
@@ -205,7 +206,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
     </details>
     <div className="button-row">
       {applyButton}
-      <button type="button" hidden={!example.canRestore} onClick={() => { videoRef.current?.pause(); example.onRestore(); focusLessonSection(target) }}>Вернуть мои настройки</button>
+      <button type="button" hidden={!example.canRestore} onClick={() => { videoRef.current?.pause(); flushSync(example.onRestore); focusLessonSection(target) }}>Вернуть мои настройки</button>
     </div>
     <details className="film-service" open={serviceOpen} onToggle={event => setServiceOpen(event.currentTarget.open)}><summary>Помощь с видео</summary>
       <button ref={fallbackButton} type="button" onClick={() => {

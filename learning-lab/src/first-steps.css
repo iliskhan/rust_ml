@@ -56,9 +56,9 @@
 .first-steps-step>div+p,.first-steps-step>p+button,.first-steps-search>div+p,.first-steps-setting>div+p{margin-top:12px}
 /* The marks differ by a sign, a dot and a dashed edge, so also without colour. */
 .first-steps-step .mission-strip{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 0;padding:0;list-style:none;font-size:.875rem}
-.first-steps-step .mission-strip li{display:grid;place-content:center;min-width:2.125rem;height:2.125rem;margin:0;padding:0 2px;border:1px solid var(--field-border);border-radius:var(--r1);white-space:nowrap}
+.first-steps-step .mission-strip li{display:grid;place-content:center;min-width:2.125rem;height:2.125rem;margin:0;padding:0 2px;border:1px solid transparent;border-radius:var(--r1);background:var(--sunk);white-space:nowrap}
 .first-steps-step .mission-strip li:last-child{padding-inline:8px}
-.first-steps-step .mission-strip .solved{background:var(--ok-bg);border-color:var(--green)}
+.first-steps-step .mission-strip .solved{background:var(--ok-bg)}
 .first-steps-step .mission-strip .shown{border:2px dashed var(--deep)}
 .first-steps-step .mission-strip [aria-current]{outline:2px solid var(--deep);outline-offset:1px}
 .first-steps-bridge{display:inline-flex;align-items:center;min-height:44px;font-weight:600}

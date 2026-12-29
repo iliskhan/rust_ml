@@ -29,7 +29,7 @@ export function NeuronFigure({ x1, x2, w1, w2, b, output, activation = 'ReLU', w
   const at = (value: number) => axisX(value, range), x = (value: number) => `${at(value)}%`;
   const labels = [`${num(x1)}·${factor(w1)} = ${num(parts[0])}`, `${num(x2)}·${factor(w2)} = ${num(parts[1])}`, plus(b)];
   const answer = signs(fmtPlain(out)), gate = activation.length * .62 + 1.2, sumAt = at(z);
-  return <svg className="neuron-figure" role="img" aria-label={`Три стрелки на числовой оси: ${num(parts[0])}, ${num(parts[1])} и ${num(b)}. Сумма ${num(z)}, выход ${answer}.`}>
+  return <svg className="neuron-figure" role="img" aria-label={`Три слагаемых на числовой оси: ${num(parts[0])}, ${num(parts[1])} и ${num(b)}. Сумма ${num(z)}, выход ${answer}.`}>
     {parts.map((part, i) => {
       const from = at(stops[i]), to = at(stops[i + 1]), y = rows[i];
       // Free place beside the arrow. In a drawing 250 px wide a long product may fit on neither side; then only its value is shown.

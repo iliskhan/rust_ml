@@ -84,6 +84,13 @@
   line-height: 1.5;
 }
 
+/* A phone has no Esc key. */
+@media (hover: none) {
+  .range-control-error .keyboard-hint {
+    display: none;
+  }
+}
+
 @media (max-width: 620px), (pointer: coarse) {
   .range-control input[type=number],
   .range-control input[type=range] {

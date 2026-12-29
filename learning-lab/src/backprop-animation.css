@@ -9,7 +9,7 @@
   background: var(--stage);
 }
 
-/* The poster shows the answer, so the card lies on it. The margin moves the video up under the card. */
+/* The card lies on the player until the first play. The margin moves the video up under the card. There is no poster: it would show the answer. */
 .lesson-animation .film-start {
   position: relative;
   display: flex;

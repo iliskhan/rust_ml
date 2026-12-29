@@ -42,6 +42,8 @@ test('the first page offers a start, a search and, after a visit, first of all t
     assert.equal(html.split('class="primary"').length - 1, 1, 'one filled button');
     assert.doesNotMatch(html, /пройден/i);
     assert.ok(entries('#start?topic=m3').includes('<span>Первые шаги: миссия 3 из 8, «Найти скрытое число»</span>'));
+    assert.ok(entries('#start?topic=p1').includes('<span>Первые шаги: проект «сколько часов светит фонарик»</span>'));
+    assert.ok(html.includes('href="#start?topic=m1"><strong>Начать с нуля'), 'the first mission also after another one was open');
     assert.ok(entries('#start?topic=project').includes('<span>Первые шаги</span>'));
 
     const contents = page('#map', place).match(/<section class="home-contents">.*?<\/section>/s)![0];

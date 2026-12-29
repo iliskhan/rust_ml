@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LessonPicture } from './LessonPicture';
 import { lastPlace, lessonRoute } from './lesson-routing';
-import { lessonList, lessonTitle, missionTitles } from './lessonList';
+import { lessonList, lessonTitle, missionTitles, projectTitle } from './lessonList';
 import { LiveNeuron } from './LiveNeuron';
 import { browserStorage } from './practice/local-progress';
 import { usePracticeAccount } from './practice/PracticeCloudProvider';
@@ -31,6 +31,7 @@ const tileTitle = (id: string) => lessonTitle(id).replace('последоват�
 
 function placeName(place: string) {
   const { lessonId, topicId } = lessonRoute(place), missions = Object.entries(missionTitles);
+  if (lessonId === 'start' && topicId === 'p1') return `${lessonTitle(lessonId)}: ${projectTitle.replace('Проект: ', 'проект «')}»`;
   const mission = lessonId === 'start' ? missions.findIndex(([id]) => id === topicId) : -1;
   return `${lessonTitle(lessonId)}${mission < 0 ? '' : `: миссия ${mission + 1} из ${missions.length}, «${missions[mission][1]}»`}`;
 }
@@ -49,7 +50,7 @@ export function Overview({ openSearch }: { openSearch: () => void }) {
         <p>Интерактивный учебник: как устроены и как учатся нейросети. Начать можно без алгебры и кода.</p>
         <nav className="landing-entries" aria-label="С чего начать">
           {place && <a className="primary" href={place}><strong>Продолжить</strong><span>{placeName(place)}</span></a>}
-          <a className={place ? undefined : 'primary'} href="#start"><strong>Начать с нуля</strong>{!place && <span>Восемь миссий, в каждой четыре коротких шага</span>}</a>
+          <a className={place ? undefined : 'primary'} href={place ? '#start?topic=m1' : '#start'}><strong>Начать с нуля</strong>{!place && <span>Восемь миссий, в каждой четыре коротких шага</span>}</a>
           <button type="button" aria-haspopup="dialog" onClick={openSearch}><strong>Найти тему</strong></button>
         </nav>
       </div>
@@ -63,9 +64,9 @@ export function Overview({ openSearch }: { openSearch: () => void }) {
         const fact = facts(id);
         return <li key={id}><a href={`#${id}`}><LessonPicture id={id} /><span><strong>{tileTitle(id)}</strong>{fact && <small>{fact}</small>}</span></a></li>;
       })}</ul></div>)}
-      <p className="home-more">Ещё: {['start', 'curriculum', 'refresh', 'practice', 'sources'].map(id => <a key={id} href={`#${id}`}>{lessonTitle(id)}</a>)}</p>
+      <p className="home-more">Ещё: {['start', 'curriculum', 'refresh', 'practice', 'sources'].map(id => <a key={id} href={`#${id}`}>{lessonTitle(id)}{id === 'start' && facts(id).split(' · ').filter(fact => fact.startsWith('решено')).map(fact => ` · ${fact}`)}</a>)}</p>
     </section>
-    <div className="learning-hint"><span aria-hidden="true">↳</span><p><strong>Незнакомое слово — точка входа.</strong> Нажмите на подчёркнутый термин, разберите его основы на любом уровне и вернитесь к тем же числам и месту в уроке.</p></div>
+    <div className="learning-hint"><span aria-hidden="true">↳</span><p><strong>Незнакомое слово — точка входа.</strong> В уроках термины подчёркнуты пунктиром. Нажмите на термин, разберите его основы на любом уровне и вернитесь к тем же числам и месту в уроке.</p></div>
     <section className="pipeline-section"><div className="section-heading"><h2>Как проходит один шаг обучения</h2><span>Выберите блок для разбора</span></div><div className="pipeline" role="group" aria-label="Блоки цикла обучения">{pipeline.map((p, i) => <button key={p.label} aria-pressed={selected === i} onClick={() => setSelected(i)}><span className="pipeline-index">0{i + 1}</span><strong>{p.label}</strong></button>)}</div><div className="pipeline-detail" aria-live="polite"><div><span className="eyebrow">Блок 0{selected + 1} · {block.label}</span><p>{block.text}</p><details><summary>Чуть подробнее</summary><p>Обозначение: <code>{block.symbol}</code></p><p>{block.detail}</p></details></div><button onClick={() => navigate(block.id)}>Открыть эксперимент →</button></div><p className="cycle-note">После шага веса возвращаемся к прямому проходу ↺</p></section>
   </>;
 }
