@@ -16,7 +16,7 @@ function Question({ question, store, last, onAnswer, onNext }: { question: Revie
   const skipped = answers === before && !explained
   return <>
     <details><summary>Условие задания</summary><p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div></details>
-    <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => { setExplained(true); onAnswer(false) }} onAnswer={(answer, right) => {
+    <QuizQuestion exercise={exercise} answers={answers} explained={explained} explanation={!explained && <ExplanationLink topic={question.topic} />} onExplain={() => { setExplained(true); onAnswer(false) }} onAnswer={(answer, right) => {
       setAnswers([...answers, right]); onAnswer(right && !explained)
       // A later entry of a history that already has an answer, so the first answer stays the first.
       return recordAnswer(store, scope, answers, answer, right)

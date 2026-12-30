@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import fixture from '../animations/neuron/fixture.json'
 import { LessonAnimation } from './LessonAnimation'
-import { fmt } from './ui'
+import { fmt, TableScroll } from './ui'
 import type { AnimationExampleControls } from './useAnimationExample'
 
 const chapters = [
@@ -31,7 +31,7 @@ export function NeuronAnimation({ videoRef, z, output, activation, example, onPl
       <li><strong>Теперь ваша очередь.</strong> Предскажите, при каком смещении выход станет положительным, затем проверьте в лаборатории. Здесь z = −1 + b, поэтому порог — b = 1, а положительный выход появляется при b &gt; 1.</li>
     </ol>
     <p>Наклон ReLU: при z &lt; 0 производная da/dz = 0, при z &gt; 0 она равна 1. В z = 0 производная не определена; лаборатория использует 0.</p>
-    <table className="data-table"><caption>Фиксированный пример: меняется только смещение b</caption>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>Фиксированный пример: меняется только смещение b</caption>
       <thead><tr><th scope="col">Величина</th><th scope="col">До</th><th scope="col">После</th></tr></thead>
       <tbody>
         <tr><th scope="row">Смещение b</th><td>{fixture.initial.bias}</td><td>{fixture.final.bias}</td></tr>
@@ -39,6 +39,6 @@ export function NeuronAnimation({ videoRef, z, output, activation, example, onPl
         <tr><th scope="row">Выход a = ReLU(z)</th><td>{fixture.initial.output}</td><td>{fixture.final.output}</td></tr>
         <tr><th scope="row">Наклон da/dz</th><td>{fixture.initial.derivative}</td><td>{fixture.final.derivative}</td></tr>
       </tbody>
-    </table>
+    </table></TableScroll>
   </LessonAnimation>
 }

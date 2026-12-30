@@ -6,7 +6,7 @@ import heads from '../animations/heads/fixture.json'
 import generation from '../animations/generation/fixture.json'
 import { LessonAnimation } from './LessonAnimation'
 import type { AnimationExampleControls } from './useAnimationExample'
-import { fmt, fmtVector, plural } from './ui'
+import { fmt, fmtVector, plural, TableScroll } from './ui'
 
 type FilmProps = { videoRef: RefObject<HTMLVideoElement | null>; example: AnimationExampleControls; onPlayback?: () => void }
 const coreChapters = (titles: string[]) => titles.map((title, index) => ({ title, start: [0, 10, 18, 28, 42][index], frame: [8, 14, 24, 37, 46][index] }))
@@ -25,9 +25,9 @@ export function DescentAnimation({ videoRef, example, onPlayback }: FilmProps) {
       <li>SGD, momentum и Adam стартуют одинаково. Momentum хранит инерцию, Adam — оценки градиента и его квадрата. Этот один опыт не ранжирует методы для всех задач.</li>
       <li>Для лаборатории: поставьте η = 0,30 и проверьте, изменится ли знак y.</li>
     </ol>
-    <table className="data-table"><caption>После {descent.steps} шагов, η = 0,12, μ = 0,9, β₁ = 0,9, β₂ = 0,999</caption><thead><tr><th scope="col">Метод</th><th scope="col">[x; y]</th><th scope="col">Потеря</th></tr></thead><tbody>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>После {descent.steps} шагов, η = 0,12, μ = 0,9, β₁ = 0,9, β₂ = 0,999</caption><thead><tr><th scope="col">Метод</th><th scope="col">[x; y]</th><th scope="col">Потеря</th></tr></thead><tbody>
       {(['sgd', 'momentum', 'adam'] as const).map(kind => { const state = descent.tracks[kind].at(-1)!; return <tr key={kind}><th scope="row">{kind}</th><td>{fmtVector(state.params)}</td><td>{fmt(state.loss, 6)}</td></tr> })}
-    </tbody></table>
+    </tbody></table></TableScroll>
     <p>Применение переносит начальную точку и настройки, а не готовую траекторию. Выполните один шаг или запустите «Авто» вручную.</p>
   </LessonAnimation>
 }
@@ -45,9 +45,9 @@ export function XorAnimation({ videoRef, example, onPlayback }: FilmProps) {
       <li>Прямой проход даёт вероятность; BCE измеряет ошибку. Обратный проход вычисляет градиенты 17 параметров, Adam обновляет их.</li>
       <li>Средняя BCE меняется с {fmt(xor.initial.loss, 6)} до {fmt(xor.final.loss, 6)} после {xor.config.steps} шагов. Маленькая ошибка на обучающих точках не доказывает качество на новых данных.</li>
     </ol>
-    <table className="data-table"><caption>Вероятность XOR = 1 до и после обучения</caption><thead><tr><th scope="col">Вход</th><th scope="col">Цель</th><th scope="col">До</th><th scope="col">После</th></tr></thead><tbody>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>Вероятность XOR = 1 до и после обучения</caption><thead><tr><th scope="col">Вход</th><th scope="col">Цель</th><th scope="col">До</th><th scope="col">После</th></tr></thead><tbody>
       {xor.data.map((row, index) => <tr key={index}><th scope="row">{fmtVector(row.input)}</th><td>{row.target}</td><td>{fmt(xor.initial.predictions[index], 6)}</td><td>{fmt(xor.final.predictions[index], 6)}</td></tr>)}
-    </tbody></table>
+    </tbody></table></TableScroll>
     <p>Применение начинает этот опыт с шага 0. Обучайте вручную; десять нажатий «100 шагов» воспроизводят итог ролика.</p>
   </LessonAnimation>
 }
@@ -64,9 +64,9 @@ export function RopeAnimation({ videoRef, example }: FilmProps) {
       <li>Для четырёх координат углы пар равны p и p/100 радиан. Каждая пара сохраняет свою длину.</li>
       <li>Общий сдвиг 1/3 → 3/5 сохраняет расстояние 2 и полный dot product. Сдвиг только ключа до 7 меняет расстояние до 4 и даёт другое число.</li>
     </ol>
-    <table className="data-table"><caption>Dot product считается по четырём координатам</caption><thead><tr><th scope="col">Условие</th><th scope="col">Позиции Q/K</th><th scope="col">Расстояние</th><th scope="col">Q′·K′</th></tr></thead><tbody>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>Dot product считается по четырём координатам</caption><thead><tr><th scope="col">Условие</th><th scope="col">Позиции Q/K</th><th scope="col">Расстояние</th><th scope="col">Q′·K′</th></tr></thead><tbody>
       {[['До сдвига', rope.initial], ['Общий сдвиг +2', rope.shifted], ['Сдвиг ключа', rope.changed]].map(([name, value]) => { const state = value as typeof rope.initial; return <tr key={String(name)}><th scope="row">{String(name)}</th><td>{state.queryPosition} / {state.keyPosition}</td><td>{state.distance}</td><td>{fmt(state.dot, 6)}</td></tr> })}
-    </tbody></table>
+    </tbody></table></TableScroll>
     <p>Произведение не обязано убывать с расстоянием: вращение периодично. Применение возвращает исходные Q/K, позиции 1/3 и первую пару.</p>
   </LessonAnimation>
 }
@@ -83,9 +83,9 @@ export function HeadsAnimation({ videoRef, example }: FilmProps) {
       <li>Четыре двухмерных выхода склеивают в один вектор длины 8. Матрица Wᴼ размера 8 × 4 возвращает ширину 4. Это проекция, не усреднение голов.</li>
       <li>GQA сохраняет четыре Q, но первая и вторая головы используют первую K/V-группу, третья и четвёртая — вторую. На схеме ролика головы подписаны q₀…q₃. MQA использует одну K/V-группу для всех Q.</li>
     </ol>
-    <table className="data-table"><caption>Фиксированный запрос 2: группы и итоговая проекция</caption><thead><tr><th scope="col">KV-групп</th><th scope="col">Группы Q₀…Q₃</th><th scope="col">Выход после Wᴼ</th></tr></thead><tbody>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>Фиксированный запрос 2: группы и итоговая проекция</caption><thead><tr><th scope="col">KV-групп</th><th scope="col">Группы Q₀…Q₃</th><th scope="col">Выход после Wᴼ</th></tr></thead><tbody>
       {heads.modes.map(mode => <tr key={mode.kvHeads}><th scope="row">{mode.kvHeads}</th><td>{fmtVector(mode.groups)}</td><td>{fmtVector(mode.output)}</td></tr>)}
-    </tbody></table>
+    </tbody></table></TableScroll>
     <p>Здесь выбираются первые фиксированные KV-проекции. Это иллюстрация механизма, не преобразование обученного checkpoint и не сравнение качества. Применение выбирает MHA, первую голову и исходную матрицу.</p>
   </LessonAnimation>
 }
@@ -103,9 +103,9 @@ export function GenerationAnimation({ videoRef, example }: FilmProps) {
       <li>Для позиции 3 вычисляются только её новые K/V, причём RoPE использует реальную позицию 3. Старые ключи уже повёрнуты по своим позициям.</li>
       <li>Полный causal-расчёт проецирует весь префикс заново. Ответ новой позиции совпадает с cached-расчётом. Пары K/V для проекции на этом шаге: 1 с кэшем против 4 без кэша.</li>
     </ol>
-    <table className="data-table"><caption>Численный ответ последней позиции</caption><thead><tr><th scope="col">Префикс</th><th scope="col">Cached</th><th scope="col">Full causal</th><th scope="col">Макс. разница</th></tr></thead><tbody>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>Численный ответ последней позиции</caption><thead><tr><th scope="col">Префикс</th><th scope="col">Cached</th><th scope="col">Full causal</th><th scope="col">Макс. разница</th></tr></thead><tbody>
       {[before, after].map(state => <tr key={state.position}><th scope="row">{state.position + 1} {plural(state.position + 1, 'позиция', 'позиции', 'позиций')}</th><td>{fmtVector(state.output)}</td><td>{fmtVector(state.fullOutput)}</td><td>{fmt(state.maxError, 10)}</td></tr>)}
-    </tbody></table>
+    </tbody></table></TableScroll>
     <p>Счётчик K/V — число пар строк для проекции, не миллисекунды и не все операции модели. Применение выбирает префикс 3, кэш и RoPE; сам браузер вычисляет оба пути для сравнения.</p>
   </LessonAnimation>
 }

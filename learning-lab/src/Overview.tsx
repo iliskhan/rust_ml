@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LessonPicture } from './LessonPicture';
-import { lastPlace, lessonRoute } from './lesson-routing';
+import { lastPlace, lessonRoute, placeTitle } from './lesson-routing';
 import { lessonList, lessonTitle, missionTitles, projectTitle } from './lessonList';
 import { LiveNeuron } from './LiveNeuron';
 import { browserStorage } from './practice/local-progress';
@@ -33,7 +33,7 @@ function placeName(place: string) {
   const { lessonId, topicId } = lessonRoute(place), missions = Object.entries(missionTitles);
   if (lessonId === 'start' && topicId === 'p1') return `${lessonTitle(lessonId)}: ${projectTitle.replace('Проект: ', 'проект «')}»`;
   const mission = lessonId === 'start' ? missions.findIndex(([id]) => id === topicId) : -1;
-  return `${lessonTitle(lessonId)}${mission < 0 ? '' : `: миссия ${mission + 1} из ${missions.length}, «${missions[mission][1]}»`}`;
+  return `${placeTitle(lessonId, topicId)}${mission < 0 ? '' : `: миссия ${mission + 1} из ${missions.length}, «${missions[mission][1]}»`}`;
 }
 
 export function Overview({ openSearch }: { openSearch: () => void }) {

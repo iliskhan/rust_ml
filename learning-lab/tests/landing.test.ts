@@ -41,6 +41,8 @@ test('the first page offers a start, a search and, after a visit, first of all t
     assert.deepEqual(names(html), ['Продолжить', 'Начать с нуля', 'Найти тему']);
     assert.equal(html.split('class="primary"').length - 1, 1, 'one filled button');
     assert.doesNotMatch(html, /пройден/i);
+    assert.ok(entries('#network?topic=unit.network.representations').includes('href="#network?topic=unit.network.representations"><strong>Продолжить</strong><span>Сеть целиком — Что видит скрытый слой</span>'), 'the part that the address names');
+    assert.ok(entries('#network').includes('<span>Сеть целиком: XOR и проверка</span>'));
     assert.ok(entries('#start?topic=m3').includes('<span>Первые шаги: миссия 3 из 8, «Найти скрытое число»</span>'));
     assert.ok(entries('#start?topic=p1').includes('<span>Первые шаги: проект «сколько часов светит фонарик»</span>'));
     assert.ok(html.includes('href="#start?topic=m1"><strong>Начать с нуля'), 'the first mission also after another one was open');

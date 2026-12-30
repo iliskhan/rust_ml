@@ -63,7 +63,7 @@ export function PracticeWorkspace() {
         <label htmlFor={`${id}-search`}>Найти тему или задание</label>
         <input id={`${id}-search`} type="search" value={query} placeholder="Например, softmax или градиент" onChange={event => setQuery(event.target.value)} />
         {query.trim() && <>
-          <p className="note"><span role="status">{results.length ? `Найдено тем: ${results.length}.` : 'Ничего не найдено. Попробуйте другое слово или выберите раздел ниже.'}</span>{results.length > 0 && ` Открывается черновик на основном языке: ${progressLanguageLabels[progress.primaryLanguage]}.`}</p>
+          <p className="note"><span role="status">{results.length ? `Найдено тем: ${results.length}.` : 'Ничего не найдено. Попробуйте другое слово или выберите раздел ниже.'}</span></p>
           {results.length > 0 && <ul className="concept-search-results" aria-label="Результаты поиска">{results.map(row => <li key={row.topic.id}><button type="button" onClick={() => openResult(row)}><strong>{row.topic.title}</strong><span>{practiceLessonLabels[row.topic.lessonId] ?? row.topic.lessonId}</span></button></li>)}</ul>}
         </>}
       </form>

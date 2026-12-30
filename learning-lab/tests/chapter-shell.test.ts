@@ -35,7 +35,7 @@ test('VAE, GAN, Diffusion, GNN and RL: chapter line, main idea after the questio
   // The server renderer warns about effects; browsers do not use this renderer.
   console.error = () => {};
   try {
-    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { LearningProvider, useLearningActive } = await server.ssrLoadModule('/src/learning-context.tsx');
     const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
     const courses: Record<string, ComponentType> = {
       vae: (await server.ssrLoadModule('/src/VAECourse.tsx')).VAECourse, gan: (await server.ssrLoadModule('/src/GANCourse.tsx')).GANCourse,
@@ -61,11 +61,13 @@ test('VAE, GAN, Diffusion, GNN and RL: chapter line, main idea after the questio
 
     const { ChapterShell } = await server.ssrLoadModule('/src/ChapterShell.tsx');
     const titles = ['Полный Transformer', 'BPE', 'SwiGLU'], subtitles = ['градиенты', 'правила', 'вентиль'];
+    const Probe = ({ title }: { title: string }) => h('i', null, `${title}: ${useLearningActive()}`);
     const experiments = (hash: string, chapter: number) => {
       location.hash = hash;
-      return renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(ChapterShell, { lessonId: 'advanced', titles, subtitles, experiments: [{ title: 'Текст', from: 0, to: 2 }, { title: 'Слои', from: 2, to: 3 }], chapter, onChange() {}, heading: { current: null }, children: titles }))));
+      return renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(ChapterShell, { lessonId: 'advanced', titles, subtitles, experiments: [{ title: 'Текст', from: 0, to: 2 }, { title: 'Слои', from: 2, to: 3 }], chapter, onChange() {}, heading: { current: null }, children: titles.map(title => h(Probe, { key: title, title })) }))));
     };
     const open = experiments('#advanced', 1), folded = experiments('#advanced?topic=unit.advanced.swiglu', 2);
+    assert.ok(open.includes('<div hidden=""><i>Полный Transformer: false</i></div><div><i>BPE: true</i></div><div hidden=""><i>SwiGLU: false</i></div>'), 'only the open chapter is shown and works');
     assert.ok(open.includes('<details class="experiment-list" open=""><summary><span>Опыт 2 из 3: BPE · </span>Все опыты</summary>'), 'a plain address shows the list');
     assert.ok(folded.includes('<details class="experiment-list"><summary><span>Опыт 3 из 3: SwiGLU · </span>Все опыты</summary>'), 'the address of an experiment folds the list');
     assert.ok(folded.includes('>Опыт 3 из 3</p><h2 class="chapter-title" tabindex="-1">SwiGLU: вентиль</h2>'));

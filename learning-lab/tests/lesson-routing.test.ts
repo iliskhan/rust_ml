@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement as h, type ComponentType, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { lessonRoute, explanationHref, conceptFromHash, conceptHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace, networkChapter } from '../src/lesson-routing.ts';
+import { lessonRoute, explanationHref, conceptFromHash, conceptHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace, lessonParts, networkChapter, placeTitle, reloadHash } from '../src/lesson-routing.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
 import { practiceTopics } from '../src/practice/all-catalog.ts';
 
@@ -39,6 +39,30 @@ test('explanation links preserve the stable topic and every placed chapter resol
   for (const topic of practiceChapterIds.network) assert.equal(networkChapter(explanationAnchor('network', topic)!), networkChapter(topic), `${topic}: its heading is in the chapter that its address opens`);
   assert.equal(chapterTopic('neuron', 99), null);
   assert.equal(chapterTopic('word2vec', 0), null);
+});
+
+test('the parts of a lesson with an outline lead back to the topics of its anchors', () => {
+  const source = readFileSync(new URL('../src/Foundations.tsx', import.meta.url), 'utf8');
+  for (const [lessonId, parts] of Object.entries(lessonParts)) {
+    assert.equal(parts.length, practiceChapterIds[lessonId]!.length, lessonId);
+    parts.forEach(({ title, from }, index) => {
+      const topic = chapterTopic(lessonId, index)!, anchor = explanationAnchor(lessonId, topic)!, place = (id: string) => source.indexOf(` id="${id}"`);
+      assert.ok(source.includes(`label: '${index + 1}. ${title}'`), `${title}: the name of the outline`);
+      assert.ok(place(from) > 0 && place(from) <= place(anchor), `${topic}: its address opens ${anchor}, which is in the part that begins at ${from}`);
+      assert.ok(!index || place(from) > place(explanationAnchor(lessonId, chapterTopic(lessonId, index - 1))!), `${topic}: after the part before`);
+    });
+  }
+  assert.deepEqual(['optimizers', 'start', 'network'].filter(id => id in lessonParts), [], 'their outline or their chapters are not topics in this order');
+});
+
+test('a place is named with its part, and a reload of a bare lesson returns to the stored part', () => {
+  const titles = { '#network?topic=unit.network.representations': 'Сеть целиком — Что видит скрытый слой', '#network?topic=unit.network.split': 'Сеть целиком — Граница на своих данных', '#network': 'Сеть целиком: XOR и проверка',
+    '#loss?topic=unit.loss.bce': 'Функции потерь — BCE для «да или нет»', '#neuron?topic=unknown': 'Нейрон и слои', '#vae?topic=unit.vae.train': 'VAE: скрытый код' };
+  for (const [hash, title] of Object.entries(titles)) { const { lessonId, topicId } = lessonRoute(hash); assert.equal(placeTitle(lessonId, topicId), title, hash); }
+  const stored = '#loss?topic=unit.loss.bce';
+  assert.equal(reloadHash('#loss', stored), stored);
+  assert.equal(reloadHash('#loss?concept=softmax', stored), `${stored}&concept=softmax`, 'the open concept stays');
+  for (const [hash, place] of [['#loss?topic=unit.loss.mse', stored], ['#neuron', stored], ['#loss', '#loss'], ['#loss', null], ['', stored]] as const) assert.equal(reloadHash(hash, place), hash, `${hash} after ${place}`);
 });
 
 test('the last place keeps the lesson and its chapter, never a service page, and survives a refused storage', () => {

@@ -457,6 +457,8 @@ test('the panel shows short numbers, a true name for every exercise and no outda
   assert.match(repeat[1], /^Задания 2 и 3 — повторение: примеры в них те же, что в задании 1\./)
 })
 
+/** The one to six numbers of a result that have a field each; no other result has fields. */
+const answerNumbers = (output: string): number[] => { const result = JSON.parse(output), numbers = typeof result === 'number' ? [result] : Object.values(result); return numbers.length < 7 && numbers.every(number => typeof number === 'number') ? numbers as number[] : [] }
 /** «x = [1, 2]», one key per line. */
 const given = (input: string) => Object.entries(JSON.parse(input)).map(([key, value]) => `${key} = ${JSON.stringify(value).replaceAll(',', ', ').replaceAll('-', '−')}`).join('\n')
 
@@ -561,7 +563,7 @@ test('closing the code hides no error, no conflict and no way to repair a damage
 
 test('an open example shows its result only on request, and not before a question that it answers', async () => {
   const outputs = (root: Root) => all(root, node => node.type === 'td').map(text)
-  const dense = show('unit.architecture.dense.guided')
+  const dense = show('unit.neuron.dense.transfer-a')
   assert.ok(outputs(dense).filter((_, i) => i % 2).slice(0, 2).every(cell => cell === 'Показать результат'))
   button(dense, 'Показать результат').props.onClick(); dense.render()
   assert.match(outputs(dense)[1], /^Скрыть результат\[/, 'the pressed button stays, so the focus stays')
@@ -632,18 +634,78 @@ test('a hand answer is compared before the result is in the page', () => {
   assert.equal(text(row()), 'x = [1, 2]\nw = [2, −1]\nb = 3Сверить')
   const field = all(root, node => node.props.type === 'text')[0]
   assert.deepEqual(field.props['aria-labelledby'].split(' ').map((id: string) => text(all(root, node => node.props.id === id)[0])), ['Ваш ответ', given('{"x":[1,2],"w":[2,-1],"b":3}')])
-  enter('abc'); assert.equal(cell(), 'Введите число, например 6 или −0,5.')
+  assert.equal(field.props['aria-describedby'], undefined)
+  for (const unread of ['', 'abc']) { enter(unread); assert.equal(cell(), 'Введите число, например 13 или −0,7.') }
   const samples = cell().match(/−?\d+(?:,\d+)?/g)!.map(sample => Number(sample.replace('−', '-').replace(',', '.')))
-  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) for (const { output } of gradedFixtures(exercise)) assert.ok(!samples.includes(JSON.parse(output)), `${exercise.id}: the sample gives the result away`)
-  enter('5'); assert.equal(cell(), 'Не совпало. У вас 5. Пересчитайте по формуле выше и сверьте ещё раз.')
+  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) for (const { output } of gradedFixtures(exercise)) assert.ok(!answerNumbers(output).some(number => samples.includes(number)), `${exercise.id}: the sample gives the result away`)
+  enter('5'); assert.equal(cell(), 'Пока не совпало. У вас 5. Пересчитайте по формуле выше и сверьте ещё раз.')
+  const wrong = all(root, node => node.props.type === 'text')[0], verdict = all(root, node => node.props.id === wrong.props['aria-describedby'])[0]
+  assert.equal(text(verdict), cell(), 'the field is described by its verdict'); assert.equal(verdict.props.className, 'feedback-retry')
   send(); assert.match(cell(), /У вас 5/, 'the same number twice is one mistake')
-  enter('−3'); assert.equal(cell(), 'Не совпало. Ожидается 3. Найдите шаг, где числа разошлись.')
+  enter('−3'); assert.equal(cell(), 'Снова не совпало. Ожидается 3. Найдите шаг, где числа разошлись.')
   for (const right of ['3', '3,0', '+3.00']) { enter(right); assert.equal(cell(), 'Совпало: 3.', right) }
   root.unmount()
   const loss = show('unit.loss.mse.guided')
   const judge = (value: string) => { all(loss, node => node.props.type === 'text')[0].props.onChange({ target: { value } }); loss.render(); all(loss, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); loss.render(); return text(all({ ...loss, tree: all(loss, node => node.type === 'table')[0] } as Root, node => node.props.role === 'status')[0]) }
-  assert.match(judge('2,6'), /^Не совпало/); assert.match(judge('2,51'), /^Не совпало/); assert.equal(judge('2,5'), 'Совпало: 2.5.')
+  assert.match(judge('2,6'), /^Пока не совпало/); assert.match(judge('2,51'), /^Снова не совпало/); assert.equal(judge('2,5'), 'Совпало: 2.5.')
   loss.unmount()
+})
+
+test('several numbers of one result are marked one by one, and an empty field is not a miss', () => {
+  const root = show('unit.backprop.shared.guided'), row = () => ({ ...root, tree: all(root, node => node.type === 'tr')[1] }) as Root
+  const fields = () => all(row(), node => node.type === 'input'), line = () => all(row(), node => node.props.role === 'status')[0]
+  const enter = (index: number, value: string) => { fields()[index].props.onChange({ target: { value } }); root.render() }
+  const send = () => { all(row(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); root.render(); return text(line()) }
+  const marks = () => fields().map(field => text(all(row(), node => node.props.id && node.props.id === field.props['aria-describedby'])[0]))
+  assert.deepEqual(marks(), ['', '', '', '', ''])
+  assert.equal(send(), 'Введите число, например 13 или −0,7.')
+  assert.deepEqual(marks(), Array(5).fill('не заполнено')); assert.equal(line().props.className, undefined)
+  enter(0, '7'); assert.deepEqual(marks().slice(0, 2), ['', 'не заполнено'], 'only the changed field loses its mark'); assert.equal(text(line()), '')
+  assert.equal(send(), 'Совпало 1 из 5. Не заполнено 4.')
+  enter(1, '−56'); enter(2, 'abc')
+  assert.equal(send(), 'Совпало 1 из 5. Проверьте второе число. Не заполнено 2. Введите число, например 13 или −0,7.')
+  assert.deepEqual(marks(), ['✓ Совпало', '↻ Пока не совпало', 'не число', 'не заполнено', 'не заполнено']); assert.equal(line().props.className, 'feedback-retry')
+  enter(2, '45.0'); send()
+  assert.equal(marks()[1], '↻ Пока не совпало', 'a wrong number that nobody changed is not a second mistake')
+  enter(3, '3'); assert.equal(send(), 'Совпало 2 из 5. Проверьте второе и четвёртое число: ожидаемое стоит под полем. Не заполнено 1.')
+  assert.deepEqual(marks(), ['✓ Совпало', '↻ Пока не совпало. Ожидается 56', '✓ Совпало', '↻ Пока не совпало. Ожидается 30', 'не заполнено'])
+  enter(1, '56,00'); enter(3, '+30'); enter(4, '15'); assert.equal(send(), 'Совпало.'); assert.equal(line().props.className, 'feedback-correct')
+  root.unmount()
+})
+
+test('every example with one to six numbers has a field for each, and the check finds the one that is wrong', async () => {
+  const ordinals = ['первое', 'второе', 'третье', 'четвёртое', 'пятое', 'шестое'], typed = (number: number) => String(Number(number.toPrecision(12))).replace('-', '−').replace('.', ',')
+  let withFields = 0
+  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) {
+    const root = show(exercise.id, {}, true), fixtures = gradedFixtures(exercise)
+    if (hideExamplesUntilQuiz.has(exercise.id)) await answerWith(root, exercise.id, true)
+    const table = () => ({ ...root, tree: all(root, node => node.type === 'table' && text(node).startsWith('Посчитайте пример'))[0] }) as Root
+    const some = fixtures.some(({ output }) => answerNumbers(output).length)
+    if (some) withFields++
+    assert.equal(text(all(table(), node => node.type === 'th')[1]), some ? 'Ваш ответ' : 'Результат', exercise.id)
+    fixtures.forEach(({ input, output }, index) => {
+      const cell = () => ({ ...root, tree: all(table(), node => node.type === 'td')[index * 2 + 1] }) as Root, name = `${exercise.id}, example ${index + 1}`
+      const result = JSON.parse(output), numbers = answerNumbers(output), several = numbers.length > 1
+      const names = !several ? [] : Array.isArray(result) ? numbers.map((_, place) => `${place + 1}-е число`) : Object.keys(result)
+      assert.equal(text(cell().tree), `${names.join('')}${numbers.length ? 'Сверить' : ''}${typeof result === 'number' ? '' : 'Показать результат'}`, `${name}: the result is not in the page`)
+      const fields = () => all(cell(), node => node.type === 'input')
+      assert.deepEqual(fields().map(field => field.props.value), numbers.map(() => ''))
+      fields().forEach((field, place) => assert.deepEqual(field.props['aria-labelledby'].split(' ').map((id: string) => text(all(table(), node => node.props.id === id)[0]).replace('ещё пример', '')), [names[place] ?? 'Ваш ответ', given(input)], name))
+      const check = (values: number[]) => {
+        fields().forEach((field, place) => field.props.onChange({ target: { value: typed(values[place]) } })); root.render()
+        all(cell(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); root.render()
+        return text(all(cell(), node => node.props.role === 'status')[0])
+      }
+      numbers.forEach((_, changed) => {
+        const line = check(numbers.map((number, place) => place === changed ? number + 1 : number))
+        assert.ok(line.startsWith(several ? `Совпало ${numbers.length - 1} из ${numbers.length}. Проверьте ${ordinals[changed]} число` : 'Пока не совпало. '), `${name}: ${line}`)
+        if (several) assert.deepEqual(fields().map(field => text(all(cell(), node => node.props.id === field.props['aria-describedby'])[0])), numbers.map((number, place) => place !== changed ? '✓ Совпало' : `↻ Пока не совпало${changed ? `. Ожидается ${typed(number).replace(',', '.')}` : ''}`), name)
+      })
+      if (numbers.length) assert.match(check(numbers), several ? /^Совпало\.$/ : /^Совпало: /, name)
+    })
+    root.unmount()
+  }
+  assert.equal(withFields, 367)
 })
 
 test('a miss shows no answer, and only the first answer counts as the first try', async () => {
@@ -780,6 +842,8 @@ test('answers that storage refused count until the page is closed', async () => 
       assert.match(summary(freed), /Вопросы: 0 из 3 с первой попытки/, 'the count agrees with the message'); freed.unmount()
       const again = show(exercises[1].id); await answerWith(again, exercises[1].id, true)
       assert.match(text(quiz(again)), /✓ Верно(?! с)/, 'a stored answer after refused ones is the fourth, not the first'); again.unmount()
+      const view = mount({ type: Progress, key: null, props: {} })
+      assert.match(text(view.tree), /(✓ответ верный){3}/, '«Мой прогресс» has the marks of the exercise buttons'); view.unmount()
     } finally { full = false; storage.getItem = getItem }
   }
 })
@@ -817,7 +881,6 @@ test('the panel texts hold for the whole catalogue', () => {
     if (topic.exercises[0].evidenceScope === 'repeat') assert.equal(topic.exercises.length, 3, `${topic.id}: «Задания 2 и 3 — повторение»`)
   }
   for (const exercise of exercises) {
-    assert.equal(new Set(gradedFixtures(exercise).map(fixture => typeof JSON.parse(fixture.output) === 'number')).size, 1, `${exercise.id}: one kind of result, so one set of columns`)
     for (const [language, guard] of [['python', /raise /], ['javascript', /throw /], ['rust', /Err\(/]] as const) assert.match(exercise.solution[language], guard, `${exercise.id}: «Сначала этот код проверяет входные данные»`)
   }
 })
@@ -862,7 +925,8 @@ test('an empty course does not hide that other courses have records', async () =
 })
 
 test('the progress view lists started topics, newest first, and folds the rest', async () => {
-  const opened: object[] = [], openProgress = () => mount({ type: Progress, key: null, props: { onOpenExercise: (next: object) => opened.push(next) } })
+  // An account of its own: earlier tests left refused answers of the guest.
+  const ownerId = 'reader', opened: object[] = [], openProgress = () => mount({ type: Progress, key: null, props: { ownerId, onOpenExercise: (next: object) => opened.push(next) } })
   const empty = openProgress()
   assert.match(text(empty.tree), /Записей о практике пока нет\. Откройте любую тему: порядок свободный\./); assert.deepEqual(topicRows(empty), [])
   const toggle = button(empty, 'Показать все 136 тем')
@@ -870,7 +934,7 @@ test('the progress view lists started topics, newest first, and folds the rest',
   assert.equal(topicRows(empty).length, 136); assert.ok(button(empty, 'Скрыть все 136 тем').props['aria-expanded'])
   empty.unmount()
 
-  const put = (exerciseId: string, language: string, record: object) => values.set(practiceStorageKey({ releaseId: practiceRelease, exerciseId, language: language as 'rust' }), JSON.stringify({ ...work, ...record }))
+  const put = (exerciseId: string, language: string, record: object) => values.set(practiceStorageKey({ releaseId: practiceRelease, ownerId, exerciseId, language: language as 'rust' }), JSON.stringify({ ...work, ...record }))
   put(affine.exercises[0].id, 'python', { history: [{ answer: 0, correct: false, at: '2026-12-01T08:00:00.000Z', draftRevision: 0 }, { answer: 1, correct: true, at, draftRevision: 0 }] })
   put('unit.loss.mse.guided', 'rust', { draft: { code: 'mine', revision: 1, updatedAt: '2026-12-26T08:00:00.000Z' }, help: [{ kind: 'hint-0', openedAt: at }] })
   const root = openProgress()
@@ -878,7 +942,7 @@ test('the progress view lists started topics, newest first, and folds the rest',
   assert.match(text(root.tree), /Вопросы: 0 из 1 отвеченных верно с первой попытки\.Python: темы с кодом — 0; помощь открывалась в 0 заданиях\.Rust: темы с кодом — 1; помощь открывалась в 1 задании\.«/)
   assert.ok(button(root, 'Показать не начатые темы: 134')); assert.doesNotMatch(text(root.tree), /[Сс]амопроверк|%/)
   all(root, node => node.type === 'li')[0].props.children.at(-1).props.onClick()
-  assert.deepEqual(opened, [{ topicId: 'unit.loss.mse', scope: { releaseId: practiceRelease, exerciseId: 'unit.loss.mse.guided', language: 'rust', ownerId: undefined } }], 'the button opens the language that holds the work')
+  assert.deepEqual(opened, [{ topicId: 'unit.loss.mse', scope: { releaseId: practiceRelease, exerciseId: 'unit.loss.mse.guided', language: 'rust', ownerId } }], 'the button opens the language that holds the work')
   root.unmount()
 
   const blocked = mount({ type: Progress, key: null, props: { store: new LocalPracticeStore({ getItem() { throw new Error('blocked') }, setItem() {} }) } })
@@ -926,8 +990,9 @@ test('the review asks three met questions, stores one answer for each and takes 
   await press('Начать'); assert.equal(title(), 'Вопрос 1 из 3 · Взвешенная сумма и bias'); assert.equal(root.focused, 'h3')
   assert.ok(!button(root, 'К объяснению') && !all(root, node => node.type === 'a').length)
   assert.doesNotMatch(text(root.tree), /Вы уже отвечали:/)
-  await answerWith(root, met[0], false); await answerWith(root, met[0], true)
-  assert.match(text(quiz(root)), /✓ Верно(?! с)/); assert.ok(all(root, node => node.type === 'a').length)
+  await answerWith(root, met[0], false)
+  await answerWith(root, met[0], true)
+  assert.match(text(quiz(root)), /✓ Верно(?! с)/); assert.equal(all(root, node => node.type === 'a').length, 1)
   assert.deepEqual(store().read(scopeOf(met[0])).history.map(entry => entry.correct), [true, false, true], 'the first answer stays the first')
   await press('Следующий вопрос →'); assert.equal(root.focused, 'h3'); await press('Пропустить вопрос →')
   await answerWith(root, met[2], true); await press('Закончить повторение')
@@ -946,7 +1011,7 @@ test('the review asks three met questions, stores one answer for each and takes 
   assert.match(text(read.tree), /Сразу верно: 0 из 1\..+ — к объяснениюНачать ещё раз$/, 'an explanation opened without an answer is not a skip'); read.unmount()
   put(met[0], 4); put(met[2], 5); values.set(practiceStorageKey(scopeOf(met[1])), JSON.stringify({ ...work, history: [{ answer: 1, correct: false, at: day(1), draftRevision: 0 }] }))
   full = true
-  for (const [right, said] of [[false, /Снова не совпало/], [true, /Верно с 3-й попытки/]] as const) {
+  for (const [right, said] of [[false, /Снова не совпало.*выберите снова: К объяснению/], [true, /Верно с 3-й попытки/]] as const) {
     const round = openReview(); button(round, 'Начать').props.onClick(); await settle(round)
     await answerWith(round, met[1], right); assert.match(text(quiz(round)), said, 'a refused answer of an earlier round counts'); round.unmount()
   }

@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { axisTicks, fitTicks } from './chartScale.ts';
+import { useLearningActive } from './learning-context';
 import { fmt, Range, TableScroll } from './ui';
 import { axisBehind, buildSceneGeometry, dragAngles, inCube, normalizePoint, projectPoint, sceneColors, sortByDepth, type Scene3DProps, type Vec3 } from './scene3dMath';
 import './scene3d.css';
@@ -9,7 +10,14 @@ const axisColors = ['#27694e', '#9f4a19', '#6a52a0'];
 // One shared array: a new [] on every render would defeat the geometry memo.
 const EMPTY: never[] = [];
 
-export default function Scene3D({ title, description, axes, axisNames = ['X', 'Y', 'Z'], surfaces = EMPTY, lines = EMPTY, points = EMPTY, showLegend = true }: Scene3DProps) {
+/** While its fold is closed, a scene keeps the last picture that was seen: training must not redraw what nobody sees. */
+export default function Scene3D(props: Scene3DProps) {
+  const active = useLearningActive(), shown = useRef(props);
+  if (active) shown.current = props;
+  return <Scene {...shown.current} />;
+}
+
+const Scene = memo(function Scene({ title, description, axes, axisNames = ['X', 'Y', 'Z'], surfaces = EMPTY, lines = EMPTY, points = EMPTY, showLegend = true }: Scene3DProps) {
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; yaw: number; pitch: number; touch: boolean } | null>(null);
@@ -148,4 +156,4 @@ export default function Scene3D({ title, description, axes, axisNames = ['X', 'Y
       })}</tbody></table></TableScroll></details>}
     {surfaces.length > 0 && <p className="scene3d-note scene3d-render-note">Поверхность состоит из плоских граней между образцами. Перекрытия приближённо упорядочены по глубине; на пересечении граней возможны артефакты.</p>}
   </figure>;
-}
+});

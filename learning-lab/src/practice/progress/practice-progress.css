@@ -24,8 +24,8 @@
   .practice-progress-map button { grid-area: 1 / 4; }
 }
 .practice-progress > .practice-progress-rules { display: block; width: 100%; margin-bottom: 0; padding-inline: 0; border-width: 1px 0 0; border-color: var(--line); border-radius: 0; background: none; color: var(--green); text-align: left; }
-.practice-progress-rules::before { content: ""; display: inline-block; margin-right: .25rem; border: .3125rem solid transparent; border-left: .5rem solid; }
-.practice-progress-rules[aria-expanded=true]::before { transform: rotate(90deg) translate(.125rem, .125rem); }
+.practice-progress-rules::before { content: "▶ "; content: "▶\FE0E " / ""; margin-right: .5em; font-size: .75em; }
+.practice-progress-rules[aria-expanded=true]::before { content: "▼ "; content: "▼\FE0E " / ""; }
 .practice-progress-topic { margin: 0; padding: .25rem 0; }
 .practice-progress-topic summary { padding: .5rem 0; }
 .practice-progress-topic li { margin: .75rem 0; }

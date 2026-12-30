@@ -64,6 +64,15 @@
   line-height: 1.5;
 }
 
+/* A word or a number in it is never cut: a table that is too wide scrolls. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll .data-table {
+  overflow-wrap: break-word;
+}
+
 /* A wide table (only it is a region) has a shadow at its right edge. The cover scrolls with the table and hides the shadow at its end. */
 .table-scroll[role=region] {
   background:
