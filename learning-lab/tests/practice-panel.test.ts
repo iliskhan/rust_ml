@@ -457,6 +457,8 @@ test('the panel shows short numbers, a true name for every exercise and no outda
   assert.match(repeat[1], /^Задания 2 и 3 — повторение: примеры в них те же, что в задании 1\./)
 })
 
+/** The one to six numbers of a result that have a field each; no other result has fields. */
+const answerNumbers = (output: string): number[] => { const result = JSON.parse(output), numbers = typeof result === 'number' ? [result] : Object.values(result); return numbers.length < 7 && numbers.every(number => typeof number === 'number') ? numbers as number[] : [] }
 /** «x = [1, 2]», one key per line. */
 const given = (input: string) => Object.entries(JSON.parse(input)).map(([key, value]) => `${key} = ${JSON.stringify(value).replaceAll(',', ', ').replaceAll('-', '−')}`).join('\n')
 
@@ -561,7 +563,7 @@ test('closing the code hides no error, no conflict and no way to repair a damage
 
 test('an open example shows its result only on request, and not before a question that it answers', async () => {
   const outputs = (root: Root) => all(root, node => node.type === 'td').map(text)
-  const dense = show('unit.architecture.dense.guided')
+  const dense = show('unit.neuron.dense.transfer-a')
   assert.ok(outputs(dense).filter((_, i) => i % 2).slice(0, 2).every(cell => cell === 'Показать результат'))
   button(dense, 'Показать результат').props.onClick(); dense.render()
   assert.match(outputs(dense)[1], /^Скрыть результат\[/, 'the pressed button stays, so the focus stays')
@@ -632,18 +634,78 @@ test('a hand answer is compared before the result is in the page', () => {
   assert.equal(text(row()), 'x = [1, 2]\nw = [2, −1]\nb = 3Сверить')
   const field = all(root, node => node.props.type === 'text')[0]
   assert.deepEqual(field.props['aria-labelledby'].split(' ').map((id: string) => text(all(root, node => node.props.id === id)[0])), ['Ваш ответ', given('{"x":[1,2],"w":[2,-1],"b":3}')])
-  enter('abc'); assert.equal(cell(), 'Введите число, например 6 или −0,5.')
+  assert.equal(field.props['aria-describedby'], undefined)
+  for (const unread of ['', 'abc']) { enter(unread); assert.equal(cell(), 'Введите число, например 13 или −0,7.') }
   const samples = cell().match(/−?\d+(?:,\d+)?/g)!.map(sample => Number(sample.replace('−', '-').replace(',', '.')))
-  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) for (const { output } of gradedFixtures(exercise)) assert.ok(!samples.includes(JSON.parse(output)), `${exercise.id}: the sample gives the result away`)
-  enter('5'); assert.equal(cell(), 'Не совпало. У вас 5. Пересчитайте по формуле выше и сверьте ещё раз.')
+  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) for (const { output } of gradedFixtures(exercise)) assert.ok(!answerNumbers(output).some(number => samples.includes(number)), `${exercise.id}: the sample gives the result away`)
+  enter('5'); assert.equal(cell(), 'Пока не совпало. У вас 5. Пересчитайте по формуле выше и сверьте ещё раз.')
+  const wrong = all(root, node => node.props.type === 'text')[0], verdict = all(root, node => node.props.id === wrong.props['aria-describedby'])[0]
+  assert.equal(text(verdict), cell(), 'the field is described by its verdict'); assert.equal(verdict.props.className, 'feedback-retry')
   send(); assert.match(cell(), /У вас 5/, 'the same number twice is one mistake')
-  enter('−3'); assert.equal(cell(), 'Не совпало. Ожидается 3. Найдите шаг, где числа разошлись.')
+  enter('−3'); assert.equal(cell(), 'Снова не совпало. Ожидается 3. Найдите шаг, где числа разошлись.')
   for (const right of ['3', '3,0', '+3.00']) { enter(right); assert.equal(cell(), 'Совпало: 3.', right) }
   root.unmount()
   const loss = show('unit.loss.mse.guided')
   const judge = (value: string) => { all(loss, node => node.props.type === 'text')[0].props.onChange({ target: { value } }); loss.render(); all(loss, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); loss.render(); return text(all({ ...loss, tree: all(loss, node => node.type === 'table')[0] } as Root, node => node.props.role === 'status')[0]) }
-  assert.match(judge('2,6'), /^Не совпало/); assert.match(judge('2,51'), /^Не совпало/); assert.equal(judge('2,5'), 'Совпало: 2.5.')
+  assert.match(judge('2,6'), /^Пока не совпало/); assert.match(judge('2,51'), /^Снова не совпало/); assert.equal(judge('2,5'), 'Совпало: 2.5.')
   loss.unmount()
+})
+
+test('several numbers of one result are marked one by one, and an empty field is not a miss', () => {
+  const root = show('unit.backprop.shared.guided'), row = () => ({ ...root, tree: all(root, node => node.type === 'tr')[1] }) as Root
+  const fields = () => all(row(), node => node.type === 'input'), line = () => all(row(), node => node.props.role === 'status')[0]
+  const enter = (index: number, value: string) => { fields()[index].props.onChange({ target: { value } }); root.render() }
+  const send = () => { all(row(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); root.render(); return text(line()) }
+  const marks = () => fields().map(field => text(all(row(), node => node.props.id && node.props.id === field.props['aria-describedby'])[0]))
+  assert.deepEqual(marks(), ['', '', '', '', ''])
+  assert.equal(send(), 'Введите число, например 13 или −0,7.')
+  assert.deepEqual(marks(), Array(5).fill('не заполнено')); assert.equal(line().props.className, undefined)
+  enter(0, '7'); assert.deepEqual(marks().slice(0, 2), ['', 'не заполнено'], 'only the changed field loses its mark'); assert.equal(text(line()), '')
+  assert.equal(send(), 'Совпало 1 из 5. Не заполнено 4.')
+  enter(1, '−56'); enter(2, 'abc')
+  assert.equal(send(), 'Совпало 1 из 5. Проверьте второе число. Не заполнено 2. Введите число, например 13 или −0,7.')
+  assert.deepEqual(marks(), ['✓ Совпало', '↻ Пока не совпало', 'не число', 'не заполнено', 'не заполнено']); assert.equal(line().props.className, 'feedback-retry')
+  enter(2, '45.0'); send()
+  assert.equal(marks()[1], '↻ Пока не совпало', 'a wrong number that nobody changed is not a second mistake')
+  enter(3, '3'); assert.equal(send(), 'Совпало 2 из 5. Проверьте второе и четвёртое число: ожидаемое стоит под полем. Не заполнено 1.')
+  assert.deepEqual(marks(), ['✓ Совпало', '↻ Пока не совпало. Ожидается 56', '✓ Совпало', '↻ Пока не совпало. Ожидается 30', 'не заполнено'])
+  enter(1, '56,00'); enter(3, '+30'); enter(4, '15'); assert.equal(send(), 'Совпало.'); assert.equal(line().props.className, 'feedback-correct')
+  root.unmount()
+})
+
+test('every example with one to six numbers has a field for each, and the check finds the one that is wrong', async () => {
+  const ordinals = ['первое', 'второе', 'третье', 'четвёртое', 'пятое', 'шестое'], typed = (number: number) => String(Number(number.toPrecision(12))).replace('-', '−').replace('.', ',')
+  let withFields = 0
+  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) {
+    const root = show(exercise.id, {}, true), fixtures = gradedFixtures(exercise)
+    if (hideExamplesUntilQuiz.has(exercise.id)) await answerWith(root, exercise.id, true)
+    const table = () => ({ ...root, tree: all(root, node => node.type === 'table' && text(node).startsWith('Посчитайте пример'))[0] }) as Root
+    const some = fixtures.some(({ output }) => answerNumbers(output).length)
+    if (some) withFields++
+    assert.equal(text(all(table(), node => node.type === 'th')[1]), some ? 'Ваш ответ' : 'Результат', exercise.id)
+    fixtures.forEach(({ input, output }, index) => {
+      const cell = () => ({ ...root, tree: all(table(), node => node.type === 'td')[index * 2 + 1] }) as Root, name = `${exercise.id}, example ${index + 1}`
+      const result = JSON.parse(output), numbers = answerNumbers(output), several = numbers.length > 1
+      const names = !several ? [] : Array.isArray(result) ? numbers.map((_, place) => `${place + 1}-е число`) : Object.keys(result)
+      assert.equal(text(cell().tree), `${names.join('')}${numbers.length ? 'Сверить' : ''}${typeof result === 'number' ? '' : 'Показать результат'}`, `${name}: the result is not in the page`)
+      const fields = () => all(cell(), node => node.type === 'input')
+      assert.deepEqual(fields().map(field => field.props.value), numbers.map(() => ''))
+      fields().forEach((field, place) => assert.deepEqual(field.props['aria-labelledby'].split(' ').map((id: string) => text(all(table(), node => node.props.id === id)[0]).replace('ещё пример', '')), [names[place] ?? 'Ваш ответ', given(input)], name))
+      const check = (values: number[]) => {
+        fields().forEach((field, place) => field.props.onChange({ target: { value: typed(values[place]) } })); root.render()
+        all(cell(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); root.render()
+        return text(all(cell(), node => node.props.role === 'status')[0])
+      }
+      numbers.forEach((_, changed) => {
+        const line = check(numbers.map((number, place) => place === changed ? number + 1 : number))
+        assert.ok(line.startsWith(several ? `Совпало ${numbers.length - 1} из ${numbers.length}. Проверьте ${ordinals[changed]} число` : 'Пока не совпало. '), `${name}: ${line}`)
+        if (several) assert.deepEqual(fields().map(field => text(all(cell(), node => node.props.id === field.props['aria-describedby'])[0])), numbers.map((number, place) => place !== changed ? '✓ Совпало' : `↻ Пока не совпало${changed ? `. Ожидается ${typed(number).replace(',', '.')}` : ''}`), name)
+      })
+      if (numbers.length) assert.match(check(numbers), several ? /^Совпало\.$/ : /^Совпало: /, name)
+    })
+    root.unmount()
+  }
+  assert.equal(withFields, 367)
 })
 
 test('a miss shows no answer, and only the first answer counts as the first try', async () => {
@@ -817,7 +879,6 @@ test('the panel texts hold for the whole catalogue', () => {
     if (topic.exercises[0].evidenceScope === 'repeat') assert.equal(topic.exercises.length, 3, `${topic.id}: «Задания 2 и 3 — повторение»`)
   }
   for (const exercise of exercises) {
-    assert.equal(new Set(gradedFixtures(exercise).map(fixture => typeof JSON.parse(fixture.output) === 'number')).size, 1, `${exercise.id}: one kind of result, so one set of columns`)
     for (const [language, guard] of [['python', /raise /], ['javascript', /throw /], ['rust', /Err\(/]] as const) assert.match(exercise.solution[language], guard, `${exercise.id}: «Сначала этот код проверяет входные данные»`)
   }
 })

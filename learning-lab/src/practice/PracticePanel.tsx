@@ -35,6 +35,19 @@ const matches = (text: string, value: number, expected: number) => {
   const decimals = text.split(/[.,]/)[1]?.length ?? 0
   return Math.abs(value - expected) <= (decimals >= 2 ? .5 * 10 ** -decimals : 0) + 1e-6
 }
+/** One field per number of a result, as [name, number]; the only number needs no name. No fields for a result that is not one to six numbers. */
+const answerFields = (result: unknown): [string, number][] => {
+  const numbers = typeof result === 'number' ? [['', result] as const] : Object.entries(result as object)
+  return numbers.length > 6 || numbers.some(([, number]) => typeof number !== 'number') ? []
+    : numbers.map(([key, number]) => [numbers.length < 2 ? '' : Array.isArray(result) ? `${Number(key) + 1}-е число` : key, number])
+}
+const judge = (text: string, expected: number) => {
+  const number = typedNumber(text)
+  return !text ? 'empty' : number === null ? 'unreadable' : matches(text, number, expected) ? 'right' : 'wrong'
+}
+/** The mark of a checked field: a sign, words and a colour. */
+const marks = { right: ['✓ ', 'Совпало', 'feedback-correct'], wrong: ['↻ ', 'Пока не совпало', 'feedback-retry'], empty: ['', 'не заполнено'], unreadable: ['', 'не число'] }
+const ordinals = ['первое', 'второе', 'третье', 'четвёртое', 'пятое', 'шестое']
 /** What the published exercise is in its topic; its own title stays the heading below. */
 const exerciseKind = (topic: PracticeTopic, exercise: PracticeExercise) => exercise === topic.exercises[0] ? 'С разбором' : exercise.evidenceScope === 'repeat' ? 'Повторение' : sameFunctionAsFirst(topic, exercise) ? 'Новый пример' : 'Новая функция'
 /** Whether the last answer was right, as in «Мой прогресс». An unreadable record may hide a later one. */
@@ -134,27 +147,45 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
 /** One open example as a task: the result is not in the page until the reader has an answer or asks for it. */
 function Example({ input, output, extra, column }: { input: string; output: string; extra: boolean; column: string }) {
   const id = useId()
-  const expected = readOutput(output)
-  const [value, setValue] = useState('')
-  const [message, setMessage] = useState('')
+  const expected = readOutput(output), fields = answerFields(expected)
+  const [values, setValues] = useState(() => fields.map(() => ''))
+  // The texts of the last check: a verdict never stands next to another number.
+  const [checked, setChecked] = useState<string[]>([])
   const [misses, setMisses] = useState(0)
   const [shown, setShown] = useState(false)
   const given = <td id={id}><code>{shownValue(JSON.parse(input))}</code>{extra && <div>ещё пример</div>}</td>
-  if (typeof expected !== 'number') return <tr>{given}<td><button type="button" aria-describedby={id} onClick={() => setShown(!shown)}>{shown ? 'Скрыть результат' : 'Показать результат'}</button>{shown && <code>{shownValue(expected)}</code>}</td></tr>
+  const request = <button type="button" className={fields.length ? 'quiet' : undefined} aria-describedby={id} onClick={() => setShown(!shown)}>{shown ? 'Скрыть результат' : 'Показать результат'}</button>
+  const result = shown && <code>{shownValue(expected)}</code>
+  if (!fields.length) return <tr>{given}<td>{request}{result}</td></tr>
+  const verdicts = fields.map(([, number], index) => judge(values[index].trim(), number))
+  const count = (verdict: string) => verdicts.filter(item => item === verdict).length
+  const right = count('right'), wrong = ordinals.filter((_, index) => verdicts[index] === 'wrong'), several = fields.length > 1, sample = 'Введите число, например 13 или −0,7.'
+  const message = values.some((value, index) => value !== checked[index]) ? ''
+    : !right && !wrong.length ? sample
+    : right === fields.length ? several ? 'Совпало.' : `Совпало: ${shownValue(fields[0][1])}.`
+    : several ? [`Совпало ${right} из ${fields.length}.`,
+      wrong.length && `Проверьте ${new Intl.ListFormat('ru').format(wrong)} число${misses > 1 ? ': ожидаемое стоит под полем' : ''}.`,
+      count('empty') && `Не заполнено ${count('empty')}.`, count('unreadable') && sample].filter(Boolean).join(' ')
+    : misses > 1 ? `Снова не совпало. Ожидается ${shownValue(fields[0][1])}. Найдите шаг, где числа разошлись.` : `Пока не совпало. У вас ${values[0].trim()}. Пересчитайте по формуле выше и сверьте ещё раз.`
   function compare() {
-    if (message) return // Nothing was changed since the last answer, so it is not a second mistake.
-    const text = value.trim(), number = typedNumber(text)
-    if (number === null) return setMessage('Введите число, например 6 или −0,5.')
-    if (matches(text, number, expected as number)) return setMessage(`Совпало: ${shownValue(expected)}.`)
-    setMisses(misses + 1)
-    setMessage(misses ? `Не совпало. Ожидается ${shownValue(expected)}. Найдите шаг, где числа разошлись.` : `Не совпало. У вас ${text}. Пересчитайте по формуле выше и сверьте ещё раз.`)
+    setChecked(values)
+    // A wrong number that stays from the last check is not a second mistake.
+    if (values.some((value, index) => verdicts[index] === 'wrong' && value !== checked[index])) setMisses(misses + 1)
   }
+  const inputs = fields.map(([name, number], index) => {
+    const verdict = values[index] === checked[index] && verdicts[index], mark = `${id}-mark-${index}`
+    // No inputMode: the decimal keyboard of iOS has no minus sign.
+    const field = <input key={index} type="text" autoComplete="off" maxLength={24} aria-labelledby={`${several ? `${id}-name-${index}` : column} ${id}`} aria-describedby={several ? verdict ? mark : undefined : message ? `${id}-verdict` : undefined} value={values[index]} onChange={event => setValues(values => values.map((value, other) => other === index ? event.target.value : value))} />
+    return several ? <label key={index}>
+      <span id={`${id}-name-${index}`}>{name}</span>{field}
+      {verdict && <span id={mark} className={marks[verdict][2]}><span aria-hidden="true">{marks[verdict][0]}</span>{marks[verdict][1]}{verdict === 'wrong' && misses > 1 && `. Ожидается ${shownValue(number)}`}</span>}
+    </label> : field
+  })
   return <tr>{given}
     <td><form onSubmit={event => { event.preventDefault(); compare() }}>
-      {/* No inputMode: the decimal keyboard of iOS has no minus sign. */}
-      <input type="text" autoComplete="off" maxLength={24} aria-labelledby={`${column} ${id}`} value={value} onChange={event => { setValue(event.target.value); setMessage('') }} />
-      <button aria-describedby={id}>Сверить</button>
-    </form><p role="status">{message}</p></td>
+      {several ? <div className="practice-fields">{inputs}</div> : inputs}
+      <button aria-describedby={id}>Сверить</button>{typeof expected !== 'number' && request}
+    </form><p role="status" id={`${id}-verdict`} className={!message ? undefined : wrong.length ? 'feedback-retry' : right === fields.length ? 'feedback-correct' : undefined}>{message}</p>{result}</td>
   </tr>
 }
 
@@ -344,7 +375,7 @@ function PracticeEditor({ topic, exercise, explanation, settings, keepCodeOpen, 
   ].filter(Boolean).join(' ')
 
   // In a few exercises an example contains the answer to the question: there the examples follow it, so opening them moves nothing above.
-  const examplesLast = hideExamplesUntilQuiz.has(exercise.id), examplesHidden = examplesLast && !explained && !answers.includes(true), fixtures = gradedFixtures(exercise), byHand = typeof readOutput(fixtures[0].output) === 'number'
+  const examplesLast = hideExamplesUntilQuiz.has(exercise.id), examplesHidden = examplesLast && !explained && !answers.includes(true), fixtures = gradedFixtures(exercise), byHand = fixtures.some(fixture => answerFields(readOutput(fixture.output)).length)
   const examples = <div className="practice-examples">
     <PartTitle>Посчитайте сами</PartTitle>
     {examplesHidden ? <p className="note">Примеры откроются после верного ответа или кнопки «Показать разбор» (она появляется после второй ошибки): в них есть ответ на вопрос.</p> : <>
