@@ -62,9 +62,12 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
     const loss = page('#loss', 'beginner');
     assert.deepEqual([loss.line, loss.label, loss.next, loss.back], ['Маршрут «Начать с нуля»: шаг 2 из 9', 'Следующий шаг маршрута', '#backprop', true]);
     const network = page('#network', 'beginner');
-    assert.deepEqual([network.line, network.label, network.next], ['Маршрут «Начать с нуля»: шаги 5, 6 и 8 из 9', 'Следующий шаг маршрута. Шаг 7 — в списке «Все шаги маршрута».', href(routeSteps('beginner')[8]!)]);
+    assert.deepEqual([network.line, network.label, network.next], ['Маршрут «Начать с нуля»: шаги 5, 6 и 8 из 9', 'Следующий шаг маршрута', href(routeSteps('beginner')[8]!)]);
+    assert.ok(network.card!.includes('</span><a href="#network?concept=overfitting" aria-haspopup="dialog">Шаг 7: переобучение →</a><a class="lesson-next-step"'), 'a step without a lesson has its own link');
+    assert.doesNotMatch(loss.card!, /concept=/);
     const training = page('#network', 'training');
-    assert.deepEqual([training.line, training.label], ['Маршрут «Понять обучение»: шаги 3, 4, 5 и 7 из 9', 'Следующий шаг маршрута. Шаг 6 — в списке «Все шаги маршрута».']);
+    assert.deepEqual([training.line, training.label], ['Маршрут «Понять обучение»: шаги 3, 4, 5 и 7 из 9', 'Следующий шаг маршрута']);
+    assert.match(training.card!, />Шаг 6: переобучение →</);
     const last = page('#architectures', 'beginner');
     assert.deepEqual([last.line, last.label, last.next, last.back], ['Маршрут «Начать с нуля»: шаг 9 из 9', 'Это последний шаг маршрута', undefined, true]);
     assert.equal(page('#transformer', 'transformer').next, href(routeSteps('transformer')[5]!));
@@ -103,9 +106,24 @@ test('the shell keeps the address of the open chapter and the last place, and th
   assert.match(app, /if \(id !== 'refresh' && lessonInfo\.has\(id\)\) rememberPlace\(/, '«Продолжить» leads to the last lesson, not to the cards');
   assert.match(app, /if \(lessonInfo\.has\(id\)\) rememberOpened\(browserStorage, id\);/, 'an unknown address is not an opened lesson');
   assert.match(app, /closest\('details'\)\?\.setAttribute\('open', ''\)/, 'a group that the reader folded opens for the next lesson in it');
-  assert.match(app, /const handle = \(\) => \{\s*remember\(\);[^}]*if \(next\.id === previousRoute\.current\) return;/, 'a chapter link inside the open lesson is a new place too');
+  assert.match(app, /const handle = \(event: HashChangeEvent\) => \{\s*remember\(\);[^}]*if \(next\.id === previousRoute\.current\) \{/, 'a chapter link inside the open lesson is a new place too');
   assert.match(app, /useLayoutEffect\(\(\) => \{ document\.title = /, 'the title of the lesson comes first');
   assert.match(readFileSync(new URL('../src/useCourseSection.ts', import.meta.url), 'utf8'), /useEffect\(\(\) => \{[^;]*heading\.current\.closest\('\[hidden\]'\)[^;]*return;\s*document\.title = [^;]*;\s*\}\);/, 'then the open course adds its chapter, also when the reader returns to it; a hidden course does not');
+});
+
+// Seen in a browser at 1280 and 390 px: a reload, Back between lessons and between chapters, Back to the home page.
+test('the history entry keeps the reading place, and the concept link of the card gets the focus back', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /if \(entryPlace\(\) === undefined\) return;\s*setEntryPlace\(readingPlace\(/, 'a late scrollend does not write into the entry of a link');
+  assert.match(app, /window\.location\.hash === '#network'[^]{0,200}rememberPlace\(browserStorage, explanationHref\('network', places\[0\]\)\)/, 'the plain address of #network is its first chapter for «Продолжить»');
+  assert.match(app, /if \(event\.isTrusted\) enter\(\);/, 'a click on a link to the open chapter moves');
+  assert.match(app, /visit\?\.type === 'reload' \? reloadHash\(/, 'only a reload changes a bare address');
+  assert.match(app, /event\.preventDefault\(\);\s*openConcept\(place\.concept!\.id, event\.currentTarget\);/);
+});
+
+test('a part with its own address is a chapter: the course files say no «раздел» with a number', () => {
+  for (const name of ['DiffusionCourse.tsx', 'VAECourse.tsx', 'GANCourse.tsx', 'GNNCourse.tsx', 'RLCourse.tsx', 'TransformerCourse.tsx', 'transformerOpenings.ts', 'lessonList.ts'])
+    assert.doesNotMatch(readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8'), /раздел[а-я]* \d/i, name);
 });
 
 // Seen in a browser at 700, 390 and 320 px with real Tab and Shift+Tab keys and with a mouse.
