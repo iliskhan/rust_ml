@@ -2,7 +2,7 @@
   font-size: .875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
-  color: #53694f;
+  color: var(--muted);
 }
 
 .chart-axis-label-x {
@@ -76,7 +76,7 @@
 .table-scroll[role=region] {
   background:
     linear-gradient(to left, var(--under, var(--page)) 1rem, transparent) right / 1.5rem 100% no-repeat local,
-    linear-gradient(to left, #14241d38, transparent) right / 1rem 100% no-repeat scroll;
+    linear-gradient(to left, #13214433, transparent) right / 1rem 100% no-repeat scroll;
 }
 
 /* The cover has the colour of the surface under the table. */

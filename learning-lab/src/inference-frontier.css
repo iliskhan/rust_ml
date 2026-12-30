@@ -11,7 +11,7 @@
 .inference-frontier .if-probabilities { display: grid; gap: 1.2rem; margin-block: 1rem; }
 .inference-frontier .if-probability { display: grid; grid-template-columns: 1.2rem minmax(0, 1fr) 4.5rem; align-items: center; gap: .5rem; margin-block: .5rem; }
 .inference-frontier .if-probability .if-value { text-align: right; font-variant-numeric: tabular-nums; }
-.inference-frontier .if-bar { display: block; height: .8rem; background: var(--soft); border: 1px solid #6f8577; }
+.inference-frontier .if-bar { display: block; height: .8rem; background: var(--soft); border: 1px solid var(--field-border); }
 .inference-frontier .if-bar > span { display: block; height: 100%; background: var(--tc-accent); }
 .inference-frontier .if-token-flow { display: flex; flex-wrap: wrap; gap: .6rem; padding: 0; list-style-position: inside; }
 .inference-frontier .if-token-flow li { flex: 1 1 8rem; padding: .65rem; background: var(--tc-soft); }

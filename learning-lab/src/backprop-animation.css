@@ -21,6 +21,8 @@
   margin-bottom: -56.25%;
   padding: 16px;
   border-radius: 14px 14px 0 0;
+  background: var(--stage);
+  color: var(--stage-ink);
   text-align: center;
 }
 
@@ -53,7 +55,7 @@
   padding: 16px;
   margin-block: 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--paper);
 }
 
@@ -85,7 +87,7 @@
 
 .film-step-now { display: none; }
 
-.lesson-animation :is(video, .lesson-animation-chapters button):focus-visible { outline-color: var(--stage-focus); }
+.lesson-animation :is(video, .film-start button, .lesson-animation-chapters button):focus-visible { outline-color: var(--stage-focus); }
 .lesson-animation video:focus-visible { outline-offset: -3px; }
 
 .lesson-animation-transcript {
@@ -99,14 +101,14 @@
 .lesson-animation-fallback {
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r1);
 }
 
 .lesson-animation-question {
   padding: 16px;
   margin-block: 16px;
   border: 2px solid var(--green);
-  border-radius: 8px;
+  border-radius: var(--r1);
 }
 
 .lesson-animation > [role="status"] > p { margin-block: 14px; }

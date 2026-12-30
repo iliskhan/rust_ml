@@ -49,7 +49,7 @@ function RepresentationPlot({ title, points, positions, probe, axes, onSelect }:
     {points.map((point, index) => {
       const px = x(positions[index][0]), py = y(positions[index][1]);
       return <g key={point.id} className="hidden-sample" data-sample-id={point.id} data-split={point.validation ? 'validation' : 'train'} data-target={point.target} data-coordinate-x={positions[index][0]} data-coordinate-y={axes[1] ? positions[index][1] : undefined}
-        fill={point.validation ? '#fffefa' : colors[point.target]} stroke={colors[point.target]} strokeWidth={point.validation ? 1.7 : 1} onClick={() => onSelect([...point.input])}>
+        fill={point.validation ? '#ffffff' : colors[point.target]} stroke={colors[point.target]} strokeWidth={point.validation ? 1.7 : 1} onClick={() => onSelect([...point.input])}>
         {point.target === 0 ? <circle cx={px} cy={py} r="3.7" /> : <path d={`M${px},${py - 4.8}l4.3,7.5h-8.6Z`} />}
         <title>{point.id} · {point.validation ? 'проверка' : 'обучение'} · класс {point.target} · {vector(positions[index])}</title>
       </g>;

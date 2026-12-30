@@ -9,7 +9,7 @@
 .bptt-table-scroll .data-table caption { position: sticky; left: 0; width: min(100%, 30rem); white-space: normal; }
 .bptt-table-scroll td { min-width: 72px; white-space: nowrap; }
 .bptt-table-scroll th { overflow-wrap: normal; }
-.bptt-selected { background: #edf2e8; }
+.bptt-selected { background: var(--sunk); }
 @media (max-width: 560px) {
   .bptt-lab .lab-grid { grid-template-columns: minmax(0, 1fr); }
 }

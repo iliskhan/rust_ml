@@ -2,7 +2,7 @@
 .tiny-transformer-lab .tiny-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; align-items: start; }
 .tiny-transformer-lab .tiny-columns > * { min-width: 0; }
 .tiny-transformer-lab .tiny-flow { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }
-.tiny-transformer-lab .tiny-flow span { padding: .7rem; border: 1px solid var(--tc-border, #c5d6d5); border-radius: .5rem; }
+.tiny-transformer-lab .tiny-flow span { padding: .7rem; border: 1px solid var(--tc-border, var(--line)); border-radius: var(--r1); }
 .tiny-transformer-lab .tiny-select { display: grid; gap: .5rem; margin-block: .8rem; }
 .tiny-transformer-lab select { width: 100%; min-width: 0; max-width: 100%; }
 .tiny-transformer-lab .tiny-table-scroll { max-width: 100%; overflow-x: auto; margin-block: 1rem; }

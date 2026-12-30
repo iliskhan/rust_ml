@@ -22,7 +22,8 @@ const value = (file: string, selector: string, property: string) => {
 };
 const root = (name: string) => value('styles.css', ':root', name);
 const colour = (selector: string) => value('styles.css', selector, 'color').replace(/^var\((--[\w-]+)\)$/, (_, name) => root(name));
-const luminance = (hex: string) => {
+const luminance = (colour: string) => {
+  const hex = colour.replace(/^var\((--[\w-]+)\)$/, (_, name) => root(name));
   assert.match(hex, /^#[0-9a-f]{6}$/i);
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
   return .2126 * r + .7152 * g + .0722 * b;
@@ -41,24 +42,24 @@ test('CSS: contrast formula gives the known WCAG values', () => {
 test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () => {
   const accent = value('transformer-course.css', '.transformer-course', '--tc-accent');
   const flow = value('vae-gan.css', ':is(.vae-course,.gan-course) .vg-flow > b', 'color'), operator = value('concept-lessons.css', '.concept-flow>b', 'color');
-  const field = root('--field-border'), node = 'network-flow3d.css', canvasEdge = '#eef3e9';
-  assert.ok(value(node, '.network-flow-canvas', 'background').includes(canvasEdge));
+  const field = root('--field-border'), node = 'network-flow3d.css', canvasEdge = root('--sunk');
+  assert.ok(value(node, '.network-flow-canvas', 'background').includes('var(--sunk)'));
   const verdictEdge = (selector: string) => value('styles.css', selector, 'border-left').split(' ').at(-1)!;
   type Pair = [name: string, foreground: string, background: string, minimum: number];
   const on = (names: string[], backgrounds: string[], minimum: number) => names.flatMap(name => backgrounds.map(background => [`${name} on ${background}`, root(name), root(background), minimum] as Pair));
   const pairs: Pair[] = [
     ...on(['--ink', '--ink-2', '--muted', '--accent'], ['--page', '--card', '--sunk'], 4.5),
-    ...on(['--d1', '--d2', '--d3', '--d4'], ['--card', '--page'], 4.5),
-    ...on(['--stage-ink', '--stage-muted'], ['--stage'], 4.5),
-    ...on(['--stage'], ['--stage-ok'], 4.5),
-    ...on(['--deep'], ['--ok-bg', '--retry-bg'], 4.5),
+    ...on(['--d1', '--d2', '--d3', '--d4'], ['--card', '--page', '--sunk'], 4.5),
+    ...on(['--stage-ink'], ['--stage'], 4.5),
+    ...on(['--deep', '--ink-2', '--muted'], ['--ok-bg', '--retry-bg', '--d3-bg'], 4.5),
+    ...on(['--warn'], ['--retry-bg', '--card'], 4.5),
+    ...on(['--bad'], ['--bad-bg', '--card', '--page'], 4.5),
     ...on(['--stage-edge', '--stage-focus', '--stage-ok'], ['--stage'], 3),
     ...on(['--field-border'], ['--sunk'], 3),
-    ...['--d1', '--d2', '--d3', '--d4'].map(name => [`${name} of the stage`, value('styles.css', '.stage', name), root('--stage'), 4.5] as Pair),
     ...['.feedback-correct', '.feedback-retry'].flatMap(selector => [page, paper].map(background => [selector, colour(selector), background, 4.5] as Pair)),
     ['edge of a right answer', verdictEdge('p.feedback-correct'), root('--ok-bg'), 3],
     ['edge of a wrong answer', verdictEdge('p.feedback-retry'), root('--retry-bg'), 3],
-    ['white text of the filled button', '#ffffff', root('--accent'), 4.5],
+    ['white text of the filled button', '#ffffff', root('--accent'), 4.5], ['the same button under the pointer', '#ffffff', root('--accent-2'), 4.5],
     ['footer', colour('footer'), page, 4.5],
     ['title of a menu group', colour('.nav-group-title'), page, 4.5],
     ['table header', value('styles.css', '.data-table thead th', 'color'), paper, 4.5],
@@ -66,7 +67,7 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     ['operator in a VAE/GAN flow', flow, paper, 4.5],
     ['course accent on the selected chapter', accent, value('transformer-course.css', '.transformer-course', '--tc-soft'), 4.5],
     ['course accent on the page', accent, page, 4.5],
-    ['field border on a panel', field, paper, 3], ['field border on the page', field, page, 3], ['field border on a tinted panel', field, '#e5eddb', 3],
+    ['field border on a panel', field, paper, 3], ['field border on the page', field, page, 3], ['field border on a tinted panel', field, root('--sunk'), 3],
     ['connection of the network scene', value(node, '.network-flow-wire', 'stroke'), canvasEdge, 3],
     ['neuron outline', value(node, '.network-flow-node circle', 'stroke'), canvasEdge, 3],
     ['selected neuron ring', value(node, '.network-flow-node circle.network-flow-ring', 'stroke'), canvasEdge, 3],
@@ -79,9 +80,9 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     // Level lines, then the two axes.
     ...[...read('Experiments.tsx').matchAll(/<(?:ellipse|line)\b[^>]* stroke="([^"]+)"/g)].map(([, stroke]) => ['line of the optimizer plot', stroke, paper, 3] as Pair),
     // Colours of lines drawn in Foundations.tsx and GNNCourse.tsx.
-    ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#6f8375', paper, 3],
+    ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#7181a3', paper, 3],
     // Contours and the ∇L label drawn in ConceptLesson.tsx.
-    ['contour line', '#778c78', '#f5f8f2', 3], ['gradient label', '#9f4a19', '#f5f8f2', 4.5],
+    ['contour line', '#7181a3', page, 3], ['gradient label', '#9f4a19', page, 4.5],
   ];
   for (const [name, foreground, background, minimum] of pairs) {
     const actual = contrast(foreground, background);

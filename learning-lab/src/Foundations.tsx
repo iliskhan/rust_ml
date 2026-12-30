@@ -104,7 +104,7 @@ export function NeuronLesson() {
   return <>
     <MissionsGreeting onBasket={() => { filmExample.apply({ x1: 2, x2: 3, w1: 2, w2: 1, bias: 1, kind: 'relu' }); focusLessonSection('neuron-task') }} />
     <p className="lesson-intro">Нейрон — это маленький расчёт. Он умножает каждое входное число на свой вес, складывает результаты и прибавляет ещё одно число — смещение. Последний шаг — активация ReLU: число больше нуля она пропускает, а остальные заменяет нулём.</p>
-    <LiveNeuron task="Сделайте сумму равной 8. Есть два способа. Какие веса подошли?" caption="Это новый пример: входы 3 и 2. Голубой — первый вход, жёлтый — второй, фиолетовый — смещение 1. Те же цвета — в ролике." />
+    <LiveNeuron task="Сделайте сумму равной 8. Есть два способа. Какие веса подошли?" caption="Это новый пример: входы 3 и 2. Бирюзовый — первый вход, оранжевый — второй, фиолетовый — смещение 1. В ролике те же цвета, только светлее." />
     <p className="note" style={{ marginTop: 'var(--s4)' }}>Точные названия, когда понадобятся: <ConceptLink concept="vector">вектор</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>, <ConceptLink concept="derivative">производная</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'neuron-part-1', label: '1. Один нейрон' }, { id: 'neuron-part-2', label: '2. Активация' }, { id: 'neuron-batch', label: '3. Несколько нейронов' }, { id: 'neuron-summary', label: 'Итог' }]} />
     <h2 id="neuron-part-1" {...partHeading}>Часть 1. Один нейрон</h2>

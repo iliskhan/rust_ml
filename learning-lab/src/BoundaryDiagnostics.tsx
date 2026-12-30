@@ -50,14 +50,14 @@ export function BoundaryDiagnostics(props: Props) {
       <p className="note">Изменение порога здесь ставит обучение на паузу, чтобы сравнивать решения при одних весах.</p>
       <div className="boundary-diagnostic-grid">
         <svg ref={map} className="boundary-confusion-map" viewBox={`0 0 ${mapWidth} ${mapBottom + 50}`} role="group" aria-label={`Карта ошибок ${split}, порог ${fmt(threshold, 2)}`}>
-          <rect x="35" y="20" width={plotWidth} height={plotHeight} fill="#f7faf8" stroke="#718079" />
+          <rect x="35" y="20" width={plotWidth} height={plotHeight} fill="#f4f7fd" stroke="#7181a3" />
           {[0, .5, 1].map(value => <g key={value}><text x={35 + plotWidth * value} y={mapBottom + 21} textAnchor="middle">{fmt(value, 1)}</text><text x="29" y={mapBottom + 5 - plotHeight * value} textAnchor="end">{fmt(value, 1)}</text></g>)}
           <text x="35" y="14">Вход x₂</text><text x={35 + plotWidth / 2} y={mapBottom + 44} textAnchor="middle">Вход x₁</text>
           {result.points.map((sample, i) => {
             const x = 35 + sample.input[0] * plotWidth, y = mapBottom - sample.input[1] * plotHeight;
             const name = `Точка ${boundarySampleId(split, i)}: ${sample.outcome}, цель ${sample.target}, p ${fmt(sample.probability, 6)}, решение ${sample.predicted}`;
             return <g key={i} role="button" tabIndex={i === current ? 0 : -1} aria-label={name} aria-pressed={i === current} onClick={() => choosePoint(i)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choosePoint(i); } }}
-              fill={outcomeColors[sample.outcome]} opacity={selected && selected !== sample.outcome ? .18 : 1} stroke={i === current ? '#172c24' : '#fff'} strokeWidth={i === current ? 2.5 : 1}>
+              fill={outcomeColors[sample.outcome]} opacity={selected && selected !== sample.outcome ? .18 : 1} stroke={i === current ? '#132144' : '#fff'} strokeWidth={i === current ? 2.5 : 1}>
               <title>{name}</title><circle cx={x} cy={y} r="10" fill="transparent" stroke="none" />
               {sample.outcome === 'TP' ? <circle cx={x} cy={y} r="5" /> : sample.outcome === 'TN' ? <rect x={x - 5} y={y - 5} width="10" height="10" /> : <path d={sample.outcome === 'FP' ? `M${x},${y - 7}l7,7l-7,7l-7,-7Z` : `M${x},${y - 7}l7,12h-14Z`} />}
             </g>;

@@ -1,6 +1,6 @@
 .lab-stage{min-width:0;padding:var(--s3);background:var(--card);border:1px solid var(--line);border-radius:var(--r2)}
 /* The look of .neuron-live-result. */
-.panel .lab-now{max-width:none;margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:7px}
+.panel .lab-now{max-width:none;margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:var(--r1)}
 @media(max-width:560px){.panel .lab-now{padding:12px}}
 
 /* Height of the row «В этом уроке», only while an open lesson shows it. */

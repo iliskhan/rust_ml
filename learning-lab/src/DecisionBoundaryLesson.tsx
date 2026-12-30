@@ -88,7 +88,7 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
           </g>)}
           <text x={left} y={14}>Вход x₂</text><text x={(left + right) / 2} y={bottom + 46} textAnchor="middle">Вход x₁</text>
           {XOR_DATA.map(({ input, target }) => <g key={input.join(',')}>
-            <circle cx={x(input[0])} cy={y(input[1])} r="9" fill="var(--paper)" stroke="#233d30" strokeWidth="1.5" />
+            <circle cx={x(input[0])} cy={y(input[1])} r="9" fill="var(--paper)" stroke="#132144" strokeWidth="1.5" />
             <text className="decision-boundary-target" x={x(input[0])} y={y(input[1]) + 4} textAnchor="middle">{target}</text>
             <title>Вход [{input.join('; ')}], целевой класс {target}</title>
           </g>)}
@@ -146,7 +146,7 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
         surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: '#498d76', opacity: .62 },
           { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: '#b98b48', opacity: .18 }]}
         lines={lines}
-        points={[...corners.map(({ input, target, probability: p }) => ({ name: `[${input.join('; ')}] · цель ${target} · класс ${Number(p >= threshold)}`, position: [input[0], input[1], p] as Vec3, color: '#233d30' })),
+        points={[...corners.map(({ input, target, probability: p }) => ({ name: `[${input.join('; ')}] · цель ${target} · класс ${Number(p >= threshold)}`, position: [input[0], input[1], p] as Vec3, color: '#132144' })),
           { name: 'Выбранная точка · выход p', position: [probe[0], probe[1], probability], color: probeColor }]}
         showLegend={false}
       /></LearningActivity>}

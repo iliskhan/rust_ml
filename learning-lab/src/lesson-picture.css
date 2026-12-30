@@ -1,4 +1,5 @@
-.lesson-picture{display:block;width:100%;height:auto;color:#93a096;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+/* No text stands in these colours, so they are brighter than the data colours of the labs. The hues are the same. */
+.lesson-picture{--d1:#1f7ad9;--d2:#e08600;--d3:#7a56e0;--d4:#169a5c;display:block;width:100%;height:auto;color:#9aa8c2;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .lesson-picture .c1{color:var(--d1)}
 .lesson-picture .c2{color:var(--d2)}
 .lesson-picture .c3{color:var(--d3)}

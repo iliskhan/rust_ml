@@ -111,7 +111,7 @@ function DerivativeDemo({ simple = false, secantOnly = false }: { simple?: boole
   </section>;
 }
 
-const planeLabel = (x: number, y: number) => ({ x: Math.min(292, Math.max(48, x)), y: Math.min(287, Math.max(33, y)), textAnchor: 'middle', dominantBaseline: 'central', stroke: '#f5f8f2', strokeWidth: 3, paintOrder: 'stroke' }) as const;
+const planeLabel = (x: number, y: number) => ({ x: Math.min(292, Math.max(48, x)), y: Math.min(287, Math.max(33, y)), textAnchor: 'middle', dominantBaseline: 'central', stroke: '#f4f7fd', strokeWidth: 3, paintOrder: 'stroke' }) as const;
 
 function GradientDemo() {
   const [sceneOpened, setSceneOpened] = useState(false);
@@ -132,14 +132,14 @@ function GradientDemo() {
     <svg className="concept-plane" viewBox="0 0 340 350" role="img" aria-label={`Контуры L=½(x²+8y²). Точка ${vectorText([x, y])}, градиент ${vectorText(grad)}, следующая точка ${vectorText(next)}.`}>
       <defs><clipPath id={`${key}-clip`}><rect x="35" y="25" width="270" height="270" /></clipPath><marker id={`${key}-arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke" /></marker></defs>
       <g clipPath={`url(#${key}-clip)`}>
-        <rect x="35" y="25" width="270" height="270" fill="#f5f8f2" />
-        {[1, 3, 6, 12, 24, 36].reverse().map(level => <ellipse key={level} cx={170} cy={160} rx={Math.sqrt(2 * level) * 45} ry={Math.sqrt(level / 4) * 45} fill="none" stroke="#778c78" />)}
-        <line x1="35" x2="305" y1="160" y2="160" stroke="#778c78" /><line x1="170" x2="170" y1="25" y2="295" stroke="#778c78" />
+        <rect x="35" y="25" width="270" height="270" fill="#f4f7fd" />
+        {[1, 3, 6, 12, 24, 36].reverse().map(level => <ellipse key={level} cx={170} cy={160} rx={Math.sqrt(2 * level) * 45} ry={Math.sqrt(level / 4) * 45} fill="none" stroke="#7181a3" />)}
+        <line x1="35" x2="305" y1="160" y2="160" stroke="#7181a3" /><line x1="170" x2="170" y1="25" y2="295" stroke="#7181a3" />
         {[3, 6, 12, 24].map(level => <text key={level} {...planeLabel(170 + side * Math.sqrt(2 * level) * 45 * Math.sin(Math.PI / 12), 160 - Math.sqrt(level / 4) * 45 * Math.cos(Math.PI / 12))}>L={level}</text>)}
         {eta * norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(next[0])} y2={py(next[1])} stroke="#27694e" strokeWidth="3" markerEnd={`url(#${key}-arrow)`} />}
         {norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(x + grad[0] / norm * .65)} y2={py(y + grad[1] / norm * .65)} stroke="#b75d24" strokeWidth="2.5" markerEnd={`url(#${key}-arrow)`} />}
         <line x1={px(x)} y1={py(y)} x2={px(x + direction[0] * .7)} y2={py(y + direction[1] * .7)} stroke="#6a52a0" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#${key}-arrow)`} />
-        <circle cx={px(x)} cy={py(y)} r="5" fill="#203e31" /><circle cx={px(next[0])} cy={py(next[1])} r="5" fill="white" stroke="#27694e" strokeWidth="2" />
+        <circle cx={px(x)} cy={py(y)} r="5" fill="#132144" /><circle cx={px(next[0])} cy={py(next[1])} r="5" fill="white" stroke="#27694e" strokeWidth="2" />
         <text x={170 + side * 18} y="178" textAnchor={x < 0 ? 'start' : 'end'}>минимум</text>
         {norm > 0 && <text {...planeLabel(px(x + grad[0] / norm * .65) + beyond[0], py(y + grad[1] / norm * .65) + beyond[1])} style={{ fill: '#9f4a19' }}>∇L</text>}
         {eta * norm * 45 >= 8 && <text {...planeLabel(px(next[0]) - beyond[0], py(next[1]) - beyond[1])} style={{ fill: '#27694e' }}>шаг</text>}
@@ -179,8 +179,8 @@ function VectorDemo() {
     <div className="concept-two"><Range label="x₁" value={x1} min={-3} max={3} onChange={setX1} /><Range label="x₂" value={x2} min={-3} max={3} onChange={setX2} /><Range label="w₁" value={w1} min={-3} max={3} onChange={setW1} /><Range label="w₂" value={w2} min={-3} max={3} onChange={setW2} /></div>
     <svg className="concept-plane" viewBox="0 0 340 335" role="img" aria-label={`Вектор x ${vectorText(x)}, вектор w ${vectorText(w)}, скалярное произведение ${fmt(result.value)}`}>
       <defs><marker id={`${key}-v`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke" /></marker></defs>
-      {[-3, -2, -1, 0, 1, 2, 3].map(t => <g key={t}><line x1={170 + t * 43} x2={170 + t * 43} y1="26" y2="284" stroke="#dce4d8" /><line x1="41" x2="299" y1={155 - t * 43} y2={155 - t * 43} stroke="#dce4d8" /></g>)}
-      <line x1="32" x2="308" y1="155" y2="155" stroke="#9aac9c" /><line x1="170" x2="170" y1="18" y2="293" stroke="#9aac9c" />
+      {[-3, -2, -1, 0, 1, 2, 3].map(t => <g key={t}><line x1={170 + t * 43} x2={170 + t * 43} y1="26" y2="284" stroke="#d9e1f0" /><line x1="41" x2="299" y1={155 - t * 43} y2={155 - t * 43} stroke="#d9e1f0" /></g>)}
+      <line x1="32" x2="308" y1="155" y2="155" stroke="#a7b3ca" /><line x1="170" x2="170" y1="18" y2="293" stroke="#a7b3ca" />
       {[{ v: x, color: '#27694e', label: 'x', dy: -9 }, { v: w, color: '#b75d24', label: 'w', dy: 17 }].map(({ v, color, label, dy }) => <g key={label}><line x1="170" y1="155" x2={170 + v[0] * 43} y2={155 - v[1] * 43} stroke={color} strokeWidth="3" markerEnd={`url(#${key}-v)`} /><text x={170 + v[0] * 43} y={155 - v[1] * 43 + dy} style={{ fill: color }}>{label}</text></g>)}
       <text x="35" y="313">−3</text><text x="168" y="313">0</text><text x="295" y="313">3</text><text x="306" y="150">x₁</text><text x="178" y="19">x₂</text>
     </svg>

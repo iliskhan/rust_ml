@@ -1,20 +1,20 @@
 :is(.vae-course,.gan-course) { min-width: 0; }
-:is(.vae-course,.gan-course) .vg-intro { max-width: 80ch; color: #42583f; margin-bottom: 21px; }
+:is(.vae-course,.gan-course) .vg-intro { max-width: 80ch; color: var(--ink-2); margin-bottom: 21px; }
 :is(.vae-course,.gan-course) .vg-idea { font-size: 1.125rem; line-height: 1.85; max-width: 82ch; margin-bottom: 15px; }
-:is(.vae-course,.gan-course) .vg-prompt { background: #edf2e8; border-left: 3px solid #729562; padding: 13px 17px; margin: 18px 0 23px; }
+:is(.vae-course,.gan-course) .vg-prompt { background: var(--sunk); padding: 13px 17px; margin: 18px 0 23px;border-radius:var(--r1) }
 :is(.vae-course,.gan-course) [id$="-lab"] + .vg-columns { margin-top: 15px; }
 :is(.vae-course,.gan-course) .vg-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 :is(.vae-course,.gan-course) .vg-columns > * { min-width: 0; }
 :is(.vae-course,.gan-course) .vg-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 21px; }
-:is(.vae-course,.gan-course) .vg-flow > div { display: flex; flex-direction: column; min-width: 105px; background: #edf2e8; border: 1px solid #d2dfc8; padding: 12px; border-radius: 8px; }
-:is(.vae-course,.gan-course) .vg-flow small { font-size: .75rem; color: #516747; }
+:is(.vae-course,.gan-course) .vg-flow > div { display: flex; flex-direction: column; min-width: 105px; background: var(--sunk); border: 1px solid var(--line); padding: 12px; border-radius: var(--r1); }
+:is(.vae-course,.gan-course) .vg-flow small { font-size: .75rem; color: var(--muted); }
 :is(.vae-course,.gan-course) .vg-flow strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
 :is(.vae-course,.gan-course) .vg-flow span { font-size: .8125rem; }
-:is(.vae-course,.gan-course) .vg-flow > b { color: #527146; font-size: 1.125rem; }
-:is(.vae-course,.gan-course) .vg-observation { background: #f0f4e9; border-radius: 7px; padding: 14px 16px; margin-top: 18px; }
+:is(.vae-course,.gan-course) .vg-flow > b { color: var(--muted); font-size: 1.125rem; }
+:is(.vae-course,.gan-course) .vg-observation { background: var(--sunk); border-radius: var(--r1); padding: 14px 16px; margin-top: 18px; }
 :is(.vae-course,.gan-course) .vg-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-block: 18px; }
-:is(.vae-course,.gan-course) .vg-stats > div { display: flex; flex-direction: column; border: 1px solid #d9e1d2; border-radius: 8px; padding: 11px 13px; }
-:is(.vae-course,.gan-course) .vg-stats span { font-size: .75rem; color: #5c7251; }
+:is(.vae-course,.gan-course) .vg-stats > div { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r1); padding: 11px 13px; }
+:is(.vae-course,.gan-course) .vg-stats span { font-size: .75rem; color: var(--muted); }
 :is(.vae-course,.gan-course) .vg-stats strong { font-size: 1.4375rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
 :is(.vae-course,.gan-course) .vg-table-scroll { overflow-x: auto; max-width: 100%; margin-block: 15px; }
 :is(.vae-course,.gan-course) .vg-table-scroll .data-table { min-width: 330px; }

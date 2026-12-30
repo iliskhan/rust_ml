@@ -1,9 +1,9 @@
-.route-start-link{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:10px 16px;border-radius:7px;background:var(--accent);color:var(--paper);text-decoration:none;font-size:.875rem;font-weight:600}
-.route-start-link:hover{color:var(--paper);background:var(--green)}
+.route-start-link{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:10px 16px;border-radius:var(--r1);background:var(--accent);color:var(--paper);text-decoration:none;font-size:.875rem;font-weight:600}
+.route-start-link:hover{color:var(--paper);background:var(--accent-2)}
 .lesson-outline{display:flex;align-items:center;gap:8px;margin:16px -10px 24px;padding:8px 10px;overflow-x:auto;position:relative;scrollbar-width:thin;border-bottom:1px solid var(--line);background:var(--page)}
 .lesson-outline>span{flex:none;font-size:.8125rem;color:var(--muted);margin-right:6px}
 .lesson-outline button{flex:none;white-space:nowrap;min-height:44px;font-size:.8125rem;padding:8px 12px}
-.lesson-outline button[aria-current]{background:var(--deep);color:var(--paper);border-color:var(--deep)}
+.lesson-outline button[aria-current]{background:var(--accent);color:var(--paper);border-color:var(--accent)}
 .lesson-anchor{scroll-margin-top:24px}
 /* A focused control and a heading stop below the row. Without :has() only the headings do. */
 @media(min-height:561px){
@@ -19,10 +19,10 @@
   html:has(.lesson-body:not([hidden])>.lesson-outline){scroll-padding-top:calc(5rem + var(--bar-1))}
   html:has(.lesson-body:not([hidden])>.lesson-outline) .lesson-outline button{scroll-margin-top:calc(-5rem - var(--bar-1))}
 }
-.neuron-live-result{margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:7px}
+.neuron-live-result{margin-top:18px;padding:14px 16px;background:var(--soft);border-radius:var(--r1)}
 .neuron-live-result p{font-size:.9375rem;font-variant-numeric:tabular-nums}
 .neuron-live-result button{margin-top:8px;background:var(--paper)}
-.lesson-body .lesson-part{margin:36px 0 14px;font-size:1.5rem;padding-top:20px;border-top:2px solid var(--line)}
+.lesson-body .lesson-part{margin:3rem 0 14px}
 .lesson-body .lesson-part+.note{margin:0 0 18px}
 @media(max-width:560px){
   .route-start-link{margin-top:14px}

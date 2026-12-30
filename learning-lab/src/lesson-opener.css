@@ -32,7 +32,7 @@
 .lesson-opener .lo-graph text{fill:currentColor;font-weight:600}
 .lesson-opener .lo-graph text.lo-name{fill:var(--muted);font-weight:400}
 .lesson-opener .lo-graph :is(line,path){fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.lesson-opener .lo-graph :is(rect,circle){fill:var(--stage);stroke:currentColor;stroke-width:1.5}
+.lesson-opener .lo-graph :is(rect,circle){fill:var(--card);stroke:currentColor;stroke-width:1.5}
 .lesson-opener .lo-first{color:var(--d1)}
 .lesson-opener .lo-second{color:var(--d2)}
 .lesson-opener .lo-sum{color:var(--d4)}
@@ -45,7 +45,7 @@
 .lesson-opener .lo-step{fill:none;stroke:var(--d1);stroke-width:3.5}
 .lesson-opener .lo-past{fill:var(--muted)}
 .lesson-opener .lo-now{fill:var(--d2)}
-.lesson-opener .lo-next{fill:var(--stage);stroke:var(--d2);stroke-width:2.5}
+.lesson-opener .lo-next{fill:var(--card);stroke:var(--d2);stroke-width:2.5}
 
 @media(forced-colors:active){
   :is(.mse-squares,.lesson-opener) svg{forced-color-adjust:auto}

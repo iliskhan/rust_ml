@@ -1,5 +1,5 @@
 /* styles.css is loaded after this file, so a rule that changes one of its rules needs a longer selector. */
-.landing-entries>*{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:44px;padding:14px 18px;border:1px solid var(--field-border);border-radius:9px;background:var(--paper);color:var(--deep);font-size:.875rem;font-weight:400;line-height:1.5;text-align:left;text-decoration:none;overflow-wrap:anywhere}
+.landing-entries>*{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:44px;padding:14px 18px;border:1px solid var(--field-border);border-radius:var(--r1);background:var(--paper);color:var(--deep);font-size:.875rem;font-weight:400;line-height:1.5;text-align:left;text-decoration:none;overflow-wrap:anywhere}
 .landing-entries strong{font-size:1.125rem;font-weight:600;line-height:1.35}
 .lesson-route{margin-top:6px;font-size:.875rem;color:var(--muted)}
 .lesson-meta{margin-top:14px}
@@ -19,23 +19,23 @@
   .lesson-header .lesson-meta{grid-column:1/-1}
 }
 /* A card, so that it is not read as one more chapter button of the course above it. */
-nav.lesson-next{flex-wrap:wrap;gap:8px 24px;margin-top:44px;padding:18px 22px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:9px;background:var(--paper)}
+nav.lesson-next{flex-wrap:wrap;gap:8px 24px;margin-top:44px;padding:22px 26px;border:0;border-radius:var(--r2);background:var(--sunk)}
 nav.lesson-next span{flex-basis:100%}
 nav.lesson-next a{max-width:100%;text-align:left}
-nav.lesson-next .lesson-next-step{padding:9px 18px;border-radius:7px;background:var(--deep);color:#fffefa;font-weight:600;line-height:1.45}
-nav.lesson-next .lesson-next-step:hover{background:var(--green)}
+nav.lesson-next .lesson-next-step{padding:9px 18px;border-radius:var(--r1);font-weight:600;line-height:1.45}
+nav.lesson-next .lesson-next-step:hover{background:var(--accent-2)}
 nav.lesson-next .lesson-next-step.lesson-next-quiet{padding:0;background:none;color:var(--green);font-weight:400}
 /* While the lesson has more chapters, their button is the filled one. */
 main:has(.lesson-body:not([hidden]) [data-more-chapters]) nav.lesson-next .lesson-next-step{border:1px solid var(--field-border);background:none;color:var(--green)}
 /* The project has no button to a next mission, so its link is the filled one. */
-[data-lesson=start] .first-steps-bridge{padding:9px 18px;border-radius:7px;background:var(--accent);color:#fff;font-size:.875rem;text-decoration:none}
+[data-lesson=start] .first-steps-bridge{padding:9px 18px;border-radius:var(--r1);background:var(--accent);color:#fff;font-size:.875rem;text-decoration:none}
 .pipeline-section .pipeline{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.25rem),1fr))}
-.pipeline-section .pipeline button strong{font-size:1rem;font-weight:650}
+.pipeline-section .pipeline button strong{font-size:var(--t2);font-weight:650}
 /* The sidebar starts below the page header, so its last rows are outside the window until the page is scrolled. */
 .sidebar{scroll-padding-block:6rem}
 /* On a phone the list is a layer under the header row. A click beside it reaches .sidebar, which closes it. */
 @media(max-width:800px){
   .sidebar .desktop-lesson-nav.open{position:absolute;inset:3.25rem 0 auto;max-height:75vh;overflow:auto;overscroll-behavior:contain;padding:14px 10px;border-bottom:1px solid var(--line);background:var(--paper)}
-  .sidebar:has(.open)::before{content:"";position:fixed;inset:3.25rem 0 0;background:#14241d66}
+  .sidebar:has(.open)::before{content:"";position:fixed;inset:3.25rem 0 0;background:#0f162966}
 }
 [data-lesson=sources] .panel>h2{margin-bottom:14px;font-size:var(--t4);line-height:1.4}

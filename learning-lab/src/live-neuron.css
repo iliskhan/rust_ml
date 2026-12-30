@@ -13,22 +13,20 @@
 .neuron-figure .nf-arrow{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round}
 .neuron-figure path.nf-arrow{stroke-linecap:round}
 .neuron-figure .nf-step{stroke:var(--muted);stroke-dasharray:2 3}
-.neuron-figure rect{fill:var(--line)}
+.neuron-figure rect{fill:var(--axis);fill-opacity:.45}
 .neuron-figure .nf-out,.neuron-figure text.nf-sum{font-weight:600}
 @media(min-width:1200px){.neuron-figure{font-size:.9375rem}}
 
 /* Two columns as soon as both have 20rem, without a query: the block stands in half of the first screen and across a lesson. */
-.live-neuron{display:flex;flex-wrap:wrap;gap:1.25rem 2.5rem;padding:clamp(1rem,4vw,1.5rem);color-scheme:dark;background:var(--stage);color:var(--stage-ink)}
-.stage .live-neuron{padding:0}
+.live-neuron{display:flex;flex-wrap:wrap;gap:1.25rem 2.5rem;padding:clamp(1rem,4vw,1.75rem);color:var(--ink)}
 .live-neuron>*{flex:1 1 20rem;min-width:0}
 .live-neuron>.ln-picture{align-self:center;container-type:inline-size}
 .live-neuron>.ln-caption{flex-basis:100%}
 .live-neuron p{margin:0;font-size:.9375rem;line-height:1.5}
-.live-neuron p:is(.ln-inputs,.ln-note,.ln-caption){color:var(--stage-muted)}
+.live-neuron p:is(.ln-inputs,.ln-note,.ln-caption){color:var(--muted)}
 .ln-controls{display:grid;gap:.75rem;align-content:start}
 .live-neuron .ln-w1 input[type=range]{accent-color:var(--d1)}
 .live-neuron .ln-w2 input[type=range]{accent-color:var(--d2)}
-.live-neuron .range-control input[type=number]{background:transparent;color:inherit;border-color:var(--stage-edge)}
 .live-neuron p.ln-formula{margin-top:.75rem;font-size:1.0625rem}
 .live-neuron .ln-formula b{font-weight:600;white-space:nowrap}
 /* The place of the note is kept, so the page does not move when the sum passes zero. */

@@ -77,7 +77,7 @@
   min-height: 40px;
   padding: 6px 8px;
   border: 1px solid var(--field-border);
-  border-radius: 6px;
+  border-radius: var(--r1);
   background: var(--paper);
   color: var(--deep);
   font-size: 1rem;
@@ -90,16 +90,12 @@
 }
 
 .range-control input[aria-invalid=true] {
-  border-color: #a14426;
-}
-
-.stage .range-control input[type=number][aria-invalid=true] {
-  border-color: #f0a48c;
+  border-color: var(--bad);
 }
 
 .range-control .range-control-error {
   margin: 0;
-  color: #913d24;
+  color: var(--bad);
   font-size: .75rem;
   line-height: 1.5;
 }

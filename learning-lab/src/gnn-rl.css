@@ -1,8 +1,8 @@
-:is(.gnn-course, .rl-course) { --gr-accent: #356b59; --gr-border: #c8d4c5; --gr-soft: #eff4e9; }
+:is(.gnn-course, .rl-course) { --gr-accent: var(--accent); --gr-border: var(--line); --gr-soft: var(--sunk); }
 :is(.gnn-course, .rl-course) .gr-intro { max-width: 82ch; font-size: .94rem; }
 :is(.gnn-course, .rl-course) p { line-height: 1.75; }
 :is(.gnn-course, .rl-course) .gr-idea { font-size: 1.05rem; max-width: 85ch; margin-bottom: 1rem; }
-:is(.gnn-course, .rl-course) .gr-prompt { margin-top: 1rem; padding: .8rem 1rem; border-left: 3px solid var(--gr-accent); background: var(--gr-soft); border-radius: 0 .5rem .5rem 0; }
+:is(.gnn-course, .rl-course) .gr-prompt { margin-top: 1rem; padding: .8rem 1rem; background: var(--gr-soft); border-radius:var(--r1); }
 :is(.gnn-course, .rl-course) .gr-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; margin-block: 1.2rem; }
 :is(.gnn-course, .rl-course) .gr-columns > * { min-width: 0; }
 :is(.gnn-course, .rl-course) .panel:not(.practice-closed, .practice-panel) { padding: clamp(.8rem, 1.7vw, 1.4rem); }
@@ -13,9 +13,9 @@
 :is(.gnn-course, .rl-course) .gr-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--gr-accent); }
 :is(.gnn-course, .rl-course) .gr-graph-frame { width: 100%; min-width: 0; margin-block: 1rem; }
 :is(.gnn-course, .rl-course) .gr-graph { display: block; width: 100%; height: auto; }
-:is(.gnn-course, .rl-course) .gr-graph text { fill: #233d30; font-family: inherit; }
+:is(.gnn-course, .rl-course) .gr-graph text { fill: var(--ink); font-family: inherit; }
 :is(.gnn-course, .rl-course) .gr-node-name { font-size: 18px; font-weight: 650; }
-:is(.gnn-course, .rl-course) .gr-node-value { font-size: 12px; paint-order: stroke; stroke: #fffefa; stroke-width: 4px; stroke-linejoin: round; }
+:is(.gnn-course, .rl-course) .gr-node-value { font-size: 12px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 :is(.gnn-course, .rl-course) .gr-scroll { width: 100%; max-width: 100%; overflow-x: auto; margin-block: .8rem; }
 :is(.gnn-course, .rl-course) .gr-table { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
 :is(.gnn-course, .rl-course) .gr-table caption { text-align: left; font-size: .83rem; font-weight: 600; padding-bottom: .5rem; line-height: 1.5; }
@@ -25,7 +25,7 @@
 :is(.gnn-course, .rl-course) .panel:not(.practice-panel) h4 { font-size: .95rem; margin-bottom: .7rem; }
 :is(.gnn-course, .rl-course) .gr-adjacency td { padding: .16rem; }
 :is(.gnn-course, .rl-course) .gr-adjacency button { padding: .25rem; min-width: 2rem; min-height: 2rem; width: 100%; font-size: .8rem; }
-:is(.gnn-course, .rl-course) .gr-answer { padding: .7rem .9rem; background: var(--gr-soft); border-radius: .5rem; margin-block: .8rem; }
+:is(.gnn-course, .rl-course) .gr-answer { padding: .7rem .9rem; background: var(--gr-soft); border-radius: var(--r1); margin-block: .8rem; }
 :is(.gnn-course, .rl-course) .gr-steps { padding-left: 1.4rem; font-size: .95rem; }
 :is(.gnn-course, .rl-course) .gr-steps li + li { margin-top: .65rem; }
 :is(.gnn-course, .rl-course) .chart + p { margin-top: .75rem; }
@@ -33,17 +33,17 @@
 :is(.gnn-course, .rl-course) .gr-sources ul { padding-left: 1.2rem; font-size: .9rem; }
 :is(.gnn-course, .rl-course) .gr-sources li + li { margin-top: .6rem; }
 :is(.gnn-course, .rl-course) .rl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; margin-block: 1rem; }
-:is(.gnn-course, .rl-course) .rl-grid button { min-height: 5.2rem; min-width: 0; padding: .35rem .2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; gap: .15rem; background: #f3f7ed; color: #233d30; border-color: var(--field-border); font-variant-numeric: tabular-nums; }
-:is(.gnn-course, .rl-course) .rl-grid .rl-goal { background: #dcead1; }
+:is(.gnn-course, .rl-course) .rl-grid button { min-height: 5.2rem; min-width: 0; padding: .35rem .2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; gap: .15rem; background: var(--sunk); color: var(--ink); border-color: var(--field-border); font-variant-numeric: tabular-nums; }
+:is(.gnn-course, .rl-course) .rl-grid .rl-goal { background: var(--ok-bg); }
 :is(.gnn-course, .rl-course) .rl-grid .rl-pit { background: #f8e5d7; }
 :is(.gnn-course, .rl-course) .rl-grid .rl-on-path { box-shadow: inset 0 0 0 2px #987535; }
-:is(.gnn-course, .rl-course) .rl-grid button[aria-pressed="true"] { color: #233d30; }
-:is(.gnn-course, .rl-course) .rl-grid button[aria-pressed="true"]:not(:focus-visible) { outline: 3px solid #356b59; outline-offset: 0; }
+:is(.gnn-course, .rl-course) .rl-grid button[aria-pressed="true"] { color: var(--ink); }
+:is(.gnn-course, .rl-course) .rl-grid button[aria-pressed="true"]:not(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 0; }
 :is(.gnn-course, .rl-course) .rl-grid .rl-cell-id { font-size: .75rem; }
 :is(.gnn-course, .rl-course) .rl-grid .rl-cell-value { font-size: .82rem; }
 :is(.gnn-course, .rl-course) .rl-grid .rl-cell-action { font-size: 1.25rem; font-weight: 600; }
 :is(.gnn-course, .rl-course) .rl-path { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; font-size: .88rem; }
-:is(.gnn-course, .rl-course) .rl-probability { display: flex; height: 2.4rem; overflow: hidden; border-radius: .45rem; margin-block: .8rem; color: #fff; font-size: .8rem; }
+:is(.gnn-course, .rl-course) .rl-probability { display: flex; height: 2.4rem; overflow: hidden; border-radius: var(--r1); margin-block: .8rem; color: #fff; font-size: .8rem; }
 :is(.gnn-course, .rl-course) .rl-probability span { display: flex; align-items: center; justify-content: center; min-width: 0; }
 :is(.gnn-course, .rl-course) .rl-probability span:first-child { background: #9c6035; }
 :is(.gnn-course, .rl-course) .rl-probability span:last-child { background: #356b59; }

@@ -1,6 +1,7 @@
 .action-exercise {
   margin-block: 1rem;
-  padding: 1rem;
+  padding: clamp(1rem, 4vw, 1.65rem);
+  box-shadow: var(--shadow);
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: var(--card);
@@ -11,7 +12,7 @@
 .action-exercise .button-row { flex-wrap: wrap; }
 :is(.action-exercise, .action-check) button { max-width: 100%; white-space: normal; }
 .action-exercise summary { cursor: pointer; }
-:is(.action-exercise, .action-check) :is(button, summary):focus-visible { outline: 3px solid var(--accent, #27694e); outline-offset: 3px; }
+:is(.action-exercise, .action-check) :is(button, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .action-check {
   display: flex;
   flex-wrap: wrap;
@@ -21,7 +22,7 @@
   padding: 10px 1rem;
   border: 1px solid var(--line);
   border-top: 3px solid var(--green);
-  border-radius: 7px;
+  border-radius: var(--r1);
   background: var(--paper);
   overflow-wrap: anywhere;
 }
