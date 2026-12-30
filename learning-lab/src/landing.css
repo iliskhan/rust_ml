@@ -28,7 +28,7 @@ nav.lesson-next .lesson-next-step.lesson-next-quiet{padding:0;background:none;co
 /* While the lesson has more chapters, their button is the filled one. */
 main:has(.lesson-body:not([hidden]) [data-more-chapters]) nav.lesson-next .lesson-next-step{border:1px solid var(--field-border);background:none;color:var(--green)}
 /* The project has no button to a next mission, so its link is the filled one. */
-[data-lesson=start] .first-steps-bridge{padding:9px 18px;border-radius:var(--r1);background:var(--accent);color:#fff;font-size:.875rem;text-decoration:none}
+[data-lesson=start] .first-steps-bridge{padding:9px 18px;border-radius:var(--r1);background:var(--fill);color:#fff;font-size:.875rem;text-decoration:none}
 .pipeline-section .pipeline{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.25rem),1fr))}
 .pipeline-section .pipeline button strong{font-size:var(--t2);font-weight:650}
 /* The sidebar starts below the page header, so its last rows are outside the window until the page is scrolled. */

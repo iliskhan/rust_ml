@@ -62,10 +62,10 @@ function Geometry({ t, x, previous, weights }: Omit<Props, 'open'> & { active: b
       <summary>3D: поверхность локального множителя Jₜ</summary>
       <div hidden={!sceneOpen}>{sceneVisited && <JacobianScene open={sceneOpen} title="Локальный якобиан одной tanh-ячейки" description="Высота — Wh × (1−tanh²(Wx xₜ+Wh hₜ₋₁+b)). Это семейство одношаговых производных, а не полная поверхность потери RNN. Плоскости ±1 отделяют ослабление от усиления модуля."
         axes={[{ label: 'Состояние hₜ₋₁', min: -hBound, max: hBound }, { label: 'Рекуррентный вес Wh', min: -whBound, max: whBound }, { label: 'Якобиан Jₜ', min: -whBound, max: whBound }]}
-        surfaces={[{ name: 'Локальный Jₜ', rows, opacity: 0.38 }, ...[-1, 1].map(j => ({ name: `Порог J=${j}`, rows: functionSurface([-hBound, hBound], [-whBound, whBound], () => j, 1), color: '#9f4a19', opacity: 0.1 }))]}
-        lines={[{ name: `Срез Wh=${fmt(point.wh)}`, points: slice.map(p => [p.x, point.wh, p.y] as const), color: '#9f4a19' }]}
-        points={[{ name: `Текущий BPTT t=${t}`, position: [previous, weights.wh, current.jacobian], color: '#325fad' },
-          { name: 'Локальная проба', position: [point.previous, point.wh, trial.jacobian], color: '#b1365b' }]} />}</div>
+        surfaces={[{ name: 'Локальный Jₜ', rows, opacity: 0.38 }, ...[-1, 1].map(j => ({ name: `Порог J=${j}`, rows: functionSurface([-hBound, hBound], [-whBound, whBound], () => j, 1), color: 'var(--orange)', opacity: 0.1 }))]}
+        lines={[{ name: `Срез Wh=${fmt(point.wh)}`, points: slice.map(p => [p.x, point.wh, p.y] as const), color: 'var(--orange)' }]}
+        points={[{ name: `Текущий BPTT t=${t}`, position: [previous, weights.wh, current.jacobian], color: 'var(--c-blue)' },
+          { name: 'Локальная проба', position: [point.previous, point.wh, trial.jacobian], color: 'var(--c-pink)' }]} />}</div>
     </details>
     <PredictionExperiment question="Опыт насыщения: фиксируем Wh=3 и подбираем hₜ₋₁ так, чтобы zₜ=0. Затем увеличиваем hₜ₋₁ на 1. Что будет с |Jₜ|?"
       options={['Уменьшится: tanh войдёт в насыщение', 'Вырастет, потому что Wh больше 1', 'Останется равным 3']}

@@ -13,8 +13,8 @@
 .word2vec-flow { padding-left: 1.4rem; line-height: 1.8; }
 .word2vec-sentence { display: flex; flex-wrap: wrap; gap: .4rem; }
 .word2vec-sentence span { padding: .25rem .5rem; border: 1px solid var(--line); border-radius: 4px; }
-.word2vec-sentence .word2vec-center { background: var(--ink); color: #fff; }
-.word2vec-sentence .word2vec-context { background: var(--sunk); color: var(--ink); border-color: #287f80; }
+.word2vec-sentence .word2vec-center { background: var(--ink); color: var(--card); }
+.word2vec-sentence .word2vec-context { background: var(--sunk); color: var(--ink); border-color: var(--c-teal); }
 .word2vec-table { max-width: 100%; overflow-x: auto; margin-block: 1rem; }
 .word2vec-table table { width: 100%; }
 .word2vec-table caption { text-align: left; font-weight: 600; line-height: 1.5; padding-bottom: .6rem; }
@@ -25,10 +25,10 @@
 .word2vec-map-axis { stroke: var(--field-border); stroke-width: 1; }
 .word2vec-map-ray { stroke: var(--field-border); stroke-width: 1; }
 .word2vec-map-leader { stroke: var(--field-border); stroke-width: 1; stroke-dasharray: 2 2; }
-.word2vec-map-point { fill: #1f6f70; }
+.word2vec-map-point { fill: var(--c-teal); }
 .word2vec-map .word2vec-map-label { paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
-.word2vec-map .is-selected .word2vec-map-point { fill: #b75d24; }
-.word2vec-map .is-selected .word2vec-map-ray { stroke: #b75d24; stroke-width: 2; }
+.word2vec-map .is-selected .word2vec-map-point { fill: var(--c-orange); }
+.word2vec-map .is-selected .word2vec-map-ray { stroke: var(--c-orange); stroke-width: 2; }
 .word2vec-map .is-selected .word2vec-map-label { font-weight: 700; }
 @container (max-width: 408px) { .word2vec-map text { font-size: 20px; } }
 @media (max-width: 900px) { .word2vec-columns { grid-template-columns: minmax(0, 1fr); } }

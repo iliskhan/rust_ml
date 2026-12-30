@@ -87,7 +87,7 @@ function Weights({ family, parameters, gradients, rate }: { family: TrainingFami
 }
 function ImageGrid({ pixels, title }: { pixels: number[]; title: string }) {
   return <figure className="atr-image"><figcaption>{title}</figcaption><div className="atr-pixels" role="img" aria-label={`${title}: четыре строки и четыре столбца; точные числа доступны в таблице`}>
-    {pixels.map((x, i) => <span key={i} title={`[${Math.floor(i / 4)}, ${i % 4}] = ${fmt(x, 4)}`} style={{ background: `hsl(${x >= 0 ? 150 : 30} 35% ${96 - Math.min(1, Math.abs(x)) * 54}%)` }}>{x > .05 ? '+' : x < -.05 ? '−' : ''}</span>)}
+    {pixels.map((x, i) => <span key={i} title={`[${Math.floor(i / 4)}, ${i % 4}] = ${fmt(x, 4)}`} style={{ background: `color-mix(in srgb, var(${x >= 0 ? '--c-green' : '--c-orange'}) ${60 * Math.min(1, Math.abs(x))}%, var(--card))` }}>{x > .05 ? '+' : x < -.05 ? '−' : ''}</span>)}
   </div></figure>;
 }
 
@@ -104,7 +104,7 @@ export function VitTrainingLab() {
     <Controls run={run} rate={rate} setRate={setRate} count={80} label="ViT" />
     <p>Точность train: {fmt(train.accuracy * 100, 1)}%; validation: <strong>{fmt(validation.accuracy * 100, 1)}%</strong>. Это проверка на новых вариантах двух знакомых узоров, а не на естественных фотографиях.</p>
     <Range label="Картинка validation ViT" value={example} min={0} max={7} step={1} onChange={setExample} />
-    <div className="atr-image-row"><ImageGrid pixels={sample.image.flat()} title={`Цель: ${sample.label === 0 ? 'вертикальные' : 'горизонтальные'} полосы`} /><div><p>P(вертикальные) = {fmt(trace.probabilities[0], 4)}</p><p>P(горизонтальные) = {fmt(trace.probabilities[1], 4)}</p><p>Положительные пиксели зелёные, отрицательные коричневые; знак указан в клетке. Чем больше |x|, тем темнее клетка; шкала ограничена |x|=1.</p></div></div>
+    <div className="atr-image-row"><ImageGrid pixels={sample.image.flat()} title={`Цель: ${sample.label === 0 ? 'вертикальные' : 'горизонтальные'} полосы`} /><div><p>P(вертикальные) = {fmt(trace.probabilities[0], 4)}</p><p>P(горизонтальные) = {fmt(trace.probabilities[1], 4)}</p><p>Положительные пиксели зелёные, отрицательные коричневые; знак указан в клетке. Чем больше |x|, тем сильнее цвет клетки; шкала ограничена |x|=1.</p></div></div>
     <Table title="Пиксели выбранной validation-картинки" columns={['Строка', 'c0', 'c1', 'c2', 'c3']} rows={sample.image.map((row, i) => [i, ...row.map(x => fmt(x, 4))])} />
     <Table title="Внимание между патчами, сумма строки = 1" columns={['Запрос', 'Ключ 0', 'Ключ 1', 'Ключ 2', 'Ключ 3']} rows={trace.attention.map((row, i) => [i, ...row.map(x => fmt(x, 4))])} />
     <p>У полосатой картинки все четыре патча почти одинаковы, поэтому веса внимания остаются около 0,25, а Q и K почти не меняются. Узор здесь различают patch-проекция, V, FFN и голова.</p>
@@ -183,7 +183,7 @@ function DenoiserBody({ kind, setKind }: { kind: DenoiserKind; setKind: (kind: D
     <div className="atr-controls"><Range label="Seed начального шума" value={seed} min={1} max={999} step={1} onChange={setSeed} /><Range label="Кадр обратного процесса t" value={frame} min={0} max={8} step={1} onChange={setFrame} /></div>
     <div className="button-row"><button aria-disabled={frame === 8} onClick={() => setFrame(Math.min(8, frame + 1))}>← К более шумному кадру</button><button aria-disabled={frame === 0} onClick={() => setFrame(Math.max(0, frame - 1))}>Шаг к x₀ →</button></div>
     <div className="atr-image-row"><ImageGrid pixels={trajectory[0].pixels} title="Начальный шум x₈" /><ImageGrid pixels={selected.pixels} title={`Выбранный кадр x${selected.time}`} /><ImageGrid pixels={trajectory.at(-1)!.pixels} title="Полученный x₀" /></div>
-    <p>Цвет: зелёный для x≥0, коричневый для x&lt;0, чем больше |x|, тем темнее клетка (до |x|=1); знак указан в клетке, если |x| &gt; 0,05. Сам расчёт не обрезает числа; слабая модель может дать большие значения и нечёткий узор.</p>
+    <p>Цвет: зелёный для x≥0, коричневый для x&lt;0, чем больше |x|, тем сильнее цвет клетки (до |x|=1); знак указан в клетке, если |x| &gt; 0,05. Сам расчёт не обрезает числа; слабая модель может дать большие значения и нечёткий узор.</p>
     <Table title={`Численные пиксели сэмпла, t=${frame}`} columns={['Строка', 'c0', 'c1', 'c2', 'c3']} rows={[0, 1, 2, 3].map(r => [r, ...selected.pixels.slice(r * 4, r * 4 + 4).map(x => fmt(x, 5))])} />
     <details><summary>Все шаги обратного процесса</summary><Table title="Проверка масштаба сэмплирования" columns={['t', 'ᾱ', 'Минимум', 'Максимум', 'RMS пикселей']} rows={trajectory.map(row => [row.time, fmt(denoisingAlpha(row.time), 5), fmt(Math.min(...row.pixels), 4), fmt(Math.max(...row.pixels), 4), fmt(Math.sqrt(row.pixels.reduce((s, x) => s + x * x, 0) / 16), 4)])} /></details>
   </div>;

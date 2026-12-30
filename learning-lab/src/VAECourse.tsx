@@ -36,9 +36,9 @@ function VaeEncoderScene({ parameters, x, epsilon, beta }: { parameters: number[
     <p>Разрежьте поверхность при выбранном x: получите обычную кривую q(z|x). Энкодер по-прежнему выдаёт <strong>одно скрытое число z</strong>; остальные оси показывают вход x и плотность. Поверхность — семейство условных плотностей, а не совместное распределение x и z.</p>
     <Scene3D title="Как энкодер распределяет коды" description="Оси: вход x, скалярный код z и плотность q(z|x). Оранжевая линия — срез при выбранном x; точка — z = μ + σε."
       axes={[{ label: 'Вход x', min: scene.xDomain[0], max: scene.xDomain[1] }, { label: 'Код z · одно число', min: scene.zDomain[0], max: scene.zDomain[1] }, { label: 'Плотность q(z|x)', min: 0, max: scene.densityMax }]}
-      surfaces={[{ name: 'q(z|x) по текущим весам', rows: scene.rows, color: '#427e7a', opacity: .42 }]}
-      lines={[{ name: `Срез x = ${fmt(x)}`, points: scene.slice, color: '#b75b21' }]}
-      points={[{ name: 'Центр μ', position: scene.mean, color: '#325fad' }, { name: 'Выбранный z = μ + σε', position: scene.sample, color: '#b1365b' }]} />
+      surfaces={[{ name: 'q(z|x) по текущим весам', rows: scene.rows, color: 'var(--c-teal)', opacity: .42 }]}
+      lines={[{ name: `Срез x = ${fmt(x)}`, points: scene.slice, color: 'var(--c-orange)' }]}
+      points={[{ name: 'Центр μ', position: scene.mean, color: 'var(--c-blue)' }, { name: 'Выбранный z = μ + σε', position: scene.sample, color: 'var(--c-pink)' }]} />
     <p className="vg-observation">x={fmt(x)}; μ={fmt(scene.mu)}; σ={fmt(scene.sd)}; ε={fmt(epsilon)} → z=<strong>{fmt(scene.sample[1])}</strong>, q(z|x)={fmt(scene.sample[2])}. β={fmt(beta)} влияет на следующие обновления весов; при фиксированных весах изменение ε перемещает только выбранную точку.</p>
     <p className="note">В каждой строке показаны z от μ(x)−4σ(x) до μ(x)+4σ(x). Хвосты нормального распределения за этим окном не показаны; внутри около 99,994% вероятности каждого среза. Сетка 25×33 соединяет вычисленные значения плоскими гранями. Высота — плотность, она может превышать 1; вероятность интервала — площадь под отдельным срезом по z.</p>
     <details><summary>Плоский срез и численная проверка</summary>

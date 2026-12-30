@@ -8,8 +8,8 @@ import './transformer-visual-experiments.css';
 const initialBase: Vec3 = [-1, .5, 2];
 const radius = Math.sqrt(3);
 const guides: SceneSurface[] = [
-  { name: 'Плоскость x₁ + x₂ + x₃ = 0', color: '#6a52a0', opacity: .1, rows: [[[-6, 0, 6], [-6, 6, 0]], [[0, -6, 6], [0, 6, -6]], [[6, -6, 0], [6, 0, -6]]] },
-  { name: 'Сфера радиуса √3: предел при ε→0', color: '#27694e', opacity: .08,
+  { name: 'Плоскость x₁ + x₂ + x₃ = 0', color: 'var(--c-violet)', opacity: .1, rows: [[[-6, 0, 6], [-6, 6, 0]], [[0, -6, 6], [0, 6, -6]], [[6, -6, 0], [6, 0, -6]]] },
+  { name: 'Сфера радиуса √3: предел при ε→0', color: 'var(--c-green)', opacity: .08,
     rows: Array.from({ length: 13 }, (_, i) => Array.from({ length: 25 }, (_, j): Vec3 => {
       const latitude = Math.PI * i / 12, longitude = Math.PI * 2 * j / 24;
       return [radius * Math.sin(latitude) * Math.cos(longitude), radius * Math.sin(latitude) * Math.sin(longitude), radius * Math.cos(latitude)];
@@ -39,8 +39,8 @@ export function NormalizationGeometryLab() {
         return <Scene3D key={kind} title={title} description="Плоскость суммы 0 и сфера √3 показаны как ориентиры. Стрелки идут из нуля к реальным векторам; численные координаты ниже."
           axes={[{ label: 'Признак x₁', min: -6, max: 6 }, { label: 'Признак x₂', min: -6, max: 6 }, { label: 'Признак x₃', min: -6, max: 6 }]}
           surfaces={guides}
-          points={[{ name: 'Исходный x', position: trace.input as unknown as Vec3, color: '#9f4a19' }, ...(kind === 'layer' ? [{ name: 'x − μ', position: trace.centered as unknown as Vec3, color: '#6a52a0' }] : []), { name: 'Выход нормы', position: output as unknown as Vec3, color: '#27694e' }]}
-          lines={[{ name: 'Исходный вектор', points: [[0, 0, 0], trace.input as unknown as Vec3], color: '#9f4a19' }, ...(kind === 'layer' ? [{ name: 'Вычитание среднего', points: [trace.input as unknown as Vec3, trace.centered as unknown as Vec3], color: '#6a52a0', dashed: true }] : []), { name: 'Нормированный вектор', points: [[0, 0, 0], output as unknown as Vec3], color: '#27694e' }]} />;
+          points={[{ name: 'Исходный x', position: trace.input as unknown as Vec3, color: 'var(--orange)' }, ...(kind === 'layer' ? [{ name: 'x − μ', position: trace.centered as unknown as Vec3, color: 'var(--c-violet)' }] : []), { name: 'Выход нормы', position: output as unknown as Vec3, color: 'var(--c-green)' }]}
+          lines={[{ name: 'Исходный вектор', points: [[0, 0, 0], trace.input as unknown as Vec3], color: 'var(--orange)' }, ...(kind === 'layer' ? [{ name: 'Вычитание среднего', points: [trace.input as unknown as Vec3, trace.centered as unknown as Vec3], color: 'var(--c-violet)', dashed: true }] : []), { name: 'Нормированный вектор', points: [[0, 0, 0], output as unknown as Vec3], color: 'var(--c-green)' }]} />;
       })}</div>}
       <TableScroll label="Численная альтернатива геометрии норм" className="tv-scroll"><table><caption>Координаты и длины тех же векторов</caption><thead><tr><th scope="col">Вектор</th><th scope="col">x₁</th><th scope="col">x₂</th><th scope="col">x₃</th><th scope="col">Сумма</th><th scope="col">Длина</th></tr></thead><tbody>{rows.map((row, i) => <tr key={names[i]}><th scope="row">{names[i]}</th>{row.map((value, j) => <td key={j}>{fmt(value, 6)}</td>)}<td>{fmt(row.reduce((a, b) => a + b), 6)}</td><td>{fmt(Math.hypot(...row), 6)}</td></tr>)}</tbody></table></TableScroll>
       <p className="formula">‖LN(x)‖² = 3·variance / (variance + ε); ‖RMSNorm(x)‖² = 3·mean(x²) / (mean(x²) + ε).</p>

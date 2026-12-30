@@ -5,8 +5,8 @@
 .pv-bars { height: 12rem; display: flex; gap: 2px; position: relative; border-bottom: 1px solid var(--field-border); }
 .pv-bin { display: flex; gap: 1px; align-items: flex-end; flex: 1; min-width: 0; }
 .pv-bin span { flex: 1; min-width: 0; }
-.pv-raw { background: #27694e; }
-.pv-adjusted { background: repeating-linear-gradient(45deg, #b75d24 0px, #b75d24 4px, #ffe4c9 4px, #ffe4c9 7px); }
-.pv-exact { position: absolute; top: 0; bottom: 0; border-left: 2px dashed #24392f; box-shadow: 0 0 0 1px var(--card); pointer-events: none; }
+.pv-raw { background: var(--c-green); }
+.pv-adjusted { background: repeating-linear-gradient(45deg, var(--c-orange) 0px, var(--c-orange) 4px, var(--retry-bg) 4px, var(--retry-bg) 7px); }
+.pv-exact { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--ink); box-shadow: 0 0 0 1px var(--card); pointer-events: none; }
 .pv-domain { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; font-size: .85rem; }
 .policy-variance-lab .gr-table th { white-space: normal; }

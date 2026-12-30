@@ -11,7 +11,7 @@
 .hidden-plot text{font:12px var(--ui);fill:var(--ink-2)}
 .hidden-plot-frame{fill:none;stroke:var(--axis);stroke-width:1}
 .hidden-sample{cursor:pointer}
-.hidden-probe{fill:var(--d3-bg);fill-opacity:.5;stroke:#694799;stroke-width:2.5;stroke-dasharray:3 2;pointer-events:none}
+.hidden-probe{fill:var(--d3-bg);fill-opacity:.5;stroke:var(--c-violet);stroke-width:2.5;stroke-dasharray:3 2;pointer-events:none}
 .hidden-empty{padding:20px 17px;border:1px dashed var(--line);border-radius:var(--r1);background:var(--sunk);align-self:stretch}
 .hidden-representations .hidden-empty p{font-size:.875rem}
 .hidden-point-selector{margin:20px 0 8px}
@@ -20,7 +20,7 @@
 .hidden-probe-details label{max-width:450px;margin:15px 0}
 .hidden-3d>label{max-width:450px;margin-top:18px}
 .hidden-table-wrap{max-width:100%;overflow:auto;margin-top:15px;max-height:470px;border:1px solid var(--line);border-radius:var(--r1)}
-.hidden-table-wrap:focus-visible{outline:2px solid #694799;outline-offset:3px}
+.hidden-table-wrap:focus-visible{outline:2px solid var(--c-violet);outline-offset:3px}
 .hidden-data table{width:100%;border-collapse:collapse;font-size:.75rem;font-variant-numeric:tabular-nums;text-align:left}
 .hidden-data caption{text-align:left;line-height:1.6;padding:10px;background:var(--sunk)}
 .hidden-data th,.hidden-data td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;min-width:90px;max-width:300px;overflow-wrap:anywhere}

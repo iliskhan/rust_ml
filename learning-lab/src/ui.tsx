@@ -95,7 +95,7 @@ export function TableScroll({ label, className, children }: { label: string; cla
 }
 
 export type Series = { name: string; points: ChartPoint[]; color?: string; dashed?: boolean };
-const colors = ['#27694e', '#b75d24', '#6a52a0', '#2a7293'];
+const colors = ['var(--c-green)', 'var(--c-orange)', 'var(--c-violet)', 'var(--c-blue)'];
 const chartValue = (value: number) => Number.isNaN(value) ? 'Не определено (NaN)' : value === Infinity ? 'Плюс бесконечность' : value === -Infinity ? 'Минус бесконечность' : exact(value);
 /** `emptyText` stands in place of the whole chart while no series has a second point. */
 export function Chart({ series, xLabel, yLabel, xDomain, yDomain, emptyText, children }: {

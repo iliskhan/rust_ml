@@ -6,9 +6,9 @@ import { Scene3D, type SceneLine, type Vec3 } from './ThreeD';
 import { fmt, Range } from './ui';
 import './decision-boundary.css';
 
-const classColors = ['#dce9f1', '#b9d9c5'];
-const boundaryColor = '#8c411d';
-const probeColor = '#694799';
+const classColors = ['var(--region-0)', 'var(--region-1)'];
+const boundaryColor = 'var(--c-brown)';
+const probeColor = 'var(--c-violet)';
 const segments = 40;
 
 /** Two cards of the grid .xor-lab: the map with the four examples and the threshold, and the free point across both columns. `children` stand between them. */
@@ -76,7 +76,7 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
           <g clipPath={`url(#${id}-map-clip)`}>
             {grid.rows.flatMap((row, rowIndex) => row.map(([a, b, p], columnIndex) => <rect key={`${rowIndex}-${columnIndex}`}
               x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={(right - left) / segments + .3} height={(bottom - top) / segments + .3}
-              fill={probabilityColors ? `hsl(153 32% ${97 - p * 29}%)` : classColors[Number(p >= threshold)]} />))}
+              fill={probabilityColors ? `color-mix(in srgb, var(--p-high) ${100 * p}%, var(--p-low))` : classColors[Number(p >= threshold)]} />))}
             {[.25, .5, .75].map(t => <g key={t} className="decision-boundary-grid"><line x1={x(t)} x2={x(t)} y1={top} y2={bottom} /><line x1={left} x2={right} y1={y(t)} y2={y(t)} /></g>)}
             <path className="decision-boundary-contour" d={boundaryPath} />
             <path className="decision-boundary-crosshair" d={`M${left},${y(probe[1])}H${right}M${x(probe[0])},${top}V${bottom}`} />
@@ -88,7 +88,7 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
           </g>)}
           <text x={left} y={14}>Вход x₂</text><text x={(left + right) / 2} y={bottom + 46} textAnchor="middle">Вход x₁</text>
           {XOR_DATA.map(({ input, target }) => <g key={input.join(',')}>
-            <circle cx={x(input[0])} cy={y(input[1])} r="9" fill="var(--paper)" stroke="#132144" strokeWidth="1.5" />
+            <circle cx={x(input[0])} cy={y(input[1])} r="9" fill="var(--paper)" stroke="var(--ink)" strokeWidth="1.5" />
             <text className="decision-boundary-target" x={x(input[0])} y={y(input[1]) + 4} textAnchor="middle">{target}</text>
             <title>Вход [{input.join('; ')}], целевой класс {target}</title>
           </g>)}
@@ -143,10 +143,10 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
         title="Граница решений в 3D"
         description="x₁ и x₂ — два входа в диапазоне 0…1; p — вероятность класса 1. Сечение поверхности плоскостью p = τ использует те же отрезки, что линия на карте 2D. Точки в углах стоят на высоте предсказания, их названия содержат цель XOR."
         axes={[{ label: 'Вход x₁', min: 0, max: 1 }, { label: 'Вход x₂', min: 0, max: 1 }, { label: 'Вероятность p', min: 0, max: 1 }]} axisNames={['x₁', 'x₂', 'p']}
-        surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: '#498d76', opacity: .62 },
-          { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: '#b98b48', opacity: .18 }]}
+        surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: 'var(--c-surface)', opacity: .62 },
+          { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: 'var(--c-plane)', opacity: .18 }]}
         lines={lines}
-        points={[...corners.map(({ input, target, probability: p }) => ({ name: `[${input.join('; ')}] · цель ${target} · класс ${Number(p >= threshold)}`, position: [input[0], input[1], p] as Vec3, color: '#132144' })),
+        points={[...corners.map(({ input, target, probability: p }) => ({ name: `[${input.join('; ')}] · цель ${target} · класс ${Number(p >= threshold)}`, position: [input[0], input[1], p] as Vec3, color: 'var(--ink)' })),
           { name: 'Выбранная точка · выход p', position: [probe[0], probe[1], probability], color: probeColor }]}
         showLegend={false}
       /></LearningActivity>}

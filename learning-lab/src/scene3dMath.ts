@@ -17,7 +17,7 @@ export type Scene3DProps = {
   points?: readonly ScenePoint[];
 };
 
-export const sceneColors = ['#27694e', '#9f4a19', '#6a52a0', '#2a7293'];
+export const sceneColors = ['var(--c-green)', 'var(--orange)', 'var(--c-violet)', 'var(--c-blue)'];
 
 export function assertAxes(axes: SceneAxes) {
   if (axes.some(({ min, max }) => !Number.isFinite(min) || !Number.isFinite(max) || !(max > min) || !Number.isFinite(max - min))) {

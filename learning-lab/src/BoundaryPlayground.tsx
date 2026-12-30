@@ -23,9 +23,9 @@ import boundaryFilm from '../animations/boundary/fixture.json';
 
 const kinds: Record<BoundaryKind, string> = { circles: 'Круги', moons: 'Полумесяцы', spiral: 'Спираль' };
 const segments = 32;
-const targetColors = ['#27669a', '#26724b'];
-const regionColors = ['#e0ecf4', '#c6dfd0'];
-const boundaryColor = '#8c411d', probeColor = '#694799';
+const targetColors = ['var(--class-0)', 'var(--class-1)'];
+const regionColors = ['var(--region-0)', 'var(--region-1)'];
+const boundaryColor = 'var(--c-brown)', probeColor = 'var(--c-violet)';
 
 // Access is lazy: reading window.localStorage itself can throw.
 const browserStorage = { getItem: (key: string) => window.localStorage.getItem(key), setItem: (key: string, value: string) => window.localStorage.setItem(key, value), removeItem: (key: string) => window.localStorage.removeItem(key) };
@@ -356,10 +356,10 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
           <desc id={`${id}-map-description`}>Вход x₁ по горизонтали, x₂ по вертикали, оба от 0 до 1. Кружки — цель 0, треугольники — цель 1; сплошные точки участвуют в обучении, пустые используются для проверки. Фон показывает {probabilityColors ? 'вероятность класса 1' : 'предсказанный класс'}. Коричневая линия: p равно порогу. Фиолетовая проба задаётся мышью или двумя ползунками рядом.</desc>
           <defs><clipPath id={`${id}-map-clip`}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath></defs>
           <g clipPath={`url(#${id}-map-clip)`}>
-            {grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} data-x={a} data-y={b} data-probability={p} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={(right - left) / segments + .3} height={(bottom - top) / segments + .3} fill={probabilityColors ? `hsl(153 32% ${97 - p * 29}%)` : regionColors[Number(p >= threshold)]} />))}
+            {grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} data-x={a} data-y={b} data-probability={p} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={(right - left) / segments + .3} height={(bottom - top) / segments + .3} fill={probabilityColors ? `color-mix(in srgb, var(--p-high) ${100 * p}%, var(--p-low))` : regionColors[Number(p >= threshold)]} />))}
             {[.25, .5, .75].map(t => <g key={t} className="boundary-map-grid"><line x1={x(t)} x2={x(t)} y1={top} y2={bottom} /><line x1={left} x2={right} y1={y(t)} y2={y(t)} /></g>)}
             <path className="boundary-contour" d={boundaryPath} />
-            {samples.map(({ input, target, validation, sampleId }) => <g key={sampleId} data-sample-id={sampleId} data-x={input[0]} data-y={input[1]} data-target={target} data-split={validation ? 'validation' : 'train'} fill={validation ? '#ffffff' : targetColors[target]} stroke={targetColors[target]} strokeWidth={validation ? 1.6 : 1}>
+            {samples.map(({ input, target, validation, sampleId }) => <g key={sampleId} data-sample-id={sampleId} data-x={input[0]} data-y={input[1]} data-target={target} data-split={validation ? 'validation' : 'train'} fill={validation ? 'var(--card)' : targetColors[target]} stroke={targetColors[target]} strokeWidth={validation ? 1.6 : 1}>
               {target === 0 ? <circle cx={x(input[0])} cy={y(input[1])} r={validation ? 3.7 : 2.8} /> : <path d={`M${x(input[0])},${y(input[1]) - 4}l3.7,6.5h-7.4Z`} />}
               <title>{sampleId} · {validation ? 'Проверка' : 'Обучение'} · цель {target} · вход [{input.map(value => fmt(value, 3)).join('; ')}]</title>
             </g>)}
@@ -454,7 +454,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
     {sceneVisited && <LearningActivity active={sceneOpen}><Scene3D title="Обучаемая граница в 3D"
       description="Два входа x₁ и x₂ от 0 до 1; высота p от 0 до 1 — вероятность класса 1 выбранной сети. Данные расположены на полу: синие круги — цель 0, зелёные треугольники — цель 1, пустые фигуры — проверка. Сечение p = τ совпадает с вычисленным контуром карты 2D."
       axes={[{ label: 'Вход x₁', min: 0, max: 1 }, { label: 'Вход x₂', min: 0, max: 1 }, { label: 'Вероятность p', min: 0, max: 1 }]}
-      surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: '#498d76', opacity: .62 }, { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: '#b98b48', opacity: .18 }]}
+      surfaces={[{ name: 'Вероятность класса 1', rows: grid.rows, color: 'var(--c-surface)', opacity: .62 }, { name: `Порог τ = ${fmt(threshold, 2)}`, rows: [[[0, 0, threshold], [1, 0, threshold]], [[0, 1, threshold], [1, 1, threshold]]], color: 'var(--c-plane)', opacity: .18 }]}
       lines={lines} points={[...samples.map(({ input, target, validation }) => ({ name: `${validation ? 'Проверка' : 'Обучение'} · цель ${target} · [${input.map(value => fmt(value, 3)).join('; ')}]`, position: [input[0], input[1], 0] as Vec3, color: targetColors[target], shape: target === 0 ? 'circle' as const : 'triangle' as const, hollow: validation })), { name: 'Проба · вероятность p', position: [probe[0], probe[1], probability], color: probeColor }]} showLegend={false}
     /></LearningActivity>}
     <p className="note">Поверхность, её пересечения и перекрытия в SVG приближённые. Для точного ответа используйте численную пробу; плоская карта и метрики выше доступны без вращения.</p>
@@ -483,7 +483,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
       onProbeChange={setProbe} onThresholdExperiment={value => { setExperiment(current => ({ ...current, auto: false, remaining: 0 })); setThreshold(value); }} />
 
     <div className="boundary-loss"><h3>Уменьшается ли ошибка на новых точках?</h3>
-      <Chart series={[{ name: 'Обучение · train', points: history.map(point => ({ x: point.step, y: point.train })), color: '#27694e' }, { name: 'Проверка · validation', points: history.map(point => ({ x: point.step, y: point.validation })), color: '#b75d24', dashed: true }]} xLabel="Шаг обучения" yLabel="Средняя потеря BCE" xDomain={[0, Math.max(1, optimizer.step)]} yDomain={[0, Math.max(.1, ...history.flatMap(point => [point.train, point.validation])) * 1.1]} />
+      <Chart series={[{ name: 'Обучение · train', points: history.map(point => ({ x: point.step, y: point.train })), color: 'var(--c-green)' }, { name: 'Проверка · validation', points: history.map(point => ({ x: point.step, y: point.validation })), color: 'var(--c-orange)', dashed: true }]} xLabel="Шаг обучения" yLabel="Средняя потеря BCE" xDomain={[0, Math.max(1, optimizer.step)]} yDomain={[0, Math.max(.1, ...history.flatMap(point => [point.train, point.validation])) * 1.1]} />
       <p className="note">Обе кривые вычислены по одним и тем же весам в отмеченные шаги. Обновления весов видят только train; {dataset.validation.length} точки validation не входят в градиент. По ним можно подбирать настройки, поэтому итоговая проверка ниже использует отдельные данные.</p>
     </div>
     <BoundaryFinalEvaluation experiment={experiment} threshold={threshold} receipts={evaluationReceipts} busy={busy} storageReliable={saveEnabled && !storageError} error={evaluationError} onFreeze={freezeEvaluation} onReveal={revealEvaluation} />

@@ -100,18 +100,18 @@ function DerivativeDemo({ simple = false, secantOnly = false }: { simple?: boole
     <Chart series={[
       { name: 'f(x) = x²', points: samples(-3, 3, t => t * t) },
       ...(!simple ? [
-        ...(!secantOnly ? [{ name: `Касательная · наклон ${fmt(result.derivative)}`, points: samples(-3, 3, t => result.y + result.derivative * (t - x)), color: '#6a52a0', dashed: true }] : []),
-        { name: `Секущая · наклон ${fmt(result.slope)}`, points: samples(-3, 3, t => result.y + result.slope * (t - x)), color: '#b75d24' },
-        { name: 'Вторая точка', points: [{ x: x + h, y: result.nextY }], color: '#b75d24' },
+        ...(!secantOnly ? [{ name: `Касательная · наклон ${fmt(result.derivative)}`, points: samples(-3, 3, t => result.y + result.derivative * (t - x)), color: 'var(--c-violet)', dashed: true }] : []),
+        { name: `Секущая · наклон ${fmt(result.slope)}`, points: samples(-3, 3, t => result.y + result.slope * (t - x)), color: 'var(--c-orange)' },
+        { name: 'Вторая точка', points: [{ x: x + h, y: result.nextY }], color: 'var(--c-orange)' },
       ] : []),
-      { name: 'Текущая точка', points: [{ x, y: result.y }], color: '#27694e' },
+      { name: 'Текущая точка', points: [{ x, y: result.y }], color: 'var(--c-green)' },
     ]} xLabel="Вход x" yLabel="Выход f(x)" xDomain={[-3, 3]} />
     <div className="concept-numbers"><span>f({fmt(x)}) <strong>{fmt(result.y)}</strong></span>{!simple && <><span>Секущая <strong>{fmt(result.slope, 4)}</strong></span>{!secantOnly && <span>Производная 2x <strong>{fmt(result.derivative)}</strong></span>}</>}</div>
     {!simple && <p className="concept-live">[{fmt(result.nextY, 6)} − {fmt(result.y, 6)}] / ({fmt(h, 4)}) = {fmt(result.slope, 4)}.{!secantOnly && ` Разница наклонов: ${fmt(Math.abs(h), 4)}.`}</p>}
   </section>;
 }
 
-const planeLabel = (x: number, y: number) => ({ x: Math.min(292, Math.max(48, x)), y: Math.min(287, Math.max(33, y)), textAnchor: 'middle', dominantBaseline: 'central', stroke: '#f4f7fd', strokeWidth: 3, paintOrder: 'stroke' }) as const;
+const planeLabel = (x: number, y: number) => ({ x: Math.min(292, Math.max(48, x)), y: Math.min(287, Math.max(33, y)), textAnchor: 'middle', dominantBaseline: 'central', stroke: 'var(--page)', strokeWidth: 3, paintOrder: 'stroke' }) as const;
 
 function GradientDemo() {
   const [sceneOpened, setSceneOpened] = useState(false);
@@ -132,28 +132,28 @@ function GradientDemo() {
     <svg className="concept-plane" viewBox="0 0 340 350" role="img" aria-label={`Контуры L=½(x²+8y²). Точка ${vectorText([x, y])}, градиент ${vectorText(grad)}, следующая точка ${vectorText(next)}.`}>
       <defs><clipPath id={`${key}-clip`}><rect x="35" y="25" width="270" height="270" /></clipPath><marker id={`${key}-arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke" /></marker></defs>
       <g clipPath={`url(#${key}-clip)`}>
-        <rect x="35" y="25" width="270" height="270" fill="#f4f7fd" />
-        {[1, 3, 6, 12, 24, 36].reverse().map(level => <ellipse key={level} cx={170} cy={160} rx={Math.sqrt(2 * level) * 45} ry={Math.sqrt(level / 4) * 45} fill="none" stroke="#7181a3" />)}
-        <line x1="35" x2="305" y1="160" y2="160" stroke="#7181a3" /><line x1="170" x2="170" y1="25" y2="295" stroke="#7181a3" />
+        <rect x="35" y="25" width="270" height="270" fill="var(--page)" />
+        {[1, 3, 6, 12, 24, 36].reverse().map(level => <ellipse key={level} cx={170} cy={160} rx={Math.sqrt(2 * level) * 45} ry={Math.sqrt(level / 4) * 45} fill="none" stroke="var(--field-border)" />)}
+        <line x1="35" x2="305" y1="160" y2="160" stroke="var(--field-border)" /><line x1="170" x2="170" y1="25" y2="295" stroke="var(--field-border)" />
         {[3, 6, 12, 24].map(level => <text key={level} {...planeLabel(170 + side * Math.sqrt(2 * level) * 45 * Math.sin(Math.PI / 12), 160 - Math.sqrt(level / 4) * 45 * Math.cos(Math.PI / 12))}>L={level}</text>)}
-        {eta * norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(next[0])} y2={py(next[1])} stroke="#27694e" strokeWidth="3" markerEnd={`url(#${key}-arrow)`} />}
-        {norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(x + grad[0] / norm * .65)} y2={py(y + grad[1] / norm * .65)} stroke="#b75d24" strokeWidth="2.5" markerEnd={`url(#${key}-arrow)`} />}
-        <line x1={px(x)} y1={py(y)} x2={px(x + direction[0] * .7)} y2={py(y + direction[1] * .7)} stroke="#6a52a0" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#${key}-arrow)`} />
-        <circle cx={px(x)} cy={py(y)} r="5" fill="#132144" /><circle cx={px(next[0])} cy={py(next[1])} r="5" fill="white" stroke="#27694e" strokeWidth="2" />
+        {eta * norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(next[0])} y2={py(next[1])} stroke="var(--c-green)" strokeWidth="3" markerEnd={`url(#${key}-arrow)`} />}
+        {norm > 0 && <line x1={px(x)} y1={py(y)} x2={px(x + grad[0] / norm * .65)} y2={py(y + grad[1] / norm * .65)} stroke="var(--c-orange)" strokeWidth="2.5" markerEnd={`url(#${key}-arrow)`} />}
+        <line x1={px(x)} y1={py(y)} x2={px(x + direction[0] * .7)} y2={py(y + direction[1] * .7)} stroke="var(--c-violet)" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#${key}-arrow)`} />
+        <circle cx={px(x)} cy={py(y)} r="5" fill="var(--ink)" /><circle cx={px(next[0])} cy={py(next[1])} r="5" fill="var(--card)" stroke="var(--c-green)" strokeWidth="2" />
         <text x={170 + side * 18} y="178" textAnchor={x < 0 ? 'start' : 'end'}>минимум</text>
-        {norm > 0 && <text {...planeLabel(px(x + grad[0] / norm * .65) + beyond[0], py(y + grad[1] / norm * .65) + beyond[1])} style={{ fill: '#9f4a19' }}>∇L</text>}
-        {eta * norm * 45 >= 8 && <text {...planeLabel(px(next[0]) - beyond[0], py(next[1]) - beyond[1])} style={{ fill: '#27694e' }}>шаг</text>}
-        <text {...planeLabel(px(x + direction[0] * .7) - direction[1] * aside, py(y + direction[1] * .7) - direction[0] * aside)} style={{ fill: '#6a52a0' }}>u</text>
+        {norm > 0 && <text {...planeLabel(px(x + grad[0] / norm * .65) + beyond[0], py(y + grad[1] / norm * .65) + beyond[1])} style={{ fill: 'var(--orange)' }}>∇L</text>}
+        {eta * norm * 45 >= 8 && <text {...planeLabel(px(next[0]) - beyond[0], py(next[1]) - beyond[1])} style={{ fill: 'var(--c-green)' }}>шаг</text>}
+        <text {...planeLabel(px(x + direction[0] * .7) - direction[1] * aside, py(y + direction[1] * .7) - direction[0] * aside)} style={{ fill: 'var(--c-violet)' }}>u</text>
       </g>
       {[-3, 0, 3].map(t => <g key={t}><text x={px(t)} y="315" textAnchor="middle">{t}</text><text x="26" y={py(t) + 4} textAnchor="end">{t}</text></g>)}
       <text x="170" y="340" textAnchor="middle">Координата x</text><text transform="translate(12 160) rotate(-90)" textAnchor="middle">y</text>
     </svg>
-    <div className="chart-legend"><span><i style={{ background: '#b75d24' }} />∇L: рост · длина условная</span><span><i style={{ background: '#27694e' }} />−η∇L: настоящий шаг</span><span><i style={{ background: '#6a52a0' }} />u: пунктир</span></div>
+    <div className="chart-legend"><span><i style={{ background: 'var(--c-orange)' }} />∇L: рост · длина условная</span><span><i style={{ background: 'var(--c-green)' }} />−η∇L: настоящий шаг</span><span><i style={{ background: 'var(--c-violet)' }} />u: пунктир</span></div>
     <div className="concept-numbers"><span>∇L=(x;8y)<strong>{vectorText(grad)}</strong></span><span>Наклон вдоль u<strong>{fmt(slope)}</strong></span><span>L до → после<strong>{fmt(loss)} → {fmt(after)}</strong></span></div>
     <p className="concept-live">Шаг ведёт в {vectorText(next)}. <span role="status">{after < loss ? 'Потеря уменьшилась.' : after > loss ? 'Потеря выросла: для этой точки шаг слишком велик.' : 'Потеря не изменилась.'}</span> Контуры — вид сверху на поверхность, не траектория обучения.</p>
     <details onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: поверхность и её касательная плоскость</summary>
       <p>Поднимем каждую пару (x,y) на высоту L. Маленькая плоская площадка касается чаши в выбранной точке: её наклоны по x и y — числа из градиента. Чаша изгибается, поэтому далеко от точки площадка уже ошибается.</p>
-      {sceneOpened && <Scene3D title="Градиент и касательная плоскость" description="Чаша L=½(x²+8y²), локальная касательная плоскость и конечный шаг SGD. Градиент (x,8y) живёт в плоскости двух параметров; соединение двух точек на чаше показывает шаг, а не трёхмерный градиент." axes={[{label:'Параметр x',min:-3,max:3},{label:'Параметр y',min:-3,max:3},{label:'L / касательная оценка',min:-5,max:41}]} surfaces={[{name:'Настоящая потеря L',rows:functionSurface([-3,3],[-3,3],quadraticHeight),opacity:.23},{name:'Локальная касательная',rows:functionSurface([x-.4,x+.4],[y-.4,y+.4],(a,b)=>quadraticTangent(a,b,x,y),4),color:'#b75d24',opacity:.5}]} lines={[{name:'Конечный шаг SGD · хорда',points:[[x,y,loss],[next[0],next[1],after]],color:'#27694e'},{name:'Касательная вдоль u',points:[-.35,.35].map(s=>[x+s*direction[0],y+s*direction[1],loss+s*slope] as const),color:'#6a52a0',dashed:true}]} points={[{name:'Точка касания',position:[x,y,loss]},{name:'После SGD',position:[next[0],next[1],after]}]} />}
+      {sceneOpened && <Scene3D title="Градиент и касательная плоскость" description="Чаша L=½(x²+8y²), локальная касательная плоскость и конечный шаг SGD. Градиент (x,8y) живёт в плоскости двух параметров; соединение двух точек на чаше показывает шаг, а не трёхмерный градиент." axes={[{label:'Параметр x',min:-3,max:3},{label:'Параметр y',min:-3,max:3},{label:'L / касательная оценка',min:-5,max:41}]} surfaces={[{name:'Настоящая потеря L',rows:functionSurface([-3,3],[-3,3],quadraticHeight),opacity:.23},{name:'Локальная касательная',rows:functionSurface([x-.4,x+.4],[y-.4,y+.4],(a,b)=>quadraticTangent(a,b,x,y),4),color:'var(--c-orange)',opacity:.5}]} lines={[{name:'Конечный шаг SGD · хорда',points:[[x,y,loss],[next[0],next[1],after]],color:'var(--c-green)'},{name:'Касательная вдоль u',points:[-.35,.35].map(s=>[x+s*direction[0],y+s*direction[1],loss+s*slope] as const),color:'var(--c-violet)',dashed:true}]} points={[{name:'Точка касания',position:[x,y,loss]},{name:'После SGD',position:[next[0],next[1],after]}]} />}
       <p className="formula">T(X,Y) = {fmt(loss)} + ({fmt(grad[0])})·(X−{fmt(x)}) + ({fmt(grad[1])})·(Y−{fmt(y)})</p>
       <p>На следующем шаге плоскость предсказывает {fmt(quadraticTangent(next[0],next[1],x,y))}, а настоящая чаша даёт {fmt(after)}. Даже отрицательная оценка плоскости допустима: это местное приближение, потеря L остаётся неотрицательной.</p>
     </details>
@@ -179,9 +179,9 @@ function VectorDemo() {
     <div className="concept-two"><Range label="x₁" value={x1} min={-3} max={3} onChange={setX1} /><Range label="x₂" value={x2} min={-3} max={3} onChange={setX2} /><Range label="w₁" value={w1} min={-3} max={3} onChange={setW1} /><Range label="w₂" value={w2} min={-3} max={3} onChange={setW2} /></div>
     <svg className="concept-plane" viewBox="0 0 340 335" role="img" aria-label={`Вектор x ${vectorText(x)}, вектор w ${vectorText(w)}, скалярное произведение ${fmt(result.value)}`}>
       <defs><marker id={`${key}-v`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke" /></marker></defs>
-      {[-3, -2, -1, 0, 1, 2, 3].map(t => <g key={t}><line x1={170 + t * 43} x2={170 + t * 43} y1="26" y2="284" stroke="#d9e1f0" /><line x1="41" x2="299" y1={155 - t * 43} y2={155 - t * 43} stroke="#d9e1f0" /></g>)}
-      <line x1="32" x2="308" y1="155" y2="155" stroke="#a7b3ca" /><line x1="170" x2="170" y1="18" y2="293" stroke="#a7b3ca" />
-      {[{ v: x, color: '#27694e', label: 'x', dy: -9 }, { v: w, color: '#b75d24', label: 'w', dy: 17 }].map(({ v, color, label, dy }) => <g key={label}><line x1="170" y1="155" x2={170 + v[0] * 43} y2={155 - v[1] * 43} stroke={color} strokeWidth="3" markerEnd={`url(#${key}-v)`} /><text x={170 + v[0] * 43} y={155 - v[1] * 43 + dy} style={{ fill: color }}>{label}</text></g>)}
+      {[-3, -2, -1, 0, 1, 2, 3].map(t => <g key={t}><line x1={170 + t * 43} x2={170 + t * 43} y1="26" y2="284" stroke="var(--line)" /><line x1="41" x2="299" y1={155 - t * 43} y2={155 - t * 43} stroke="var(--line)" /></g>)}
+      <line x1="32" x2="308" y1="155" y2="155" stroke="var(--axis)" /><line x1="170" x2="170" y1="18" y2="293" stroke="var(--axis)" />
+      {[{ v: x, color: 'var(--c-green)', label: 'x', dy: -9 }, { v: w, color: 'var(--c-orange)', label: 'w', dy: 17 }].map(({ v, color, label, dy }) => <g key={label}><line x1="170" y1="155" x2={170 + v[0] * 43} y2={155 - v[1] * 43} stroke={color} strokeWidth="3" markerEnd={`url(#${key}-v)`} /><text x={170 + v[0] * 43} y={155 - v[1] * 43 + dy} style={{ fill: color }}>{label}</text></g>)}
       <text x="35" y="313">−3</text><text x="168" y="313">0</text><text x="295" y="313">3</text><text x="306" y="150">x₁</text><text x="178" y="19">x₂</text>
     </svg>
     <div className="concept-numbers"><span>Длина x<strong>{fmt(Math.hypot(...x))}</strong></span><span>Длина w<strong>{fmt(Math.hypot(...w))}</strong></span><span>x·w<strong>{fmt(result.value)}</strong></span></div>
@@ -204,9 +204,9 @@ function ProbabilityDemo({ simple = false }: { simple?: boolean }) {
   return <section className="concept-experiment" aria-label="Распределение Бернулли">
     <Range label="Вероятность единицы p" value={p} min={0} max={1} step={.01} onChange={setP} />
     <div className="concept-probability-bar" role="img" aria-label={`Вероятность 1: ${fmt(p)}, вероятность 0: ${fmt(1 - p)}`}><span style={{ width: `${p * 100}%` }} /><span style={{ width: `${(1 - p) * 100}%` }} /></div>
-    <div className="chart-legend"><span><i style={{ background: '#27694e' }} />1: {fmt(p * 100)}%</span><span><i style={{ background: '#c48245' }} />0: {fmt((1 - p) * 100)}%</span></div>
+    <div className="chart-legend"><span><i style={{ background: 'var(--c-green)' }} />1: {fmt(p * 100)}%</span><span><i style={{ background: 'var(--c-orange)' }} />0: {fmt((1 - p) * 100)}%</span></div>
     {!simple && <><div className="concept-numbers"><span>E[X]<strong>{fmt(stats.mean)}</strong></span><span>Var(X)<strong>{fmt(stats.variance)}</strong></span><span>Энтропия, наты<strong>{fmt(stats.entropy)}</strong></span></div>
-    <Chart series={[{ name: 'H(p) в натах', points: samples(0, 1, v => bernoulli(v).entropy) }, { name: 'Текущее распределение', points: [{ x: p, y: stats.entropy }], color: '#b75d24' }]} xLabel="Вероятность p" yLabel="Энтропия H" xDomain={[0, 1]} yDomain={[0, .75]} /></>}
+    <Chart series={[{ name: 'H(p) в натах', points: samples(0, 1, v => bernoulli(v).entropy) }, { name: 'Текущее распределение', points: [{ x: p, y: stats.entropy }], color: 'var(--c-orange)' }]} xLabel="Вероятность p" yLabel="Энтропия H" xDomain={[0, 1]} yDomain={[0, .75]} /></>}
     <p>От вероятностей можно перейти к <ConceptLink concept="expectation">среднему</ConceptLink>, <ConceptLink concept="variance">разбросу</ConceptLink> и <ConceptLink concept="entropy">энтропии</ConceptLink>.</p>
   </section>;
 }
@@ -216,7 +216,7 @@ function ExponentialDemo() {
   return <section className="concept-experiment" aria-label="Экспонента и обратный логарифм">
     <Range label="Показатель x" value={x} min={-3} max={3} step={.05} onChange={setX} />
     <div className="concept-flow"><div><small>Показатель</small><strong>{fmt(x)}</strong></div><b>→ exp →</b><div><small>Положительное число</small><strong>{fmt(value)}</strong></div><b>→ ln →</b><div><small>Возврат к показателю</small><strong>{fmt(Math.log(value))}</strong></div></div>
-    <Chart series={[{ name: 'exp(x)', points: samples(-3, 3, Math.exp) }, { name: 'Текущее значение', points: [{ x, y: value }], color: '#b75d24' }]} xLabel="x" yLabel="exp(x)" xDomain={[-3, 3]} />
+    <Chart series={[{ name: 'exp(x)', points: samples(-3, 3, Math.exp) }, { name: 'Текущее значение', points: [{ x, y: value }], color: 'var(--c-orange)' }]} xLabel="x" yLabel="exp(x)" xDomain={[-3, 3]} />
     <p>Обратная операция — <ConceptLink concept="logarithm">логарифм</ConceptLink>. Положительные веса из exp использует <ConceptLink concept="softmax">softmax</ConceptLink>. Минус логарифм вероятности правильного класса — потеря <ConceptLink concept="cross-entropy">cross-entropy</ConceptLink>.</p>
   </section>;
 }
@@ -245,7 +245,7 @@ function NormalizationDemo() {
   return <section className="concept-experiment" aria-label="Нормализация одного вектора">
     {values.map((value, i) => <Range key={i} label={`Координата ${i + 1}`} value={value} min={-10} max={10} step={.1} onChange={v => setValues(previous => previous.map((old, j) => j === i ? v : old))} />)}
     <div className="button-row"><button onClick={() => setValues([1, 2, 3])}>[1;2;3]</button><button onClick={() => setValues([6, 7, 8])}>Добавить общий сдвиг: [6;7;8]</button><button onClick={() => setValues([2, 2, 2])}>Равные: [2;2;2]</button></div>
-    <Chart series={[{ name: 'До', points: values.map((y, x) => ({ x: x + 1, y })), color: '#b75d24' }, { name: 'После', points: result.values.map((y, x) => ({ x: x + 1, y })) }]} xLabel="Номер координаты" yLabel="Значение" xDomain={[.8, 3.2]} />
+    <Chart series={[{ name: 'До', points: values.map((y, x) => ({ x: x + 1, y })), color: 'var(--c-orange)' }, { name: 'После', points: result.values.map((y, x) => ({ x: x + 1, y })) }]} xLabel="Номер координаты" yLabel="Значение" xDomain={[.8, 3.2]} />
     <div className="concept-numbers"><span>Среднее μ<strong>{fmt(result.mean)}</strong></span><span>Дисперсия σ²<strong>{fmt(result.variance)}</strong></span><span>Выход<strong>{vectorText(result.values)}</strong></span></div>
     <p className="concept-live">Делим на √({fmt(result.variance)} + 0,00001). Статистика считается по трём координатам одного примера.</p>
   </section>;
@@ -255,7 +255,7 @@ function LossDemo() {
   const [prediction, setPrediction] = useState(3), [target, setTarget] = useState(2), result = mse([prediction], [target]);
   return <section className="concept-experiment" aria-label="Квадрат ошибки и его производная">
     <Range label="Предсказание ŷ" value={prediction} min={-4} max={4} step={.1} onChange={setPrediction} /><Range label="Цель y" value={target} min={-3} max={3} step={.1} onChange={setTarget} />
-    <Chart series={[{ name: 'Квадрат ошибки', points: samples(-4, 4, x => (x - target) ** 2) }, { name: 'Текущая потеря', points: [{ x: prediction, y: result.loss }], color: '#b75d24' }]} xLabel="Предсказание ŷ" yLabel="Потеря L" xDomain={[-4, 4]} />
+    <Chart series={[{ name: 'Квадрат ошибки', points: samples(-4, 4, x => (x - target) ** 2) }, { name: 'Текущая потеря', points: [{ x: prediction, y: result.loss }], color: 'var(--c-orange)' }]} xLabel="Предсказание ŷ" yLabel="Потеря L" xDomain={[-4, 4]} />
     <div className="concept-numbers"><span>Ошибка ŷ−y<strong>{fmt(prediction - target)}</strong></span><span>L=(ŷ−y)²<strong>{fmt(result.loss)}</strong></span><span>∂L/∂ŷ<strong>{fmt(result.grad[0])}</strong></span></div>
     <p>∂L/∂ŷ — <ConceptLink concept="derivative">производная</ConceptLink> потери по предсказанию. Для классов важна вероятность правильного ответа: её штрафует <ConceptLink concept="cross-entropy">cross-entropy</ConceptLink>.</p>
   </section>;
@@ -289,7 +289,7 @@ function OverfittingDemo() {
   const [flexibility, setFlexibility] = useState(.3), errors = regressionErrors(flexibility);
   return <section className="concept-experiment" aria-label="Подгонка к шумной метке и ошибка на новых точках">
     <Range label="Подгонка шумной train-точки a" value={flexibility} min={0} max={1} step={.01} onChange={setFlexibility} />
-    <Chart series={[{ name: 'Правило y=x', points: samples(-2, 2, x => x), color: '#849285', dashed: true }, { name: 'Предсказание модели', points: samples(-2, 2, x => regressionPrediction(x, flexibility)) }, ...regressionTrain.map((p, i) => ({ name: `Train ${i + 1}`, points: [p], color: '#b75d24' })), ...regressionValidation.map((p, i) => ({ name: `Validation ${i + 1}`, points: [p], color: '#6a52a0' }))]} xLabel="Вход x" yLabel="Предсказание и цели" xDomain={[-2.2, 2.2]} yDomain={[-2.5, 2.5]} />
+    <Chart series={[{ name: 'Правило y=x', points: samples(-2, 2, x => x), color: 'var(--field-border)', dashed: true }, { name: 'Предсказание модели', points: samples(-2, 2, x => regressionPrediction(x, flexibility)) }, ...regressionTrain.map((p, i) => ({ name: `Train ${i + 1}`, points: [p], color: 'var(--c-orange)' })), ...regressionValidation.map((p, i) => ({ name: `Validation ${i + 1}`, points: [p], color: 'var(--c-violet)' }))]} xLabel="Вход x" yLabel="Предсказание и цели" xDomain={[-2.2, 2.2]} yDomain={[-2.5, 2.5]} />
     <div className="concept-numbers"><span>Train MSE · 5 точек<strong>{fmt(errors.train, 5)}</strong></span><span>Validation MSE · 4 точки<strong>{fmt(errors.validation, 5)}</strong></span></div>
     <p className="concept-live">Оранжевые train-метки: (−2;−2), (−1;−1), (0;0,8), (1;1), (2;2). Фиолетовые validation лежат на y=x при x=−1,5; −0,5; 0,5; 1,5. Все ошибки пересчитываются; это не заранее нарисованные кривые loss.</p>
   </section>;

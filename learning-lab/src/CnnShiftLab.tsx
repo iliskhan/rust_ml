@@ -53,7 +53,7 @@ function ShiftLab({ active: _active }: { active: boolean }) {
     <p className="note">Каждая кнопка задаёт сдвиг от исходного узора; сейчас Δx={cells}. Освободившиеся ячейки заполнены нулями,
       выходящие справа значения обрезаны. У изображения 7×7 координаты x — столбец, y — строка, с 0.
       Вход и выходы имеют собственные сетки; шаг сетки выхода во входных ячейках: {stride}.</p>
-    <p className="note cnn-shift-scale"><span className="cnn-shift-positive">Зелёное — больше нуля</span>, <span className="cnn-shift-negative">коричневое — меньше</span>, белое — ноль.
+    <p className="note cnn-shift-scale"><span className="cnn-shift-positive">Зелёное — больше нуля</span>, <span className="cnn-shift-negative">коричневое — меньше</span>, без цвета — ноль.
       Насыщенность пропорциональна модулю: общая шкала двух входов 0…{fmt(inputScale)}, всех выходов и разности −{fmt(outputScale)}…+{fmt(outputScale)}.
       Числа сохраняют точные значения; рамки обозначают выбранные окна или ячейки.</p>
     <div className="cnn-shift-matrices">

@@ -4,13 +4,13 @@
 .attention-geometry-grid line { stroke: currentColor; opacity: .13; }
 .attention-geometry-axis { stroke: currentColor; stroke-width: 1; }
 .attention-geometry-axis text { stroke: none; }
-.attention-geometry-key { stroke: #287f80; stroke-width: 1.5; fill: var(--panel, white); }
+.attention-geometry-key { stroke: var(--c-teal); stroke-width: 1.5; fill: var(--card); }
 .attention-geometry-key.is-selected { stroke-width: 3; }
-.attention-geometry-key.is-masked { stroke-dasharray: 4 3; stroke: #797979; }
+.attention-geometry-key.is-masked { stroke-dasharray: 4 3; stroke: var(--field-border); }
 .attention-geometry-key.is-masked path { stroke-dasharray: none; }
-.attention-geometry-result { stroke: #b65324; stroke-width: 2.5; fill: #b65324; }
-.attention-geometry-names text { font-weight: 700; stroke: var(--panel, white); stroke-width: 3; paint-order: stroke; }
-.attention-geometry-hull { fill: #287f8015; stroke: #287f80; stroke-width: 1; stroke-dasharray: 3 3; }
+.attention-geometry-result { stroke: var(--c-orange); stroke-width: 2.5; fill: var(--c-orange); }
+.attention-geometry-names text { font-weight: 700; stroke: var(--card); stroke-width: 3; paint-order: stroke; }
+.attention-geometry-hull { fill: color-mix(in srgb, var(--c-teal) 8%, transparent); stroke: var(--c-teal); stroke-width: 1; stroke-dasharray: 3 3; }
 .attention-geometry-keys { flex-wrap: wrap; }
 .attention-geometry-keys button { min-height: 44px; }
 .attention-geometry .tc-table-scroll:focus-visible { outline: 2px solid var(--tc-accent); outline-offset: 2px; }

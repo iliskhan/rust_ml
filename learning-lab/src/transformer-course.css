@@ -7,7 +7,7 @@
 .transformer-course button { cursor: pointer; }
 .transformer-course button:disabled, .transformer-course button[aria-disabled="true"] { cursor: default; opacity: .45; }
 .transformer-course label:has(> select) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-block: .9rem; }
-.transformer-course select:not(:where(.chapter-list *)) { max-width: 100%; padding: .55rem; border: 1px solid var(--field-border); border-radius: var(--r1); background: var(--panel, #fff); color: inherit; }
+.transformer-course select:not(:where(.chapter-list *)) { max-width: 100%; padding: .55rem; border: 1px solid var(--field-border); border-radius: var(--r1); background: var(--card); color: inherit; }
 .tc-course-intro { max-width: 80ch; font-size: .94rem; }
 @media (min-width: 640px) { .transformer-course .chapter-list { display: none; } }
 .tc-idea { max-width: 82ch; font-size: 1.08rem; }
@@ -52,11 +52,12 @@
 .tc-head-route[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--tc-accent); outline-offset: 2px; }
 .tc-head-route small { font-size: .8rem; overflow-wrap: anywhere; }
 .tc-route-line { color: var(--tc-group); font-size: 1.5rem; line-height: 1; font-weight: bold; }
+[aria-pressed="true"] > .tc-route-line { color: inherit; }
 .tc-rope { display: block; width: min(100%, 360px); height: auto; margin-inline: auto; color: inherit; }
 .tc-rope text { fill: currentColor; font-size: 13px; }
 .tc-legend { display: grid; gap: .3rem; font-size: .85rem; }
-.tc-legend > span:first-child { color: #287f80; }
-.tc-legend > span:last-child { color: #a34d20; }
+.tc-legend > span:first-child { color: var(--c-teal); }
+.tc-legend > span:last-child { color: var(--c-orange); }
 .tc-cache-rows { display: grid; gap: .5rem; }
 .tc-cache-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: baseline; padding: .65rem; border: 1px solid var(--tc-border); border-radius: var(--r1); font-size: .85rem; }
 .tc-cache-row em { font-style: normal; opacity: .7; }
@@ -67,8 +68,8 @@
 .tc-stat-pair strong { font-size: 1.6rem; color: var(--tc-accent); }
 .tc-generated { display: flex; flex-wrap: wrap; gap: .4rem; padding-block: .5rem 1rem; }
 .tc-probability-ribbon { display: flex; position: relative; width: 100%; min-height: 2.4rem; margin: 1.4rem 0 1rem; border-radius: var(--r1); }
-.tc-probability-ribbon > span { display: flex; align-items: center; justify-content: center; color: white; font-size: .75rem; white-space: nowrap; overflow: hidden; }
-.tc-sample-pointer { position: absolute; top: -.45rem; bottom: -.45rem; width: 2px; background: currentColor; border-left: 1px solid white; }
+.tc-probability-ribbon > span { display: flex; align-items: center; justify-content: center; color: var(--card); font-size: .75rem; white-space: nowrap; overflow: hidden; }
+.tc-sample-pointer { position: absolute; top: -.45rem; bottom: -.45rem; width: 2px; background: currentColor; border-left: 1px solid var(--card); }
 .tc-sample-pointer::before { content: '▼'; position: absolute; top: -.7rem; left: -.3rem; font-size: .75rem; }
 .tc-teacher { margin-block: 1.5rem; }
 .transformer-course .formula { overflow-wrap: anywhere; white-space: normal; line-height: 1.8; }

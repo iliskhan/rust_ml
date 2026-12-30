@@ -7,7 +7,7 @@ import './hidden-representations.css';
 
 type TracedPoint = { id: string; input: [number, number]; target: 0 | 1; validation: boolean; trace: BoundaryTrace };
 type Axis = { label: string; min: number; max: number };
-const colors = ['#27669a', '#26724b'];
+const colors = ['var(--class-0)', 'var(--class-1)'];
 const vector = (values: readonly number[]) => `[${values.map(value => fmt(value, 6)).join('; ')}]`;
 const coordinate = (index: number) => `h${index + 1}`;
 
@@ -49,7 +49,7 @@ function RepresentationPlot({ title, points, positions, probe, axes, onSelect }:
     {points.map((point, index) => {
       const px = x(positions[index][0]), py = y(positions[index][1]);
       return <g key={point.id} className="hidden-sample" data-sample-id={point.id} data-split={point.validation ? 'validation' : 'train'} data-target={point.target} data-coordinate-x={positions[index][0]} data-coordinate-y={axes[1] ? positions[index][1] : undefined}
-        fill={point.validation ? '#ffffff' : colors[point.target]} stroke={colors[point.target]} strokeWidth={point.validation ? 1.7 : 1} onClick={() => onSelect([...point.input])}>
+        fill={point.validation ? 'var(--card)' : colors[point.target]} stroke={colors[point.target]} strokeWidth={point.validation ? 1.7 : 1} onClick={() => onSelect([...point.input])}>
         {point.target === 0 ? <circle cx={px} cy={py} r="3.7" /> : <path d={`M${px},${py - 4.8}l4.3,7.5h-8.6Z`} />}
         <title>{point.id} · {point.validation ? 'проверка' : 'обучение'} · класс {point.target} · {vector(positions[index])}</title>
       </g>;
@@ -131,7 +131,7 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
           {sceneVisited && <LearningActivity active={sceneOpen}><Scene3D title={`Слой ${layer + 1}: ${axes.map(coordinate).join(', ')}`}
             description={`Ответы трёх разных нейронов скрытого слоя ${layer + 1}, шаг ${step}. Круги — класс 0, треугольники — класс 1, пустые фигуры — проверка. Фиолетовая точка — общая проба.`}
             axes={domains as unknown as SceneAxes} showLegend={false}
-            points={[...points.map((point, i) => ({ name: `${point.id} · ${point.validation ? 'проверка' : 'обучение'} · класс ${point.target}`, position: axes.map(axis => hidden[i][axis]) as unknown as Vec3, color: colors[point.target], shape: point.target === 0 ? 'circle' as const : 'triangle' as const, hollow: point.validation })), { name: `${selectedPoint?.id ?? 'Свободная проба'} · общая проба`, position: axes.map(axis => probeHidden[axis]) as unknown as Vec3, color: '#694799' }]} />
+            points={[...points.map((point, i) => ({ name: `${point.id} · ${point.validation ? 'проверка' : 'обучение'} · класс ${point.target}`, position: axes.map(axis => hidden[i][axis]) as unknown as Vec3, color: colors[point.target], shape: point.target === 0 ? 'circle' as const : 'triangle' as const, hollow: point.validation })), { name: `${selectedPoint?.id ?? 'Свободная проба'} · общая проба`, position: axes.map(axis => probeHidden[axis]) as unknown as Vec3, color: 'var(--c-violet)' }]} />
           </LearningActivity>}
         </>}
       </details>

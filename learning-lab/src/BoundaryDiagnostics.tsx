@@ -8,7 +8,7 @@ import { Range, TableScroll, fmt, percent, plural } from './ui';
 import './boundary-diagnostics.css';
 
 const outcomeLabels: Record<Outcome, string> = { TP: '● TP · верно найден класс 1', FP: '◆ FP · ложная тревога', TN: '■ TN · верно найден класс 0', FN: '▲ FN · пропущен класс 1' };
-const outcomeColors: Record<Outcome, string> = { TP: '#26724b', FP: '#a9431e', TN: '#27669a', FN: '#714c91' };
+const outcomeColors: Record<Outcome, string> = { TP: 'var(--class-1)', FP: 'var(--orange)', TN: 'var(--class-0)', FN: 'var(--c-violet)' };
 const share = (value: number | null) => value === null ? 'не определено (знаменатель 0)' : percent(value);
 const pointCount = (count: number) => `${count} ${plural(count, 'точка', 'точки', 'точек')}`;
 const countText = (result: ReturnType<typeof boundaryConfusion>) => `TP ${result.counts.TP}, FP ${result.counts.FP}, TN ${result.counts.TN}, FN ${result.counts.FN}; precision ${share(result.precision)}, recall ${share(result.recall)}; BCE ${fmt(result.loss, 6)}`;
@@ -50,14 +50,14 @@ export function BoundaryDiagnostics(props: Props) {
       <p className="note">Изменение порога здесь ставит обучение на паузу, чтобы сравнивать решения при одних весах.</p>
       <div className="boundary-diagnostic-grid">
         <svg ref={map} className="boundary-confusion-map" viewBox={`0 0 ${mapWidth} ${mapBottom + 50}`} role="group" aria-label={`Карта ошибок ${split}, порог ${fmt(threshold, 2)}`}>
-          <rect x="35" y="20" width={plotWidth} height={plotHeight} fill="#f4f7fd" stroke="#7181a3" />
+          <rect x="35" y="20" width={plotWidth} height={plotHeight} fill="var(--page)" stroke="var(--field-border)" />
           {[0, .5, 1].map(value => <g key={value}><text x={35 + plotWidth * value} y={mapBottom + 21} textAnchor="middle">{fmt(value, 1)}</text><text x="29" y={mapBottom + 5 - plotHeight * value} textAnchor="end">{fmt(value, 1)}</text></g>)}
           <text x="35" y="14">Вход x₂</text><text x={35 + plotWidth / 2} y={mapBottom + 44} textAnchor="middle">Вход x₁</text>
           {result.points.map((sample, i) => {
             const x = 35 + sample.input[0] * plotWidth, y = mapBottom - sample.input[1] * plotHeight;
             const name = `Точка ${boundarySampleId(split, i)}: ${sample.outcome}, цель ${sample.target}, p ${fmt(sample.probability, 6)}, решение ${sample.predicted}`;
             return <g key={i} role="button" tabIndex={i === current ? 0 : -1} aria-label={name} aria-pressed={i === current} onClick={() => choosePoint(i)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choosePoint(i); } }}
-              fill={outcomeColors[sample.outcome]} opacity={selected && selected !== sample.outcome ? .18 : 1} stroke={i === current ? '#132144' : '#fff'} strokeWidth={i === current ? 2.5 : 1}>
+              fill={outcomeColors[sample.outcome]} opacity={selected && selected !== sample.outcome ? .18 : 1} stroke={i === current ? 'var(--ink)' : 'var(--card)'} strokeWidth={i === current ? 2.5 : 1}>
               <title>{name}</title><circle cx={x} cy={y} r="10" fill="transparent" stroke="none" />
               {sample.outcome === 'TP' ? <circle cx={x} cy={y} r="5" /> : sample.outcome === 'TN' ? <rect x={x - 5} y={y - 5} width="10" height="10" /> : <path d={sample.outcome === 'FP' ? `M${x},${y - 7}l7,7l-7,7l-7,-7Z` : `M${x},${y - 7}l7,12h-14Z`} />}
             </g>;
@@ -122,7 +122,7 @@ const BoundaryLossSlice = memo(function BoundaryLossSlice({ snapshot, source, in
     <label>Высота поверхности<select value={mode} onChange={event => setMode(event.target.value as BoundarySliceMode)}>{modes.map(kind => <option key={kind} value={kind}>{modeNames[kind]}</option>)}</select></label>
     <Scene3D title="Поверхность потери по двум весам" description={`${labels.join(' и ')} — два веса зафиксированной сети. Высота: ${modeNames[mode]}. Точка — численная проба. Таблицы ниже дают потери и два компонента градиента без вращения.`}
       axes={[{ label: labels[0], min: snapshot.params[pair[0]] - radius, max: snapshot.params[pair[0]] + radius }, { label: labels[1], min: snapshot.params[pair[1]] - radius, max: snapshot.params[pair[1]] + radius }, { label: modeNames[mode], min: 0, max: ceiling }]}
-      surfaces={[{ name: modeNames[mode], rows, color: '#387b69', opacity: .72 }]} points={[{ name: 'Выбранные веса', position: [values[0], values[1], result[mode].loss], color: '#9d421d' }]} />
+      surfaces={[{ name: modeNames[mode], rows, color: 'var(--c-green)', opacity: .72 }]} points={[{ name: 'Выбранные веса', position: [values[0], values[1], result[mode].loss], color: 'var(--c-orange)' }]} />
     <p className="note">Высота общая для трёх вариантов при текущих batch и λ; при их изменении шкала пересчитывается. Поверхность интерполирована по сетке, числа ниже вычислены точно в выбранной точке. Градиент всей сети имеет больше компонент; здесь показаны только две производные данного среза.</p>
     {pair.map((_, axis) => <Range key={axis} label={`Сдвиг ${labels[axis]} от снимка (вес ${fmt(values[axis], 4)})`} value={delta[axis]} min={-radius} max={radius} step={.05} onChange={value => setDelta(current => axis === 0 ? [value, current[1]] : [current[0], value])} />)}
     <TableScroll label="Потери и наклоны среза" className="boundary-diagnostic-table"><table><caption>Одна точка весов, три способа вычислить потерю</caption><thead><tr><th scope="col">Потеря</th><th scope="col">Значение</th><th scope="col">∂ / ∂{labels[0]}</th><th scope="col">∂ / ∂{labels[1]}</th></tr></thead><tbody>{modes.map(kind => <tr key={kind}><th scope="row">{modeNames[kind]}</th><td>{fmt(result[kind].loss, 6)}</td>{result[kind].gradient.map((g, i) => <td key={i}>{fmt(g, 6)}</td>)}</tr>)}</tbody></table></TableScroll>

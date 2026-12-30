@@ -51,18 +51,18 @@
 .concept-matrix th{padding:2px 6px;text-align:center;font-size:.75rem;font-weight:600;color:var(--muted)}
 .concept-matrix td{padding:5px 8px;text-align:center;font-size:1.0625rem}
 .concept-probability-bar{height:32px;display:flex;overflow:hidden;border-radius:var(--r1);border:1px solid var(--line);margin-top:20px;gap:2px;background:var(--paper)}
-.concept-probability-bar>span:first-child{background:#27694e}
-.concept-probability-bar>span:last-child{background:#c48245}
+.concept-probability-bar>span:first-child{background:var(--c-green)}
+.concept-probability-bar>span:last-child{background:var(--c-orange)}
 .concept-class-bars{display:flex;flex-direction:column;gap:13px;margin:24px 0}
 .concept-class-bars>div{display:grid;grid-template-columns:110px minmax(20px,1fr) 65px;align-items:center;gap:10px;font-size:.8125rem}
 .concept-class-bars>div>div{height:23px;background:var(--sunk);border-radius:4px;overflow:hidden}
-.concept-class-bars i{display:block;height:100%;background:#387656;min-width:0}
+.concept-class-bars i{display:block;height:100%;background:var(--c-green);min-width:0}
 .concept-class-bars strong{text-align:right;font-variant-numeric:tabular-nums}
 .concept-select{margin-top:18px}
 .concept-table-wrap{overflow-x:auto;max-width:100%}
 .concept-table-wrap .data-table{min-width:350px}
 .concept-paths>div{background:var(--retry-bg);border:1px solid var(--line);border-radius:var(--r1);padding:14px;text-align:center;font-size:.8125rem}
-.concept-paths b{font-size:1.25rem;color:#885022}
+.concept-paths b{font-size:1.25rem;color:var(--c-orange)}
 .concept-experiment .note{font-size:.875rem;line-height:1.75;margin-top:12px;color:var(--muted)}
 .curriculum-route-selector{padding-bottom:var(--s3)}
 .curriculum-route-selector .button-row{margin-bottom:var(--s2)}
@@ -72,7 +72,7 @@
 .route-follow[aria-pressed=true]::before{content:"✓ ";content:"✓ " / ""}
 .curriculum-stages{display:flex;flex-direction:column;gap:35px}
 .curriculum-stage-heading{display:flex;align-items:flex-start;gap:17px;margin-bottom:18px}
-.curriculum-stage-heading>span{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;background:var(--accent);color:var(--card);border-radius:var(--r1);font-weight:700;font-size:.875rem}
+.curriculum-stage-heading>span{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;background:var(--fill);color:#fff;border-radius:var(--r1);font-weight:700;font-size:.875rem}
 .curriculum-stage-heading h2{font-size:1.4375rem;letter-spacing:-.4px}
 .curriculum-stage-heading p{margin-top:5px;color:var(--muted);font-size:.875rem;max-width:78ch}
 .route-rows{list-style:none;margin:0;padding:0}

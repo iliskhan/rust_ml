@@ -3,9 +3,9 @@
 .boundary-diagnostics label:has(> select) { display: grid; gap: .4rem; margin-block: .8rem; }
 .boundary-diagnostics select { width: 100%; min-width: 0; }
 .boundary-diagnostic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; }
-.boundary-confusion-map { display: block; width: 100%; height: auto; max-width: 440px; font: 12px var(--ui); }
+.boundary-confusion-map { display: block; width: 100%; height: auto; max-width: 440px; font: 12px var(--ui); fill: var(--ink-2); }
 .boundary-confusion-map [role=button] { cursor: pointer; }
-.boundary-confusion-map [role=button]:focus { outline: none; stroke: #111; stroke-width: 4; }
+.boundary-confusion-map [role=button]:focus { outline: none; stroke: var(--ink); stroke-width: 4; }
 .boundary-outcome-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .88rem; }
 .boundary-diagnostic-table { width: 100%; overflow-x: auto; margin-block: 1rem; }
 .boundary-diagnostic-table table { width: 100%; border-collapse: collapse; font-size: .88rem; }

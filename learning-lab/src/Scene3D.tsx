@@ -6,7 +6,7 @@ import { axisBehind, buildSceneGeometry, dragAngles, inCube, normalizePoint, pro
 import './scene3d.css';
 
 const initialCamera = { yaw: 35, pitch: 25, zoom: 1 };
-const axisColors = ['#27694e', '#9f4a19', '#6a52a0'];
+const axisColors = ['var(--c-green)', 'var(--orange)', 'var(--c-violet)'];
 // One shared array: a new [] on every render would defeat the geometry memo.
 const EMPTY: never[] = [];
 

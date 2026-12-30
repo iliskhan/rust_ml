@@ -17,15 +17,15 @@
 .decision-boundary-map .decision-boundary-target{font-weight:700}
 .decision-boundary-grid{stroke:var(--card);stroke-opacity:.5;stroke-width:.8}
 .decision-boundary-frame{fill:none;stroke:var(--field-border);stroke-width:1}
-.decision-boundary-contour{fill:none;stroke:#8c411d;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.decision-boundary-crosshair{fill:none;stroke:#694799;stroke-width:1;stroke-dasharray:3 4;stroke-opacity:.65}
-.decision-boundary-probe{fill:none;stroke:#694799;stroke-width:2.5;stroke-dasharray:4 2}
+.decision-boundary-contour{fill:none;stroke:var(--c-brown);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.decision-boundary-crosshair{fill:none;stroke:var(--c-violet);stroke-width:1;stroke-dasharray:3 4;stroke-opacity:.65}
+.decision-boundary-probe{fill:none;stroke:var(--c-violet);stroke-width:2.5;stroke-dasharray:4 2}
 .decision-boundary-legend{display:flex;flex-wrap:wrap;gap:8px 15px;font-size:0.75rem;line-height:1.5;color:var(--ink-2)}
 .decision-boundary-legend>span{display:flex;gap:6px;align-items:center}
 .decision-boundary-legend i{display:inline-block;flex-shrink:0;width:15px;height:12px;border:1px solid var(--field-border);border-radius:2px}
-.decision-boundary-legend .decision-boundary-line-key{height:3px;background:#8c411d;border:0;border-radius:0}
-.decision-boundary-legend .decision-boundary-point-key{height:12px;width:12px;border:2px dashed #694799;border-radius:50%}
-.decision-boundary-legend .decision-boundary-gradient i{width:70px;background:linear-gradient(90deg,hsl(153 32% 97%),hsl(153 32% 68%))}
+.decision-boundary-legend .decision-boundary-line-key{height:3px;background:var(--c-brown);border:0;border-radius:0}
+.decision-boundary-legend .decision-boundary-point-key{height:12px;width:12px;border:2px dashed var(--c-violet);border-radius:50%}
+.decision-boundary-legend .decision-boundary-gradient i{width:70px;background:linear-gradient(90deg,var(--p-low),var(--p-high))}
 .decision-boundary .decision-boundary-check{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;margin-top:14px;font-size:0.8125rem;line-height:1.5;cursor:pointer}
 .decision-boundary-check input{width:18px;height:18px;margin:0;flex-shrink:0;accent-color:var(--green)}
 .decision-boundary .decision-boundary-contour-note{padding:10px 12px;background:var(--retry-bg);border-radius:var(--r1);margin-top:9px}

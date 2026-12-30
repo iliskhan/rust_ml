@@ -7,7 +7,7 @@ import { Chart, TableScroll, fmt } from './ui';
 
 const kindNames = { moons: 'Полумесяцы', circles: 'Круги', spiral: 'Спираль' };
 const runNames = ['A', 'B'] as const;
-const colors = { A: '#27669a', B: '#923f69' };
+const colors = { A: 'var(--class-0)', B: 'var(--c-pink)' };
 // Keys are the patterns that seriesDashes gives to series without `dashed`.
 const lineNames: Record<string, string> = { solid: 'сплошная линия', '2 4': 'линия из точек', '12 4 2 4': 'штрих с точкой', '16 5': 'длинный штрих' };
 
@@ -23,7 +23,7 @@ function ComparisonMap({ name, run }: { name: string; run: SavedBoundaryRun }) {
       <title id={`${id}-title`}>Граница сохранённого опыта {name}</title>
       <desc id={`${id}-description`}>Одинаковые оси x₁ и x₂ от 0 до 1. Синий фон — решение 0, зелёный — 1. Коричневая линия — p равно порогу. Карта рассчитана по весам опыта {name}, сетка 24 на 24.</desc>
       <defs><clipPath id={`${id}-clip`}><rect x="30" y="18" width="210" height="210" /></clipPath></defs>
-      <g clipPath={`url(#${id}-clip)`}>{grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={210 / segments + .3} height={210 / segments + .3} fill={p >= run.threshold ? '#c6dfd0' : '#e0ecf4'} />))}
+      <g clipPath={`url(#${id}-clip)`}>{grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={210 / segments + .3} height={210 / segments + .3} fill={p >= run.threshold ? 'var(--region-1)' : 'var(--region-0)'} />))}
         <path className="boundary-contour" d={grid.boundary.map(([a, b]) => `M${x(a[0])},${y(a[1])}L${x(b[0])},${y(b[1])}`).join(' ')} />
       </g>
       <rect className="boundary-map-frame" x="30" y="18" width="210" height="210" />

@@ -11,13 +11,13 @@
 .tv-lab .tv-legend > span { display: inline-flex; align-items: center; gap: .4rem; }
 .tv-lab .tv-legend i { position: relative; width: 1.1rem; height: .9rem; flex-shrink: 0; border: 1px solid; }
 .tv-lab .tv-legend i::before { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .28; }
-.tv-lab .tv-selected { background: rgba(40,127,128,.13); }
-.tv-lab .tv-backward { padding: 1rem; border: 2px solid #287f80; border-radius: var(--r1); overflow-wrap: anywhere; }
+.tv-lab .tv-selected { background: color-mix(in srgb, var(--c-teal) 13%, transparent); }
+.tv-lab .tv-backward { padding: 1rem; border: 2px solid var(--c-teal); border-radius: var(--r1); overflow-wrap: anywhere; }
 .tv-lab .tv-gradient-fork { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem .5rem; margin: 1rem 0; text-align: center; }
 .tv-lab .tv-gradient-fork figcaption, .tv-lab .tv-fork-wide { grid-column: 1 / -1; }
 .tv-lab .tv-gradient-fork figcaption { font-weight: 600; margin-bottom: .4rem; }
-.tv-lab .tv-fork-node { border: 1px solid #287f80; border-radius: var(--r1); padding: .55rem .3rem; background: var(--paper, white); min-width: 0; }
-.tv-lab .tv-fork-arrow { color: #287f80; font-size: 1.5rem; line-height: 1; }
+.tv-lab .tv-fork-node { border: 1px solid var(--c-teal); border-radius: var(--r1); padding: .55rem .3rem; background: var(--paper, white); min-width: 0; }
+.tv-lab .tv-fork-arrow { color: var(--c-teal); font-size: 1.5rem; line-height: 1; }
 .tv-lab label select { display: block; width: 100%; }
 .tv-lab .formula { overflow-wrap: anywhere; }
 @media (max-width: 540px) { .tv-lab th, .tv-lab td { font-size: .86rem; } }

@@ -104,7 +104,7 @@ export function NeuronLesson() {
   return <>
     <MissionsGreeting onBasket={() => { filmExample.apply({ x1: 2, x2: 3, w1: 2, w2: 1, bias: 1, kind: 'relu' }); focusLessonSection('neuron-task') }} />
     <p className="lesson-intro">Нейрон — это маленький расчёт. Он умножает каждое входное число на свой вес, складывает результаты и прибавляет ещё одно число — смещение. Последний шаг — активация ReLU: число больше нуля она пропускает, а остальные заменяет нулём.</p>
-    <LiveNeuron task="Сделайте сумму равной 8. Есть два способа. Какие веса подошли?" caption="Это новый пример: входы 3 и 2. Бирюзовый — первый вход, оранжевый — второй, фиолетовый — смещение 1. В ролике те же цвета, только светлее." />
+    <LiveNeuron task="Сделайте сумму равной 8. Есть два способа. Какие веса подошли?" caption="Это новый пример: входы 3 и 2. Бирюзовый — первый вход, оранжевый — второй, фиолетовый — смещение 1. В ролике те же цвета." />
     <p className="note" style={{ marginTop: 'var(--s4)' }}>Точные названия, когда понадобятся: <ConceptLink concept="vector">вектор</ConceptLink>, <ConceptLink concept="dot-product">скалярное произведение</ConceptLink>, <ConceptLink concept="derivative">производная</ConceptLink>.</p>
     <LessonOutline items={[{ id: 'neuron-part-1', label: '1. Один нейрон' }, { id: 'neuron-part-2', label: '2. Активация' }, { id: 'neuron-batch', label: '3. Несколько нейронов' }, { id: 'neuron-summary', label: 'Итог' }]} />
     <h2 id="neuron-part-1" {...partHeading}>Часть 1. Один нейрон</h2>
@@ -185,9 +185,9 @@ export function NeuronLesson() {
       </div>
       <div className="neuron-live-result" style={{ marginBottom: 16 }}><p>Сейчас: z = <strong>{fmt(z)}</strong> → a = <strong>{fmtPlain(output)}</strong>, наклон <strong>{fmtPlain(derivative)}</strong></p></div>
       <Chart series={[
-        { name: `${activationNames[kind]}(z)`, points: samples.map(x => ({ x, y: activate(x, kind) })), color: '#0e9b8a' },
-        { name: 'Производная da/dz', points: samples.map(x => ({ x, y: activationDerivative(x, kind) })), color: '#b75d24', dashed: true },
-        ...(z >= -6 && z <= 6 ? [{ name: 'Текущий выход', points: [{ x: z, y: output }], color: '#6974ec' }] : []),
+        { name: `${activationNames[kind]}(z)`, points: samples.map(x => ({ x, y: activate(x, kind) })), color: 'var(--c-teal)' },
+        { name: 'Производная da/dz', points: samples.map(x => ({ x, y: activationDerivative(x, kind) })), color: 'var(--c-orange)', dashed: true },
+        ...(z >= -6 && z <= 6 ? [{ name: 'Текущий выход', points: [{ x: z, y: output }], color: 'var(--c-violet)' }] : []),
       ]} xLabel="Взвешенная сумма z" yLabel="Выход / производная" xDomain={[-6, 6]} />
       <p className="note">{Math.abs(z) > 6 ? `Сейчас z = ${fmt(z)}: точка за краем графика, но числа над ним верны.` : 'Двигайте смещение b: точка «Текущий выход» идёт по сплошной линии.'} Пунктир — производная da/dz, то есть наклон сплошной линии: насколько быстро меняется выход, когда меняется z.</p>
       <details><summary>Формулы активаций и производных</summary>
@@ -329,8 +329,8 @@ export function LossLesson() {
           <p className="note">Класс при пороге 0,5: {p >= 0.5 ? 1 : 0} · {Number(p >= 0.5) === target ? 'предсказан верно' : 'ошибка класса'}. Потеря учитывает уверенность даже при верном классе.</p>
         </div>
         <LabStage loose now={`Сейчас: BCE = ${fmtPlain(binary.loss, 6)}`}><Chart series={[
-          { name: `BCE при y = ${target}`, points: binarySamples.map(x => ({ x, y: mode === 'probability' ? bceProbability(x, target).loss : bceLogit(x, target).loss })), color: '#6974ec' },
-          { name: 'Текущая потеря', points: [{ x: mode === 'probability' ? p : logit, y: binary.loss }], color: '#b75d24' },
+          { name: `BCE при y = ${target}`, points: binarySamples.map(x => ({ x, y: mode === 'probability' ? bceProbability(x, target).loss : bceLogit(x, target).loss })), color: 'var(--c-violet)' },
+          { name: 'Текущая потеря', points: [{ x: mode === 'probability' ? p : logit, y: binary.loss }], color: 'var(--c-orange)' },
         ]} xLabel={mode === 'probability' ? 'Вероятность p' : 'Логит z'} yLabel="Потеря L" xDomain={mode === 'probability' ? [0, 1] : [-20, 20]} /></LabStage>
       </div>
       <details><summary>Область определения, устойчивость и точность</summary>
@@ -454,7 +454,7 @@ export function BackpropLesson() {
               return <path key={`${from}-${to}`} stroke={step < 2 || from !== 1 ? undefined : branches.find(branch => branch.node === to)!.color} d={`M ${start.x + dx * boundary} ${start.y + dy * boundary} L ${end.x - dx * boundary} ${end.y - dy * boundary}`} />
             })}
           </g>
-          <g fill="var(--panel, #ffffff)" stroke="currentColor">
+          <g fill="var(--card)" stroke="currentColor">
             {nodes.map((node, i) => <rect key={i} x={node.x - 38} y={node.y - 22} width="76" height="44" rx="12" />)}
           </g>
           <g fill="currentColor" textAnchor="middle" fontSize="12">{nodes.map((node, i) => <text key={i} x={node.x} y={node.y - 4}>{node.label}<tspan x={node.x} dy="16" fontWeight="600">{nodeValues[i]}</tspan></text>)}</g>

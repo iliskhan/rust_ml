@@ -113,7 +113,7 @@ export function GatedFfnLab() {
       </details>
       <div className="button-row"><button type="button" aria-expanded={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D выходного вектора</button></div>
       {geometry && <Scene3D title="Выходы FFN при изменении x₁" description="Линия соединяет настоящие тройки (y₁, y₂, y₃) при фиксированных x₂ и x₃. Текущее положение — выход для выбранного входа; индекс канала и x₁ не являются дополнительными осями. Числа доступны в графике и таблице." axes={outputAxes(sweep.map(point => point.output))}
-        lines={[{ name: 'Траектория y при x₁ от −2 до 2', points: sweep.map(point => point.output as unknown as Vec3) }]} points={[{ name: 'Текущий y', position: trace.output as unknown as Vec3, color: '#b75d24' }]} />}
+        lines={[{ name: 'Траектория y при x₁ от −2 до 2', points: sweep.map(point => point.output as unknown as Vec3) }]} points={[{ name: 'Текущий y', position: trace.output as unknown as Vec3, color: 'var(--c-orange)' }]} />}
     </section>
     <PredictionExperiment question="При z = −1 выход SiLU gate…" options={['Отрицательный', 'Между 0 и 1', 'Ровно 0']} run={prediction => ({ correct: prediction === 0, before: 'Аргумент gate z = −1', after: `SiLU(−1) = ${fmt(activation(-1, 'swiglu'), 6)}, производная = ${fmt(activationDerivative(-1, 'swiglu'), 6)}`, explanation: 'σ(z) положительна, но множитель z отрицателен. SiLU gate не имеет ограничений вероятности.' })} />
     <p className="note">Источники: <a href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noreferrer">Hendrycks, Gimpel: GELU</a>; <a href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noreferrer">Shazeer: GLU Variants Improve Transformer</a>. Здесь проверяется арифметика блока; качество модели по нему не измеряется.</p>
@@ -150,10 +150,10 @@ export function LoraLab() {
       <section className="panel"><h4>Ошибки train и held-out</h4>
         <p className="formula">MSE = ΣₙΣᵢ(ŷₙᵢ − yₙᵢ)² / (3N)<br />Full: train {fmt(last.fullTrain, 6)}, held-out {fmt(last.fullHeldout, 6)}<br />LoRA: train {fmt(last.loraTrain, 6)}, held-out {fmt(last.loraHeldout, 6)}</p>
         <Chart xLabel="Эпоха SGD (индекс)" yLabel="MSE на фиксированной выборке" series={[
-          { name: 'Full train', color: '#27694e', points: result.history.map(h => ({ x: h.epoch, y: h.fullTrain })) },
-          { name: 'Full held-out', color: '#27694e', dashed: true, points: result.history.map(h => ({ x: h.epoch, y: h.fullHeldout })) },
-          { name: 'LoRA train', color: '#b75d24', points: result.history.map(h => ({ x: h.epoch, y: h.loraTrain })) },
-          { name: 'LoRA held-out', color: '#b75d24', dashed: true, points: result.history.map(h => ({ x: h.epoch, y: h.loraHeldout })) },
+          { name: 'Full train', color: 'var(--c-green)', points: result.history.map(h => ({ x: h.epoch, y: h.fullTrain })) },
+          { name: 'Full held-out', color: 'var(--c-green)', dashed: true, points: result.history.map(h => ({ x: h.epoch, y: h.fullHeldout })) },
+          { name: 'LoRA train', color: 'var(--c-orange)', points: result.history.map(h => ({ x: h.epoch, y: h.loraTrain })) },
+          { name: 'LoRA held-out', color: 'var(--c-orange)', dashed: true, points: result.history.map(h => ({ x: h.epoch, y: h.loraHeldout })) },
         ]} />
         <p className="note">16 train-входов — ±2eⱼ для восьми признаков. 8 held-out входов — фиксированные плотные векторы, их ответы без шума. Обе выборки известны и детерминированы. Низкий train MSE сам по себе не гарантирует низкий held-out MSE.</p>
       </section>
@@ -172,8 +172,8 @@ export function LoraLab() {
       <ScrollTable label="Предсказания на held-out"><table className="data-table"><caption>Три настоящие компоненты выхода для одного общего входа</caption><thead><tr><th scope="col">Метод</th><th scope="col">y₁</th><th scope="col">y₂</th><th scope="col">y₃</th></tr></thead><tbody>{['База W₀x', 'Цель', 'Full', 'LoRA'].map((name, i) => <tr key={name}><th scope="row">{name}</th>{predictions[i].map((v, j) => <td key={j}>{fmt(v, 6)}</td>)}</tr>)}</tbody></table></ScrollTable>
       <div className="button-row"><button type="button" aria-expanded={geometry} onClick={() => setGeometry(!geometry)}>{geometry ? 'Скрыть' : 'Показать'} 3D сравнение выхода</button></div>
       {geometry && <Scene3D title="База, цель и два адаптированных выхода" description="Три оси — реальные компоненты одного выходного вектора y₁, y₂, y₃. Отрезки показывают изменение выхода относительно замороженной базы. Номер примера и эпоха не являются пространственными координатами. Точные значения есть в таблице выше." axes={outputAxes(predictions)}
-        points={['База', 'Цель', 'Full', 'LoRA'].map((name, i) => ({ name, position: predictions[i] as unknown as Vec3, color: ['#6a52a0', '#2a7293', '#27694e', '#b75d24'][i] }))}
-        lines={[{ name: 'Обновление Full', points: [baseOutput as unknown as Vec3, fullOutput as unknown as Vec3], color: '#27694e' }, { name: 'Обновление LoRA', points: [baseOutput as unknown as Vec3, loraOutput as unknown as Vec3], color: '#b75d24' }]} />}
+        points={['База', 'Цель', 'Full', 'LoRA'].map((name, i) => ({ name, position: predictions[i] as unknown as Vec3, color: ['var(--c-violet)', 'var(--c-blue)', 'var(--c-green)', 'var(--c-orange)'][i] }))}
+        lines={[{ name: 'Обновление Full', points: [baseOutput as unknown as Vec3, fullOutput as unknown as Vec3], color: 'var(--c-green)' }, { name: 'Обновление LoRA', points: [baseOutput as unknown as Vec3, loraOutput as unknown as Vec3], color: 'var(--c-orange)' }]} />}
     </section>
     {epochs !== 0 && <p>Опыт первого шага доступен до обучения. Нажмите «Сбросить обучение», чтобы снова проверить прогноз при B=0.</p>}
     <PredictionExperiment question="При B=0 и A≠0 какая матрица LoRA изменится на самом первом SGD?" options={['Только B', 'Только A', 'Обе матрицы']} disabled={epochs !== 0} run={prediction => {

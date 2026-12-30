@@ -1,0 +1,19 @@
+/* The dark theme follows the system. It only gives the colours of styles.css other values; print stays light.
+   Loaded last, so that the values win. tests/ui-css.test.ts checks both themes with the same pairs. */
+@media screen and (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --page:#0d1322;--card:#161e33;--sunk:#1f2a46;--line:#2f3b59;--axis:#5a6a8f;
+    --ink:#e9effc;--ink-2:#c3cde4;--muted:#a2aecb;--accent:#93b4ff;--accent-2:#bdd0ff;--fill:#2b59dd;--fill-2:#3a66e8;
+    --field-border:#7b8bb0;--orange:#f2a873;
+    --stage:#080c18;
+    --d1:#5cc3e4;--d2:#f0a94e;--d3:#b9a5f7;--d4:#62cf95;--d3-bg:#2a2550;
+    --ok-bg:#143a2b;--retry-bg:#3d2f12;--warn:#f3cd86;--warn-line:#b98a30;--bad:#ff9d94;--bad-bg:#451f24;
+    --ok-ink:#7fdcae;--chosen:#1d3b66;
+    --c-green:#6fd0a0;--c-orange:#f0a064;--c-violet:#bba6f7;--c-blue:#74bfe6;--c-teal:#5accca;--c-brown:#eeb08a;--c-pink:#f291b2;--c-olive:#b9c964;--c-surface:#58b393;--c-plane:#d3a75c;
+    --class-0:#92c5fb;--class-1:#7fdcae;--region-0:#1d3150;--region-1:#1f4a3a;--p-low:#18233a;--p-high:#265c47;--node-l:28%;
+    --ground-1:#1b2c50;--ground-2:#2a2450;--ground-3:#17382f;
+    --shadow:0 1px 2px #0005,0 6px 20px #0004;--scroll-shadow:#000a
+  }
+  .lesson-picture{--d1:#62aef8;--d2:#f0a53c;--d3:#a88ff7;--d4:#41cb8a;color:#8393b8}
+}

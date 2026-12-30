@@ -1,4 +1,4 @@
-.network-flow{margin-top:20px;min-width:0;color:var(--deep);--flow-color:#27694e}
+.network-flow{margin-top:20px;min-width:0;color:var(--deep);--flow-color:var(--c-green)}
 .network-flow-heading{display:flex;justify-content:space-between;gap:16px;align-items:center}
 .network-flow-heading h3{margin-top:5px;font-size:1.4375rem}
 .network-flow-step-badge{white-space:nowrap;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r2);background:var(--sunk);font-size:0.75rem}
@@ -10,7 +10,7 @@
 .network-flow-stages li{min-width:0}
 .network-flow-stages button{display:flex;align-items:center;width:100%;gap:7px;padding:10px 9px;min-height:58px;text-align:left;font-size:0.75rem;line-height:1.4;background:var(--card)}
 .network-flow-stages button>span{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:20px;height:20px;border-radius:50%;background:var(--sunk);font-size:0.75rem}
-.network-flow-stages button[aria-current=step]{background:var(--flow-color);border-color:var(--flow-color);color:white}
+.network-flow-stages button[aria-current=step]{background:var(--flow-color);border-color:var(--flow-color);color:var(--card)}
 .network-flow-stages button[aria-current=step]>span{background:#ffffff26}
 .network-flow-explanation{margin-top:18px;border-left:4px solid var(--flow-color);padding:15px 19px;background:var(--sunk);border-radius:0 9px 9px 0;min-height:146px}
 .network-flow-phase{font-size:0.75rem;letter-spacing:.4px;font-weight:650;color:var(--flow-color)}
@@ -28,7 +28,7 @@
 .network-flow-wire{stroke:var(--field-border);stroke-width:1.6;fill:none}
 .network-flow-edge.is-active .network-flow-wire{stroke:var(--flow-color);stroke-width:2.4}
 .network-flow-edge.is-selected .network-flow-wire,.network-flow-edge:focus-visible .network-flow-wire{stroke:var(--ink);stroke-width:4}
-.network-flow-edge:focus-visible .network-flow-edge-hit{stroke:#9f4a19;stroke-width:9}
+.network-flow-edge:focus-visible .network-flow-edge-hit{stroke:var(--orange);stroke-width:9}
 .network-flow-packet{stroke:var(--flow-color);stroke-width:5;stroke-linecap:round;fill:none;stroke-dasharray:3 97;stroke-dashoffset:-45;pointer-events:none}
 .network-flow-canvas[data-moving=true] .network-flow-packet{animation:network-flow-travel 2.2s linear infinite}
 @keyframes network-flow-travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
@@ -38,13 +38,13 @@
 .network-flow-node.is-active circle{fill:var(--flow-color);stroke:var(--flow-color)}
 .network-flow-node.is-active text{fill:var(--card)}
 .network-flow-node circle.network-flow-ring{fill:none;stroke:var(--ink);stroke-width:3}
-.network-flow-node:focus-visible{outline:3px solid #9f4a19;outline-offset:2px}
+.network-flow-node:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .network-flow-bias{cursor:pointer;outline:none}
 .network-flow-bias rect{fill:var(--card);stroke:var(--field-border);stroke-width:1}
 .network-flow-bias text{font:600 0.75rem var(--ui);fill:var(--muted);pointer-events:none}
-.network-flow-bias.is-selected rect{fill:var(--retry-bg);stroke:#9f4a19;stroke-width:2}
-.network-flow-bias:focus-visible{outline:3px solid #9f4a19;outline-offset:2px}
-.network-flow-bias:focus-visible rect{stroke:#9f4a19;stroke-width:3}
+.network-flow-bias.is-selected rect{fill:var(--retry-bg);stroke:var(--orange);stroke-width:2}
+.network-flow-bias:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.network-flow-bias:focus-visible rect{stroke:var(--orange);stroke-width:3}
 .network-flow-layer-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
 .network-flow-layer-values button{padding:7px 5px;min-width:0;text-align:center}
 .network-flow-layer-values span{display:block;font-size:0.75rem;opacity:.8}

@@ -15,7 +15,7 @@ import {
 import './representation-frontier.css';
 
 const vector = (values: readonly number[]) => `[${values.map(v => fmt(v, 5)).join('; ')}]`;
-const colors = ['#27694e', '#b75d24', '#6a52a0', '#2a7293', '#a74867'];
+const colors = ['var(--c-green)', 'var(--c-orange)', 'var(--c-violet)', 'var(--c-blue)', 'var(--c-pink)'];
 function Table({ label, children }: { label: string; children: ReactNode }) {
   return <TableScroll className="frontier-table" label={label}>{children}</TableScroll>;
 }
@@ -232,7 +232,7 @@ export function KanLab() {
       <p>Цель {fmt(target, 5)}; KAN {fmt(kan, 5)} (ошибка {fmt(kan - target, 5)}); MLP {fmt(mlp, 5)} (ошибка {fmt(mlp - target, 5)}).</p>
       <Chart xLabel="x при фиксированном y" yLabel={`f(x, y=${fmt(y, 2)})`} xDomain={[-1, 1]} series={[{ name: 'Цель', color: colors[2], points: grid.map(v => ({ x: v, y: regressionTarget(v, y, task) })) }, { name: 'KAN', color: colors[0], points: grid.map(v => ({ x: v, y: kanPredict(trained.kan, [v, y]) })) }, { name: 'MLP', color: colors[1], points: grid.map(v => ({ x: v, y: regressionMlpPredict(trained.mlp, [v, y]).output })) }]} />
       <label>3D поверхность<select value={surface} onChange={e => setSurface(e.target.value as typeof surface)}><option value="none">Скрыта — использовать график и числа</option><option value="target">Истинная функция</option><option value="kan">Выход KAN</option><option value="mlp">Выход MLP</option></select></label>
-      {surface !== 'none' && <Scene3D title={`Поверхность ${surface === 'target' ? 'цели' : surface.toUpperCase()}`} description="Оси X и Y — два настоящих входа регрессии; Z — значение f(x,y). Узлы, номер модели и шаг обучения не являются пространственными координатами. Для проверки используйте плоский срез и численные предсказания выше." axes={[{ label: 'Вход x', min: -1, max: 1 }, { label: 'Вход y', min: -1, max: 1 }, { label: 'Выход f(x,y)', min: low - .1, max: high + .1 }]} surfaces={[{ name: surface, rows: surfaceData, color: surface === 'kan' ? colors[0] : surface === 'mlp' ? colors[1] : colors[2], opacity: .65 }]} points={[{ name: 'Текущий запрос', position: [x, y, surface === 'kan' ? kan : surface === 'mlp' ? mlp : target], color: '#263c32' }]} />}
+      {surface !== 'none' && <Scene3D title={`Поверхность ${surface === 'target' ? 'цели' : surface.toUpperCase()}`} description="Оси X и Y — два настоящих входа регрессии; Z — значение f(x,y). Узлы, номер модели и шаг обучения не являются пространственными координатами. Для проверки используйте плоский срез и численные предсказания выше." axes={[{ label: 'Вход x', min: -1, max: 1 }, { label: 'Вход y', min: -1, max: 1 }, { label: 'Выход f(x,y)', min: low - .1, max: high + .1 }]} surfaces={[{ name: surface, rows: surfaceData, color: surface === 'kan' ? colors[0] : surface === 'mlp' ? colors[1] : colors[2], opacity: .65 }]} points={[{ name: 'Текущий запрос', position: [x, y, surface === 'kan' ? kan : surface === 'mlp' ? mlp : target], color: 'var(--ink)' }]} />}
     </section>
     <PredictionExperiment question="Может ли эта однослойная аддитивная KAN точно представить слагаемое 0,6xy?" options={['Да, достаточно больше узлов', 'Нет, нужно взаимодействие между входами']} run={prediction => {
       const predictionAt = (a: number, b: number) => kanPredict(trained.kan, [a, b]);

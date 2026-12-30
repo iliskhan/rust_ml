@@ -1,9 +1,9 @@
-export const signLegend = 'Зелёное — больше нуля, коричневое — меньше, белое — ноль.';
+export const signLegend = 'Зелёное — больше нуля, коричневое — меньше, без цвета — ноль.';
 
 /** Cell background: the hue shows the sign, the strength shows |value| up to `scale`. */
 export function signColor(value: number, scale: number) {
   if (value === 0 || !Number.isFinite(value)) return undefined;
-  return `rgba(${value > 0 ? '39, 105, 78' : '183, 93, 36'}, ${0.28 * Math.min(1, Math.abs(value) / scale)})`;
+  return `color-mix(in srgb, var(${value > 0 ? '--c-green' : '--c-orange'}) ${28 * Math.min(1, Math.abs(value) / scale)}%, transparent)`;
 }
 
 /** The largest finite |value| of a matrix, at least 1, so that tiny numbers stay pale. */

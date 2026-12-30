@@ -1,6 +1,6 @@
 /* landing.css and styles.css are loaded after this file, so a rule that changes one of theirs needs a longer selector. */
 /* The one strong field of colour of the page. The neuron stands on a white card in it. */
-.stage.home-stage{display:grid;gap:var(--s4);padding:var(--s4);border-radius:1.75rem;background:var(--accent);color:#fff}
+.stage.home-stage{display:grid;gap:var(--s4);padding:var(--s4);border-radius:1.75rem;background:var(--fill);color:#fff}
 .home-stage>*{min-width:0}
 .home-stage h1{font-size:var(--t6);font-weight:800}
 .home-stage h1+p{margin-top:var(--s3);font-size:var(--t3);line-height:1.5;text-wrap:pretty}
@@ -10,9 +10,9 @@
 
 .home-stage .landing-entries{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
 .home-stage .landing-entries>*{flex:1 1 auto;justify-content:center;padding:var(--s2) var(--s4);border-color:#ffffff8c;background:transparent;color:#fff;font-size:var(--t1)}
-.home-stage .landing-entries>:hover{border-color:#fff;background:var(--accent-2)}
-.home-stage .landing-entries>a.primary{flex-basis:100%;border-color:#fff;background:#fff;color:var(--accent-2)}
-.home-stage .landing-entries>a.primary:hover{border-color:var(--sunk);background:var(--sunk);color:var(--accent-2)}
+.home-stage .landing-entries>:hover{border-color:#fff;background:var(--fill-2)}
+.home-stage .landing-entries>a.primary{flex-basis:100%;border-color:#fff;background:#fff;color:#1a3fb0}
+.home-stage .landing-entries>a.primary:hover{border-color:#dbe6ff;background:#dbe6ff;color:#1a3fb0}
 .home-stage .landing-entries strong{font-size:var(--t3)}
 .home-stage .landing-entries :focus-visible,.home-stage .landing-entries>:focus-visible{outline-color:#fff}
 
@@ -24,9 +24,9 @@
 .home-contents h3{margin:var(--s5) 0 var(--s3);color:var(--ink-2);font:600 var(--t3)/1.4 var(--ui);letter-spacing:0}
 .home-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);margin:0;padding:0;list-style:none}
 /* The three groups differ by the ground of their pictures. */
-.home-contents>div:nth-of-type(1){--ground:#e6effe}
-.home-contents>div:nth-of-type(2){--ground:#eeeafc}
-.home-contents>div:nth-of-type(3){--ground:#e2f4ee}
+.home-contents>div:nth-of-type(1){--ground:var(--ground-1)}
+.home-contents>div:nth-of-type(2){--ground:var(--ground-2)}
+.home-contents>div:nth-of-type(3){--ground:var(--ground-3)}
 .home-tiles a{display:flex;flex-direction:column;height:100%;overflow:hidden;border:1px solid var(--line);border-radius:var(--r2);background:var(--card);color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
 .home-tiles a:hover{border-color:var(--accent);box-shadow:0 10px 26px #13214421}
 @media(prefers-reduced-motion:no-preference){.home-tiles a:hover{transform:translateY(-3px)}}

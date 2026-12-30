@@ -12,7 +12,7 @@
 .frontier-pairs figcaption { font-size: .8125rem; }
 .frontier-pattern { display: grid; grid-template-columns: repeat(3, 20px); gap: 2px; background: var(--soft); padding: 4px; border-radius: 4px; }
 .frontier-pattern span { width: 20px; height: 20px; background: var(--sunk); border: 1px solid var(--line); }
-.frontier-pattern .filled { background: #27694e; }
+.frontier-pattern .filled { background: var(--c-green); }
 .frontier-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px 22px; align-items: start; }
 .representation-frontier-lab .frontier-check { display: flex; flex-direction: row; gap: 9px; align-items: flex-start; line-height: 1.5; margin: 12px 0; }
 .frontier-check input { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 3px; accent-color: var(--accent); }

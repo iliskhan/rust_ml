@@ -20,10 +20,16 @@ const value = (file: string, selector: string, property: string) => {
   assert.ok(found, `${file}: ${selector} has no ${property}`);
   return found[1];
 };
-const root = (name: string) => value('styles.css', ':root', name);
+// The dark theme gives the same names other values. Each colour check runs once per theme.
+let theme: 'light' | 'dark' = 'light';
+const declared = (file: string) => rules.filter(rule => rule.file === file && rule.selectors.includes(':root')).flatMap(rule => rule.declarations);
+const dark = new Map(declared('dark.css'));
+const root = (name: string): string => theme === 'dark' && dark.get(name) || value('styles.css', ':root', name);
+const inBothThemes = (check: () => void) => { try { for (theme of ['light', 'dark'] as const) check(); } finally { theme = 'light'; } };
 const colour = (selector: string) => value('styles.css', selector, 'color').replace(/^var\((--[\w-]+)\)$/, (_, name) => root(name));
 const luminance = (colour: string) => {
-  const hex = colour.replace(/^var\((--[\w-]+)\)$/, (_, name) => root(name));
+  let hex = colour;
+  while (hex.startsWith('var(')) hex = hex.replace(/^var\((--[\w-]+)\)$/, (_, name) => root(name));
   assert.match(hex, /^#[0-9a-f]{6}$/i);
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
   return .2126 * r + .7152 * g + .0722 * b;
@@ -32,14 +38,14 @@ const contrast = (a: string, b: string) => {
   const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (light + .05) / (dark + .05);
 };
-const page = root('background'), paper = root('--paper');
+const page = 'var(--page)', paper = 'var(--card)';
 
 test('CSS: contrast formula gives the known WCAG values', () => {
   assert.equal(contrast('#000000', '#ffffff'), 21);
   assert.ok(Math.abs(contrast('#767676', '#ffffff') - 4.54) < .005);
 });
 
-test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () => {
+test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () => inBothThemes(() => {
   const accent = value('transformer-course.css', '.transformer-course', '--tc-accent');
   const flow = value('vae-gan.css', ':is(.vae-course,.gan-course) .vg-flow > b', 'color'), operator = value('concept-lessons.css', '.concept-flow>b', 'color');
   const field = root('--field-border'), node = 'network-flow3d.css', canvasEdge = root('--sunk');
@@ -59,7 +65,9 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     ...['.feedback-correct', '.feedback-retry'].flatMap(selector => [page, paper].map(background => [selector, colour(selector), background, 4.5] as Pair)),
     ['edge of a right answer', verdictEdge('p.feedback-correct'), root('--ok-bg'), 3],
     ['edge of a wrong answer', verdictEdge('p.feedback-retry'), root('--retry-bg'), 3],
-    ['white text of the filled button', '#ffffff', root('--accent'), 4.5], ['the same button under the pointer', '#ffffff', root('--accent-2'), 4.5],
+    ['white text of the filled button', '#ffffff', root('--fill'), 4.5], ['the same button under the pointer', '#ffffff', root('--fill-2'), 4.5],
+    ...on(['--c-green', '--c-orange', '--c-violet', '--c-blue', '--c-teal', '--c-brown', '--c-pink', '--c-olive', '--orange', '--class-0', '--class-1'], ['--card', '--page', '--sunk'], 3),
+    ...on(['--ink', '--ink-2'], ['--chosen', '--region-0', '--region-1'], 4.5),
     ['footer', colour('footer'), page, 4.5],
     ['title of a menu group', colour('.nav-group-title'), page, 4.5],
     ['table header', value('styles.css', '.data-table thead th', 'color'), paper, 4.5],
@@ -80,15 +88,15 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     // Level lines, then the two axes.
     ...[...read('Experiments.tsx').matchAll(/<(?:ellipse|line)\b[^>]* stroke="([^"]+)"/g)].map(([, stroke]) => ['line of the optimizer plot', stroke, paper, 3] as Pair),
     // Colours of lines drawn in Foundations.tsx and GNNCourse.tsx.
-    ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#7181a3', paper, 3],
+    ['orange chart line', root('--c-orange'), paper, 3], ['graph edge', field, paper, 3],
     // Contours and the ∇L label drawn in ConceptLesson.tsx.
-    ['contour line', '#7181a3', page, 3], ['gradient label', '#9f4a19', page, 4.5],
+    ['contour line', field, page, 3], ['gradient label', root('--orange'), page, 4.5],
   ];
   for (const [name, foreground, background, minimum] of pairs) {
     const actual = contrast(foreground, background);
-    assert.ok(actual >= minimum, `${name}: ${foreground} on ${background} is ${actual.toFixed(2)}:1, needs ${minimum}:1`);
+    assert.ok(actual >= minimum, `${theme}, ${name}: ${foreground} on ${background} is ${actual.toFixed(2)}:1, needs ${minimum}:1`);
   }
-});
+}));
 
 test('CSS: the text of a concept plot grows on a phone, because its viewBox shrinks', () => {
   const sizes = rules.filter(rule => rule.file === 'concept-lessons.css' && rule.selectors.includes('.concept-plane text')).flatMap(rule => rule.declarations).filter(([name]) => name === 'font-size').map(([, size]) => size);
@@ -101,24 +109,30 @@ test('CSS: no element blocks the two-finger zoom, and scenes and sliders also ke
     if (property === 'touch-action') assert.equal(declared, 'pan-y pinch-zoom', `${file}: ${selectors}`);
 });
 
-test('CSS: the rays of the Word2Vec map, whose angles the lesson compares, reach 3:1', () => {
+test('CSS: the rays of the Word2Vec map, whose angles the lesson compares, reach 3:1', () => inBothThemes(() => {
   assert.ok(contrast(value('word2vec-lab.css', '.word2vec-map-ray', 'stroke'), paper) >= 3);
-});
+}));
 
-test('CSS: marks stay visible on the darkest probability colour of both maps', () => {
-  const hex = (h: number, s: number, l: number) => '#' + [0, 8, 4].map(n => {
-    const k = (n + h / 30) % 12;
-    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
-  }).join('');
+test('CSS: marks stay visible on both ends of the probability colours of both maps', () => {
   for (const [file, legend, component] of [
     ['boundary-playground.css', '.boundary-legend .boundary-key-gradient', 'BoundaryPlayground.tsx'],
     ['decision-boundary.css', '.decision-boundary-legend .decision-boundary-gradient i', 'DecisionBoundaryLesson.tsx'],
   ]) {
-    const [light, dark] = [...value(file, legend, 'background').matchAll(/hsl\(153 32% (\d+)%\)/g)].map(match => Number(match[1]));
-    assert.ok(read(component).includes(`hsl(153 32% \${${light} - p * ${light - dark}}%)`), `${component}: the map and its legend use different colours`);
-    // Class 1, class 0, contour, probe.
-    for (const mark of ['#26724b', '#27669a', '#8c411d', '#694799']) assert.ok(contrast(mark, hex(153, .32, dark / 100)) >= 3, `${file}: ${mark} at p = 1`);
+    assert.ok(value(file, legend, 'background').includes('var(--p-low),var(--p-high)'), `${file}: other colours in the legend`);
+    assert.ok(read(component).includes('color-mix(in srgb, var(--p-high) ${100 * p}%, var(--p-low))'), `${component}: the map and its legend use different colours`);
   }
+  // Class 1, class 0, contour, probe; also on the flat regions of the two answers.
+  inBothThemes(() => {
+    for (const mark of ['--class-1', '--class-0', '--c-brown', '--c-violet']) for (const ground of ['--p-low', '--p-high', '--region-0', '--region-1'])
+      assert.ok(contrast(root(mark), root(ground)) >= 3, `${theme}: ${mark} on ${ground}`);
+  });
+});
+
+test('CSS: the dark theme gives a value to every colour, and drawings name colours instead of fixing them', () => {
+  // The frame of the films is dark in both themes.
+  const missing = declared('styles.css').filter(([name, colour]) => name.startsWith('--') && colour.startsWith('#') && !dark.has(name)).map(([name]) => name);
+  assert.deepEqual(missing, ['--stage-ink', '--stage-edge', '--stage-focus', '--stage-ok']);
+  for (const file of files.filter(name => /\.tsx?$/.test(name))) assert.doesNotMatch(read(file), /#[0-9a-f]{6}\b/i, file);
 });
 
 test('CSS: input, select and textarea never use a border below 3:1', () => {
@@ -153,7 +167,7 @@ test('CSS: the pressed state never hides the focus ring or the button label', ()
 });
 
 test('CSS: every variable without a fallback is defined', () => {
-  const components = files.filter(name => name.endsWith('.tsx')).map(name => [name, read(name)] as const);
+  const components = files.filter(name => /\.tsx?$/.test(name)).map(name => [name, read(name)] as const);
   const defined = new Set([...[...css.values()].flatMap(text => [...text.matchAll(/(--[\w-]+)\s*:/g)]), ...components.flatMap(([, text]) => [...text.matchAll(/['"](--[\w-]+)['"]/g)])].map(match => match[1]));
   for (const [file, text] of [...css, ...components]) for (const [, name] of text.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(name), `${file}: ${name}`);
 });

@@ -1,9 +1,9 @@
-.route-start-link{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:10px 16px;border-radius:var(--r1);background:var(--accent);color:var(--paper);text-decoration:none;font-size:.875rem;font-weight:600}
+.route-start-link{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:10px 16px;border-radius:var(--r1);background:var(--fill);color:#fff;text-decoration:none;font-size:.875rem;font-weight:600}
 .route-start-link:hover{color:var(--paper);background:var(--accent-2)}
 .lesson-outline{display:flex;align-items:center;gap:8px;margin:16px -10px 24px;padding:8px 10px;overflow-x:auto;position:relative;scrollbar-width:thin;border-bottom:1px solid var(--line);background:var(--page)}
 .lesson-outline>span{flex:none;font-size:.8125rem;color:var(--muted);margin-right:6px}
 .lesson-outline button{flex:none;white-space:nowrap;min-height:44px;font-size:.8125rem;padding:8px 12px}
-.lesson-outline button[aria-current]{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+.lesson-outline button[aria-current]{background:var(--fill);color:#fff;border-color:var(--fill)}
 .lesson-anchor{scroll-margin-top:24px}
 /* A focused control and a heading stop below the row. Without :has() only the headings do. */
 @media(min-height:561px){

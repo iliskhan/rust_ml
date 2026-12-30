@@ -8,7 +8,7 @@ import { headGeometryProbe, headWinnerBorders, headWinnerMap } from './transform
 import { PredictionExperiment } from './PredictionExperiment';
 import './transformer-visual-experiments.css';
 
-const colors = ['#27694e', '#9f4a19', '#6a52a0', '#2a7293', '#9c4373', '#677526'];
+const colors = ['var(--c-green)', 'var(--orange)', 'var(--c-violet)', 'var(--c-blue)', 'var(--c-pink)', 'var(--c-olive)'];
 
 export function HeadGeometryLab({ parameters, hidden, targets, mask, rate, steps, onTrainOne }: {
   parameters: HeadParameters; hidden: Matrix; targets: number[]; mask: boolean[]; rate: number; steps: number; onTrainOne: () => void;

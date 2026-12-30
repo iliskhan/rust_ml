@@ -75,7 +75,7 @@ export function NetworkFlow3D({ state, kind, lr, sample, onSample, onTrainStep, 
   const after = applied?.after ?? next;
   const afterLoss = useMemo(() => networkLossGradient(after.params).loss, [after.params]);
   const backward = stage >= 5 && stage <= 7;
-  const color = backward ? '#9f4a19' : stage >= 8 ? '#6a52a0' : '#27694e';
+  const color = backward ? 'var(--orange)' : stage >= 8 ? 'var(--c-violet)' : 'var(--c-green)';
   const height = width < 440 ? 338 : 390;
   // Fit projected node centres, reserving pixels for their circles, bias badges and captions.
   const zoom = Math.min(1.7, ...positions.flatMap(position => {

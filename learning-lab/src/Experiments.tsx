@@ -22,7 +22,7 @@ const BoundaryPlayground = lazy(() => import('./BoundaryPlayground').then(module
 
 const kinds: OptimizerKind[] = ['sgd', 'momentum', 'adam'];
 const names = { sgd: 'SGD', momentum: 'Momentum', adam: 'Adam' };
-const colors = { sgd: '#0b6e8f', momentum: '#a05600', adam: '#6a52a0' };
+const colors = { sgd: 'var(--d1)', momentum: 'var(--d2)', adam: 'var(--c-violet)' };
 type Track = { state: OptimizerState; path: { x: number; y: number }[]; grad: number[]; delta: number[]; stopped: boolean };
 function makeTracks(): Record<OptimizerKind, Track> {
   return Object.fromEntries(kinds.map(kind => [kind, { state: createOptimizerState([-3, 1.5]), path: [{ x: -3, y: 1.5 }], grad: [-3, 12], delta: [0, 0], stopped: false }])) as Record<OptimizerKind, Track>;
@@ -101,8 +101,8 @@ export function OptimizerLesson() {
         <div className="surface-plot"><svg viewBox="0 0 440 290" role="img" aria-label="Траектории SGD, momentum и Adam на эллиптических линиях уровня L. Общий старт: x минус 3, y 1,5.">
           <defs><clipPath id="surface-clip"><rect x="45" y="15" width="365" height="225" /></clipPath></defs>
           <g clipPath="url(#surface-clip)">
-            {[1, 3, 6, 10, 16].map(level => <ellipse key={level} cx="227.5" cy="127.5" rx={Math.sqrt(2 * level) * 45.625} ry={Math.sqrt(level / 4) * 56.25} fill="none" stroke="#7181a3" />)}
-            <line x1="45" x2="410" y1="127.5" y2="127.5" stroke="#7181a3" /><line x1="227.5" x2="227.5" y1="15" y2="240" stroke="#7181a3" />
+            {[1, 3, 6, 10, 16].map(level => <ellipse key={level} cx="227.5" cy="127.5" rx={Math.sqrt(2 * level) * 45.625} ry={Math.sqrt(level / 4) * 56.25} fill="none" stroke="var(--field-border)" />)}
+            <line x1="45" x2="410" y1="127.5" y2="127.5" stroke="var(--field-border)" /><line x1="227.5" x2="227.5" y1="15" y2="240" stroke="var(--field-border)" />
             {kinds.map(k => <g key={k} stroke={colors[k]} fill={colors[k]}><path d={tracks[k].path.map((p, i) => `${i ? 'L' : 'M'}${227.5 + p.x * 45.625},${127.5 - p.y * 56.25}`).join(' ')} fill="none" strokeWidth="2.2" strokeDasharray={k === 'momentum' ? '5 3' : k === 'adam' ? '2 3' : undefined} /><circle cx={227.5 + tracks[k].state.params[0] * 45.625} cy={127.5 - tracks[k].state.params[1] * 56.25} r="4" /></g>)}
           </g><text x="45" y="259">−4</text><text x="223" y="259">0</text><text x="402" y="259">4</text><text x="7" y="21">2</text><text x="4" y="240">−2</text><text x="225" y="282">Вес x</text><text transform="translate(18 152) rotate(-90)">Вес y</text><text x="235" y="119">минимум</text>
         </svg></div>

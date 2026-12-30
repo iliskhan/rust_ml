@@ -5,8 +5,8 @@
 .cnn-shift-grid-scroll .data-table td { text-align: center; white-space: nowrap; }
 .cnn-shift-grid-scroll .data-table th { white-space: nowrap; }
 .cnn-shift-grid-scroll .data-table button { min-height: 32px; min-width: 30px; padding: .2rem; background: transparent; color: inherit; }
-.cnn-shift-grid-scroll .cnn-shift-marked { outline: 2px solid #287f80; outline-offset: -2px; font-weight: 700; }
+.cnn-shift-grid-scroll .cnn-shift-marked { outline: 2px solid var(--c-teal); outline-offset: -2px; font-weight: 700; }
 .cnn-shift-lab .formula { overflow-wrap: anywhere; }
 .cnn-shift-scale span { color: var(--ink); padding: .1rem .3rem; border-radius: .2rem; }
-.cnn-shift-positive { background: rgba(39, 105, 78, .28); }
-.cnn-shift-negative { background: rgba(183, 93, 36, .28); }
+.cnn-shift-positive { background: color-mix(in srgb, var(--c-green) 28%, transparent); }
+.cnn-shift-negative { background: color-mix(in srgb, var(--c-orange) 28%, transparent); }
