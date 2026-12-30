@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { flushSync } from 'react-dom'
 import { useLearningActive } from './learning-context'
 import { focusLessonSection } from './LessonOutline'
-import { Exercise, TableScroll } from './ui'
+import { Exercise } from './ui'
 import { answerFeedback, chapterFrame, crossesAnimationQuestion, leaveFullscreen } from './animationInteraction'
 import { optionOrder } from './optionOrder'
 import type { AnimationExampleControls } from './useAnimationExample'
@@ -197,7 +197,7 @@ export function LessonAnimation({ videoRef, title, label, description, media, ch
     </nav>
     <details onToggle={event => { if (event.currentTarget.open) videoRef.current?.pause() }}>
       <summary>Текст и числа: тот же пример без видео</summary>
-      <TableScroll label="Текст и числа">{children}</TableScroll>
+      {children}
     </details>
     <details onClick={() => videoRef.current?.pause()}>
       <summary>Новый случай: проверьте себя на других условиях</summary>

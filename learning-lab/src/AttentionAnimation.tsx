@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import fixture from '../animations/attention/fixture.json'
 import { LessonAnimation } from './LessonAnimation'
-import { fmt, fmtVector } from './ui'
+import { fmt, fmtVector, TableScroll } from './ui'
 import type { AnimationExampleControls } from './useAnimationExample'
 
 const chapters = [
@@ -32,14 +32,14 @@ export function AttentionAnimation({ videoRef, query, causal, temperature, examp
       <li><strong>Softmax: сумма весов 1.</strong> Softmax строки после маски даёт {vec(trace.weights[row])}. Все веса неотрицательны и суммируются в 1. Температура этого примера равна 1.</li>
       <li><strong>Смесь векторов V.</strong> Складываем значения по координатам: {fmt(trace.weights[row][0], 6)} · {vec(trace.v[0])} + {fmt(trace.weights[row][1], 6)} · {vec(trace.v[1])} + 0 · {vec(trace.v[2])} ≈ {vec(trace.output[row])}. Это смесь V, а не K; веса не доказывают языковое понимание.</li>
     </ol>
-    <table className="data-table"><caption>Запрос 1 («ест»): от score к смеси V</caption>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>Запрос 1 («ест»): от score к смеси V</caption>
       <thead><tr><th scope="col">Ключ</th><th scope="col">q₁ · K</th><th scope="col">Score после маски</th><th scope="col">Вес</th><th scope="col">V</th></tr></thead>
       <tbody>{fixture.tokens.map((token, index) => <tr key={token}>
         <th scope="row">{index}: {token}</th><td>{fmt(trace.rawScores[row][index])}</td>
         <td>{fixture.allowed[row][index] ? fmt(trace.scores[row][index]!, 6) : '−∞ (запрещён)'}</td>
         <td>{fmt(trace.weights[row][index], 6)}</td><td>{vec(trace.v[index])}</td>
       </tr>)}</tbody>
-    </table>
+    </table></TableScroll>
     <p>Выход для «ест»: <strong>{vec(trace.output[row])}</strong>. Внутренний расчёт использует полные числа; здесь они округлены до шести знаков.</p>
     <details><summary>Исходные матрицы фиксированного примера</summary>
       <p>X = {fixture.input.map(vec).join('; ')}.</p>

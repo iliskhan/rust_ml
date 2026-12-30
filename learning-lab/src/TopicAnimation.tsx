@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { LessonAnimation, type AnimationQuestion } from './LessonAnimation'
-import { fmt } from './ui'
+import { fmt, TableScroll } from './ui'
 import type { AnimationExampleControls } from './useAnimationExample'
 
 export type TopicFilm = {
@@ -28,11 +28,11 @@ export function TopicAnimation({ film, videoRef, example, onPlayback }: {
 }) {
   return <LessonAnimation {...film} videoRef={videoRef} example={example} onPlayback={onPlayback}>
     <ol className="lesson-animation-transcript">{film.transcript.map((line, index) => <li key={index}>{line}</li>)}</ol>
-    <table className="data-table"><caption>{film.table.caption}</caption>
+    <TableScroll label="Числа ролика"><table className="data-table"><caption>{film.table.caption}</caption>
       <thead><tr>{film.table.headers.map((label, index) => <th key={index} scope="col">{label}</th>)}</tr></thead>
       <tbody>{film.table.rows.map((row, index) => <tr key={index}>{row.map((value, column) => column === 0
         ? <th key={column} scope="row">{cell(value)}</th> : <td key={column}>{cell(value)}</td>)}</tr>)}</tbody>
-    </table>
+    </table></TableScroll>
     <p>{film.note}</p>
   </LessonAnimation>
 }
