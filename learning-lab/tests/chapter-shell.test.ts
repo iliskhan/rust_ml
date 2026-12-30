@@ -27,7 +27,7 @@ test('the rule of RL chapter 2: the reward of a move plus γ times the value of 
   assert.ok(Math.abs(right - .86) < 1e-12, String(right));
 });
 
-test('VAE and GAN: chapter line, main idea after the question, one filled button on and none in the last chapter', async () => {
+test('VAE and GAN: chapter line, main idea after the question, one filled button on and none in the last chapter; experiments: a list with subtitles that folds', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const originalWindow = globalThis.window, originalError = console.error;
   const location = { hash: '' };
@@ -57,5 +57,18 @@ test('VAE and GAN: chapter line, main idea after the question, one filled button
       ], topic);
       assert.equal(page.includes('data-more-chapters'), i < 4, topic);
     }
+
+    const { ChapterShell } = await server.ssrLoadModule('/src/ChapterShell.tsx');
+    const titles = ['Полный Transformer', 'BPE', 'SwiGLU'], subtitles = ['градиенты', 'правила', 'вентиль'];
+    const experiments = (hash: string, chapter: number) => {
+      location.hash = hash;
+      return renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(ChapterShell, { lessonId: 'advanced', titles, subtitles, experiments: [{ title: 'Текст', from: 0, to: 2 }, { title: 'Слои', from: 2, to: 3 }], chapter, onChange() {}, heading: { current: null }, children: titles }))));
+    };
+    const open = experiments('#advanced', 1), folded = experiments('#advanced?topic=unit.advanced.swiglu', 2);
+    assert.ok(open.includes('<details class="experiment-list" open=""><summary><span>Опыт 2 из 3: BPE · </span>Все опыты</summary>'), 'a plain address shows the list');
+    assert.ok(folded.includes('<details class="experiment-list"><summary><span>Опыт 3 из 3: SwiGLU · </span>Все опыты</summary>'), 'the address of an experiment folds the list');
+    assert.ok(folded.includes('>Опыт 3 из 3</p><h2 class="chapter-title" tabindex="-1">SwiGLU: вентиль</h2>'));
+    assert.deepEqual([...open.matchAll(/<button type="button" aria-pressed="(\w+)"[^>]*><strong>([^<]*)<\/strong> <span>([^<]*)/g)].map(match => match.slice(1)), titles.map((title, i) => [String(i === 1), `${i + 1}. ${title}`, subtitles[i]]));
+    assert.deepEqual([...open.matchAll(/<optgroup label="([^"]*)">(.*?)<\/optgroup>/g)].map(match => [match[1], [...match[2].matchAll(/>([^<]+)</g)].map(option => option[1])]), [['Текст', ['1. Полный Transformer — градиенты', '2. BPE — правила']], ['Слои', ['3. SwiGLU — вентиль']]]);
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });
