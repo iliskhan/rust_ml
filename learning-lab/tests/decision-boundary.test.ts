@@ -183,7 +183,7 @@ test('валидация: формы, разреженные/нечисловы�
   }
 });
 
-test('Часть 1: карта без своих кнопок и своей таблицы, статус паузы говорит потерю и верные классы', async () => {
+test('Часть 1: карта без своих кнопок, под ней ответ для точки и одна таблица с порогом ползунка, статус паузы говорит потерю и верные классы', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const originalWindow = globalThis.window, originalError = console.error;
   // The server renderer warns about effects; browsers do not use this renderer.
@@ -196,10 +196,11 @@ test('Часть 1: карта без своих кнопок и своей та
     let state = createOptimizerState(createNetwork(42));
 
     const { DecisionBoundaryLesson } = await server.ssrLoadModule('/src/DecisionBoundaryLesson.tsx');
-    const map = render(h(DecisionBoundaryLesson, { parameters: state.params, onPause() {}, table: '[таблица]', children: '[кривая]' })).replace(/<rect[^>]*><\/rect>/g, '');
-    assert.doesNotMatch(map, /<table|<button(?! type="button" class="concept-link")/);
+    const map = render(h(DecisionBoundaryLesson, { parameters: state.params, onPause() {}, children: '[кривая]' })).replace(/<rect[^>]*><\/rect>/g, '');
+    assert.doesNotMatch(map, /<button(?! type="button" class="concept-link")/);
+    assert.equal(map.split('<table').length, 2);
     assert.match(map, /<svg [^>]*role="img" aria-labelledby="([^"]+)" aria-describedby="([^"]+)"[^>]*><title id="\1">[^]*?<desc id="\2">Горизонтальная ось — вход x₁, [^<]*Значения доступны в ползунках и таблице рядом\.<\/desc>/);
-    assert.match(map, /<\/figure>\[таблица\][^]*Порог решения τ[^]*\[кривая\][^]*Проверьте любую точку[^]*Вход x₁ выбранной точки/);
+    assert.match(map, /Выбранная точка \(0,5; 0,5\): p = [^]*<\/figure><table class="data-table"><caption>Предсказания четырёх примеров · порог τ = 0,5<\/caption>[^]*Порог решения τ[^]*\[кривая\][^]*Проверьте любую точку[^]*Вход x₁ выбранной точки/);
 
     const status = (step: number) => {
       const { loss, predictions } = networkLossGradient(state.params);

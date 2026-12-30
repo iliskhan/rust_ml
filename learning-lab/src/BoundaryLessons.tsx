@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { BoundarySettings } from './boundaryExperiment';
 import { predictBoundary } from './boundaryNetworkMath';
 import { useLearning } from './learning-context';
@@ -35,7 +36,6 @@ function ControlJump({ targetId, children }: { targetId: string; children: React
     const target = document.getElementById(targetId);
     let ancestor: HTMLElement | null = target;
     while (ancestor) { if (ancestor instanceof HTMLDetailsElement) ancestor.open = true; ancestor = ancestor.parentElement; }
-    if (target) target.tabIndex = -1;
     focusLessonSection(targetId);
   }}>{children}</button>;
 }
@@ -50,7 +50,7 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
   const [notice, setNotice] = useState('');
   const [part, setPart] = useState(0);
   const disclosurePending = useRef(false);
-  const mounted = useRef(true);
+  const mounted = useRef(true), stepLabel = useRef<HTMLParagraphElement>(null);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     function changed(event: StorageEvent) {
@@ -99,11 +99,16 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
   const question = thresholdLessonQuestion(attempt.index);
   const a = attempt.observations.find(s => s.name === 'A: линейная'), b = attempt.observations.find(s => s.name === 'B: 8 tanh');
   const mismatch = hiddenLessonMismatches(settings);
+  // The sample has two networks. A step needs one of them.
+  const wrongNetwork = settings.config.layers.length !== Number(part === 2), ready = !mismatch.length && !wrongNetwork;
+  const locked = !attempt.predictionBeforeAction && (part === 1 || part === 2);
   const comparisonMismatch = a && b ? hiddenComparisonMismatches(a, b) : [];
   const before = attempt.observations.find(s => s.name === 'До действия');
   function go(next: number) {
     if (next < 0 || next >= partCount) return;
-    setPart(next); setNotice('');
+    flushSync(() => { setPart(next); setNotice(''); });
+    stepLabel.current?.focus({ preventScroll: true });
+    stepLabel.current?.scrollIntoView({ block: 'nearest' });
   }
   function answer(index: number, value: string) {
     const answers = Array.from({ length: form === 'threshold' ? 8 : 2 }, (_, i) => attempt.answers[i] ?? '');
@@ -117,24 +122,26 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
   return <section className="boundary-lessons" aria-labelledby={`${id}-title`}>
     <h4 id={`${id}-title`}>Короткий опыт без кода</h4>
     <div className="boundary-lesson-modes" role="group" aria-label="Режим лаборатории">{modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value}
-      onClick={() => { if (value === mode) return; save({ ...record, mode: value }); go(0); }}>{label}</button>)}</div>
+      onClick={() => { if (value === mode) return; save({ ...record, mode: value }); setPart(0); setNotice(''); }}>{label}</button>)}</div>
     {error && <p role="alert" className="boundary-lesson-error">Учебный черновик доступен только в памяти страницы: {error} История самостоятельности не подтверждена. Модель и её JSON сохраняются отдельно.</p>}
     {mode !== 'free' && <>
+      <p className="boundary-lesson-step" tabIndex={-1} ref={stepLabel}><strong>Шаг {part + 1} из {partCount}</strong></p>
       {part === 0 && <details className="boundary-lesson-goal"><summary><strong>Цель:</strong> {form === 'hidden' ? 'связать форму границы с преобразованием входов, отличая возможность сети от успеха обучения.' : 'отличить решение по порогу, вычисление ответа и обучение параметров.'}</summary>
         {form === 'hidden' ? <><p>Линейный логит складывает взвешенные входы. Скрытый слой сначала преобразует их; выход строит границу в этих новых признаках.</p><p><strong>Образец:</strong> круги, 96 train, исходные метки, два входа, Adam 0,02, batch 96, λ = 0; сначала 0 скрытых слоёв, затем один слой 8 tanh. Для обоих ровно 700 обновлений (700 эпох). Сохраните одинаковые seed данных, инициализации и batch. Число начальных весов у архитектур разное.</p></> : <p>Вероятность p получается из входа и весов; решение — класс 1, если p ≥ τ, иначе 0. BCE использует вероятность и истинную цель. Чтобы изменить веса, нужен шаг обучения.</p>}
       </details>}
+      {locked && <p><strong>Сначала зафиксируйте прогноз.</strong> Без него снимок чисел не сохранится. <button type="button" className="concept-link" onClick={() => go(0)}>К шагу 1</button></p>}
       {part < 3 && (form === 'hidden' ? <>
         {part === 0 && <p>Нажмите «Поставить условия образца»: 0 скрытых слоёв, шаг 0. То же можно выставить в <ControlJump targetId={controlsId}>«Данные и сеть»</ControlJump>. Зафиксируйте прогноз до запуска.</p>}
-        {part === 1 && <p>Нажмите «Обучить до шага 700» или семь раз <ControlJump targetId="boundary-lesson-training">«100 шагов»</ControlJump>. На шаге 700 сохраните сеть в A и снимок чисел здесь.</p>}
-        {part === 2 && <p>Нажмите «Поставить условия образца»: один слой 8 tanh, те же seed. Затем «Обучить до шага 700». Сохраните сеть в B и снимок здесь. Сравните карту и скрытое представление (глава 3) одной <ControlJump targetId="boundary-lesson-probe">пробы</ControlJump>.</p>}
+        {part === 1 && <p>Нажмите «Обучить до шага 700» или семь раз <ControlJump targetId="boundary-lesson-training">«100 шагов»</ControlJump>. На шаге 700 <ControlJump targetId="boundary-lesson-slots">сохраните сеть в A</ControlJump> и снимок чисел здесь.</p>}
+        {part === 2 && <p>Нажмите «Поставить условия образца»: один слой 8 tanh, те же seed. Затем «Обучить до шага 700». <ControlJump targetId="boundary-lesson-slots">Сохраните сеть в B</ControlJump> и снимок здесь. Сравните карту и скрытое представление (глава 3) одной <ControlJump targetId="boundary-lesson-probe">пробы</ControlJump>.</p>}
         {part !== 1 && <p className="note">Сохраните текущую работу в A/B или JSON перед изменением настроек. Открытие вопроса её не сохраняет в слот и не сбрасывает.</p>}
         <div className="button-row">
           {part !== 1 && <button type="button" onClick={() => onApplySample(boundarySampleSettings(settings, part === 2))}>Поставить условия образца</button>}
-          {part !== 0 && <button type="button" aria-disabled={busy || step >= 700} onClick={() => { if (!busy && step < 700) onTrainTo(700); }}>Обучить до шага 700</button>}
-          {part === 1 && <button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !!mismatch.length || settings.config.layers.length !== 0} onClick={() => capture('A: линейная')}>Снять A: линейная, шаг 700</button>}
-          {part === 2 && <button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !!mismatch.length || settings.config.layers.length !== 1} onClick={() => capture('B: 8 tanh')}>Снять B: 8 tanh, шаг 700</button>}
+          {part !== 0 && <button type="button" aria-disabled={busy || step >= 700 || locked || !ready} onClick={() => { if (!busy && step < 700 && !locked && ready) onTrainTo(700); }}>Обучить до шага 700</button>}
+          {part === 1 && <button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !ready} onClick={() => capture('A: линейная')}>Снять A: линейная, шаг 700</button>}
+          {part === 2 && <button disabled={busy || !attempt.predictionBeforeAction || step !== 700 || !ready} onClick={() => capture('B: 8 tanh')}>Снять B: 8 tanh, шаг 700</button>}
         </div>
-        <p role="status">{mismatch.length ? `Условия образца расходятся: ${mismatch.join('; ')}.` : 'Текущие настройки подходят одной из двух частей образца.'}</p>
+        <p role="status">{mismatch.length ? `Условия образца расходятся: ${mismatch.join('; ')}.` : !wrongNetwork ? 'Текущие настройки подходят для этого шага.' : part === 2 ? 'Сейчас скрытых слоёв нет. Для этого шага нужен один слой 8 tanh: нажмите «Поставить условия образца».' : `Сейчас в сети есть скрытый слой. Для этого шага нужна сеть без него: ${part === 0 ? 'нажмите' : 'вернитесь в шаг 1 и нажмите'} «Поставить условия образца».`}</p>
         <p className="note">Текущий бюджет: {step} / 700 обновлений.</p>
         {part === 0 && <>
           <label>Прогноз до обучения: какую границу допускает каждая сеть?<textarea value={attempt.prediction} maxLength={20000} disabled={attempt.predictionBeforeAction} onChange={e => edit(form, { prediction: e.target.value })} /></label>
@@ -182,7 +189,7 @@ function BoundaryLessonsSession({ settings, step, threshold, probe, params, metr
         {form === 'threshold' && <><button disabled={saving > 0} onClick={() => { try { save(newThresholdAttempt(record)); setNotice('Создан другой список вероятностей с новым ID. Ранее раскрытые ответы остались в истории.'); } catch (reason) { setNotice(reason instanceof Error ? reason.message : 'Новый экземпляр недоступен.'); } }}>Другой численный случай</button><p className="note">Другое задание создаёт новый ID и другие числа. Это не подтверждение переноса знания. Перезагрузка и повторное открытие сохраняют текущий ID.</p></>}
         <details><summary>История учебных экземпляров ({record.attempts.filter(a => a.form === form).length})</summary>{record.attempts.filter(a => a.form === form).map(a => <p key={a.instanceId}>{a.instanceId}: {a.exposed ? 'ответ раскрыт' : a.help ? 'с помощью' : a.checked === true ? 'объективные ответы верны' : 'черновик'}; {a.explanation ? 'объяснение сохранено без оценки' : 'объяснения нет'}.</p>)}</details>
       </>}
-      <div className="boundary-lesson-steps"><button type="button" aria-disabled={part === 0} onClick={() => go(part - 1)}>Назад</button><span role="status">Шаг {part + 1} из {partCount}</span><button type="button" aria-disabled={part === partCount - 1} onClick={() => go(part + 1)}>Дальше</button></div>
+      <div className="boundary-lesson-steps"><button type="button" aria-disabled={part === 0} onClick={() => go(part - 1)}>Назад</button><button type="button" aria-disabled={part === partCount - 1} onClick={() => go(part + 1)}>Дальше</button></div>
     </>}
     <p role="status" className="note">{notice}</p>
   </section>;

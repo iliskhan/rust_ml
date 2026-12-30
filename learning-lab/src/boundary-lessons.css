@@ -11,8 +11,9 @@
 .boundary-lessons p > .concept-link { min-height: 0; }
 .boundary-lessons button:focus-visible, .boundary-lessons a:focus-visible, .boundary-lessons select:focus-visible, .boundary-lessons textarea:focus-visible, .boundary-lesson-table:focus-visible { outline: 3px solid #623fa0; outline-offset: 3px; }
 .boundary-lesson-modes, .boundary-lesson-steps { display: flex; flex-wrap: wrap; gap: .5rem; }
-.boundary-lesson-modes button { flex: 1 1 5.25rem; padding: .35rem .4rem; font-size: .8125rem; }
-.boundary-lesson-steps { align-items: center; justify-content: space-between; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .875rem; }
+.boundary-lesson-modes button { flex: 1 1 5.25rem; padding: .35rem .25rem; font-size: .8125rem; }
+.boundary-lesson-step { scroll-margin-block: 1rem; }
+.boundary-lesson-steps { justify-content: space-between; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .875rem; }
 .boundary-lessons .boundary-lesson-goal { margin-top: .25rem; padding-top: 0; border-top: 0; }
 .boundary-lesson-goal[open] { border-bottom: 1px solid var(--line); }
 .boundary-playground .boundary-lesson-goal > summary { font-size: .875rem; font-weight: 400; }
@@ -29,13 +30,16 @@
 @media (max-width: 600px) { .boundary-lessons { padding: .75rem; } .boundary-lesson-answers { grid-template-columns: minmax(0, 1fr); gap: 0; } .boundary-lessons .button-row { display: grid; grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 360px) { .boundary-lesson-steps button { padding-inline: .5rem; } }
 #boundary-threshold .range-control { margin-bottom: 0; }
-/* A jump to the threshold lands low in the window. On a wide screen the map and the button of the step stay in sight above it. */
+/* A jump to the threshold lands low in the window, so that the map stays in sight above it, and on a wide screen beside it. */
 #boundary-threshold { scroll-margin-top: calc(100vh - 15rem); }
-/* Rows 1 to 4 end with the map or with a longer step, and the map stays in sight beside that step. Row 5 takes the rest. */
+/* Rows 1 to 5 end with the map or with a longer step, and the map stays in sight beside that step. Row 6 takes the rest.
+   The map sticks inside its cell: as a grid item it would slide on over row 6. */
 @media (min-width: 1001px) {
-  .boundary-playground .boundary-experiment-layout { grid-template-rows: repeat(4, auto) 1fr; }
-  .boundary-playground .boundary-map-figure { grid-area: 1/1/5; position: sticky; top: calc(var(--bar-1) + var(--bar-2) + .5rem); }
-  .boundary-playground .boundary-map-notes { grid-area: 5/1; }
-  .boundary-playground .boundary-probe-controls { grid-area: 4/2/6; }
-  #boundary-lesson-start { grid-area: 3/2; }
+  .boundary-playground .boundary-experiment-layout { grid-template-rows: repeat(5, auto) 1fr; }
+  .boundary-map-cell { grid-area: 1/1/6; align-self: stretch; }
+  .boundary-playground .boundary-map-figure { position: sticky; top: calc(var(--bar-1) + var(--bar-2) + .5rem); }
+  .boundary-playground .boundary-map-notes { grid-area: 6/1; }
+  .boundary-threshold-row { grid-area: 3/2; }
+  #boundary-lesson-start { grid-area: 4/2; }
+  .boundary-playground .boundary-probe-controls { grid-area: 5/2/7; }
 }
