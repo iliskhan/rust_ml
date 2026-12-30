@@ -5,6 +5,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { fmt, fmtVector } from '../src/format.ts';
+import { topicChapter } from '../src/lesson-routing.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
 import {
   attentionTrace, HEAD_INPUT, groupedAttention, rope, sampleToken, SMALL_INPUT, TOY_EMBEDDINGS, TOY_VOCAB,
@@ -56,24 +57,31 @@ test('the numbers of the examples are those of the course model', () => {
   has('generation', `«спит» ${fmt(chances[0])}, «ест» — ${fmt(chances[1])}, «бежит» — ${fmt(chances[2])}`, `от ${fmt(chances[0])} до ${fmt(chances[0] + chances[1])}`, `число 0,6 попало в участок «${words[sampleToken(chances, .6)]}»`);
 });
 
-test('a chapter shows the opening, the film, the lead of the lab, the main idea and the practice in this order', async () => {
+test('a chapter shows the opening, the film, the lead of the lab, the main idea, the practice and the named next chapter in this order', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const originalWindow = globalThis.window, originalError = console.error;
   const location = { hash: '' };
   globalThis.window = { location, addEventListener() {}, removeEventListener() {} } as unknown as Window & typeof globalThis;
   // The server renderer warns about effects; browsers do not use this renderer.
   console.error = () => {};
+  const full = 'unit.advanced.full-transformer';
+  assert.equal(topicChapter('advanced', full), 0);
   try {
     const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
     const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
     const { TransformerCourse } = await server.ssrLoadModule('/src/TransformerCourse.tsx');
-    for (const topic of topics) {
+    for (const [i, topic] of topics.entries()) {
       location.hash = `#transformer?topic=${topic}`;
       const page = renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(TransformerCourse)))), opening = transformerOpenings[topic];
       // The film asks a question, and the lead of the lab can answer it.
-      const parts = ['</h2>', opening.why, opening.example, 'lesson-animation-chapters', 'tc-idea', 'tc-prompt', opening.main, 'Открыть практику'];
+      const parts = ['</h2>', opening.why, opening.example, 'lesson-animation-chapters', 'tc-idea', 'tc-prompt', opening.main, 'Открыть практику', i < 7 ? 'class="primary">Дальше: ' : '←\u00a0KV-cache'];
       const places = parts.map(part => page.indexOf(part));
       assert.ok(places.every((place, i) => place > (places[i - 1] ?? -1)), `${topic}: ${JSON.stringify(parts.map((part, i) => [part.slice(0, 40), places[i]]))}`);
+      assert.ok(page.includes(`Глава ${i + 1} из 8<`), topic);
+      // On this page a part of the lesson is «глава»; «раздел» is a page of the menu, and its link stands outside the course.
+      assert.doesNotMatch(page, /[Рр]аздел(?:[аеуы]|ом|ов|ам|ами|ах)?(?![а-яё])/, topic);
+      const links = [...page.matchAll(/href="(#advanced[^"]*)"/g)].map(match => match[1]);
+      assert.deepEqual(new Set(links), new Set([`#advanced?topic=${full}`]), topic);
     }
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });
