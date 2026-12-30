@@ -239,6 +239,9 @@ export const quizMistakes: Record<string, (string | undefined)[]> = {
   ],
 };
 
+/** Условие задания на экране: сама задача и точные требования к коду, которые стоят над редактором. Сейчас всё условие — задача. */
+export const taskParts = ({ prompt }: { prompt: string }) => ({ task: prompt, contract: '' });
+
 /** Пояснения к вопросам самопроверки: свой текст вместо отслеживаемого «разбора» задания. */
 export const quizExplanations: Record<string, string> = {
   'concept.function.guided': '(−3)²=9: квадрат отрицательного числа положителен.',

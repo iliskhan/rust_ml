@@ -53,6 +53,12 @@ section.practice-closed>.button-row{margin:0}
 .practice-quiz legend{padding:0 6px;font-weight:600}
 .practice-quiz label{display:flex;flex-direction:row;align-items:flex-start;gap:10px;min-height:44px;margin:7px 0;padding:7px;font-size:.875rem;cursor:pointer}
 .practice-quiz input{flex-shrink:0;margin-top:5px}
+.practice-verdict{--edge:var(--field-border);display:flow-root;padding-inline:var(--s3);border-left:.25rem solid var(--edge);border-radius:var(--r1);background:var(--sunk)}
+.practice-verdict.feedback-correct{--edge:#1f7044;background:var(--ok-bg)}
+.practice-verdict.feedback-retry{--edge:#8f5a00;background:var(--retry-bg)}
+.practice-panel .practice-verdict,.practice-panel .practice-verdict p{color:var(--deep);font-weight:400}
+.practice-verdict strong{display:block}
+.practice-verdict strong>span{color:var(--edge)}
 .practice-next{border-top:1px solid var(--line);padding-top:8px}
 .practice-next .button-row{align-items:center}
 .practice-history{font-size:.8125rem;margin:14px 0}
