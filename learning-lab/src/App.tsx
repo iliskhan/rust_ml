@@ -190,6 +190,7 @@ function LearningShell() {
     const handle = (event: HashChangeEvent) => {
       remember();
       releasePlace.current();
+      setNavOpen(false);
       const next = getLesson();
       if (next.id === previousRoute.current) {
         // openExplanation sends its own event for a link to the open chapter: that is a click, so it moves to the heading.
@@ -201,7 +202,6 @@ function LearningShell() {
       routeChanged.current = true;
       closeExplorer.current();
       setSearchOpen(false);
-      setNavOpen(false);
       setLesson(next);
       setVisited(ids => ids.includes(next.id) ? ids : [...ids, next.id]);
     };
