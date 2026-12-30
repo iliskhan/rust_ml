@@ -15,6 +15,8 @@ section.practice-closed>.button-row{margin:0}
 .practice-panel h2{font-size:1.4375rem;margin:8px 0 14px}
 .practice-panel h3{font-size:1.25rem;margin:24px 0 8px}
 .practice-panel>h3{margin:8px 0 14px}
+/* styles.css comes later and has a phone size of equal weight for `.panel>h3`. */
+.practice-panel.panel>h3{font-size:1.25rem}
 .practice-panel h4{font-size:1.0625rem;margin-bottom:10px}
 .practice-panel h5{font-size:1rem;margin-bottom:10px}
 .practice-panel p{margin:10px 0}

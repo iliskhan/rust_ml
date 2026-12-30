@@ -44,7 +44,7 @@ export function BoundaryDiagnostics(props: Props) {
   return <div className="boundary-diagnostics">
     <details>
       <summary>Порог → ошибки → precision / recall</summary>
-      <p>Карта и матрица используют текущие веса и общий порог τ = {fmt(threshold, 2)}. Нажмите на ячейку матрицы, чтобы выделить её точки; выберите точку, чтобы проверить её также на основной карте.</p>
+      <p>Карта и матрица используют текущие веса и общий порог τ = {fmt(threshold, 2)}. Нажмите на ячейку матрицы, чтобы выделить её точки; выберите точку, чтобы проверить её также на карте в главе 2.</p>
       <label>Выборка матрицы<select value={split} onChange={event => { setSplit(event.target.value as typeof split); setPointIndex(0); }}><option value="validation">Validation · {pointCount(dataset.validation.length)}</option><option value="train">Train · {pointCount(dataset.train.length)}</option></select></label>
       <Range label="Общий порог τ для карты и матрицы" value={threshold} min={.05} max={.95} step={.01} onChange={onThresholdExperiment} />
       <p className="note">Изменение порога здесь ставит обучение на паузу, чтобы сравнивать решения при одних весах.</p>
@@ -74,7 +74,7 @@ export function BoundaryDiagnostics(props: Props) {
       {selected && <p role="status">Выделены {selected}: {pointCount(result.counts[selected])}. <button onClick={() => { matrix.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); setSelected(null); }}>Показать все точки</button></p>}
       <Range label="Точка в матрице, номер в выборке" value={current + 1} min={1} max={result.points.length} step={1} onChange={value => choosePoint(value - 1)} />
       <p className="boundary-point-readout">Точка {boundarySampleId(split, current)}: x₁ = {fmt(point.input[0], 5)}, x₂ = {fmt(point.input[1], 5)}; цель {point.target}; p = {fmt(point.probability, 6)}; p {point.probability >= threshold ? '≥' : '<'} τ → класс {point.predicted}; <strong>{point.outcome}</strong>.</p>
-      <PredictionExperiment question={`Сменим общий порог с ${fmt(threshold, 2)} на ${fmt(nextThreshold, 2)} и поставим обучение на паузу. Что произойдёт с BCE?`} options={['BCE не изменится; решения и precision / recall могут измениться', 'BCE обязательно уменьшится', 'Изменятся веса сети']} run={prediction => {
+      <PredictionExperiment headingLevel={3} question={`Сменим общий порог с ${fmt(threshold, 2)} на ${fmt(nextThreshold, 2)} и поставим обучение на паузу. Что произойдёт с BCE?`} options={['BCE не изменится; решения и precision / recall могут измениться', 'BCE обязательно уменьшится', 'Изменятся веса сети']} run={prediction => {
         const before = boundaryConfusion(params, config, dataset[split], threshold), after = boundaryConfusion(params, config, dataset[split], nextThreshold);
         onThresholdExperiment(nextThreshold);
         return { correct: prediction === 0, before: `${props.source}, шаг ${step}, ${split}, τ=${fmt(threshold, 2)}: ${countText(before)}`, after: `Те же веса и точки, τ=${fmt(nextThreshold, 2)}: ${countText(after)}`, explanation: 'Порог применяется к готовой вероятности. BCE вычисляется из логита и истинной цели, поэтому порог в её формулу не входит. Более высокий порог не увеличивает число положительных решений, более низкий — не уменьшает; precision при этом может измениться в любую сторону.' };

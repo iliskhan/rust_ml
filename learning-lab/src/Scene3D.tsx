@@ -70,7 +70,7 @@ export default function Scene3D({ title, description, axes, axisNames = ['X', 'Y
         onPointerCancel={() => { drag.current = null; }}
         onLostPointerCapture={() => { drag.current = null; }}>
         <title id={`${id}-title`}>{title}</title>
-        <desc id={`${id}-description`}>{description} Ортографическая 3D-проекция. {axes.map((axis, i) => `${axisNames[i]}: ${axis.label}, от ${fmt(axis.min)} до ${fmt(axis.max)}`).join('; ')}. Поворот и масштаб доступны ползунками под сценой.{points.length > 0 && ' Координаты отмеченных точек доступны в таблице.'}</desc>
+        <desc id={`${id}-description`}>{description} Ортографическая 3D-проекция. {axes.map((axis, i) => `${axisNames[i]}: ${axis.label}, от ${fmt(axis.min)} до ${fmt(axis.max)}`).join('; ')}. Поворот и масштаб доступны ползунками под сценой, в строке «Повернуть точнее».{points.length > 0 && ' Координаты отмеченных точек доступны в таблице.'}</desc>
         <defs><clipPath id={`${id}-clip`}><rect width={width} height={height} /></clipPath></defs>
         <g clipPath={`url(#${id}-clip)`}>
           {/* Frame edges precede data so they never masquerade as foreground data. */}
@@ -134,7 +134,7 @@ export default function Scene3D({ title, description, axes, axisNames = ['X', 'Y
       <Range label="Наклон, °" value={camera.pitch} min={-85} max={90} step={1} onChange={pitch => setCamera(current => ({ ...current, pitch }))} />
       <Range label="Масштаб" value={camera.zoom} min={.65} max={1.8} step={.05} onChange={zoom => setCamera(current => ({ ...current, zoom }))} />
     </div></details>
-    <p className="scene3d-note">Мышь: перетаскивайте сцену. На сенсорном экране: движение вбок вращает, вверх и вниз прокручивает страницу. Все настройки доступны с клавиатуры через ползунки.</p>
+    <p className="scene3d-note">Мышь: перетаскивайте сцену. На сенсорном экране: движение вбок вращает, вверх и вниз прокручивает страницу. С клавиатуры: ползунки в строке «Повернуть точнее».</p>
     {camera.zoom > 1 && <p className="scene3d-note">При увеличении часть сцены может выйти за рамку. «Сбросить вид» вернёт её целиком.</p>}
     {geometry.outside > 0 && <p className="scene3d-note">Часть данных выходит за диапазон осей: линии и поверхности отсечены на границах, внешние точки скрыты.</p>}
     {geometry.invalid > 0 && <p className="scene3d-note">Точки с нечисловыми координатами пропущены.</p>}

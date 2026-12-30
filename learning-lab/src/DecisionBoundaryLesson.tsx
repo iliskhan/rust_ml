@@ -11,9 +11,9 @@ const boundaryColor = '#8c411d';
 const probeColor = '#694799';
 const segments = 40;
 
-/** Two cards of the grid .xor-lab: the map with `table` and the threshold, and the free point across both columns. `children` stand between them. */
-export function DecisionBoundaryLesson({ parameters, onPause, table, children }: {
-  parameters: number[]; onPause: () => void; table: ReactNode; children: ReactNode;
+/** Two cards of the grid .xor-lab: the map with the four examples and the threshold, and the free point across both columns. `children` stand between them. */
+export function DecisionBoundaryLesson({ parameters, onPause, children }: {
+  parameters: number[]; onPause: () => void; children: ReactNode;
 }) {
   const id = useId();
   const [threshold, setThreshold] = useState(.5);
@@ -100,9 +100,10 @@ export function DecisionBoundaryLesson({ parameters, onPause, table, children }:
         <span><i className="decision-boundary-line-key" />Граница · p = τ</span>
         <span><i className="decision-boundary-point-key" />Выбранная точка</span>
       </div>
-      <p className="note">Цифры в кружках — цели четырёх обучающих примеров. Нажмите на карту или задайте входы ползунками.</p>
+      <p className="note">Цифры в кружках — цели четырёх обучающих примеров. Нажмите на карту или задайте входы ползунками ниже.</p>
+      <p>Выбранная точка ({fmt(probe[0], 2)}; {fmt(probe[1], 2)}): p = <strong>{fmt(probability, 3)}</strong>, класс <strong>{predictedClass}</strong>.</p>
     </figure>
-    {table}
+    <table className="data-table"><caption>Предсказания четырёх примеров · порог τ = {fmt(threshold, 2)}</caption><thead><tr><th scope="col">Вход</th><th scope="col">Цель</th><th scope="col">p(класс 1)</th><th scope="col">Класс</th></tr></thead><tbody>{corners.map(({ input, target, probability: p }) => <tr key={input.join()}><th scope="row">{input.join('; ')}</th><td>{target}</td><td>{fmt(p, 4)}</td><td>{Number(p >= threshold)} {Number(p >= threshold) === target ? '✓' : '×'}</td></tr>)}</tbody></table>
     <Range label="Порог решения τ" value={threshold} min={.05} max={.95} step={.01} onChange={setThreshold} />
     <p className="note">Поднимите порог: получить класс 1 станет труднее. При равенстве p = τ выбираем класс 1.</p>
     <label className="decision-boundary-check"><input type="checkbox" checked={probabilityColors} onChange={event => setProbabilityColors(event.target.checked)} />Показывать плавный цвет вероятности</label>

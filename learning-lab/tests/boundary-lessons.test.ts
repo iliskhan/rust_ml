@@ -40,11 +40,13 @@ test('the outline of #optimizers and the four chapters of #network name existing
   const headings = networkChapters.map(({ heading }) => page.indexOf(` id="${heading}"`));
   assert.ok(headings.every((place, i) => place > (headings[i - 1] ?? 0)), String(headings));
   for (const id of networkChapters.flatMap(({ places }) => places).filter(place => !place.startsWith('unit.'))) assert.ok(page.includes(` id="${id}"`), id);
-  const places = ['boundary-map-figure', 'boundary-scores', 'boundary-lesson-start', 'boundary-map-notes', 'boundary-threshold'].map(name => lab.search(new RegExp(` (id|className)="${name}"`)));
+  const places = ['boundary-map-figure', 'boundary-legend', 'boundary-scores', 'boundary-threshold', 'boundary-lesson-start', 'boundary-map-notes'].map(name => lab.search(new RegExp(` (id|className)="${name}"`)));
   assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), String(places));
   const jumps = [...read('BoundaryLessons').matchAll(/targetId="([^"]+)"/g)].map(match => match[1]);
   assert.ok(jumps.includes('boundary-threshold'));
-  for (const id of jumps) assert.match(lab, new RegExp(` id="${id}" tabIndex=\\{-1\\}`));
+  // A summary takes the focus itself. A tabindex of -1 on it or on its details would take the fold out of the Tab order.
+  for (const id of jumps) assert.match(lab, new RegExp(` id="${id}" tabIndex=\\{-1\\}|<summary id="${id}">`));
+  assert.doesNotMatch(lab, /<details[^>]*tabIndex/);
 });
 
 test('every part of the boundary lab is on the screen in exactly one chapter, and all of them stay mounted', async () => {
@@ -92,7 +94,7 @@ test('the guided questions are three buttons, a question shows one step, and the
     assert.deepEqual(choice(free), ['Свободный опыт true', 'Зачем скрытый слой? false', 'Порог и обучение false']);
     assert.deepEqual(choice(threshold), ['Свободный опыт false', 'Зачем скрытый слой? false', 'Порог и обучение true']);
     assert.ok(!free.includes('<select') && !free.includes('Дальше'));
-    for (const html of [hidden, threshold]) assert.match(html, /Старый прогноз<\/textarea>.*Назад<.*Шаг 1 из 4<.*Дальше</s);
+    for (const html of [hidden, threshold]) assert.match(html, /Шаг 1 из 4<.*Старый прогноз<\/textarea>.*Назад<.*Дальше</s);
     assert.match(hidden, /Сохраните текущую работу в A\/B или JSON.*Поставить условия образца</s);
     for (const later of ['семь раз', 'Затем «Обучить до шага 700»', 'Объясните наблюдение']) assert.ok(!hidden.includes(later), later);
     assert.match(threshold.replace(/<[^>]+>/g, ''), /Остановите обучение\. Ползунком «Порог решения τ» рядом с картой измените τ\. Снимите результат без изменения весов и пробы\./);

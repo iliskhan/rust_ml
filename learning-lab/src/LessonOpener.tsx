@@ -157,7 +157,7 @@ export function OptimizerOpener() {
   const [path, setPath] = useState([START]);
   const x = path[path.length - 1], { step, next } = downhill(x), arrived = x < .01;
   return <Opener lines={stepLines(x)} before={<p>Кривая: L = x·x. Её градиент здесь равен 2·x.</p>} after={<div className="button-row">
-    <button type="button" className="primary" aria-disabled={arrived} onClick={() => { if (!arrived) setPath([...path, next]); }}>Один шаг</button>
+    <button type="button" className="primary" aria-disabled={arrived} onClick={() => { if (!arrived) setPath([...path, next]); }}>Шаг по кривой</button>
     <button type="button" onClick={() => setPath([START])}>Сначала</button>
   </div>}>
     <svg className="lo-curve" role="img" aria-label={`Кривая L = x·x. Точка стоит над числом ${num(x)}. Стрелка шага ведёт к числу ${num(next)}.`}>

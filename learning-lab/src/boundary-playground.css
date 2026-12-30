@@ -8,7 +8,7 @@
 .boundary-final-snapshot{margin-top:18px;padding-top:16px;border-top:1px solid #cbd8ce;overflow-wrap:anywhere}
 .boundary-final-result{padding:12px;background:#e5efdf;border-radius:6px;margin-top:14px}
 .boundary-data-settings{margin-top:16px}
-.boundary-playground #boundary-lesson-settings,.boundary-playground #boundary-lesson-training,.boundary-playground #boundary-lesson-probe{scroll-margin-top:22px}
+.boundary-playground #boundary-lesson-slots,.boundary-playground #boundary-lesson-settings,.boundary-playground #boundary-lesson-training,.boundary-playground #boundary-lesson-probe{scroll-margin-top:22px}
 .boundary-playground .boundary-save-status{font-size:0.75rem;margin-top:10px;color:#3c614b}
 .boundary-playground .boundary-saved{margin-top:16px;border:1px solid #d8dfd1;border-radius:8px;padding:12px 15px;background:#fbfbf6}
 .boundary-saved>summary{line-height:1.6}
@@ -64,8 +64,7 @@
 .boundary-playground .boundary-reset-help{margin-top:5px;font-size:0.75rem;line-height:1.5}
 .boundary-error{padding:13px 16px;border:1px solid #c06e50;background:#fff0e9;color:#7e3115;border-radius:6px}
 .boundary-experiment-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 28px;margin-top:22px;align-items:start}
-/* Rows 1 and 2 fit the training block and the scores, row 3 ends with the map, row 4 takes the rest. */
-@media(min-width:1001px){.boundary-playground .boundary-run-status{min-height:4.5em}.boundary-experiment-layout{grid-template:repeat(3,auto) 1fr/minmax(0,1.14fr) minmax(0,1fr)}.boundary-map-figure{grid-area:1/1/4}.boundary-map-notes{grid-area:4/1}.boundary-training,.boundary-scores{grid-column:2}.boundary-probe-controls{grid-area:3/2/5}}
+@media(min-width:1001px){.boundary-playground .boundary-run-status{min-height:4.5em}.boundary-experiment-layout{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}.boundary-training,.boundary-scores{grid-column:2}}
 .boundary-map-figure{margin:0}
 .boundary-map-figure figcaption{font-size:0.9375rem;font-weight:600;color:var(--deep);margin-bottom:10px}
 .boundary-map{width:100%;max-width:520px;margin-inline:auto}
@@ -105,7 +104,7 @@
 .boundary-scores h4{margin:0 0 7px;font-size:0.8125rem;font-weight:600;color:var(--deep)}
 .boundary-scores p{font-size:0.75rem;margin:5px 0!important;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .boundary-loss{margin-top:26px;max-width:780px}
-.boundary-loss h3{font-size:1rem;margin:0 0 10px;color:var(--deep)}
+.boundary-loss h3{font-size:1.25rem;margin:0 0 10px;color:var(--deep)}
 .boundary-playground details>summary{font-weight:600}
 .boundary-playground .formula{margin-top:15px}
 .boundary-playground .boundary-xor-note{padding-top:15px;border-top:1px solid #dce1d6;color:#53624d;font-size:0.8125rem}
@@ -116,7 +115,6 @@
 @media(max-width:380px){.boundary-settings{grid-template-columns:1fr}.boundary-training .button-row button{flex-basis:42%}}
 /* #network has a bar of chapters and no row «В этом уроке», so a heading stops at the top of the window. */
 [data-lesson=network] :is(.lesson-anchor,#network-representations,#boundary-lesson-diagnostics){scroll-margin-top:calc(var(--bar-1) + 1rem)}
-.chapter-shelf{margin:var(--s5) 0 var(--s3)}
 /* The first block of a card needs no line and no space above it. */
 .boundary-playground>.boundary-diagnostics{margin-top:0}
 :is(.boundary-playground>.hidden-representations,.boundary-playground>.boundary-diagnostics>details:first-child){margin-top:0;padding-top:0;border-top:0}

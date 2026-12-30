@@ -25,7 +25,7 @@ test('the openers repeat the numbers of the lesson texts, and the side of a squa
     assert.equal(downhill(first).next, 1.28);
     assert.equal(stepLines(2).join(' '), 'Число 2, градиент 4. Шаг: 0,1 · 4 = 0,4. Новое число: 1,6.');
     assert.equal(stepLines(first).join(' '), 'Число 1,6, градиент 3,2. Шаг: 0,1 · 3,2 = 0,32. Новое число: 1,28.');
-    // The path of the button «Один шаг»: every printed line can be recomputed from the printed numbers.
+    // The path of the button «Шаг по кривой»: every printed line can be recomputed from the printed numbers.
     const read = (text: string) => Number(text.replace(',', '.').replace(/\.$/, ''));
     let x = 2, presses = 0;
     for (; x >= .01; x = downhill(x).next, presses++) {
