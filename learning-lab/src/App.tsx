@@ -81,7 +81,7 @@ function routePlace(lessonId: string) {
   const between = steps.findIndex((step, i) => i > mine[0] && i < next && !step.lesson), concept = steps[between]?.concept;
   return {
     line: `Маршрут «${studyRoutes.find(route => route.id === id)!.label}»: ${mine.length === 1 ? `шаг ${last + 1}` : `шаги ${last - mine[0] < mine.length ? `${mine[0] + 1}–${last + 1}` : new Intl.ListFormat('ru').format(mine.map(i => String(i + 1)))}`} из ${steps.length}`,
-    label: step ? 'Следующий шаг маршрута' : 'Это последний шаг маршрута',
+    label: step ? 'Следующий шаг маршрута' : mine.length > 1 ? 'Маршрут заканчивается в этом уроке' : 'Это последний шаг маршрута',
     concept: concept ? { id: concept, title: `Шаг ${between + 1}: ${getConcept(concept)!.title.split(':')[0].toLowerCase()}` } : undefined,
     next: step && { href: step.chapter ? explanationHref(step.lesson!, step.chapter) : `#${step.lesson}`, title: lessonTitle(step.lesson!) },
   };
@@ -226,7 +226,7 @@ function LearningShell() {
   return <>
     <a className="skip-link" href="#content" onClick={e => { e.preventDefault(); main.current?.focus(); }}>Перейти к уроку</a>
     <header className="site-header"><a className="brand" href="#map" aria-label="RustML: начало"><span className="brand-mark">r<span>·</span></span><span>RustML<small>Лаборатория нейросетей</small></span></a><span className="header-note">Сначала понять. Затем посчитать.</span><div className="header-actions"><ConceptSearch open={searchOpen} onOpenChange={setSearchOpen} lessonId={lesson.id} /><a className="header-link" href="#sources">Источники</a></div></header>
-    <div className="app-layout"><aside className="sidebar" onKeyDown={event => { if (event.key === 'Escape' && navOpen) closeNav(); }} onClick={event => { if (event.target === event.currentTarget) closeNav(); }} onBlur={event => { if (main.current?.contains(event.relatedTarget)) setNavOpen(false); }}><button ref={navButton} type="button" className="mobile-lesson-nav" aria-expanded={navOpen} aria-controls="lesson-nav" onClick={() => setNavOpen(open => !open)}>Разделы: {info.title}<span aria-hidden="true">{navOpen ? '▴' : '▾'}</span></button><nav id="lesson-nav" className={`desktop-lesson-nav${navOpen ? ' open' : ''}`} aria-label="Уроки">{lessonGroups.map((group, i) => {
+    <div className="app-layout"><aside className="sidebar" onKeyDown={event => { if (event.key === 'Escape' && navOpen) closeNav(); }} onClick={event => { if (event.target === event.currentTarget) closeNav(); }}><button ref={navButton} type="button" className="mobile-lesson-nav" aria-expanded={navOpen} aria-controls="lesson-nav" onClick={() => setNavOpen(open => !open)}>Разделы: {info.title}<span aria-hidden="true">{navOpen ? '▴' : '▾'}</span></button><nav id="lesson-nav" className={`desktop-lesson-nav${navOpen ? ' open' : ''}`} aria-label="Уроки">{lessonGroups.map((group, i) => {
       const links = lessonList.filter(item => item.group === group).map(l => <a key={l.id} href={`#${l.id}`} aria-current={lesson.id === l.id ? 'page' : undefined} onClick={event => {
         closeNav();
         // The page would not change, but the address would lose its open chapter and the history would get one more entry.
@@ -236,7 +236,7 @@ function LearningShell() {
       return i < 2 ? <div className="nav-group" key={group}><p className="nav-group-title">{group}</p>{links}</div>
         : <details className="nav-group" key={`${group}/${info.group}`} open={group === info.group}><summary className="nav-group-title">{group} · {links.length}</summary>{links}</details>;
     })}</nav></aside>
-    <main id="content" className="main-content" ref={main} tabIndex={-1}>
+    <main id="content" className="main-content" ref={main} tabIndex={-1} onFocus={() => setNavOpen(false)}>
       {index > 0 && <div className="lesson-header"><LessonPicture id={lesson.id} /><span className="eyebrow">{info.group}</span><h1 tabIndex={-1}>{info.title}</h1><p className="lesson-subtitle">{info.hint}</p>
         {place && <p className="lesson-route">{place.line}</p>}
         {(info.need || info.gain) && <details className="lesson-meta" key={lesson.id}><summary>Что нужно знать и чему научитесь{info.level && ` · ${info.level}`}</summary><dl><dt>Нужно знать</dt><dd>{info.need}</dd><dt>Научитесь</dt><dd>{info.gain}</dd>{topics > 0 && <><dt>В уроке</dt><dd>{topics} {plural(topics, 'тема', 'темы', 'тем')} с практикой</dd></>}</dl></details>}

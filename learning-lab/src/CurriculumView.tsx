@@ -33,22 +33,26 @@ export function CurriculumView() {
     const text = factLine(id, last, ownerId);
     return text && <p className="route-fact">{text}</p>;
   };
-  /** A step has a number and the name of its section, with the chapter where it has a name. A topic outside the order keeps its own name. */
-  const row = (topic: CurriculumTopic, number?: number) => <li key={topic.id} className="route-row">
+  /** A step has a number and the name of its section. Steps of one section, like topics outside the order, keep their own names. */
+  const row = (topic: CurriculumTopic, number?: number) => {
+    const sameSection = number && topic.lesson ? steps.filter(step => step.lesson === topic.lesson) : [], shared = sameSection.length > 1;
+    return <li key={topic.id} className="route-row">
     {number && <span className="route-number">{number}</span>}
-    <h3>{!number ? topic.title : topic.lesson ? placeTitle(topic.lesson, topic.chapter) : conceptName(topic.concept!)}</h3><p>{topic.summary}</p>
+    <h3>{!number || shared ? topic.title : topic.lesson ? placeTitle(topic.lesson, topic.chapter) : conceptName(topic.concept!)}</h3><p>{topic.summary}</p>
     {route === 'beyond' && <p className="route-need"><strong>Нужно знать перед уроком:</strong> {lessonList.find(lesson => lesson.id === topic.lesson)!.need}</p>}
-    {number && topic.lesson && facts(topic.lesson, topic === here ? place : null)}
+    {shared && <p>Раздел «{placeTitle(topic.lesson!, topic.chapter)}»</p>}
+    {(topic === sameSection[0] || topic === here) && facts(topic.lesson!, topic === here ? place : null)}
     {topic.lesson ? <a className="curriculum-open" href={topicHref(topic)} title={topic.lessonLabel} onClick={event => { if (number) follow(); openExplanation(event); }}>Открыть<span className="visually-hidden">: {topic.title}</span></a>
       : <div className="curriculum-open" onClick={number ? follow : undefined}><ConceptLink concept={topic.concept!}>Открыть<span className="visually-hidden">: {topic.title}</span></ConceptLink></div>}
     <details><summary>Подробнее<span className="visually-hidden">: {topic.title}</span></summary>
-      {number && <p><strong>{topic.title}</strong></p>}
+      {number && !shared && <p><strong>{topic.title}</strong></p>}
       <p><strong>Попробуйте.</strong> {topic.example}</p>
       <div className="curriculum-concept-links">{topic.concepts.map(id => <ConceptLink key={id} concept={id}>{conceptName(id)}</ConceptLink>)}</div>
       <p><strong>Что здесь упрощено.</strong> {topic.limit}</p>
       {topic.source && <p><a href={topic.source.url} target="_blank" rel="noreferrer">{topic.source.title} ↗</a></p>}
     </details>
   </li>;
+  };
   const rows = (list: CurriculumTopic[]) => <ul className="route-rows">{list.map(topic => row(topic))}</ul>;
   return <div className="curriculum-view">
     <section className="curriculum-route-selector" aria-label="Выбор учебного маршрута"><div className="button-row">{studyRoutes.map(item => <button key={item.id} aria-pressed={route === item.id} onClick={() => setRoute(item.id)}>{item.label}</button>)}</div>

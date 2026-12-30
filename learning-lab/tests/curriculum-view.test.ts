@@ -5,7 +5,6 @@ import { createElement as h, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer, type ViteDevServer } from 'vite';
 import { curriculum, routeSteps, topicsForRoute, type StudyRoute } from '../src/curriculum.ts';
-import { placeTitle } from '../src/lesson-routing.ts';
 import { lessonList, lessonTitle } from '../src/lessonList.ts';
 
 type Item = { type: unknown; props: Record<string, any> };
@@ -44,19 +43,24 @@ function render(route?: StudyRoute, records: Record<string, string> = {}) {
 const click = (item: Item) => item.props.onClick({ button: 0, preventDefault() {}, currentTarget: { hash: item.props.href } });
 const title = (id: string) => curriculum.find(topic => topic.id === id)!.title;
 /** The rows of the ordered list: number, name, text and fact. */
-const stepRows = (html: string) => [...html.match(/<ol class="route-rows">(.*?)<\/ol>/s)![1].matchAll(/<li class="route-row"><span class="route-number">(\d)<\/span><h3>(.*?)<\/h3><p>(.*?)<\/p>(?:<p class="route-fact">(.*?)<\/p>)?/g)].map(match => match.slice(1));
+const stepRows = (html: string) => [...html.match(/<ol class="route-rows">(.*?)<\/ol>/s)![1].matchAll(/<li class="route-row"><span class="route-number">(\d)<\/span><h3>(.*?)<\/h3><p>(.*?)<\/p>(?:<p>Раздел «.*?»<\/p>)?(?:<p class="route-fact">(.*?)<\/p>)?/g)].map(match => match.slice(1));
 
 test('without a stored route the page shows the nine steps from zero, in order, and maths only on demand', () => {
   const { html } = render();
   const steps = html.match(/<ol class="route-rows">(.*?)<\/ol>/s)![1];
-  assert.deepEqual(stepRows(html), routeSteps('beginner').map((topic, i) => [String(i + 1), topic.lesson ? placeTitle(topic.lesson, topic.chapter) : 'Переобучение', topic.summary, undefined]), 'names of the menu, and no fact without records');
-  assert.deepEqual([4, 5, 7].map(i => stepRows(html)[i]![1]), ['Сеть целиком — XOR по шагам', 'Сеть целиком — Граница на своих данных', 'Сеть целиком — Честная проверка'], 'three steps in one section have three names');
+  assert.deepEqual(stepRows(html), routeSteps('beginner').map((topic, i) => [String(i + 1), topic.lesson === 'network' ? topic.title : topic.lesson ? lessonTitle(topic.lesson) : 'Переобучение', topic.summary, undefined]), 'names of the menu, and no fact without records');
+  assert.match(html, /<h3>Метрики, утечки и сдвиг данных<\/h3><p>[^<]*<\/p><p>Раздел «Сеть целиком — Честная проверка»<\/p>/);
   assert.match(html, /<div class="route-row"><h3>Первые шаги<\/h3>.*<a class="route-start-link" href="#start">Открыть.*<ol class="route-rows">/s);
   for (const topic of routeSteps('beginner')) assert.ok(steps.includes(`<strong>Попробуйте.</strong> ${topic.example}`) && steps.includes(`<strong>Что здесь упрощено.</strong> ${topic.limit}`), topic.id);
   const maths = html.match(/<details><summary>Математика по требованию<\/summary>(.*)<\/details><\/section>/s)![1];
   for (const id of ['numbers-shapes', 'calculus', 'probability-language']) assert.ok(maths.includes(title(id)) && !steps.includes(title(id)), id);
   assert.doesNotMatch(html, /По выбору|Нужно до начала/);
   assert.equal(stored.size, 0, 'looking at the page is not a choice');
+  for (const route of ['beginner', 'training', 'transformer'] as const) {
+    const names = stepRows(render(route).html).map(row => row[1]);
+    assert.equal(names.length, routeSteps(route).length);
+    assert.equal(new Set(names).size, names.length, `every step of «${route}» has its own name`);
+  }
 });
 
 test('a tab only shows a route; the button under the tabs stores it', () => {
@@ -74,7 +78,7 @@ test('a tab only shows a route; the button under the tabs stores it', () => {
 
 test('the steps carry the facts of the home page, and only one step is the last place', () => {
   const facts = (place: string) => stepRows(render('beginner', { 'rustml-last-lesson': place, 'rustml-opened-v1': '["loss","network"]' }).html).map(row => row[3]);
-  assert.deepEqual(facts('#network?topic=unit.network.diagnostics'), [undefined, 'открыт', undefined, undefined, 'открыт', 'открыт', undefined, 'вы остановились здесь', undefined]);
+  assert.deepEqual(facts('#network?topic=unit.network.diagnostics'), [undefined, 'открыт', undefined, undefined, 'открыт', undefined, undefined, 'вы остановились здесь', undefined]);
   assert.equal(facts('#network?topic=unit.network.boundary')[5], 'вы остановились здесь', 'the button of the second chapter writes another topic of it than the step');
   assert.deepEqual(facts('#network')[4], 'вы остановились здесь', 'the first step of the section when the address names no step');
   assert.match(render(undefined, { 'rustml-last-lesson': '#start?topic=m3' }).html, /<h3>Первые шаги<\/h3><p>[^<]*<\/p><p class="route-fact">вы остановились здесь<\/p>/);

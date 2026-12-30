@@ -72,7 +72,7 @@ test('a lesson shows its place on the chosen route, and one card leads out of it
     assert.deepEqual([last.line, last.label, last.next, last.back], ['Маршрут «Начать с нуля»: шаг 9 из 9', 'Это последний шаг маршрута', undefined, true]);
     assert.equal(page('#transformer', 'transformer').next, href(routeSteps('transformer')[5]!));
     const advanced = page('#advanced', 'transformer');
-    assert.deepEqual([advanced.line, advanced.label, advanced.next], ['Маршрут «Дойти до Transformer»: шаги 7–8 из 8', 'Это последний шаг маршрута', undefined]);
+    assert.deepEqual([advanced.line, advanced.label, advanced.next], ['Маршрут «Дойти до Transformer»: шаги 7–8 из 8', 'Маршрут заканчивается в этом уроке', undefined]);
 
     for (const { id } of studyRoutes) {
       const steps = routeSteps(id as StudyRoute).filter(step => step.lesson);
