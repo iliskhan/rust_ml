@@ -4,6 +4,10 @@ updates:
     directory: /learning-lab
     schedule:
       interval: weekly
+    # The project runs on Node 24, so its types stay on 24 until Node itself moves.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
