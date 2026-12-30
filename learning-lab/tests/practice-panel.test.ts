@@ -729,9 +729,10 @@ test('the exact requirements stand right above the editor, and only when the sta
   const id = 'unit.neuron.dense.guided', { prompt } = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!
   const inside = (root: Root, tree: unknown) => all({ ...root, tree } as Root, node => ['h4', 'h5', 'p', 'textarea'].includes(node.type)).map(node => node.type === 'textarea' ? 'editor' : text(node))
   const statement = (root: Root) => all(root, node => node.props.className === 'practice-statement')[0]
-  const whole = show(id); assert.ok(inside(whole, statement(whole)).includes(prompt)); assert.doesNotMatch(text(whole.tree), /Точные требования/); whole.unmount()
-  page.practiceTaskParts = () => ({ task: 'Сложите числа.', contract: 'Длина 1–64.' })
   try {
+    page.practiceTaskParts = ({ prompt }: PracticeExercise) => ({ task: prompt, contract: '' })
+    const whole = show(id); assert.ok(inside(whole, statement(whole)).includes(prompt)); assert.doesNotMatch(text(whole.tree), /Точные требования/); whole.unmount()
+    page.practiceTaskParts = () => ({ task: 'Сложите числа.', contract: 'Длина 1–64.' })
     const root = show(id), above = inside(root, code(root)), editor = above.indexOf('editor')
     assert.ok(inside(root, statement(root)).includes('Сложите числа.')); assert.ok(!text(statement(root)).includes('Длина 1–64.'))
     assert.deepEqual(above.slice(editor - 2, editor), ['Точные требования к коду', 'Длина 1–64.'])
