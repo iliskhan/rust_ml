@@ -2,20 +2,14 @@
 .transformer-course *, .transformer-course *::before, .transformer-course *::after { box-sizing: border-box; }
 .transformer-course h4 { margin: 0 0 .8rem; font-size: 1.12rem; line-height: 1.35; }
 .transformer-course p { line-height: 1.7; }
-.transformer-course button, .transformer-course input, .transformer-course select { font: inherit; }
+/* The controls of ChapterShell look the same in every course, so the rules for the labs skip them. */
+.transformer-course :is(button, input, select):not(:where(.chapter-tabs *, .chapter-list *, .chapter-actions *, .practice-closed *)) { font: inherit; }
 .transformer-course button { cursor: pointer; }
 .transformer-course button:disabled, .transformer-course button[aria-disabled="true"] { cursor: default; opacity: .45; }
 .transformer-course label:has(> select) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-block: .9rem; }
-.transformer-course select { max-width: 100%; padding: .55rem; border: 1px solid var(--field-border); border-radius: .5rem; background: var(--panel, #fff); color: inherit; }
+.transformer-course select:not(:where(.chapter-list *)) { max-width: 100%; padding: .55rem; border: 1px solid var(--field-border); border-radius: .5rem; background: var(--panel, #fff); color: inherit; }
 .tc-course-intro { max-width: 80ch; font-size: .94rem; }
-.tc-chapters { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .85rem; }
-.tc-chapters button { display: inline-flex; align-items: center; gap: .4rem; text-align: left; padding: .4rem .65rem; min-width: 0; border: 1px solid var(--tc-border); border-radius: .45rem; background: transparent; color: inherit; font-size: .82rem; }
-.tc-chapters button span { color: var(--tc-accent); font-variant-numeric: tabular-nums; }
-.tc-chapters button[aria-pressed="true"] { border-color: var(--tc-accent); box-shadow: inset 0 0 0 1px var(--tc-accent); background: var(--tc-soft); color: var(--tc-ink); }
-.transformer-course .tc-mobile-navigation { display: none; }
-.tc-chapter-heading { margin-block: 1.1rem .6rem; }
-.tc-chapter-heading > span { font-size: .85rem; color: var(--tc-accent); }
-.tc-chapter-heading h2 { font-size: clamp(1.25rem, 2vw, 1.55rem); margin-block: .25rem; scroll-margin-top: 1rem; }
+@media (min-width: 640px) { .transformer-course .chapter-list { display: none; } }
 .tc-idea { max-width: 82ch; font-size: 1.08rem; }
 .tc-prompt { border-left: 3px solid var(--tc-accent); background: var(--tc-soft); color: var(--tc-ink); padding: .9rem 1rem; border-radius: 0 .6rem .6rem 0; }
 .tc-columns { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; margin-block: 1.2rem; }
@@ -48,9 +42,8 @@
 .tc-probability-selected { outline: 2px solid var(--tc-accent); border-radius: .4rem; }
 .tc-bar-track { height: 1.1rem; background: #82949620; border-radius: .25rem; overflow: hidden; }
 .tc-bar-fill { min-height: 100%; background: var(--tc-accent); border-radius: .25rem; }
-.tc-step-actions, .tc-chapter-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
+.tc-step-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
 .tc-step-actions > span { font-size: .85rem; }
-.tc-chapter-actions { padding-block: 1rem; border-top: 1px solid var(--tc-border); margin-top: 2rem; }
 .tc-mixing { display: grid; gap: .6rem; margin-block: 1rem; }
 .tc-mix-row { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid var(--tc-border); font-size: .88rem; }
 .tc-token { display: inline-block; padding: .3rem .6rem; border: 1px solid var(--tc-border); border-radius: .4rem; background: var(--tc-soft); color: var(--tc-ink); }
@@ -84,19 +77,13 @@
 .tc-sources { font-size: .9rem; }
 .tc-sources li { margin-block: .5rem; }
 @media (max-width: 850px) { .tc-columns { grid-template-columns: 1fr; } }
-@media (max-width: 600px) {
-  .tc-chapters { display: none; }
-  .transformer-course .tc-mobile-navigation { display: grid; gap: .35rem; margin-block: .8rem; }
-  .tc-mobile-navigation select { width: 100%; min-width: 0; }
-  .tc-chapter-heading { margin-top: .85rem; }
-}
 @media (max-width: 480px) { .tc-rope text { font-size: 16px; } }
 @media (max-width: 560px) {
   .tc-head-routes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tc-token-selects { grid-template-columns: 1fr; }
   .tc-token-selects label:has(> select) { margin-block: .25rem; }
   .tc-stat-pair { grid-template-columns: 1fr; }
-  .tc-step-actions button, .tc-chapter-actions button { font-size: .85rem; }
+  .tc-step-actions button { font-size: .85rem; }
   .tc-matrix { font-size: .78rem; }
   .tc-matrix th, .tc-matrix td { padding: .35rem; }
 }
