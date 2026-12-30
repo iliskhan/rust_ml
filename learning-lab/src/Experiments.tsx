@@ -243,7 +243,7 @@ export function NetworkLesson() {
     </div></LearningActivity>
     <h2 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1} hidden={chapter !== 1}>2. {networkChapters[1].title}</h2>
     <Suspense fallback={<section className="panel" hidden={chapter === 0}><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground chapter={chapter} /></Suspense>
-    {chapter < networkChapters.length - 1 && <div className="vg-chapter-actions button-row" data-more-chapters><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
+    {chapter < networkChapters.length - 1 && <div className="button-row" data-more-chapters><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
     <section className="panel lesson-summary" hidden={chapter !== networkChapters.length - 1}>
       <h2 id="network-summary" className="lesson-anchor" tabIndex={-1} style={{ fontSize: 'var(--t4)', lineHeight: 1.4, marginBottom: 14 }}>Итог урока</h2>
       <ul>

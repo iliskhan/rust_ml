@@ -6,7 +6,7 @@
 :is(.gnn-course, .rl-course) .gr-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; margin-block: 1.2rem; }
 :is(.gnn-course, .rl-course) .gr-columns > * { min-width: 0; }
 :is(.gnn-course, .rl-course) .panel:not(.practice-closed) { padding: clamp(.8rem, 1.7vw, 1.4rem); }
-:is(.gnn-course, .rl-course) .panel h3 { font-size: 1.08rem; }
+:is(.gnn-course, .rl-course) .panel:not(.practice-closed, .practice-panel) h3 { font-size: 1.08rem; }
 :is(.gnn-course, .rl-course) .panel label:has(> select) { margin-block: .75rem; }
 :is(.gnn-course, .rl-course) .range-control { margin-block: .8rem; }
 :is(.gnn-course, .rl-course) .gr-check { display: flex; flex-direction: row; align-items: center; gap: .6rem; margin-block: .8rem; }

@@ -80,13 +80,11 @@ const index = concepts.map(concept => searchEntry(concept, [
   `${concept.example} ${concept.observe} ${concept.formal} ${concept.limits}`,
 ]));
 
-export const searchConcepts = (query: string) => searchEntries(query, index);
-
 export type SearchHit = { kind: 'lesson' | 'chapter' | 'concept'; id: string; title: string; href?: string; conceptId?: string; note: string };
 
 /** Other common words for a lesson or a chapter, by the id of its hit. */
 const placeAliases: Record<string, string> = {
-  neuron: 'neuron вес',
+  neuron: 'neuron вес смещение bias',
   loss: 'loss лосс ошибка потеря',
   backprop: 'backprop backpropagation бэкпроп бекпроп',
   optimizers: 'sgd adam адам momentum',
@@ -119,7 +117,7 @@ const namedChapters = [
 const mainName = (title: string) => title.split(':')[0];
 const conceptHit = ({ id, title, idea }: typeof concepts[number]): SearchHit => ({ kind: 'concept', id, title: mainName(title), conceptId: id, note: idea });
 const chapterHit = (id: string, title: string, lesson: string, chapter: string): SearchHit =>
-  ({ kind: 'chapter', id, title, href: explanationHref(lesson, chapter), note: `Глава урока «${lessonTitle(lesson)}»` });
+  ({ kind: 'chapter', id, title, href: explanationHref(lesson, chapter), note: `${lesson === 'advanced' || lesson === 'frontiers' ? 'Опыт' : 'Глава'} урока «${lessonTitle(lesson)}»` });
 const named = (hit: SearchHit, title: string, names = '', text: string[] = []) => ({ hit, names: [mainName(title), names], text: [title, ...text] });
 
 const targets = [

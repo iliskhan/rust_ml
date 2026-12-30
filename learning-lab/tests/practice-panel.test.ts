@@ -842,6 +842,8 @@ test('answers that storage refused count until the page is closed', async () => 
       assert.match(summary(freed), /Вопросы: 0 из 3 с первой попытки/, 'the count agrees with the message'); freed.unmount()
       const again = show(exercises[1].id); await answerWith(again, exercises[1].id, true)
       assert.match(text(quiz(again)), /✓ Верно(?! с)/, 'a stored answer after refused ones is the fourth, not the first'); again.unmount()
+      const view = mount({ type: Progress, key: null, props: {} })
+      assert.match(text(view.tree), /(✓ответ верный){3}/, '«Мой прогресс» has the marks of the exercise buttons'); view.unmount()
     } finally { full = false; storage.getItem = getItem }
   }
 })
@@ -923,7 +925,8 @@ test('an empty course does not hide that other courses have records', async () =
 })
 
 test('the progress view lists started topics, newest first, and folds the rest', async () => {
-  const opened: object[] = [], openProgress = () => mount({ type: Progress, key: null, props: { onOpenExercise: (next: object) => opened.push(next) } })
+  // An account of its own: earlier tests left refused answers of the guest.
+  const ownerId = 'reader', opened: object[] = [], openProgress = () => mount({ type: Progress, key: null, props: { ownerId, onOpenExercise: (next: object) => opened.push(next) } })
   const empty = openProgress()
   assert.match(text(empty.tree), /Записей о практике пока нет\. Откройте любую тему: порядок свободный\./); assert.deepEqual(topicRows(empty), [])
   const toggle = button(empty, 'Показать все 136 тем')
@@ -931,7 +934,7 @@ test('the progress view lists started topics, newest first, and folds the rest',
   assert.equal(topicRows(empty).length, 136); assert.ok(button(empty, 'Скрыть все 136 тем').props['aria-expanded'])
   empty.unmount()
 
-  const put = (exerciseId: string, language: string, record: object) => values.set(practiceStorageKey({ releaseId: practiceRelease, exerciseId, language: language as 'rust' }), JSON.stringify({ ...work, ...record }))
+  const put = (exerciseId: string, language: string, record: object) => values.set(practiceStorageKey({ releaseId: practiceRelease, ownerId, exerciseId, language: language as 'rust' }), JSON.stringify({ ...work, ...record }))
   put(affine.exercises[0].id, 'python', { history: [{ answer: 0, correct: false, at: '2026-12-01T08:00:00.000Z', draftRevision: 0 }, { answer: 1, correct: true, at, draftRevision: 0 }] })
   put('unit.loss.mse.guided', 'rust', { draft: { code: 'mine', revision: 1, updatedAt: '2026-12-26T08:00:00.000Z' }, help: [{ kind: 'hint-0', openedAt: at }] })
   const root = openProgress()
@@ -939,7 +942,7 @@ test('the progress view lists started topics, newest first, and folds the rest',
   assert.match(text(root.tree), /Вопросы: 0 из 1 отвеченных верно с первой попытки\.Python: темы с кодом — 0; помощь открывалась в 0 заданиях\.Rust: темы с кодом — 1; помощь открывалась в 1 задании\.«/)
   assert.ok(button(root, 'Показать не начатые темы: 134')); assert.doesNotMatch(text(root.tree), /[Сс]амопроверк|%/)
   all(root, node => node.type === 'li')[0].props.children.at(-1).props.onClick()
-  assert.deepEqual(opened, [{ topicId: 'unit.loss.mse', scope: { releaseId: practiceRelease, exerciseId: 'unit.loss.mse.guided', language: 'rust', ownerId: undefined } }], 'the button opens the language that holds the work')
+  assert.deepEqual(opened, [{ topicId: 'unit.loss.mse', scope: { releaseId: practiceRelease, exerciseId: 'unit.loss.mse.guided', language: 'rust', ownerId } }], 'the button opens the language that holds the work')
   root.unmount()
 
   const blocked = mount({ type: Progress, key: null, props: { store: new LocalPracticeStore({ getItem() { throw new Error('blocked') }, setItem() {} }) } })
@@ -987,8 +990,9 @@ test('the review asks three met questions, stores one answer for each and takes 
   await press('Начать'); assert.equal(title(), 'Вопрос 1 из 3 · Взвешенная сумма и bias'); assert.equal(root.focused, 'h3')
   assert.ok(!button(root, 'К объяснению') && !all(root, node => node.type === 'a').length)
   assert.doesNotMatch(text(root.tree), /Вы уже отвечали:/)
-  await answerWith(root, met[0], false); await answerWith(root, met[0], true)
-  assert.match(text(quiz(root)), /✓ Верно(?! с)/); assert.ok(all(root, node => node.type === 'a').length)
+  await answerWith(root, met[0], false)
+  await answerWith(root, met[0], true)
+  assert.match(text(quiz(root)), /✓ Верно(?! с)/); assert.equal(all(root, node => node.type === 'a').length, 1)
   assert.deepEqual(store().read(scopeOf(met[0])).history.map(entry => entry.correct), [true, false, true], 'the first answer stays the first')
   await press('Следующий вопрос →'); assert.equal(root.focused, 'h3'); await press('Пропустить вопрос →')
   await answerWith(root, met[2], true); await press('Закончить повторение')
@@ -1007,7 +1011,7 @@ test('the review asks three met questions, stores one answer for each and takes 
   assert.match(text(read.tree), /Сразу верно: 0 из 1\..+ — к объяснениюНачать ещё раз$/, 'an explanation opened without an answer is not a skip'); read.unmount()
   put(met[0], 4); put(met[2], 5); values.set(practiceStorageKey(scopeOf(met[1])), JSON.stringify({ ...work, history: [{ answer: 1, correct: false, at: day(1), draftRevision: 0 }] }))
   full = true
-  for (const [right, said] of [[false, /Снова не совпало/], [true, /Верно с 3-й попытки/]] as const) {
+  for (const [right, said] of [[false, /Снова не совпало.*выберите снова: К объяснению/], [true, /Верно с 3-й попытки/]] as const) {
     const round = openReview(); button(round, 'Начать').props.onClick(); await settle(round)
     await answerWith(round, met[1], right); assert.match(text(quiz(round)), said, 'a refused answer of an earlier round counts'); round.unmount()
   }

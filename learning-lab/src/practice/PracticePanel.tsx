@@ -6,7 +6,7 @@ import './practice.css'
 import type { CloudAttempt } from './cloud'
 import type { GradeCode } from './grading'
 import { hideExamplesUntilQuiz, taskParts } from './practice-overlays'
-import { countFirstTries, helpNames, knownAnswers, readTopicWork, recordAnswer, type ExerciseWork } from './progress/learning-progress'
+import { countFirstTries, helpNames, knownAnswers, lastAnswer, readTopicWork, recordAnswer } from './progress/learning-progress'
 import { ExplanationLink, QuizQuestion, shownValue } from './QuizQuestion'
 
 const languageLabels: Record<PracticeLanguage, string> = { python: 'Python', javascript: 'JavaScript', rust: 'Rust' }
@@ -50,8 +50,6 @@ const marks = { right: ['✓ ', 'Совпало', 'feedback-correct'], wrong: ['
 const ordinals = ['первое', 'второе', 'третье', 'четвёртое', 'пятое', 'шестое']
 /** What the published exercise is in its topic; its own title stays the heading below. */
 const exerciseKind = (topic: PracticeTopic, exercise: PracticeExercise) => exercise === topic.exercises[0] ? 'С разбором' : exercise.evidenceScope === 'repeat' ? 'Повторение' : sameFunctionAsFirst(topic, exercise) ? 'Новый пример' : 'Новая функция'
-/** Whether the last answer was right, as in «Мой прогресс». An unreadable record may hide a later one. */
-const lastAnswer = ({ scope, answers, unreadable }: ExerciseWork) => unreadable ? undefined : knownAnswers(scope, answers).at(-1)
 const blankRecord = (): LocalPracticeRecord => ({ version: 1, draft: null, help: [], history: [] })
 const prerequisiteTitle = (key: string) => practiceTopics.find(topic => topic.id === key)?.title ?? getConcept(key.replace(/^concept\./, ''))?.title ?? ({ 'concept.chain-rule': 'Правило цепочки', 'concept.partial-derivative': 'Частная производная' } as Record<string, string>)[key] ?? 'Основание из объяснения темы'
 
@@ -115,7 +113,8 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
     <details>
       <summary>Настройки практики</summary>
       <p className="note">Основной маршрут: {languageLabels[primary]}. Работа на других языках сохраняется отдельно. Смена языка открывает его собственный черновик.</p>
-      <div className="button-row"><button type="button" disabled={language === primary || saving} onClick={async () => {
+      <div className="button-row"><button type="button" aria-disabled={language === primary || saving} onClick={async () => {
+        if (language === primary || saving) return
         setSaving(true)
         try {
           await store.setPrimaryLanguage(practiceRelease, language, ownerId); setPrimary(language); window.dispatchEvent(new Event('rustml-practice-language'))

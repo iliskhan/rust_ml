@@ -51,6 +51,8 @@ section.practice-closed>.button-row{margin:0}
 .practice-code+.practice-save:empty{min-height:0}
 .practice-notice,.practice-conflict{background:#fff4e5;border:1px solid #cfa971;border-radius:8px;padding:14px;color:#73400f}
 .practice-panel button:is(:disabled,[aria-disabled=true]){opacity:.62;cursor:not-allowed}
+/* The opacity would fade the focus ring too. */
+.practice-panel button[aria-disabled=true]:focus-visible{opacity:1;color:var(--muted)}
 .practice-help ol{list-style:none;margin:0;padding:0}
 .practice-help li{margin:10px 0}
 .practice-quiz{min-width:0;padding:18px;border:1px solid var(--line);border-radius:9px;margin:20px 0}

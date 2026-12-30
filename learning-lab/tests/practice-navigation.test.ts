@@ -27,6 +27,15 @@ test('search treats е and ё as one letter, in the query and in the titles', ()
   }
 })
 
+test('a word that no title contains is looked up in the search of the textbook', () => {
+  const ids = (query: string) => findPracticeTopics(practiceTopics, query, practiceLessonLabels).map(row => row.topic.id)
+  assert.equal(ids('внимание')[0], 'unit.transformer.attention')
+  assert.equal(ids('свёртка')[0], 'unit.architecture.cnn')
+  assert.ok(ids('смещение').some(id => id.startsWith('unit.neuron.')))
+  assert.equal(new Set(ids('внимание')).size, ids('внимание').length)
+  assert.deepEqual(ids('погода в москве'), [])
+})
+
 test('the former lesson names still find their topics, and what they find stands first', () => {
   const ids = (query: string, ...names: Record<string, string>[]) => findPracticeTopics(practiceTopics, query, ...names).map(row => row.topic.id)
   const found = (query: string) => ids(query, formerPracticeLabels, practiceLessonLabels)

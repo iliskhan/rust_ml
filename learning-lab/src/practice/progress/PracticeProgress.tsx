@@ -4,7 +4,7 @@ import { browserPracticeStore, type LocalPracticeStore } from '../local-progress
 import type { PracticeCloud } from '../cloud'
 import { practiceLessonLabels } from '../placement'
 import { plural } from '../../format'
-import { countFirstTries, countLearningExercises, describeTopicWork, progressLanguageLabels, progressLanguages, readAccountProgress, readLearningProgress, type AccountProgressCatalog, type AccountTopicProgress, type ExerciseLearningProgress, type ExerciseWork, type TopicWork } from './learning-progress'
+import { countFirstTries, countLearningExercises, describeTopicWork, lastAnswer, progressLanguageLabels, progressLanguages, readAccountProgress, readLearningProgress, type AccountProgressCatalog, type AccountTopicProgress, type ExerciseLearningProgress, type ExerciseWork, type TopicWork } from './learning-progress'
 import './practice-progress.css'
 
 export type PracticeProgressProps = {
@@ -18,7 +18,7 @@ const time = ({ lastActivityAt }: TopicWork) => lastActivityAt ? Date.parse(last
 const marks = { right: ['✓', 'ответ верный'], retry: ['↻', 'можно вернуться'], none: ['–', 'нет ответа'], unreadable: ['!', 'запись не читается'] }
 type MarkState = keyof typeof marks
 /** The last stored answer decides, in whatever language of the code it was given. */
-const markOf = ({ answers, unreadable }: ExerciseWork): MarkState => unreadable ? 'unreadable' : !answers.length ? 'none' : answers.at(-1)!.correct ? 'right' : 'retry'
+const markOf = (work: ExerciseWork): MarkState => { const right = lastAnswer(work); return work.unreadable ? 'unreadable' : right === undefined ? 'none' : right ? 'right' : 'retry' }
 const Mark = ({ state }: { state: MarkState }) => <span className={`practice-progress-mark is-${state}`} aria-hidden="true">{marks[state][0]}</span>
 
 /** Standalone view: parent supplies the current owner and cloud catalog metadata. */

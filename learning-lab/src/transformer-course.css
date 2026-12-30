@@ -3,7 +3,7 @@
 .transformer-course h4 { margin: 0 0 .8rem; font-size: 1.12rem; line-height: 1.35; }
 .transformer-course p { line-height: 1.7; }
 /* The controls of ChapterShell look the same in every course, so the rules for the labs skip them. */
-.transformer-course :is(button, input, select):not(:where(.chapter-tabs *, .chapter-list *, .chapter-actions *, .practice-closed *)) { font: inherit; }
+.transformer-course :is(button, input, select):not(:where(.chapter-tabs *, .chapter-list *, .chapter-actions *, .practice-closed *, .practice-panel *)) { font: inherit; }
 .transformer-course button { cursor: pointer; }
 .transformer-course button:disabled, .transformer-course button[aria-disabled="true"] { cursor: default; opacity: .45; }
 .transformer-course label:has(> select) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-block: .9rem; }

@@ -4,7 +4,7 @@ import { openExplanation } from './lesson-routing';
 import { contents, isSearchShortcut, normalize, searchAll, type SearchHit } from './searchConcepts';
 import './concept-search.css';
 
-const kinds = [['lesson', 'Разделы'], ['chapter', 'Главы'], ['concept', 'Понятия']] as const;
+const kinds = [['lesson', 'Разделы'], ['chapter', 'Главы и опыты'], ['concept', 'Понятия']] as const;
 
 /** The results and their status line. `enter` is the hit that Enter opens; -1 is none. */
 export function searchList(query: string) {
