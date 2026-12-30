@@ -642,6 +642,7 @@ test('a hand answer is compared before the result is in the page', () => {
   const wrong = all(root, node => node.props.type === 'text')[0], verdict = all(root, node => node.props.id === wrong.props['aria-describedby'])[0]
   assert.equal(text(verdict), cell(), 'the field is described by its verdict'); assert.equal(verdict.props.className, 'feedback-retry')
   send(); assert.match(cell(), /У вас 5/, 'the same number twice is one mistake')
+  enter('5,0 '); assert.match(cell(), /^Пока не совпало\. У вас 5,0\./, 'and in another spelling too')
   enter('−3'); assert.equal(cell(), 'Снова не совпало. Ожидается 3. Найдите шаг, где числа разошлись.')
   for (const right of ['3', '3,0', '+3.00']) { enter(right); assert.equal(cell(), 'Совпало: 3.', right) }
   root.unmount()
@@ -649,6 +650,13 @@ test('a hand answer is compared before the result is in the page', () => {
   const judge = (value: string) => { all(loss, node => node.props.type === 'text')[0].props.onChange({ target: { value } }); loss.render(); all(loss, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); loss.render(); return text(all({ ...loss, tree: all(loss, node => node.type === 'table')[0] } as Root, node => node.props.role === 'status')[0]) }
   assert.match(judge('2,6'), /^Пока не совпало/); assert.match(judge('2,51'), /^Снова не совпало/); assert.equal(judge('2,5'), 'Совпало: 2.5.')
   loss.unmount()
+  for (const [id, value, mark] of [['unit.neuron.activation.relu.transfer-b', '0', '↻ Пока не совпало'], ['unit.neuron.activation.relu.transfer-b', '0,000001', '✓ Совпало'], ['unit.network.representations.transfer-a', '1', '✓ Совпало']]) {
+    const small = show(id), first = () => ({ ...small, tree: all(small, node => node.type === 'tr')[1] }) as Root
+    all(first(), node => node.type === 'input')[0].props.onChange({ target: { value } }); small.render()
+    all(first(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); small.render()
+    assert.equal(text(all(first(), node => String(node.props.id).endsWith('-mark-0'))[0]), mark, `${id}: ${value}`)
+    small.unmount()
+  }
 })
 
 test('several numbers of one result are marked one by one, and an empty field is not a miss', () => {
@@ -837,6 +845,7 @@ test('answers that storage refused count until the page is closed', async () => 
       await answerWith(root, exercises[2].id, true)
       assert.match(text(quiz(root)), /В этой теме вы ответили на все вопросы\./); assert.ok(!button(root, 'Ответить на вопрос задания'))
       root.unmount()
+      if (read === getItem) { const progress = mount({ type: Progress, key: null, props: {} }); assert.match(all(progress, node => node.type === 'li').map(text).join('\n'), /Momentum и история движения.*✓ответ верный/, 'a topic without one stored answer has its row too'); progress.unmount() }
       full = false; storage.getItem = getItem
       const freed = show(exercises[1].id); await answerWith(freed, exercises[1].id, true); assert.match(text(quiz(freed)), /Верно с 3-й попытки/)
       assert.match(summary(freed), /Вопросы: 0 из 3 с первой попытки/, 'the count agrees with the message'); freed.unmount()

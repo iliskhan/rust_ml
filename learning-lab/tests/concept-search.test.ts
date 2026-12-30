@@ -79,6 +79,8 @@ test('everyday questions and other names lead to their place', () => {
   const first = (query: string) => { const [hit] = searchAll(query).hits; return hit?.href ?? hit?.conceptId; };
   for (const [query, target] of Object.entries({
     оверфиттинг: 'overfitting', дообучение: '#advanced?topic=unit.advanced.lora', chatgpt: '#transformer', gpt: '#transformer', 'как работает ChatGPT': '#transformer',
+    диффузия: '#diffusion', импульс: '#optimizers', лора: '#advanced?topic=unit.advanced.lora', квантование: '#frontiers?topic=unit.frontier.quantization', кэш: '#transformer?topic=unit.transformer.cache',
+    'функция активации': '#neuron?topic=unit.neuron.activation', 'рекуррентная сеть': '#architectures?topic=unit.architecture.rnn', 'генерация текста': '#transformer?topic=unit.transformer.generation',
     'почему сеть ошибается': '#loss', 'с чего начать': '#start', 'С чего мне начать?': '#start',
   })) { assert.equal(first(query), target, query); assert.equal(searchAll(query).near, undefined, query); }
 });

@@ -28,6 +28,11 @@ export function topicChapter(lessonId: string, topicId: string | null) {
 /** The inverse of topicChapter. */
 export const chapterTopic = (lessonId: string, index: number): string | null => practiceChapter(lessonId, index) ?? null;
 
+/** Safari throws after many calls in a short time. A refused write loses only the way back to the place or the chapter in the address. */
+export function updateEntry(state: object, href?: string): void {
+  try { window.history.replaceState({ ...window.history.state, ...state }, '', href); } catch { /* The page works without it. */ }
+}
+
 const placeKey = 'rustml-last-lesson';
 
 /** The clean address of a lesson, without an open concept; null for service pages and for a hash that is not a lesson id. */

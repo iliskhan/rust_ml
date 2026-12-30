@@ -9,6 +9,14 @@ export function focusLessonSection(id: string) {
   target?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
+/** Moves the focus to the last heading above the text that is read, without a scroll. */
+export function focusReadingPlace() {
+  const heading = [...document.querySelectorAll<HTMLElement>('main :is(h1, h2, h3)')].filter(item => item.getClientRects().length && item.getBoundingClientRect().top <= 140).at(-1);
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
 /**
  * Index of the part at the reading line, 40 % of the window height from its top; -1 above the first part.
  * A click or a topic link focuses the heading of a part. That part wins while its heading stays above the line,

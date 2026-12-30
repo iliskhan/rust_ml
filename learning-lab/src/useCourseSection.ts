@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { chapterTopic, explanationAnchor, explanationHref, lessonRoute, rememberPlace, topicChapter } from './lesson-routing';
+import { chapterTopic, explanationAnchor, explanationHref, lessonRoute, rememberPlace, topicChapter, updateEntry } from './lesson-routing';
 import { focusLessonSection } from './LessonOutline';
 import { lessonTitle } from './lessonList';
 import { browserStorage } from './practice/local-progress';
@@ -46,7 +46,7 @@ export function useCourseSection(lessonId: string, defaultSection = 0) {
     // In #optimizers the film example calls this setter too, so a call does not mean that the reader chose a chapter.
     if (!topic || lessonId === 'optimizers' || lessonRoute(window.location.hash).lessonId !== lessonId) return;
     const href = explanationHref(lessonId, topic);
-    window.history.replaceState({ ...window.history.state, tab: true }, '', href);
+    updateEntry({ tab: true }, href);
     rememberPlace(browserStorage, href);
   }
   return [section, choose, heading, request] as const;

@@ -80,7 +80,7 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
   const accountCompleted = independentRows.reduce((sum, row) => sum + row.completed, 0)
   const accountPrimary = accountState?.rows.find(row => row.isPrimary)?.language
   const work = local.topics.filter(({ topic }) => inCourse(topic))
-  const started = blocked ? [] : work.filter(({ topic, exercises, lastActivityAt }) => lastActivityAt !== null || exercises.some(exercise => exercise.unreadable) || accountState?.rows.some(row => row.topicId === topic.id && row.passed > 0)).sort((a, b) => time(b) - time(a))
+  const started = blocked ? [] : work.filter(({ topic, exercises, lastActivityAt }) => lastActivityAt !== null || exercises.some(exercise => exercise.unreadable || lastAnswer(exercise) !== undefined) || accountState?.rows.some(row => row.topicId === topic.id && row.passed > 0)).sort((a, b) => time(b) - time(a))
   const untouched = work.filter(topic => !started.includes(topic)), firstTries = countFirstTries(started.flatMap(({ exercises }) => exercises))
   // Two texts send the reader to the button «Обновить прогресс», which stands among the rules.
   const rulesOpen = showRules ?? (!blocked && unreadable > 0 || accountState?.status === 'error')
