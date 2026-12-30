@@ -60,7 +60,7 @@ export function OptimizerLesson() {
   useEffect(() => { if (!active) setRunning(false); }, [active]);
   useEffect(() => { if (kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160)) setRunning(false); }, [tracks]);
   const t = tracks[selected], n = t.state.step, finished = kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160);
-  const now = `Сейчас: шаг ${Math.max(...kinds.map(k => tracks[k].state.step))}. L: ${kinds.map(k => `${k === 'momentum' ? k : names[k]} ${fmtPlain(quadratic(tracks[k].state.params).loss)}`).join(' · ')}`;
+  const now = `Сейчас: шаг ${Math.max(...kinds.map(k => tracks[k].state.step))}. L: ${kinds.map(k => `${k === 'momentum' ? k : names[k]} ${tracks[k].stopped ? `остановлен на шаге ${tracks[k].state.step}` : fmtPlain(quadratic(tracks[k].state.params).loss)}`).join(' · ')}`;
   function reset() { setRunning(false); setTracks(makeTracks()); }
   function change(setter: (n: number) => void, value: number) { setter(value); reset(); }
   return <>
@@ -93,7 +93,8 @@ export function OptimizerLesson() {
         <div className="button-row"><button className="primary" onClick={() => { if (!running && !finished) step(); }} aria-disabled={running || finished}>Один шаг</button><button onClick={() => { if (running || !finished) setRunning(v => !v); }} aria-disabled={!running && finished}>{running ? 'Пауза' : 'Авто'}</button><button onClick={reset}>Сброс</button></div>
         <p className="note">Когда вы открываете понятие или другой урок, автоматические шаги останавливаются. Продолжить можно кнопкой «Авто».</p>
         <p className="note">Изменение настройки перезапускает все траектории. Максимум 160 шагов.</p>
-        <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmtPlain(v)).join('; ')}</td><td>{fmtPlain(quadratic(tracks[k].state.params).loss)}{tracks[k].stopped && ' · остановлен: уход за |50|'}</td></tr>)}</tbody></table>
+        <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmtPlain(v)).join('; ')}</td><td>{fmtPlain(quadratic(tracks[k].state.params).loss)}</td></tr>)}</tbody></table>
+        {kinds.some(k => tracks[k].stopped) && <p className="note">Метод останавливается, когда координата уходит за |50|.</p>}
         <p className="lab-now">{now}</p>
       </section>
       <LabStage loose now={now}>
@@ -122,8 +123,9 @@ export function OptimizerLesson() {
       {selected === 'adam' && <div className="formula">{n > 0 ? <>Шаг t = {n}: m̂ₓ = {fmt(t.state.m[0])} / {fmt(1 - beta1 ** n, 6)} = {fmt(t.state.m[0] / (1 - beta1 ** n))}<br />v̂ₓ = {fmt(t.state.v[0])} / {fmt(1 - beta2 ** n, 6)} = {fmt(t.state.v[0] / (1 - beta2 ** n))}</> : 'Сделайте шаг, чтобы увидеть поправку смещения оценок.'}<br />θₜ = θₜ₋₁ − η·m̂ₜ / (√v̂ₜ + 10⁻⁸)</div>}
       <details><summary>Зачем Adam исправляет смещение оценок?</summary><p>Adam хранит экспоненциальные средние градиента m и его квадрата v. Они начинают с нуля; ранние оценки занижены. Деление на 1−β₁ᵗ и 1−β₂ᵗ исправляет это начальное смещение. Это «bias correction» оценок, отдельное понятие от bias нейрона.</p><p>Инерция здесь использует v = μv + g, как SGD без dampening и Nesterov. Здесь v — накопленная скорость; у Adam той же буквой обозначен средний квадрат градиента. Adam — без weight decay и AMSGrad. Быстрый прогресс на этом примере не гарантирует сходимость на любой задаче. Для этой поверхности SGD сходится при 0 &lt; η &lt; 0,25; это следует из множителя 1−8η по оси y.</p></details>
     </section>
-    <PracticeSection lessonId="optimizers" topicId={`unit.optimizer.${selected}`} />
     <Exercise eyebrow="Проверьте себя" question="У SGD градиент gₓ = −3, η = 0,1. Как изменится x?" options={['На −3', 'На +0,3', 'На −0,3']} correct={1} explanation="Обновление Δx = −ηgₓ = +0,3. Градиент указывает рост потери, шаг идёт в обратную сторону." />
+    <h3 className="chapter-shelf">По желанию</h3>
+    <PracticeSection lessonId="optimizers" topicId={`unit.optimizer.${selected}`} label={names[selected]} />
     <section className="panel lesson-summary">
       <h3 id="optimizer-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
       <ul>
@@ -210,11 +212,11 @@ export function NetworkLesson() {
       <Range label="Скорость обучения η" value={lr} min={.005} max={.1} step={.005} onChange={v => { setLr(v); reset(); }} /></div>
       <p className="note">Одинаковый seed, метод и скорость дают тот же эксперимент после сброса. При Adam, η = 0,03 все предложенные seed решают XOR за 3000 шагов. Другие настройки могут обучаться медленнее.</p>
       <div className="button-row"><button className="primary" aria-disabled={blocked} onClick={() => { if (!blocked) train(100); }}>100 шагов</button><button aria-disabled={blocked} onClick={() => { if (!blocked) train(1); }}>Один шаг</button><button aria-disabled={!running && finished} onClick={() => { if (running || !finished) setRunning(v => !v); }}>{running ? 'Пауза' : 'Автообучение'}</button><button onClick={() => reset()}>Сброс</button></div>
-      <p className="result">Шаг {state.step} · BCE <strong>{fmtPlain(result.loss, 5)}</strong> · верных классов {right}/4</p>
+      <p className="result">Шаг {state.step} · BCE <strong>{fmtPlain(result.loss, 5)}</strong> · верных классов при пороге 0,5: {right}/4</p>
       <p className={finished ? 'note' : 'visually-hidden'} role="status">{finished ? 'Достигнут предел: 4000 шагов. Сброс начинает новый опыт.' : running ? 'Автообучение XOR идёт.' : `Обучение XOR на паузе. Шаг ${state.step}. BCE ${fmtPlain(result.loss, 5)}. Верных классов ${right} из 4.`}</p>
     </section>
     <Suspense fallback={<section className="panel"><p role="status">Загружается граница решений…</p></section>}>
-      <DecisionBoundaryLesson parameters={p} onPause={pauseTraining} table={<table className="data-table"><caption>Предсказания четырёх примеров · порог 0,5</caption><thead><tr><th scope="col">Вход</th><th scope="col">Цель</th><th scope="col">p(класс 1)</th><th scope="col">Класс</th></tr></thead><tbody>{XOR_DATA.map((d, i) => <tr key={i}><th scope="row">{d.input.join('; ')}</th><td>{d.target}</td><td>{fmt(result.predictions[i], 4)}</td><td>{Number(result.predictions[i] >= .5)} {Number(result.predictions[i] >= .5) === d.target ? '✓' : '×'}</td></tr>)}</tbody></table>}>
+      <DecisionBoundaryLesson parameters={p} onPause={pauseTraining}>
         <section className="panel"><h3>Потеря по мере обучения</h3><Chart series={[{ name: 'Средняя BCE', points: history }]} xLabel="Шаг оптимизатора" yLabel="Потеря L" xDomain={[0, Math.max(1, state.step)]} yDomain={[0, Math.max(...history.map(p => p.y)) * 1.05]} emptyText="Нажмите «100 шагов» — здесь появится кривая." /></section>
       </DecisionBoundaryLesson>
     </Suspense></div>
@@ -241,7 +243,7 @@ export function NetworkLesson() {
     </div></LearningActivity>
     <h2 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1} hidden={chapter !== 1}>2. {networkChapters[1].title}</h2>
     <Suspense fallback={<section className="panel" hidden={chapter === 0}><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground chapter={chapter} /></Suspense>
-    {chapter < networkChapters.length - 1 && <div className="vg-chapter-actions button-row"><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
+    {chapter < networkChapters.length - 1 && <div className="vg-chapter-actions button-row" data-more-chapters><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
     <section className="panel lesson-summary" hidden={chapter !== networkChapters.length - 1}>
       <h2 id="network-summary" className="lesson-anchor" tabIndex={-1} style={{ fontSize: 'var(--t4)', lineHeight: 1.4, marginBottom: 14 }}>Итог урока</h2>
       <ul>

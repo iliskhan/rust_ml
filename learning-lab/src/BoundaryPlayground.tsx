@@ -11,7 +11,7 @@ import { probabilityGrid } from './decisionBoundaryMath';
 import { HiddenRepresentations } from './HiddenRepresentations';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { focusLessonSection } from './LessonOutline';
-import { networkChapters } from './lesson-routing';
+import { explanationHref, networkChapters, openExplanation } from './lesson-routing';
 import { type Activation, type OptimizerKind } from './math';
 import { Scene3D, type SceneLine, type Vec3 } from './ThreeD';
 import { Chart, fmt, plural, Range } from './ui';
@@ -36,6 +36,9 @@ function downloadJson(content: string, name: string) {
   link.href = url; link.download = name; link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Steps from the current one to a target step; none when the target is behind. */
+export const stepsLeft = (target: number, step: number) => Math.max(0, target - step);
 
 /** The sample nearest to a place on the map, at most `reach` away. The unit of `reach` is the side of the map. */
 export function nearestSample<T extends { input: number[] }>(samples: T[], [a, b]: number[], reach: number): T | undefined {
@@ -273,6 +276,8 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
   const resetHelp = 'Сброс вернёт начальные веса и шаг 0, очистит историю. Слоты A/B, порог и проба сохранятся.';
   const architecture = [boundaryInputSize(config), ...config.layers.map(layer => layer.width), 1].join(' → ');
 
+  const untrained = optimizer.step === 0 && <p>Сеть ещё не обучена: веса случайные. <a href={explanationHref('network', 'unit.network.split')} onClick={openExplanation}>Обучите её в главе 2</a> и вернитесь: результат сохранится.</p>;
+
   return <>
   <Chapter open={chapter === 1}>
   <TopicAnimation film={boundaryFilm.lesson} videoRef={filmVideo} example={filmControls} onPlayback={()=>setExperiment(current=>({...current,auto:false,remaining:0}))} />
@@ -287,7 +292,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
       : <><p>Прежняя локальная запись осталась без изменений: автосохранение не заменяет запись, которую нельзя прочитать. Кнопка скачает её файлом и запишет на её место текущий опыт и A/B. История раскрытия итоговых проверок из повреждённой записи будет потеряна.</p>
         <button onClick={() => void replaceDamagedRecord(damagedRecord)}>Скачать повреждённую запись и заменить её</button></>}</div>}
     <details className="boundary-saved">
-      <summary>Сохранение, файлы и сравнение A/B<span>A: {slots.A ? `шаг ${slots.A.optimizer.step}` : 'пусто'} · B: {slots.B ? `шаг ${slots.B.optimizer.step}` : 'пусто'}</span></summary>
+      <summary id="boundary-lesson-slots">Сохранение, файлы и сравнение A/B<span>A: {slots.A ? `шаг ${slots.A.optimizer.step}` : 'пусто'} · B: {slots.B ? `шаг ${slots.B.optimizer.step}` : 'пусто'}</span></summary>
       <p className="note">Если браузер разрешает хранение, опыт, сравнение A/B, учебный черновик и история помощи остаются в нём. Никуда больше они не отправляются. После перезагрузки обучение стоит на паузе. Опыт — это настройки, точные веса, состояние оптимизатора, история, порог и проба. Опыт и A/B общие для всех, кто пользуется этим браузером: вход в аккаунт их не меняет. Черновик и история помощи у каждого профиля свои; сейчас это {lessonScope === 'guest' ? 'гостевой профиль' : 'отдельный профиль аккаунта'}. JSON переносит опыт и A/B без черновика; импорт заменит их после проверки файла. Очистка данных браузера удалит все эти записи.</p>
       <div className="button-row"><button onClick={exportFile}>Экспорт JSON</button><button disabled={importing} onClick={() => importInput.current?.click()}>{importing ? 'Чтение файла…' : 'Импорт JSON'}</button></div>
       {beforeFilm && <><p className="note">В браузере есть копия вашего опыта до примера ролика, шаг {beforeFilm.run.optimizer.step}. Возврат заменит текущий опыт; A/B останутся прежними.</p>
@@ -303,8 +308,8 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
       <BoundaryComparison slots={slots} />
     </details>
 
-    <details className="boundary-setup" id="boundary-lesson-settings" tabIndex={-1}>
-      <summary>Данные и сеть: {kinds[settings.kind]} · {architecture}<span>Изменение настроек начнёт новый опыт</span></summary>
+    <details className="boundary-setup">
+      <summary id="boundary-lesson-settings">Данные и сеть: {kinds[settings.kind]} · {architecture}<span>Изменение настроек начнёт новый опыт</span></summary>
       <p className="note boundary-reset-note">Любая настройка ниже сбрасывает шаг, веса и историю. Три независимых seed задают данные, начальные веса и порядок пакетов. Порог, проба и ракурс сохраняются.</p>
       <div className="boundary-settings">
         <label>Набор данных<select value={settings.kind} onChange={event => changeSettings({ kind: event.target.value as BoundaryKind })}>{Object.entries(kinds).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
@@ -344,7 +349,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
     </details>
 
     <div className="boundary-experiment-layout">
-      <figure className="boundary-map-figure" aria-labelledby={`${id}-map-caption`}>
+      <div className="boundary-map-cell"><figure className="boundary-map-figure" aria-labelledby={`${id}-map-caption`}>
         <figcaption id={`${id}-map-caption`}>2D · {kinds[settings.kind]} · обучаемая граница</figcaption>
         <div className="boundary-map" ref={map}><svg viewBox={`0 0 ${width} ${bottom + 48}`} role="img" aria-labelledby={`${id}-map-title`} aria-describedby={`${id}-map-description`} onClick={chooseProbe}>
           <title id={`${id}-map-title`}>Карта решений выбранной сети, шаг {optimizer.step}</title>
@@ -365,7 +370,13 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
           <text x={left} y="13">Вход x₂</text><text x={(left + right) / 2} y={bottom + 44} textAnchor="middle">Вход x₁</text>
           <circle className="boundary-probe-marker" data-x={probe[0]} data-y={probe[1]} data-probability={probability} cx={x(probe[0])} cy={y(probe[1])} r="8"><title>Проба: p = {fmt(probability, 6)}, класс {Number(probability >= threshold)}</title></circle>
         </svg></div>
-      </figure>
+        <div className="boundary-legend" role="group" aria-label="Легенда карты">
+          <span><i className="boundary-key-circle" />Цель 0</span><span><i className="boundary-key-triangle" />Цель 1</span>
+          <span><i className="boundary-key-train" />Обучение · {dataset.train.length}</span><span><i className="boundary-key-validation" />Проверка · {dataset.validation.length}</span>
+          <span><i className="boundary-key-line" />Граница p = τ</span><span><i className="boundary-key-probe" />Проба</span>
+        </div>
+        <div className="boundary-legend boundary-background-legend">{probabilityColors ? <span>p = 0 <i className="boundary-key-gradient" /> p = 1</span> : <><span><i style={{ background: regionColors[0] }} />Фон: класс 0</span><span><i style={{ background: regionColors[1] }} />Фон: класс 1</span></>}</div>
+      </figure></div>
       <div className="boundary-training" id="boundary-lesson-training" tabIndex={-1}>
         <p className="boundary-architecture"><strong>{architecture}</strong><span>{boundaryParameterCount(config)} {plural(boundaryParameterCount(config), 'параметр', 'параметра', 'параметров')} · выход sigmoid</span></p>
         <p className="note boundary-current-settings">{settings.method === 'adam' ? 'Adam' : settings.method === 'sgd' ? 'SGD' : 'Momentum'} · η = {fmt(settings.lr, 3)} · batch {training.batchSize} · λ = {fmt(training.lambda, 3)} · seed данных {settings.seed}</p>
@@ -385,15 +396,12 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
         <div><h4>Обучение · train</h4><p><strong>{scores.train.correct} / {scores.train.total}</strong> верно · {fmt(100 * scores.train.accuracy, 1)}%</p><p>BCE: <strong>{fmt(scores.train.loss, 6)}</strong></p></div>
         <div><h4>Проверка · validation</h4><p><strong>{scores.validation.correct} / {scores.validation.total}</strong> верно · {fmt(100 * scores.validation.accuracy, 1)}%</p><p>BCE: <strong>{fmt(scores.validation.loss, 6)}</strong></p></div>
       </div>
+      <div className="boundary-threshold-row"><div id="boundary-threshold" tabIndex={-1}><Range label="Порог решения τ" value={threshold} min={.05} max={.95} step={.01} onChange={setThreshold} /></div>
+        <p className="note">p ≥ τ → класс 1, иначе класс 0. Порог меняет решения и долю верных ответов; веса и потеря BCE остаются прежними.</p>
+      </div>
       <div id="boundary-lesson-start" tabIndex={-1}><BoundaryLessons key={lessonScope} scope={lessonScope} settings={settings} step={optimizer.step} threshold={threshold} probe={probe} params={optimizer.params} metrics={scores} busy={busy} controlsId="boundary-lesson-settings"
-        onApplySample={changeSettings} onTrainTo={step => train(Math.max(0, step - optimizer.step))} /></div>
+        onApplySample={changeSettings} onTrainTo={target => train(stepsLeft(target, optimizer.step))} /></div>
       <div className="boundary-map-notes">
-        <div className="boundary-legend" role="group" aria-label="Легенда карты">
-          <span><i className="boundary-key-circle" />Цель 0</span><span><i className="boundary-key-triangle" />Цель 1</span>
-          <span><i className="boundary-key-train" />Обучение · {dataset.train.length}</span><span><i className="boundary-key-validation" />Проверка · {dataset.validation.length}</span>
-          <span><i className="boundary-key-line" />Граница p = τ</span><span><i className="boundary-key-probe" />Проба</span>
-        </div>
-        <div className="boundary-legend boundary-background-legend">{probabilityColors ? <span>p = 0 <i className="boundary-key-gradient" /> p = 1</span> : <><span><i style={{ background: regionColors[0] }} />Фон: класс 0</span><span><i style={{ background: regionColors[1] }} />Фон: класс 1</span></>}</div>
         <label className="boundary-check"><input type="checkbox" checked={probabilityColors} onChange={event => setProbabilityColors(event.target.checked)} />Плавный цвет вероятности вместо областей классов</label>
         <p className="note boundary-contour-note">{contourMessage}</p>
       </div>
@@ -408,8 +416,6 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
           <p className="note boundary-reset-help">{resetHelp}</p>
           <p className="note">L2 = {fmt(boundaryL2(optimizer.params, config, training.lambda).loss, 6)} · objective на всех train = {fmt(scores.train.loss + boundaryL2(optimizer.params, config, training.lambda).loss, 6)}. BCE выше и на графике в главе 4 — без штрафа.</p>
         </details>
-        <div id="boundary-threshold" tabIndex={-1}><Range label="Порог решения τ" value={threshold} min={.05} max={.95} step={.01} onChange={setThreshold} /></div>
-        <p className="note">p ≥ τ → класс 1, иначе класс 0. Порог меняет решения и долю верных ответов; веса и потеря BCE остаются прежними.</p>
         <div className="boundary-probe-card" id="boundary-lesson-probe" tabIndex={-1}><h4>Проверьте свою точку</h4>
           <p className="note">Нажмите на карту или двигайте ползунки, в том числе стрелками клавиатуры.</p>
           <Range label="Вход x₁ выбранной точки" value={probe[0]} min={0} max={1} step={.01} onChange={value => setProbe(current => [value, current[1]])} />
@@ -460,6 +466,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
   <Chapter open={chapter === 2}>
   <div id="network-representations" tabIndex={-1} role="region" aria-label="Скрытые представления сети">
     <h2 id="network-hidden-layer" className="lesson-anchor lesson-part" tabIndex={-1}>3. {networkChapters[2].title}</h2>
+    {untrained}
     <section className="panel boundary-playground"><HiddenRepresentations params={optimizer.params} config={config} dataset={dataset} probe={probe} onProbeChange={setProbe} step={optimizer.step} source={`${kinds[settings.kind]} · seed ${settings.seed}`} /></section>
   </div>
   <h3 className="chapter-shelf">По желанию</h3>
@@ -469,6 +476,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
   <Chapter open={chapter === 3}>
   <div id="boundary-lesson-diagnostics" tabIndex={-1}>
     <h2 id="network-final-check" className="lesson-anchor lesson-part" tabIndex={-1}>4. {networkChapters[3].title}</h2>
+    {untrained}
     <section className="panel boundary-playground">
     <BoundaryDiagnostics params={optimizer.params} config={config} dataset={dataset} threshold={threshold} step={optimizer.step}
       batchSize={training.batchSize} batchSeed={training.batchSeed} lambda={training.lambda} source={`${kinds[settings.kind]} · seed ${settings.seed}`}

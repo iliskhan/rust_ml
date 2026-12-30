@@ -123,7 +123,7 @@ test('the picture of a lab stands between its panels with a status of its own, a
   assert.match(loss, /Сейчас: MSE = <strong>0,5<\/strong><\/p><div class="formula">[^]*?L = \(0,25 \+ 0,25 \+ 1\) \/ 3 = 0,5<\/div>/);
   assert.match(loss, new RegExp(`Сейчас: BCE = <strong>0,356675</strong></p>[^]*?<div class="lab-stage lab-stage-loose"><div class="chart">[^]*?${status}`));
   assert.equal((-Math.log(.7)).toFixed(6), '0.356675');
-  assert.match(backprop, new RegExp(`Сейчас: L = <strong>0,389</strong></p>[^]*?</section><div class="lab-stage lab-stage-loose"><div[^>]*><svg class="chart"[^]*?</svg></div>${status}<section class="panel">`));
+  assert.match(backprop, new RegExp(`Сейчас: L = <strong>0,389</strong></p>[^]*?</section><div class="lab-stage lab-stage-loose"><div[^>]*><svg class="chart"[^]*?</svg></div><p class="note">Обе стрелки из q [^<]*</p>${status}<section class="panel"><h3 id="backprop-walkthrough"`));
 });
 
 test('#backprop opens with the live graph of its first example', async () => {

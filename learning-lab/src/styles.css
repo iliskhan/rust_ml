@@ -122,6 +122,7 @@ p.formula{max-width:none}
 .pipeline-detail p{font-size:.9375rem;line-height:1.8}
 .pipeline-detail button{font-size:.8125rem}
 .cycle-note{font-size:.75rem;color:#5f7155}
+.chapter-shelf{margin:var(--s5) 0 var(--s3)}
 .lesson-next{padding:22px 0 0;font-size:.9375rem}
 .lesson-next a{display:flex;align-items:center;min-height:44px}
 .lesson-next span{font-size:.875rem;color:#5d7053}

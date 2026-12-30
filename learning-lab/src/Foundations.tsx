@@ -281,15 +281,15 @@ export function LossLesson() {
         <div className="controls">{predictions.map((value, i) => <Range key={i} label={`Предсказание ŷ${i + 1}, цель ${targets[i]}`} value={value} min={-1} max={5} step={0.1} tone={2} onChange={next => setPredictions(current => current.map((item, index) => index === i ? next : item))} />)}</div>
         <p className="lab-now">Сейчас: MSE {equals} <strong>{fmt(loss)}</strong></p>
         <div className="formula">L = (1/3) Σ(ŷᵢ − yᵢ)²<br />L = ({squared.terms.map(term => fmt(term)).join(' + ')}) / 3 {equals} {fmt(loss)}</div>
-        <table className="data-table"><caption>Каждый вклад и градиент по предсказанию</caption><thead><tr><th scope="col">i</th><th scope="col">ŷ − y</th><th scope="col">(ŷ − y)²</th><th scope="col">∂L/∂ŷ</th></tr></thead><tbody>
-          {predictions.map((value, i) => <tr key={i}><th scope="row">{i + 1}</th><td>{fmt(value - targets[i])}</td><td>{fmt(squared.terms[i])}</td><td>{fmt(squared.grad[i])}</td></tr>)}
-        </tbody></table>
         <details><summary>Что означает знак градиента?</summary><p><ConceptLink concept="gradient">Градиент</ConceptLink> — набор <ConceptLink concept="partial-derivative">частных производных</ConceptLink> функции по её входам. Здесь ∂L/∂ŷᵢ = 2(ŷᵢ − yᵢ)/3. Шаг ŷᵢ ← ŷᵢ − η·∂L/∂ŷᵢ при небольшом η приближает предсказание к цели. В сети обычно меняют веса, а градиент по предсказанию передают дальше назад.</p></details>
       </section>
       <LabStage now={`Сейчас: MSE ${equals} ${fmt(loss)}`}><MseSquares targets={targets} predictions={predictions} /></LabStage>
       <section className="panel">
         <h3>Итог MSE</h3>
         <p className="result">MSE {equals} <strong>{fmt(loss)}</strong></p>
+        <table className="data-table"><caption>Каждый вклад и градиент по предсказанию</caption><thead><tr><th scope="col">i</th><th scope="col">ŷ − y</th><th scope="col">(ŷ − y)²</th><th scope="col">∂L/∂ŷ</th></tr></thead><tbody>
+          {predictions.map((value, i) => <tr key={i}><th scope="row">{i + 1}</th><td>{fmt(value - targets[i])}</td><td>{fmt(squared.terms[i])}</td><td>{fmt(squared.grad[i])}</td></tr>)}
+        </tbody></table>
         <p className="note">Большой промах штрафуется сильнее: ошибка 2 даёт квадрат 4, ошибка 1 — квадрат 1.</p>
       </section>
     </div>
@@ -461,21 +461,18 @@ export function BackpropLesson() {
           {step >= 2 && <g fontSize="12" fontWeight="600">{branches.map(({ node, color, value }) => vertical
             ? <text key={node} x={center + (nodes[node].x - center) * 0.6 + (node === 2 ? -6 : 6)} y={141} fill={color} textAnchor={node === 2 ? 'end' : 'start'}>↑ {value}</text>
             : <text key={node} x={nodes[node].x - 46} y={nodes[node].y + 4} fill={color} textAnchor="end">← {value}</text>)}</g>}
-          <g fill="currentColor" textAnchor="middle" fontSize="12"><text x={nodes[2].x} y={vertical ? 209 : 104}>{vertical ? 'квадрат' : 'ветвь квадрата'}</text><text x={nodes[3].x} y={vertical ? 209 : 225}>{vertical ? 'тождество' : 'ветвь тождества'}</text></g>
+          <g fill="currentColor" textAnchor="middle" fontSize="12"><text x={nodes[2].x - (vertical ? 8 : 0)} y={vertical ? 209 : 104}>{vertical ? 'квадрат' : 'ветвь квадрата'}</text><text x={nodes[3].x + (vertical ? 8 : 0)} y={vertical ? 209 : 225}>{vertical ? 'тождество' : 'ветвь тождества'}</text></g>
         </svg>
         </div>
+        <p className="note">Обе стрелки из q несут одно и то же число. На шагах 3 и 4 разбора рядом с ними стоят вклады двух ветвей в ∂L/∂q. Это ориентированный ациклический граф (DAG): стрелки не образуют цикл.</p>
       </LabStage>
-      <section className="panel">
-        <h3>Что показывает граф</h3>
-        <p className="note">Оба прямоугольника, в которые ведут стрелки из q, используют одно и то же значение. На шагах 3 и 4 разбора рядом с этими стрелками стоят вклады двух ветвей в ∂L/∂q. Это ориентированный ациклический граф (DAG): стрелки не образуют цикл.</p>
-      </section>
-    </div>
     <section className="panel">
       <h3 id="backprop-walkthrough" className="lesson-anchor" tabIndex={-1}>Пройдите вычисление по шагам</h3>
       <div className="button-row">
         <button type="button" onClick={() => setStep(Math.max(0, step - 1))} aria-disabled={step === 0}>← Назад</button>
         <button type="button" onClick={() => setStep(Math.min(3, step + 1))} aria-disabled={step === 3}>Следующий шаг →</button>
         <button type="button" onClick={() => setStep(0)}>Сначала</button>
+        <button type="button" className="to-picture" onClick={() => graphRef.current?.scrollIntoView({ block: 'center' })}>К графу ↑</button>
       </div>
       <p className="result" aria-live="polite">Шаг {step + 1} из 4 · <strong>{steps[step]}</strong></p>
       <ol>{steps.map((label, i) => <li key={label}>{label} {i === step ? '— сейчас' : i < step ? '— пройден' : '— впереди'}</li>)}</ol>
@@ -488,6 +485,7 @@ export function BackpropLesson() {
       {step === 3 && <div className="formula">∂L/∂q = вклад квадрата + вклад тождества<br />= <strong style={{ color: branches[0].color }}>{branches[0].value}</strong> + (<strong style={{ color: branches[1].color }}>{branches[1].value}</strong>) = {show(gradients.q, 5)}<br />∂L/∂w = (∂L/∂q)·x = ({show(gradients.q, 5)})·({show(x)}) = {show(gradients.w, 5)}<br />∂L/∂x = (∂L/∂q)·w = ({show(gradients.q, 5)})·({show(w)}) = {show(gradients.x, 5)}</div>}
       <details><summary>Почему складываем, а не перезаписываем?</summary><p>Для суммы p = u + v обе локальные производные равны 1. Изменение q меняет и u = q², и v = q. Правило цепочки для двух путей даёт dL/dq = (dL/dp)·(2q + 1). Если записать последний вклад вместо накопления, одна ветвь исчезнет и вычисление станет неверным.</p><p>Обратный проход начинается с ∂L/∂L = 1 и идёт от результата к входам. До передачи градиента дальше все зависимые узлы должны внести свой вклад.</p></details>
     </section>
+    </div>
     </ActionExercise>
     </div>
     <Shelf><PracticeSection lessonId="backprop" topicId="unit.backprop.shared" label="два пути к одной ошибке" /></Shelf>

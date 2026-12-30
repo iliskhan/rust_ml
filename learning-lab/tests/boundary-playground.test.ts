@@ -15,15 +15,17 @@ test('the map stands before the training buttons, the exact settings are folded,
   console.error = () => {};
   try {
     const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
-    const { BoundaryPlayground, nearestSample } = await server.ssrLoadModule('/src/BoundaryPlayground.tsx');
+    const { BoundaryPlayground, nearestSample, stepsLeft } = await server.ssrLoadModule('/src/BoundaryPlayground.tsx');
     const html = renderToStaticMarkup(h(LearningProvider, null, h(BoundaryPlayground)));
-    const places = ['boundary-map-figure', 'boundary-lesson-training', '>100 шагов<', 'boundary-scores', 'boundary-legend', 'Точные настройки обучения', 'Порог решения τ', 'boundary-lesson-probe'].map(part => html.indexOf(part));
+    const places = ['boundary-map-figure', 'boundary-legend', 'boundary-lesson-training', '>100 шагов<', 'boundary-scores', 'Порог решения τ', 'boundary-lesson-start', 'Точные настройки обучения', 'boundary-lesson-probe"'].map(part => html.indexOf(part));
     assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), String(places));
-    const fold = html.match(/<details class="boundary-exact">.*?Порог решения τ/s)![0];
+    const fold = html.match(/<details class="boundary-exact">.*?Проверьте свою точку/s)![0];
     for (const part of ['Целевой бюджет · полных эпох', 'До 10 эпох', 'Следующий пакет', 'Сброс вернёт начальные веса', 'L2 = ']) assert.ok(fold.includes(part), part);
 
     const described = html.match(/aria-describedby="([^"]+)"[^>]*>Сброс</)![1];
     assert.ok(!fold.includes(`id="${described}"`) && html.includes(`id="${described}">Сброс вернёт`));
+
+    assert.deepEqual([0, 120, 700, 900].map(step => stepsLeft(700, step)), [700, 580, 0, 0]);
 
     // A map with a side of 400 CSS px: the reach of 12 px is .03.
     const samples = [{ input: [.2, .5] }, { input: [.5, .5] }, { input: [.54, .5] }], tap = (x: number, y: number) => nearestSample(samples, [x / 400, y / 400], 12 / 400);

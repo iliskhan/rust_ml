@@ -23,7 +23,7 @@ export function BoundaryFinalEvaluation({ experiment, threshold, receipts, busy,
   return <section className="boundary-final" id="boundary-final-evaluation" tabIndex={-1} aria-labelledby={`${id}-title`}>
     <span className="eyebrow">После выбора настроек</span>
     <h4 id={`${id}-title`}>Итоговая проверка на новых данных</h4>
-    <p>Выберите модель по validation, остановите обучение и запишите основание выбора. Сначала зафиксируйте веса и порог, затем откройте отдельные 32 чистые точки из того же распределения.</p>
+    <p>Выберите модель по validation, остановите обучение в главе 2 и запишите основание выбора. Сначала зафиксируйте веса и порог, затем откройте отдельные 32 чистые точки из того же распределения.</p>
     <label htmlFor={`${id}-criterion`}>Почему выбрана эта модель?</label>
     <textarea id={`${id}-criterion`} value={criterion} maxLength={500} rows={2} onChange={event => setCriterion(event.target.value)} placeholder="Например: validation BCE перестала снижаться; выбран меньший из сравнимых вариантов." />
     <details><summary>Какой итоговый набор использовать?</summary>

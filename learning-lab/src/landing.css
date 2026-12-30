@@ -25,6 +25,8 @@ nav.lesson-next a{max-width:100%;text-align:left}
 nav.lesson-next .lesson-next-step{padding:9px 18px;border-radius:7px;background:var(--deep);color:#fffefa;font-weight:600;line-height:1.45}
 nav.lesson-next .lesson-next-step:hover{background:var(--green)}
 nav.lesson-next .lesson-next-step.lesson-next-quiet{padding:0;background:none;color:var(--green);font-weight:400}
+/* While the lesson has more chapters, their button is the filled one. */
+main:has(.lesson-body:not([hidden]) [data-more-chapters]) nav.lesson-next .lesson-next-step{border:1px solid var(--field-border);background:none;color:var(--green)}
 /* The project has no button to a next mission, so its link is the filled one. */
 [data-lesson=start] .first-steps-bridge{padding:9px 18px;border-radius:7px;background:var(--accent);color:#fff;font-size:.875rem;text-decoration:none}
 .pipeline-section .pipeline{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.25rem),1fr))}
