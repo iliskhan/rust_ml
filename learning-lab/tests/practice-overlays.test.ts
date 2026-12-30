@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceTopics } from '../src/practice/all-catalog.ts';
-import { quizExplanations, quizMistakes } from '../src/practice/practice-overlays.ts';
+import { codeRequirements, quizExplanations, quizMistakes, taskParts } from '../src/practice/practice-overlays.ts';
 
 // The questions of the first four lessons: after the right answer a plain text, after a miss a text for the chosen option.
 const lessons=['neuron','loss','backprop','optimizers'];
@@ -135,4 +135,19 @@ test('every number of the explanations is counted again',()=>{
   assert.ok(count>=45,`only ${count} equations were read`);
   // The statements of sgd.transfer-b are about the loss itself.
   assert.ok(bowl(solve(sgd,[0,1],[0,12],.2))>bowl([0,1])&&bowl(solve(sgd,[0,1],[0,12],.5))>bowl([0,1])&&bowl(solve(sgd,[0,1],[0,12],.1))<bowl([0,1]));
+});
+
+test('every statement divides into the task and the code requirements without losing or moving a word',()=>{
+  const all=practiceTopics.flatMap(topic=>topic.exercises),sentences=(text:string)=>text?text.split(/(?<=[.!?]) /):[];
+  assert.equal(all.length,412);
+  for(const exercise of all){
+    const whole=sentences(exercise.prompt),{task,contract}=taskParts(exercise),parts=[task,contract].map(sentences);
+    assert.ok(task,exercise.id+' has no task');
+    assert.deepEqual(parts.flat().sort(),[...whole].sort(),exercise.id);
+    for(const part of parts){let at=-1;for(const sentence of part)assert.ok((at=whole.indexOf(sentence,at+1))>=0,`${exercise.id}: ${sentence}`);}
+    assert.doesNotMatch(task,/(?:Value|Range|Input)Error|[ar]tol/,exercise.id);
+    for(const sentence of parts[1])assert.doesNotMatch(sentence,/^(?:Напишите|Верните|Добавьте|Проверьте)/,exercise.id);
+  }
+  const used=new Set(all.flatMap(exercise=>sentences(exercise.prompt)));
+  for(const sentence of codeRequirements)assert.ok(used.has(sentence),'no statement has: '+sentence);
 });

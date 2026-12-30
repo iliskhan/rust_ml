@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { plural } from '../../format'
 import type { LocalPracticeStore } from '../local-progress'
+import { taskParts } from '../practice-overlays'
 import { ExplanationLink, QuizQuestion } from '../QuizQuestion'
 import { knownAnswers, recordAnswer, type TopicWork } from './learning-progress'
 import { reviewQuestions, reviewSize, type ReviewQuestion } from './practice-navigation'
@@ -10,12 +11,13 @@ type Round = { questions: ReviewQuestion[]; at: number; first: (boolean | undefi
 
 function Question({ question, store, last, onAnswer, onNext }: { question: ReviewQuestion; store: LocalPracticeStore; last: boolean; onAnswer: (right: boolean) => void; onNext: () => void }) {
   const { exercise } = question, { scope } = question.answers.at(-1)!
+  const { task, contract } = taskParts(exercise)
   const [before] = useState(() => knownAnswers(scope, question.answers))
   const [answers, setAnswers] = useState(before)
   const [explained, setExplained] = useState(false)
   const skipped = answers === before && !explained
   return <>
-    <details><summary>Условие задания</summary><p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div></details>
+    <details><summary>Условие задания</summary><p>{task}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div>{contract && <p className="note">Точные требования к коду: {contract}</p>}</details>
     <QuizQuestion exercise={exercise} answers={answers} explained={explained} explanation={!explained && <ExplanationLink topic={question.topic} />} onExplain={() => { setExplained(true); onAnswer(false) }} onAnswer={(answer, right) => {
       setAnswers([...answers, right]); onAnswer(right && !explained)
       // A later entry of a history that already has an answer, so the first answer stays the first.

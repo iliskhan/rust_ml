@@ -93,9 +93,7 @@ before(async () => {
     root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false },
     ssr: { noExternal: ['react'] },
     define: { 'import.meta.env.VITE_SUPABASE_URL': 'globalThis.practiceCloudUrl', 'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('sb_publishable_test') },
-    plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? hooks : undefined,
-      // One test gives the statement its own parts.
-      transform: (code, id) => id.endsWith('/practice-overlays.ts') ? code.replace('export const taskParts =', 'export const taskParts = exercise => (globalThis.practiceTaskParts ?? taskPartsOf)(exercise);\nconst taskPartsOf =') : undefined }],
+    plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? hooks : undefined }],
   })
   mount = (await server.ssrLoadModule('react')).mount
   Panel = (await server.ssrLoadModule('/src/practice/PracticePanel.tsx')).PracticePanel;
@@ -621,10 +619,10 @@ test('a reader sees only the buttons that can work, one line that says why, and 
 
 test('the headings of the panel start at the rank that its place needs', () => {
   const ranks = (props: object) => { const root = show('unit.neuron.dense.guided', props), found = all(root, node => /^h\d$/.test(node.type)); root.unmount(); return found.map(node => `${node.type} ${text(node)}`) }
-  const [topic, title, task] = ranks({}).map(heading => heading.slice(3))
-  assert.equal(task, 'Посчитайте сами')
-  assert.deepEqual(ranks({}), [`h2 ${topic}`, `h3 ${title}`, `h4 ${task}`])
-  assert.deepEqual(ranks({ headingLevel: 3 }), [`h3 ${topic}`, `h4 ${title}`, `h5 ${task}`])
+  const [topic, title, task, rules] = ranks({}).map(heading => heading.slice(3))
+  assert.deepEqual([task, rules], ['Посчитайте сами', 'Точные требования к коду'])
+  assert.deepEqual(ranks({}), [`h2 ${topic}`, `h3 ${title}`, `h4 ${task}`, `h4 ${rules}`])
+  assert.deepEqual(ranks({ headingLevel: 3 }), [`h3 ${topic}`, `h4 ${title}`, `h5 ${task}`, `h5 ${rules}`])
 })
 
 test('a hand answer is compared before the result is in the page', () => {
@@ -796,18 +794,14 @@ test('a returning reader finds the last answer in one sentence and on the button
 })
 
 test('the exact requirements stand right above the editor, and only when the statement has them', () => {
-  const id = 'unit.neuron.dense.guided', { prompt } = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!
   const inside = (root: Root, tree: unknown) => all({ ...root, tree } as Root, node => ['h4', 'h5', 'p', 'textarea'].includes(node.type)).map(node => node.type === 'textarea' ? 'editor' : text(node))
   const statement = (root: Root) => all(root, node => node.props.className === 'practice-statement')[0]
-  try {
-    page.practiceTaskParts = ({ prompt }: PracticeExercise) => ({ task: prompt, contract: '' })
-    const whole = show(id); assert.ok(inside(whole, statement(whole)).includes(prompt)); assert.doesNotMatch(text(whole.tree), /Точные требования/); whole.unmount()
-    page.practiceTaskParts = () => ({ task: 'Сложите числа.', contract: 'Длина 1–64.' })
-    const root = show(id), above = inside(root, code(root)), editor = above.indexOf('editor')
-    assert.ok(inside(root, statement(root)).includes('Сложите числа.')); assert.ok(!text(statement(root)).includes('Длина 1–64.'))
-    assert.deepEqual(above.slice(editor - 2, editor), ['Точные требования к коду', 'Длина 1–64.'])
-    root.unmount()
-  } finally { delete page.practiceTaskParts }
+  const [whole, parted] = ['concept.probability.guided', 'concept.dot-product.guided'].map(id => { const root = show(id); return { root, ...practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)! } })
+  assert.ok(inside(whole.root, statement(whole.root)).includes(whole.prompt)); assert.doesNotMatch(text(whole.root.tree), /Точные требования/); whole.root.unmount()
+  const task = 'Напишите dot(x,w). В [1,2]·[3,4] не складывайте элементы перед умножением.', above = inside(parted.root, code(parted.root)), editor = above.indexOf('editor')
+  assert.ok(inside(parted.root, statement(parted.root)).includes(task)); assert.doesNotMatch(text(statement(parted.root)), /ValueError|atol/)
+  assert.deepEqual(above.slice(editor - 2, editor), ['Точные требования к коду', parted.prompt.slice(task.length + 1)])
+  parted.root.unmount()
 })
 
 test('one step follows the answer, and its exercise takes the focus on the title', async () => {
@@ -997,6 +991,7 @@ test('the review asks three met questions, stores one answer for each and takes 
   const root = openReview(), title = () => text(all(root, node => node.type === 'h3')[0]), press = async (name: string) => { root.focused = undefined; button(root, name).props.onClick(); await settle(root) }
   assert.match(text(root.tree), /^Повторить знакомое3 вопроса из тем, где вы уже отвечали\./); assert.equal(root.focused, undefined)
   await press('Начать'); assert.equal(title(), 'Вопрос 1 из 3 · Взвешенная сумма и bias'); assert.equal(root.focused, 'h3')
+  assert.equal(text(all(root, node => node.type === 'details')[0]), 'Условие заданияРеализуйте affine(x,w,b). bias добавляется к полной сумме, не к каждому произведению.z=Σᵢxᵢwᵢ+bТочные требования к коду: Векторы — непустые, длина 1–64, формы совпадают, числа конечны в ±10000; исходные данные не менять. Невалидный вход: ValueError/RangeError/InputError (Python wrong types может дать TypeError). Сравнение atol=1e−12, rtol=1e−10.')
   assert.ok(!button(root, 'К объяснению') && !all(root, node => node.type === 'a').length)
   assert.doesNotMatch(text(root.tree), /Вы уже отвечали:/)
   await answerWith(root, met[0], false)
