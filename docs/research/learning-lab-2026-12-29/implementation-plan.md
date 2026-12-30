@@ -1777,6 +1777,8 @@ Files: `src/Word2vecLab.tsx`, `src/word2vec-lab.css`, `src/ArchitectureLesson.ts
 
 ### r6o-practice-05 (wave 3, S) practice-05, droppable: the task apart from the repeated code contract
 
+Done on 2026-12-30 (`9e139da`) after the owner's yes, with a list of 52 sentences; the differences are in [acceptance-r6.md](acceptance-r6.md).
+
 Before: one paragraph, median 527 characters. After: the task part, median 279; the repeated sentences stand complete and in order above the editor.
 
 Solves: practice-P3. Depends on: r6j-practice-answers.
@@ -1851,7 +1853,7 @@ Files: `src/practice/practice-overlays.ts`, `src/practice/progress/PracticeRevie
 1. novice-P5: may steps 3 and 4 of a mission stay closed until the prediction, as on the project page? The first study left them open. Without a yes, r4k skips that step.
 2. Film panel: may «Условия примера», «Текст и числа», «Новый случай» and «Помощь с видео» go into one fold «Ещё о ролике» (533 px instead of about 800)? The plan keeps four thin rows, because the test says the text version and the restore button must stay in sight.
 3. May r5i add one optional prop `label` to src/practice/PracticeCloudProvider.tsx (lines 218 and 240–244), so each closed practice card and its button name the topic? Without a yes the cards become thin rows by CSS only and stay identical in name.
-4. practice-05: yes or no? It is the last package of release 6 (r6o) and changes only how frozen texts are split on screen, by an explicit list of 33 sentences.
+4. practice-05: yes or no? It is the last package of release 6 (r6o) and changes only how frozen texts are split on screen, by an explicit list of 33 sentences. Answered on 2026-12-30: yes.
 5. Home: may the block «Как проходит один шаг обучения» be removed later? The plan keeps it unchanged below the contents; with the 15 tiles the phone page is longer than today.
 6. Please sign in once through GitHub on the published #practice after release 6 and confirm that the result is visible in the top line without scrolling; the study never saw this state.
 7. The subtitles «латентный KV-cache» and «точный online softmax» stay unclear in the pickers. Who rewrites them?

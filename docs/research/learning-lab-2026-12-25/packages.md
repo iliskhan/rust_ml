@@ -595,7 +595,7 @@ Files: `PROGRESS.md`
 - **labs-films-04 (rewrite film answer options).** Edits animations/*/fixture.json, which must stay as is.
 - **labs-films-05 (regenerate posters).** Edits film assets; put aside by the task.
 - **visual-08 check script (its tokens are used in r1-w1-styles).** Needs a script entry in package.json, which another session owns.
-- **practice-05 (promptParts task/contract split).** Cuts frozen exercise texts at display time; needs an owner decision (owner question 6).
+- **practice-05 (promptParts task/contract split).** Cuts frozen exercise texts at display time; needs an owner decision (owner question 6). Done on 2026-12-30, see [acceptance-r6.md](../learning-lab-2026-12-29/acceptance-r6.md).
 - **lessons-basic-06 heading levels beyond the «Часть N» prefix (the prefix is in r1-w2-foundations).** Changing h2/h3 ranks across lesson files is a broad sweep with unclear gain; only the practice panel rank is fixed (visual-03).
 - **labs-films-03 sticky result panel `.lab-live` on every lab (the action-check part is in r2-w1-labs).** Needs observation on phones lab by lab; only the measured action-check distance is fixed.
 - **return-03: return to the last heading inside a chapter (lesson and chapter are restored in R1 by rememberPlace).** Needs a stored scroll target per lesson across sessions; no measured need beyond lesson and chapter.

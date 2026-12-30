@@ -67,7 +67,7 @@ Nine Fable agents studied one direction each. Two Opus agents then tried to refu
 | practice-02 | Reorder the practice panel: idea, hand example, question first; code, help and history collapsed | r1-w1-practice-panel |
 | practice-03 | Quiz feedback that names the mistake, holds the answer back once, and records first-try honestly | r2-w1-quiz-feedback, r2-w2-quiz-explanations |
 | practice-04 | «Посчитайте сами»: hide the expected result of open examples until the learner answers | r1-w1-practice-panel, r2-w1-quiz-feedback |
-| practice-05 | Show the task sentence; fold the repeated code contract into «Точные требования к коду» | deferred, see [packages.md](packages.md) |
+| practice-05 | Show the task sentence; fold the repeated code contract into «Точные требования к коду» | done on 2026-12-30, see [acceptance-r6.md](../learning-lab-2026-12-29/acceptance-r6.md) |
 | practice-06 | Say what happens next and what the result means: one next-step row and one honest summary line | r2-w1-quiz-feedback |
 | practice-07 | Make help a visible ladder with a stated price per step | r2-w1-quiz-feedback |
 | practice-08 | Name the three exercises for what they are: same function, new example | r2-w1-quiz-feedback |
