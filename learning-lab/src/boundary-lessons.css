@@ -32,14 +32,11 @@
 #boundary-threshold .range-control { margin-bottom: 0; }
 /* A jump to the threshold lands low in the window, so that the map stays in sight above it, and on a wide screen beside it. */
 #boundary-threshold { scroll-margin-top: calc(100vh - 15rem); }
-/* Rows 1 to 5 end with the map or with a longer step, and the map stays in sight beside that step. Row 6 takes the rest.
-   The map sticks inside its cell: as a grid item it would slide on over row 6. */
+/* The map has the left column to itself and stays in sight beside everything that changes it. */
 @media (min-width: 1001px) {
   .boundary-playground .boundary-experiment-layout { grid-template-rows: repeat(5, auto) 1fr; }
-  .boundary-map-cell { grid-area: 1/1/6; align-self: stretch; }
+  .boundary-map-cell { grid-area: 1/1/7; align-self: stretch; }
+  .boundary-playground .boundary-experiment-layout > :not(.boundary-map-cell) { grid-column: 2; }
+  #boundary-threshold { scroll-margin-top: calc(var(--bar-1) + var(--bar-2) + 1rem); }
   .boundary-playground .boundary-map-figure { position: sticky; top: calc(var(--bar-1) + var(--bar-2) + .5rem); }
-  .boundary-playground .boundary-map-notes { grid-area: 6/1; }
-  .boundary-threshold-row { grid-area: 3/2; }
-  #boundary-lesson-start { grid-area: 4/2; }
-  .boundary-playground .boundary-probe-controls { grid-area: 5/2/7; }
 }

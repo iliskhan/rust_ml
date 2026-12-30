@@ -18,5 +18,5 @@
 @media(max-width:900px) and (min-height:700px){
   .lab-stage:not(.lab-stage-loose){position:sticky;top:calc(var(--bar-1) + var(--bar-2));z-index:1}
   /* A focused control and the heading of a panel stop below the stage. The attribute gives the heading more weight than the 0 in learning-ux.css. */
-  :has(>.lab-stage:not(.lab-stage-loose))>:not(.lab-stage) :is(input,select,button,summary,[tabindex="0"],.lesson-anchor[tabindex]){scroll-margin-top:15rem}
+  :has(>.lab-stage:not(.lab-stage-loose))>:not(.lab-stage) :is(input,select,button,summary,[tabindex="0"],.lesson-anchor[tabindex]){scroll-margin-top:19rem}
 }

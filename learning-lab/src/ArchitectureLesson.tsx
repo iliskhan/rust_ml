@@ -65,9 +65,9 @@ function DenseLab() {
         {columns.flatMap((column, l) => column.map((value, i) => <g key={`${l}-${i}`}><circle cx={nodeX(l, i)} cy={nodeY(l, i)} r={22} fill={l - 1 === selectedLayer && i === selectedNeuron ? '#d5eff0' : '#eef2f6'} stroke="#286577" strokeWidth={l - 1 === selectedLayer && i === selectedNeuron ? 3 : 1} /><text x={nodeX(l, i)} y={nodeY(l, i) + 4} textAnchor="middle" fill="#173344" fontSize={12}>{fmt(value, 2)}</text></g>))}
         {columns.map((_, l) => <text key={l} x={vertical ? 4 : nodeX(l, 0)} y={vertical ? 17 + l * 88 : 286} textAnchor={vertical ? 'start' : 'middle'} fill="currentColor" fontSize={13}>{l === 0 ? 'Вход' : `Слой ${l}`} {vertical ? '↓' : '→'}</text>)}
       </svg></div>
+    </LabStage><section className="panel"><h3>Сеть и значения активаций</h3>
       <div className="button-row">{trace.map((_, l) => <button key={l} aria-pressed={l === selectedLayer} onClick={() => setLayer(l)}>Слой {l + 1}</button>)}</div>
       <Range label="Нейрон для разбора" value={selectedNeuron + 1} min={1} max={width} step={1} onChange={n => setNeuron(n - 1)} />
-    </LabStage><section className="panel"><h3>Сеть и значения активаций</h3>
       <p className="formula">z = {selected.input.map((v, i) => `(${fmt(v, 2)}) × (${fmt(selected.weights[selectedNeuron][i], 2)})`).join(' + ')} + ({fmt(bias, 2)}) = {fmt(selected.z[selectedNeuron])}<br />{activated}</p>
       <p className="note">В формулах числа округлены, вычисления используют полную точность. Один Dense без нелинейности — аффинное преобразование; композиция linear-слоёв остаётся аффинной.</p>
       <details><summary>Все веса выбранного слоя и размерности</summary><Matrix label="W: строки — нейроны выхода, столбцы — входы" values={selected.weights} /><p className="note">{signLegend}</p><p>Входов: {selected.input.length}, выходов: {selected.output.length}; параметров слоя: {selected.input.length * selected.output.length + selected.output.length}. Каждый bias = {fmt(bias)}.</p><p>Residual MLP добавляет вход к выходу совместимой размерности; dropout при обучении случайно обнуляет часть активаций. Здесь эти варианты не вычисляются.</p></details>

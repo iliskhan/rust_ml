@@ -115,7 +115,6 @@
 @media(max-width:380px){.boundary-settings{grid-template-columns:1fr}.boundary-training .button-row button{flex-basis:42%}}
 /* #network has a bar of chapters and no row «В этом уроке», so a heading stops at the top of the window. */
 [data-lesson=network] :is(.lesson-anchor,#network-representations,#boundary-lesson-diagnostics){scroll-margin-top:calc(var(--bar-1) + 1rem)}
-.chapter-shelf{margin:var(--s5) 0 var(--s3)}
 /* The first block of a card needs no line and no space above it. */
 .boundary-playground>.boundary-diagnostics{margin-top:0}
 :is(.boundary-playground>.hidden-representations,.boundary-playground>.boundary-diagnostics>details:first-child){margin-top:0;padding-top:0;border-top:0}
