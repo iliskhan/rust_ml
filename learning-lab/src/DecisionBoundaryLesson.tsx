@@ -42,7 +42,7 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
   const contourMessage = allOnThreshold
     ? 'Во всех узлах сетки p = τ. Отдельной разделяющей линии нет: по правилу p ≥ τ все эти узлы относятся к классу 1.'
     : grid.boundary.length
-      ? 'Коричневая линия — контур p = τ: здесь сеть переходит через выбранный порог.'
+      ? 'Сплошная линия — контур p = τ: здесь сеть переходит через выбранный порог.'
       : `Контур p = τ на этой сетке не найден. ${grid.above === 0 && grid.onThreshold === 0 ? 'Все её узлы относятся к классу 0.' : grid.below === 0 ? 'Все её узлы относятся к классу 1.' : 'Отдельные касания порога могут не образовывать линию.'}`;
 
   const left = 36, right = width - 16, top = 29, bottom = top + right - left;
@@ -71,7 +71,7 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
       <div ref={map} className="decision-boundary-map">
         <svg viewBox={`0 0 ${width} ${bottom + 52}`} role="img" aria-labelledby={`${id}-svg-title`} aria-describedby={`${id}-svg-description`} onClick={chooseProbe}>
           <title id={`${id}-svg-title`}>Граница решений XOR при пороге {fmt(threshold, 2)}</title>
-          <desc id={`${id}-svg-description`}>Горизонтальная ось — вход x₁, вертикальная — вход x₂, оба от 0 до 1. {probabilityColors ? 'Цвет показывает вероятность класса 1.' : 'Голубые области — класс 0, зелёные — класс 1.'} Коричневая линия: вероятность равна порогу. Цифры в четырёх кружках — цели XOR, не предсказания. Фиолетовый маркер — выбранная точка. Значения доступны в ползунках и таблице рядом.</desc>
+          <desc id={`${id}-svg-description`}>Горизонтальная ось — вход x₁, вертикальная — вход x₂, оба от 0 до 1. {probabilityColors ? 'Цвет показывает вероятность класса 1.' : 'Синие области — класс 0, зелёные — класс 1.'} Сплошная линия: вероятность равна порогу. Цифры в четырёх кружках — цели XOR, не предсказания. Фиолетовый маркер — выбранная точка. Значения доступны в ползунках и таблице рядом.</desc>
           <defs><clipPath id={`${id}-map-clip`}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath></defs>
           <g clipPath={`url(#${id}-map-clip)`}>
             {grid.rows.flatMap((row, rowIndex) => row.map(([a, b, p], columnIndex) => <rect key={`${rowIndex}-${columnIndex}`}
@@ -137,7 +137,7 @@ export function DecisionBoundaryLesson({ parameters, onPause, children }: {
       if (open) { setSceneVisited(true); onPause(); }
     }}><summary>3D: граница как сечение поверхности</summary>
       <p>Два входа лежат на «полу»: x₁ и x₂. Высота поверхности — выход сети p, вероятность класса 1. Горизонтальная плоскость на высоте τ пересекает поверхность по линии p = τ. Если опустить эту линию на пол, получится та же граница, что на карте 2D.</p>
-      <p className="note">Третья ось здесь — ответ сети, а не третий вход или координата embedding. Зелёная поверхность показывает p, полупрозрачная охристая плоскость — τ, коричневая линия — их сечение. Фиолетовая вертикаль показывает ответ в выбранной точке.</p>
+      <p className="note">Третья ось здесь — ответ сети, а не третий вход или координата embedding. Зелёная поверхность показывает p, полупрозрачная охристая плоскость — τ, сплошная линия — их сечение. Фиолетовая вертикаль показывает ответ в выбранной точке.</p>
       <label className="decision-boundary-check"><input type="checkbox" checked={projection} onChange={event => setProjection(event.target.checked)} />Проекция границы на пол · пунктир</label>
       {sceneVisited && <LearningActivity active={sceneOpen}><Scene3D
         title="Граница решений в 3D"

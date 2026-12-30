@@ -21,7 +21,7 @@ function ComparisonMap({ name, run }: { name: string; run: SavedBoundaryRun }) {
   return <figure className="boundary-comparison-map"><figcaption>{name} · шаг {run.optimizer.step} · τ = {fmt(run.threshold, 2)}</figcaption>
     <svg viewBox="0 0 260 275" role="img" aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}>
       <title id={`${id}-title`}>Граница сохранённого опыта {name}</title>
-      <desc id={`${id}-description`}>Одинаковые оси x₁ и x₂ от 0 до 1. Синий фон — решение 0, зелёный — 1. Коричневая линия — p равно порогу. Карта рассчитана по весам опыта {name}, сетка 24 на 24.</desc>
+      <desc id={`${id}-description`}>Одинаковые оси x₁ и x₂ от 0 до 1. Синий фон — решение 0, зелёный — 1. Сплошная линия — p равно порогу. Карта рассчитана по весам опыта {name}, сетка 24 на 24.</desc>
       <defs><clipPath id={`${id}-clip`}><rect x="30" y="18" width="210" height="210" /></clipPath></defs>
       <g clipPath={`url(#${id}-clip)`}>{grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={210 / segments + .3} height={210 / segments + .3} fill={p >= run.threshold ? 'var(--region-1)' : 'var(--region-0)'} />))}
         <path className="boundary-contour" d={grid.boundary.map(([a, b]) => `M${x(a[0])},${y(a[1])}L${x(b[0])},${y(b[1])}`).join(' ')} />
@@ -70,7 +70,7 @@ export function BoundaryComparison({ slots }: { slots: BoundarySlots }) {
     <p className="note">Seed данных, весов и порядка пакетов независимы. Одинаковый seed весов воспроизводит старт выбранной архитектуры; разные архитектуры и признаки не имеют одинаковых весов. Равные обновления при разных batch не равны бюджету примеров. Эпоха — один проход по своей train-выборке; при разных размерах train равные эпохи тоже означают разное число примеров. Это не равное время вычислений.</p>
     <TableScroll label="Сравнение A/B" className="boundary-comparison-table"><table><caption>Сохранённые опыты · метрики пересчитаны по их весам</caption><thead><tr><th scope="col">Условие / результат</th>{saved.map(({ name }) => <th scope="col" key={name}>Опыт {name}</th>)}</tr></thead><tbody>{rows.map(([label, display]) => <tr key={label}><th scope="row">{label}</th>{saved.map(entry => <td key={entry.name}>{display(entry)}</td>)}</tr>)}</tbody></table></TableScroll>
     <div className="boundary-comparison-maps">{saved.map(({ name, run }) => <ComparisonMap key={name} name={name} run={run} />)}</div>
-    <p className="note">Оси обеих карт одинаковы: [0, 1] × [0, 1]. Фон: синий — решение 0, зелёный — 1; коричневая линия — p = τ. Используется порог каждого опыта; карты приближённые.</p>
+    <p className="note">Оси обеих карт одинаковы: [0, 1] × [0, 1]. Фон: синий — решение 0, зелёный — 1; сплошная линия — p = τ. Используется порог каждого опыта; карты приближённые.</p>
     <label>Бюджет на оси графика<select value={axis} onChange={event => setAxis(event.target.value as typeof axis)}><option value="examples">Обработанные train-примеры</option><option value="step">Обновления весов</option></select></label>
     <Chart series={series}
       xLabel={axis === 'step' ? 'Обновления весов' : 'Обработанные train-примеры'} yLabel="Средняя потеря BCE" xDomain={[0, Math.max(1, ...saved.map(({ run, budget }) => axis === 'step' ? run.optimizer.step : budget.examples))]}

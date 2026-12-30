@@ -87,7 +87,7 @@ function Weights({ family, parameters, gradients, rate }: { family: TrainingFami
 }
 function ImageGrid({ pixels, title }: { pixels: number[]; title: string }) {
   return <figure className="atr-image"><figcaption>{title}</figcaption><div className="atr-pixels" role="img" aria-label={`${title}: четыре строки и четыре столбца; точные числа доступны в таблице`}>
-    {pixels.map((x, i) => <span key={i} title={`[${Math.floor(i / 4)}, ${i % 4}] = ${fmt(x, 4)}`} style={{ background: `color-mix(in srgb, var(${x >= 0 ? '--c-green' : '--c-orange'}) ${60 * Math.min(1, Math.abs(x))}%, var(--card))` }}>{x > .05 ? '+' : x < -.05 ? '−' : ''}</span>)}
+    {pixels.map((x, i) => <span key={i} title={`[${Math.floor(i / 4)}, ${i % 4}] = ${fmt(x, 4)}`} style={{ background: `color-mix(in srgb, var(${x >= 0 ? '--c-green' : '--c-orange'}) calc(${Math.min(1, Math.abs(x))} * var(--cell-max)), var(--card))` }}>{x > .05 ? '+' : x < -.05 ? '−' : ''}</span>)}
   </div></figure>;
 }
 

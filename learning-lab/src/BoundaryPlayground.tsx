@@ -253,7 +253,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
   const samples = useMemo(() => [...dataset.train.map((sample, i) => ({ ...sample, sampleId: boundarySampleId('train', i), validation: false })), ...dataset.validation.map((sample, i) => ({ ...sample, sampleId: boundarySampleId('validation', i), validation: true }))], [dataset]);
   const allOnThreshold = grid.onThreshold === (segments + 1) ** 2;
   const contourMessage = allOnThreshold ? 'Во всех узлах сетки p = τ: отдельной разделяющей линии нет, по правилу равенства во всех узлах выбран класс 1.'
-    : grid.boundary.length ? 'Коричневая линия p = τ отделяет области решений на этой сетке.'
+    : grid.boundary.length ? 'Линия p = τ отделяет области решений на этой сетке.'
       : `Линия p = τ на сетке не найдена. ${grid.above === 0 && grid.onThreshold === 0 ? 'Все её узлы дают класс 0.' : grid.below === 0 ? 'Все её узлы дают класс 1.' : 'Отдельное касание порога может не образовывать линию.'}`;
   const left = 34, right = width - 14, top = 27, bottom = top + right - left;
   const x = (value: number) => left + value * (right - left);
@@ -284,7 +284,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
   <section className="panel boundary-playground" aria-labelledby="boundary-experiment" onFocusCapture={()=>filmVideo.current?.pause()} onPointerDownCapture={()=>filmVideo.current?.pause()}>
     <span className="eyebrow">Лаборатория · данные, сеть, обучение</span>
     <h3 id="boundary-experiment" tabIndex={-1}>Лаборатория границ: данные и сеть</h3>
-    <p>Запустите 100 шагов и посмотрите, как меняется граница классов — коричневая линия на карте.</p>
+    <p>Запустите 100 шагов и посмотрите, как меняется граница классов — сплошная линия на карте.</p>
     <p className="note boundary-save-status" role="status">{storageStatus}</p>
     {copyFailed && <p className="boundary-error" role="alert">Копию вашего опыта до ролика не удалось записать в браузер: вернуть его можно только до перезагрузки страницы. Нажмите «Вернуть мои настройки» и сохраните JSON.</p>}
     {storageError && <div className="boundary-error" role="alert"><p>Локальная копия не обновлена: {storageError} Текущий опыт доступен в памяти страницы; сохраните JSON перед закрытием.</p>{damagedRecord === null
@@ -353,7 +353,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
         <figcaption id={`${id}-map-caption`}>2D · {kinds[settings.kind]} · обучаемая граница</figcaption>
         <div className="boundary-map" ref={map}><svg viewBox={`0 0 ${width} ${bottom + 48}`} role="img" aria-labelledby={`${id}-map-title`} aria-describedby={`${id}-map-description`} onClick={chooseProbe}>
           <title id={`${id}-map-title`}>Карта решений выбранной сети, шаг {optimizer.step}</title>
-          <desc id={`${id}-map-description`}>Вход x₁ по горизонтали, x₂ по вертикали, оба от 0 до 1. Кружки — цель 0, треугольники — цель 1; сплошные точки участвуют в обучении, пустые используются для проверки. Фон показывает {probabilityColors ? 'вероятность класса 1' : 'предсказанный класс'}. Коричневая линия: p равно порогу. Фиолетовая проба задаётся мышью или двумя ползунками рядом.</desc>
+          <desc id={`${id}-map-description`}>Вход x₁ по горизонтали, x₂ по вертикали, оба от 0 до 1. Кружки — цель 0, треугольники — цель 1; сплошные точки участвуют в обучении, пустые используются для проверки. Фон показывает {probabilityColors ? 'вероятность класса 1' : 'предсказанный класс'}. Сплошная линия: p равно порогу. Фиолетовая проба задаётся мышью или двумя ползунками рядом.</desc>
           <defs><clipPath id={`${id}-map-clip`}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath></defs>
           <g clipPath={`url(#${id}-map-clip)`}>
             {grid.rows.flatMap((row, i) => row.map(([a, b, p], j) => <rect key={`${i}-${j}`} data-x={a} data-y={b} data-probability={p} x={x(a - .5 / segments)} y={y(b + .5 / segments)} width={(right - left) / segments + .3} height={(bottom - top) / segments + .3} fill={probabilityColors ? `color-mix(in srgb, var(--p-high) ${100 * p}%, var(--p-low))` : regionColors[Number(p >= threshold)]} />))}
@@ -448,7 +448,7 @@ export function BoundaryPlayground({ chapter }: { chapter: number }) {
   <h3 className="chapter-shelf">По желанию</h3>
   <details className="panel boundary-3d" onToggle={event => { const open = event.currentTarget.open; setSceneOpen(open); if (open) setSceneVisited(true); }}>
     <summary>3D: граница выбранной сети</summary>
-    <p>На полу расположены два входа x₁ и x₂. Высота зелёной поверхности — вероятность p, которую вычисляет выбранная сеть. Плоскость на высоте τ пересекает её по коричневой линии. Пунктирная проекция этой линии на пол повторяет границу 2D.</p>
+    <p>На полу расположены два входа x₁ и x₂. Высота зелёной поверхности — вероятность p, которую вычисляет выбранная сеть. Плоскость на высоте τ пересекает её по сплошной линии. Пунктирная проекция этой линии на пол повторяет границу 2D.</p>
     <p className="note">Третья ось — ответ сети p. Все {samples.length} точек данных стоят на полу, на высоте 0: круги — цель 0, треугольники — цель 1, пустые фигуры — проверка. Фиолетовая вертикаль показывает предсказание для пробы.</p>
     <label className="boundary-check"><input type="checkbox" checked={projection} onChange={event => setProjection(event.target.checked)} />Проекция границы на пол · пунктир</label>
     {sceneVisited && <LearningActivity active={sceneOpen}><Scene3D title="Обучаемая граница в 3D"

@@ -23,8 +23,8 @@
   --ok-ink:#22643f;--chosen:#d6e6ff;
   /* data of the drawings, named by hue, because the texts name the hues */
   --c-green:#27694e;--c-orange:#b75d24;--c-violet:#6a52a0;--c-blue:#2a7293;--c-teal:#287f80;--c-brown:#8c411d;--c-pink:#a23f60;--c-olive:#677526;--c-surface:#498d76;--c-plane:#b98b48;
-  /* class 0 and class 1, the regions of their answers, the ends of a probability scale, lightness of a graph node */
-  --class-0:#27669a;--class-1:#26724b;--region-0:#e0ecf4;--region-1:#c6dfd0;--p-low:#f5faf8;--p-high:#93c8af;--node-l:82%;
+  /* class 0 and class 1, the regions of their answers, the ends of a probability scale, lightness of a graph node, the strongest pixel */
+  --class-0:#27669a;--class-1:#26724b;--region-0:#e0ecf4;--region-1:#c6dfd0;--p-low:#f5faf8;--p-high:#93c8af;--node-l:82%;--cell-max:85%;
   /* grounds of the pictures on the home page */
   --ground-1:#e6effe;--ground-2:#eeeafc;--ground-3:#e2f4ee;
   /* old names of the same colours */
