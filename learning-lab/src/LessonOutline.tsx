@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { chapterTopic, lastPlace, lessonParts, lessonRoute, placeHref, rememberPlace } from './lesson-routing';
+import { browserStorage } from './practice/local-progress';
 import './learning-ux.css';
 
 export function focusLessonSection(id: string) {
@@ -29,9 +31,15 @@ export function LessonOutline({ items }: { items: { id: string; label: string }[
       frame = 0;
       // A closed lesson stays in the page without boxes, so it has no positions to compare.
       if (!nav.current?.getClientRects().length) return;
-      const list = ids.split(' '), targets = list.map(id => document.getElementById(id)), page = document.documentElement;
-      setCurrent(currentPart(targets.map(target => target && target.getBoundingClientRect().top), innerHeight,
-        list.indexOf(document.activeElement?.id ?? ''), scrollY + innerHeight >= page.scrollHeight - 1));
+      const list = ids.split(' '), targets = list.map(id => document.getElementById(id));
+      const partAt = (headings: string[]) => currentPart(headings.map(id => document.getElementById(id)?.getBoundingClientRect().top ?? null), innerHeight,
+        headings.indexOf(document.activeElement?.id ?? ''), scrollY + innerHeight >= document.documentElement.scrollHeight - 1);
+      setCurrent(partAt(list));
+      const lessonId = nav.current.closest<HTMLElement>('[data-lesson]')!.dataset.lesson!, parts = lessonParts[lessonId];
+      if (parts && lessonRoute(window.location.hash).lessonId === lessonId) {
+        const place = placeHref(lessonId, chapterTopic(lessonId, partAt(parts.map(part => part.from))));
+        if (lastPlace(browserStorage, [lessonId]) !== place) rememberPlace(browserStorage, place);
+      }
       setMissing(list.filter((_, i) => !targets[i]).join(' '));
       if (targets.every(Boolean)) clearInterval(timer);
     };

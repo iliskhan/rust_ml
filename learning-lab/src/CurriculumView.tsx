@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { getConcept } from './concepts';
 import { ConceptLink } from './learning-context';
 import { curriculum, curriculumGroups, parseRoute, routeSteps, studyRoutes, topicsForRoute, type CurriculumTopic, type StudyRoute } from './curriculum';
-import { explanationHref, lastPlace, lessonRoute, openExplanation } from './lesson-routing';
+import { explanationHref, lastPlace, lessonRoute, networkChapter, openExplanation, placeTitle } from './lesson-routing';
 import { lessonList, lessonTitle } from './lessonList';
 import { browserStorage } from './practice/local-progress';
 import { usePracticeAccount } from './practice/PracticeCloudProvider';
@@ -27,15 +27,16 @@ export function CurriculumView() {
   const follow = () => { saveRoute(route); setFollowed(route); };
   const place = lastPlace(browserStorage, lessonList.map(lesson => lesson.id)), ownerId = usePracticeAccount()?.user?.id;
   // Several steps can open one section, but the reader stopped at one of them.
-  const here = steps.find(step => topicHref(step) === place) ?? steps.find(step => step.lesson === lessonRoute(place ?? '').lessonId);
+  const stopped = lessonRoute(place ?? ''), chapter = networkChapter(stopped.topicId ?? '');
+  const here = steps.find(step => topicHref(step) === place) ?? steps.find(step => chapter >= 0 && networkChapter(step.chapter ?? '') === chapter) ?? steps.find(step => step.lesson === stopped.lessonId);
   const facts = (id: string, last: string | null) => {
     const text = factLine(id, last, ownerId);
     return text && <p className="route-fact">{text}</p>;
   };
-  /** A step has a number and the name of its section. A topic outside the order keeps its own name. */
+  /** A step has a number and the name of its section, with the chapter where it has a name. A topic outside the order keeps its own name. */
   const row = (topic: CurriculumTopic, number?: number) => <li key={topic.id} className="route-row">
     {number && <span className="route-number">{number}</span>}
-    <h3>{!number ? topic.title : topic.lesson ? lessonTitle(topic.lesson) : conceptName(topic.concept!)}</h3><p>{topic.summary}</p>
+    <h3>{!number ? topic.title : topic.lesson ? placeTitle(topic.lesson, topic.chapter) : conceptName(topic.concept!)}</h3><p>{topic.summary}</p>
     {route === 'beyond' && <p className="route-need"><strong>Нужно знать перед уроком:</strong> {lessonList.find(lesson => lesson.id === topic.lesson)!.need}</p>}
     {number && topic.lesson && facts(topic.lesson, topic === here ? place : null)}
     {topic.lesson ? <a className="curriculum-open" href={topicHref(topic)} title={topic.lessonLabel} onClick={event => { if (number) follow(); openExplanation(event); }}>Открыть<span className="visually-hidden">: {topic.title}</span></a>
