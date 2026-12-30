@@ -1,6 +1,6 @@
 .diffusion-course { --dc-accent: #865c99; --dc-soft: #f2eef5; --dc-border: #dbd0e3; --dc-ink: #483258; }
 .diffusion-course h4 { font-size: 1.1rem; line-height: 1.4; margin: 0 0 .85rem; }
-.diffusion-course p { line-height: 1.8; }
+.diffusion-course p:where(:not([class^=chapter-])) { line-height: 1.8; }
 .diffusion-course .dc-columns label:has(> select) { display: grid; gap: .35rem; margin-block: .85rem; }
 .diffusion-course select { max-width: 100%; min-width: 0; width: 100%; }
 .diffusion-course .dc-intro { max-width: 82ch; font-size: .95rem; }
