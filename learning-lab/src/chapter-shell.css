@@ -1,8 +1,22 @@
 .chapter-list{margin-top:var(--s4)}
+/* .chapter-shell makes these rules stronger than the rules of a course for its buttons and folds. */
+.chapter-shell .experiment-list{margin:var(--s4) 0 0;border:0;padding:0}
+.experiment-list>summary>span{color:var(--ink)}
+.experiment-list[open]>summary>span{display:none}
+.experiment-list nav>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:var(--s2);margin-bottom:var(--s4)}
+.experiment-list nav p{grid-column:1/-1;margin:0;font-size:var(--t2);color:var(--ink-2)}
+.chapter-shell .experiment-list button{padding:var(--s2) var(--s3);font-size:var(--t2);line-height:1.4;text-align:left}
+.experiment-list :is(strong,button span){display:block}
+.experiment-list button span{font-size:var(--t1);font-weight:400}
 .chapter-number{margin-top:var(--s5);font-size:var(--t1);color:var(--muted)}
 /* The line above the heading stays in view when a link or a button scrolls to the heading. The padding of html already holds --bar-1. */
 .chapter-title{margin:var(--s1) 0 var(--s5);scroll-margin-top:3rem}
 .chapter-main{max-width:72ch;margin-block:1.5rem}
 .chapter-shell .chapter-actions{margin-block:var(--s5)}
-@media(max-width:639px){.chapter-tabs.button-row{display:none}}
-@media(min-width:640px){label.chapter-list{display:none}}
+@media(max-width:639px){.chapter-tabs.button-row,.experiment-list{display:none}}
+@media(min-width:640px){
+  /* [for] is for `.transformer-course label:has(> select)`. */
+  label.chapter-list[for]{display:none}
+  /* The folded row already says «Опыт 6 из 16». */
+  .experiment-list:not([open])~.chapter-number{display:none}
+}
