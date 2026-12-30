@@ -35,9 +35,11 @@ export function LessonOutline({ items }: { items: { id: string; label: string }[
       const partAt = (headings: string[]) => currentPart(headings.map(id => document.getElementById(id)?.getBoundingClientRect().top ?? null), innerHeight,
         headings.indexOf(document.activeElement?.id ?? ''), scrollY + innerHeight >= document.documentElement.scrollHeight - 1);
       setCurrent(partAt(list));
-      const lessonId = nav.current.closest<HTMLElement>('[data-lesson]')!.dataset.lesson!, parts = lessonParts[lessonId];
-      if (parts && lessonRoute(window.location.hash).lessonId === lessonId) {
-        const place = placeHref(lessonId, chapterTopic(lessonId, partAt(parts.map(part => part.from))));
+      const lessonId = nav.current.closest<HTMLElement>('[data-lesson]')!.dataset.lesson!;
+      if (lessonRoute(window.location.hash).lessonId === lessonId && lessonParts[lessonId]) {
+        const starts = lessonParts[lessonId].map(part => part.from);
+        // On a phone a link leaves the heading of the first lab below the reading line. The focus is on it, so the reader is in that part.
+        const place = placeHref(lessonId, chapterTopic(lessonId, Math.max(partAt(starts), document.activeElement?.id === starts[0] ? 0 : -1)));
         if (lastPlace(browserStorage, [lessonId]) !== place) rememberPlace(browserStorage, place);
       }
       setMissing(list.filter((_, i) => !targets[i]).join(' '));

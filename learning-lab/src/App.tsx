@@ -1,5 +1,5 @@
 import { useExplanationAnchor } from './useCourseSection';
-import { explanationHref, lastPlace, lessonRoute, reloadHash, rememberPlace } from './lesson-routing';
+import { explanationHref, lastPlace, lessonRoute, networkChapters, reloadHash, rememberPlace } from './lesson-routing';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { ConceptLink, LearningActivity, LearningProvider, useLearning } from './learning-context';
 import { getConcept } from './concepts';
@@ -87,14 +87,15 @@ function routePlace(lessonId: string) {
   };
 }
 
-type Place = { heading?: string; offset: number; y: number };
-const headings = (main: HTMLElement) => [...main.querySelectorAll('h1, h2, h3')].filter(e => !e.closest('details') && e.getClientRects().length);
+/** `nth`: a page can repeat a heading, such as «По желанию». */
+type Place = { heading?: string; nth?: number; offset: number; y: number };
+const headings = (main: HTMLElement, text?: string) => [...main.querySelectorAll('h1, h2, h3')].filter(e => !e.closest('details') && e.getClientRects().length && (text === undefined || e.textContent === text));
 
 /** The reading place by the last heading above it: practice that opens in a hidden lesson makes the text above longer, and a reload loads blocks late. */
 function readingPlace(main: HTMLElement): Place {
-  // Several shelves «По желанию» of one page have the same text, so they do not name a place.
-  const heading = headings(main).filter((e, _, all) => e.getBoundingClientRect().top <= 140 && all.every(other => other === e || other.textContent !== e.textContent)).at(-1);
-  return { heading: heading?.textContent, offset: heading?.getBoundingClientRect().top ?? 0, y: window.scrollY };
+  const heading = headings(main).filter(e => e.getBoundingClientRect().top <= 140).at(-1);
+  if (!heading) return { offset: 0, y: window.scrollY };
+  return { heading: heading.textContent, nth: headings(main, heading.textContent).indexOf(heading), offset: heading.getBoundingClientRect().top, y: window.scrollY };
 }
 
 /** Moves the page to the place and holds it there while lazy blocks and the jump to a chapter can still move it, or until the reader acts. Returns the stop. */
@@ -104,10 +105,10 @@ function holdPlace(main: HTMLElement, place: Place) {
   let missed = start;
   const step = () => {
     if (held.signal.aborted) return;
-    const heading = headings(main).find(e => e.textContent === place.heading), now = performance.now();
+    const heading = headings(main, place.heading ?? '')[place.nth ?? 0], now = performance.now();
     const top = heading ? window.scrollY + heading.getBoundingClientRect().top - place.offset : place.y;
     window.scrollTo({ top, behavior: 'instant' });
-    if (place.heading && !heading || Math.abs(window.scrollY - top) > 1) missed = now;
+    if (place.heading !== undefined && !heading || Math.abs(window.scrollY - top) > 1) missed = now;
     if (now - missed < 500 && now - start < 10_000) requestAnimationFrame(step); else stop();
   };
   step();
@@ -163,7 +164,13 @@ function LearningShell() {
     };
     remember();
     // A link can make a new entry between a scroll and its scrollend. That place belongs to the entry before.
-    const save = () => { if (entryPlace() !== undefined) setEntryPlace(readingPlace(main.current!)); };
+    const save = () => {
+      if (entryPlace() === undefined) return;
+      setEntryPlace(readingPlace(main.current!));
+      // #network has no outline. Its plain address shows the first chapter, which becomes the last place when the reader has come to its heading.
+      const [{ heading, places }] = networkChapters, top = window.location.hash === '#network' && document.getElementById(heading)?.getBoundingClientRect().top;
+      if (typeof top === 'number' && top <= .4 * window.innerHeight) rememberPlace(browserStorage, explanationHref('network', places[0]));
+    };
     /** Within one lesson only an entry with a place moves the page. */
     const enter = () => {
       const place = entryPlace();

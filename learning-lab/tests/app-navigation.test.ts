@@ -114,7 +114,8 @@ test('the shell keeps the address of the open chapter and the last place, and th
 // Seen in a browser at 1280 and 390 px: a reload, Back between lessons and between chapters, Back to the home page.
 test('the history entry keeps the reading place, and the concept link of the card gets the focus back', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.match(app, /if \(entryPlace\(\) !== undefined\) setEntryPlace\(readingPlace\(/, 'a late scrollend does not write into the entry of a link');
+  assert.match(app, /if \(entryPlace\(\) === undefined\) return;\s*setEntryPlace\(readingPlace\(/, 'a late scrollend does not write into the entry of a link');
+  assert.match(app, /window\.location\.hash === '#network'[^]{0,200}rememberPlace\(browserStorage, explanationHref\('network', places\[0\]\)\)/, 'the plain address of #network is its first chapter for «Продолжить»');
   assert.match(app, /if \(event\.isTrusted\) enter\(\);/, 'a click on a link to the open chapter moves');
   assert.match(app, /visit\?\.type === 'reload' \? reloadHash\(/, 'only a reload changes a bare address');
   assert.match(app, /event\.preventDefault\(\);\s*openConcept\(place\.concept!\.id, event\.currentTarget\);/);
