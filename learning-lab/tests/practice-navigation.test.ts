@@ -31,6 +31,8 @@ test('a word that no title contains is looked up in the search of the textbook',
   const ids = (query: string) => findPracticeTopics(practiceTopics, query, practiceLessonLabels).map(row => row.topic.id)
   assert.equal(ids('внимание')[0], 'unit.transformer.attention')
   assert.equal(ids('свёртка')[0], 'unit.architecture.cnn')
+  assert.ok(ids('диффузия').slice(0, 5).every(id => id.startsWith('unit.diffusion.')))
+  assert.deepEqual(['лора', 'кэш', 'функция активации'].map(query => ids(query)[0]), ['unit.advanced.lora', 'unit.transformer.cache', 'unit.neuron.activation'])
   assert.ok(ids('смещение').some(id => id.startsWith('unit.neuron.')))
   assert.equal(new Set(ids('внимание')).size, ids('внимание').length)
   assert.deepEqual(ids('погода в москве'), [])

@@ -87,12 +87,14 @@ const placeAliases: Record<string, string> = {
   neuron: 'neuron вес смещение bias',
   loss: 'loss лосс ошибка потеря',
   backprop: 'backprop backpropagation бэкпроп бекпроп',
-  optimizers: 'sgd adam адам momentum',
+  optimizers: 'sgd adam адам momentum импульс',
   network: 'нейросеть',
   word2vec: 'embedding эмбеддинг',
   transformer: 'трансформер chatgpt gpt',
-  transfer: 'дообучение',
+  transfer: 'дообучение лора',
+  quantization: 'квантование',
   gan: 'ган',
+  diffusion: 'диффузия диффузионная',
   gnn: 'граф',
   rl: 'q-learning награда',
   'text-representations': 'bpe токен tokenizer токенизатор',
@@ -103,6 +105,7 @@ const phrases: [phrase: string, id: string][] = [
   ['с чего начать', 'start'],
   ['насколько ошиблась сеть', 'loss'], ['ошибка сети', 'loss'], ['почему сеть ошибается', 'loss'],
   ['gradient descent', 'optimizers'], ['градиентный спуск', 'optimizers'], ['как менять настройки', 'optimizers'], ['как менять веса', 'optimizers'],
+  ['функция активации', 'unit.neuron.activation'], ['рекуррентная сеть', 'unit.architecture.rnn'],
   ['векторы слов', 'word2vec'], ['слова в числа', 'text-representations'],
 ];
 /** Chapters that readers look for by name and that have no card of their own in the curriculum. */
@@ -112,6 +115,8 @@ const namedChapters = [
   { lesson: 'architectures', chapter: 'unit.architecture.rnn', title: 'RNN: один шаг', names: 'рекуррентная' },
   { lesson: 'architectures', chapter: 'unit.architecture.lstm', title: 'LSTM: память и ворота', names: 'память' },
   { lesson: 'transformer', chapter: 'unit.transformer.attention', title: 'Внимание (attention)', names: 'self-attention аттеншн' },
+  { lesson: 'transformer', chapter: 'unit.transformer.cache', title: 'KV-cache: память при генерации', names: 'кэш кеш' },
+  { lesson: 'transformer', chapter: 'unit.transformer.generation', title: 'Генерация текста: обучение и выбор токена', names: 'сэмплирование' },
 ];
 
 const mainName = (title: string) => title.split(':')[0];

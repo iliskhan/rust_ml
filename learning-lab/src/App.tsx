@@ -1,5 +1,6 @@
 import { useExplanationAnchor } from './useCourseSection';
-import { explanationHref, lastPlace, lessonRoute, networkChapters, reloadHash, rememberPlace } from './lesson-routing';
+import { explanationHref, lastPlace, lessonRoute, networkChapters, reloadHash, rememberPlace, updateEntry } from './lesson-routing';
+import { focusReadingPlace } from './LessonOutline';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { ConceptLink, LearningActivity, LearningProvider, useLearning } from './learning-context';
 import { getConcept } from './concepts';
@@ -95,13 +96,15 @@ const headings = (main: HTMLElement, text?: string) => [...main.querySelectorAll
 function readingPlace(main: HTMLElement): Place {
   const heading = headings(main).filter(e => e.getBoundingClientRect().top <= 140).at(-1);
   if (!heading) return { offset: 0, y: window.scrollY };
-  return { heading: heading.textContent, nth: headings(main, heading.textContent).indexOf(heading), offset: heading.getBoundingClientRect().top, y: window.scrollY };
+  // Open practice is closed after a reload and its headings are gone: `y` then puts its card in the middle of the window.
+  const panel = heading.closest('.practice-panel');
+  return { heading: heading.textContent, nth: headings(main, heading.textContent).indexOf(heading), offset: heading.getBoundingClientRect().top, y: window.scrollY + (panel ? panel.getBoundingClientRect().top - .5 * window.innerHeight : 0) };
 }
 
-/** Moves the page to the place and holds it there while lazy blocks and the jump to a chapter can still move it, or until the reader acts. Returns the stop. */
+/** Moves the page to the place and holds it there while lazy blocks and the jump to a chapter can still move it, or until the reader acts in the loaded lesson. Returns the stop. */
 function holdPlace(main: HTMLElement, place: Place) {
   const held = new AbortController(), stop = () => held.abort(), start = performance.now();
-  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(type, stop, { signal: held.signal, capture: true, passive: true });
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(type, () => { if (!main.querySelector('.lesson-body:not([hidden]) > .lesson-loading')) stop(); }, { signal: held.signal, capture: true, passive: true });
   let missed = start;
   const step = () => {
     if (held.signal.aborted) return;
@@ -109,7 +112,13 @@ function holdPlace(main: HTMLElement, place: Place) {
     const top = heading ? window.scrollY + heading.getBoundingClientRect().top - place.offset : place.y;
     window.scrollTo({ top, behavior: 'instant' });
     if (place.heading !== undefined && !heading || Math.abs(window.scrollY - top) > 1) missed = now;
-    if (now - missed < 500 && now - start < 10_000) requestAnimationFrame(step); else stop();
+    if (now - missed < 500 && now - start < 10_000) requestAnimationFrame(step);
+    else {
+      stop();
+      // The jump to a chapter has left the focus on its heading, far from the place: the next Tab would throw the page there.
+      const focused = document.activeElement?.getBoundingClientRect();
+      if (focused && document.activeElement !== main && main.contains(document.activeElement) && (focused.bottom < 0 || focused.top > window.innerHeight)) focusReadingPlace();
+    }
   };
   step();
   return stop;
@@ -117,14 +126,14 @@ function holdPlace(main: HTMLElement, place: Place) {
 
 /** Keeps the reading place in the entry of the history, for a reload and for Back. `undefined`: a link has just made the entry. `null`: the reader has not scrolled in it. */
 const entryPlace = (): Place | null | undefined => window.history.state?.place;
-const setEntryPlace = (place: Place | null) => window.history.replaceState({ ...window.history.state, place }, '');
+const setEntryPlace = (place: Place | null) => updateEntry({ place });
 
 /** The first lesson of the page. After a reload its address names the part that was open. */
 function firstLesson() {
   const { hash } = window.location, [visit] = (window.performance?.getEntriesByType('navigation') ?? []) as PerformanceNavigationTiming[];
   const next = visit?.type === 'reload' ? reloadHash(hash, lastPlace(browserStorage, lessonList.map(item => item.id))) : hash;
   // `tab`: the page wrote this address itself, so Back to it keeps the scroll position.
-  if (next !== hash) window.history.replaceState({ ...window.history.state, tab: true }, '', next);
+  if (next !== hash) updateEntry({ tab: true }, next);
   return getLesson();
 }
 
@@ -236,7 +245,7 @@ function LearningShell() {
       return i < 2 ? <div className="nav-group" key={group}><p className="nav-group-title">{group}</p>{links}</div>
         : <details className="nav-group" key={`${group}/${info.group}`} open={group === info.group}><summary className="nav-group-title">{group} · {links.length}</summary>{links}</details>;
     })}</nav></aside>
-    <main id="content" className="main-content" ref={main} tabIndex={-1} onFocus={() => setNavOpen(false)}>
+    <main id="content" className="main-content" ref={main} tabIndex={-1} onFocus={event => { if (event.target.matches(':focus-visible')) setNavOpen(false); }}>
       {index > 0 && <div className="lesson-header"><LessonPicture id={lesson.id} /><span className="eyebrow">{info.group}</span><h1 tabIndex={-1}>{info.title}</h1><p className="lesson-subtitle">{info.hint}</p>
         {place && <p className="lesson-route">{place.line}</p>}
         {(info.need || info.gain) && <details className="lesson-meta" key={lesson.id}><summary>Что нужно знать и чему научитесь{info.level && ` · ${info.level}`}</summary><dl><dt>Нужно знать</dt><dd>{info.need}</dd><dt>Научитесь</dt><dd>{info.gain}</dd>{topics > 0 && <><dt>В уроке</dt><dd>{topics} {plural(topics, 'тема', 'темы', 'тем')} с практикой</dd></>}</dl></details>}

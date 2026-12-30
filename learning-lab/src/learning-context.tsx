@@ -1,7 +1,8 @@
 import { createContext, useContext, useLayoutEffect, useReducer, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { getConcept } from './concepts';
 import { initialNavigation, learningNavigation, type LearningNavigation } from './learning-navigation';
-import { conceptFromHash, conceptHref, lessonRoute, placeHref } from './lesson-routing';
+import { conceptFromHash, conceptHref, lessonRoute, placeHref, updateEntry } from './lesson-routing';
+import { focusReadingPlace } from './LessonOutline';
 import { copyMathSnapshot, type MathSnapshot } from './mathSnapshot';
 
 type LearningContextValue = {
@@ -39,6 +40,8 @@ export function LearningProvider({ children }: { children: ReactNode }) {
   const positions = useRef(new Map<string, number>());
   const focusTargets = useRef(new Map<string, HTMLElement>());
   const returnFocus = useRef<HTMLElement | null>(null);
+  // The entry had a reading place before its address opened a concept (a reload or Back): closing the concept keeps that place.
+  const restored = useRef(!!globalThis.window?.history?.state?.place);
 
   function rememberCurrent() {
     const id = navigation.path.at(-1);
@@ -56,7 +59,7 @@ export function LearningProvider({ children }: { children: ReactNode }) {
     const { hash } = window.location, { lessonId, topicId } = lessonRoute(hash), current = navigation.path.at(-1);
     if (conceptFromHash(hash) === (current ?? null)) return;
     const lesson = lessonId || 'map';
-    window.history.replaceState({ ...window.history.state }, '', current ? conceptHref(lesson, topicId, current) : placeHref(lesson, topicId));
+    updateEntry({}, current ? conceptHref(lesson, topicId, current) : placeHref(lesson, topicId));
   }, [navigation]);
   const leaveNow = useRef(leave);
   leaveNow.current = leave;
@@ -65,6 +68,7 @@ export function LearningProvider({ children }: { children: ReactNode }) {
     let timer = 0;
     const arrive = () => {
       const id = addressConcept();
+      restored.current = !!window.history.state?.place;
       leaveNow.current();
       window.clearTimeout(timer);
       // After the other listeners of this event: a new lesson closes the dialog, and a course can write its open chapter into the address.
@@ -101,6 +105,7 @@ export function LearningProvider({ children }: { children: ReactNode }) {
       if (returnFocus.current) return;
       // The address opened this concept, so no button gets the focus back. A link to a chapter moves to its heading now: it could not get the focus under the dialog.
       requestAnimationFrame(() => {
+        if (restored.current) return focusReadingPlace();
         document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
         if (window.history.state?.tab !== true) window.dispatchEvent(new HashChangeEvent('hashchange'));
       });

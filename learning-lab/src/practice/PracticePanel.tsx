@@ -33,7 +33,7 @@ const typedNumber = (text: string) => /^[+−-]?(\d+([.,]\d+)?|[.,]\d+)$/.test(t
 /** A long fraction may be rounded to two or more decimals. */
 const matches = (text: string, value: number, expected: number) => {
   const decimals = text.split(/[.,]/)[1]?.length ?? 0
-  return Math.abs(value - expected) <= (decimals >= 2 ? .5 * 10 ** -decimals : 0) + 1e-6
+  return Math.abs(value - expected) <= (decimals >= 2 ? .5 * 10 ** -decimals : 0) + 1e-8
 }
 /** One field per number of a result, as [name, number]; the only number needs no name. No fields for a result that is not one to six numbers. */
 const answerFields = (result: unknown): [string, number][] => {
@@ -169,7 +169,7 @@ function Example({ input, output, extra, column }: { input: string; output: stri
   function compare() {
     setChecked(values)
     // A wrong number that stays from the last check is not a second mistake.
-    if (values.some((value, index) => verdicts[index] === 'wrong' && value !== checked[index])) setMisses(misses + 1)
+    if (values.some((value, index) => verdicts[index] === 'wrong' && typedNumber(value.trim()) !== typedNumber(checked[index]?.trim() ?? ''))) setMisses(misses + 1)
   }
   const inputs = fields.map(([name, number], index) => {
     const verdict = values[index] === checked[index] && verdicts[index], mark = `${id}-mark-${index}`

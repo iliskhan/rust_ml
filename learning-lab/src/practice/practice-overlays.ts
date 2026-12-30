@@ -3,6 +3,13 @@
  * Ключ — ID задания или, если значение одно для всех трёх заданий, ID темы. Применяет all-catalog.ts.
  */
 export const contractNotes: Record<string, string> = {
+  'unit.neuron.activation.relu': 'Порядок чисел в ответе: ReLU(z), затем её производная.',
+  'unit.neuron.activation': 'Порядок чисел в ответе: значение активации, затем её производная.',
+  'unit.optimizer.momentum': 'Порядок чисел в ответе: новая theta, затем новая velocity.',
+  'unit.optimizer.adam': 'Порядок чисел в ответе: новая theta, новое m, новое v.',
+  'unit.network.diagnostics': 'Порядок чисел в ответе: TP, FP, FN, TN.',
+  'concept.tensor': 'Порядок чисел в ответе: число элементов, затем смещение.',
+  'concept.gradient': 'Порядок чисел в ответе: gx, gy, наклон по направлению.',
   'unit.architecture.dense': 'Верните [z, a].',
   'unit.architecture.cnn': 'Верните [z, a].',
   'unit.architecture.cnn-training': 'Верните [L, ∂L/∂k₀, ∂L/∂b, новый k₀], где новый k₀=k₀−η·∂L/∂k₀.',
@@ -12,8 +19,8 @@ export const contractNotes: Record<string, string> = {
   'unit.architecture.lstm': 'Верните [c, h].',
   'unit.architecture.gru': 'Верните [g, h].',
   'unit.architecture.transformer': 'Верните [p₀, p₁, context].',
-  'concept.tensor.transfer-b': 'Уточнение: индекса [2,1] в форме [2,3] нет. Для сравнения возьмите [1,1]: в форме [3,2] его смещение 3, в форме [2,3] — 4.',
-  'unit.network.diagnostics.transfer-b': 'Уточнение к формуле: TP+FN=0, когда в y нет ни одного положительного примера. Если положительные примеры есть, но TP=0, recall определён и равен 0.',
+  'concept.tensor.transfer-b': 'Порядок чисел в ответе: число элементов, затем смещение. Уточнение: индекса [2,1] в форме [2,3] нет. Для сравнения возьмите [1,1]: в форме [3,2] его смещение 3, в форме [2,3] — 4.',
+  'unit.network.diagnostics.transfer-b': 'Порядок чисел в ответе: TP, FP, FN, TN. Уточнение к формуле: TP+FN=0, когда в y нет ни одного положительного примера. Если положительные примеры есть, но TP=0, recall определён и равен 0.',
   'unit.network.split.transfer-a': 'Уточнение к подсказке: сравните mean и scale с первым заданием темы, где heldout=[2,4].',
   'concept.expectation.transfer-b': 'Уточнение: среднее 3 — из первого задания темы: значения [0,4], вероятности [.25,.75].',
   'unit.transformer.block.transfer-a': 'Уточнение обозначений: RMS(x)=√(mean(x²)) — одно число. Функция возвращает RMSNorm(x)=x/√(mean(x²)+eps), то есть вектор.',

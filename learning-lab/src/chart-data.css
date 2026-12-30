@@ -46,7 +46,6 @@
 
 .chart-data th {
   min-width: 7em;
-  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
@@ -69,7 +68,7 @@
   overflow-x: auto;
 }
 
-.table-scroll .data-table {
+.table-scroll table {
   overflow-wrap: break-word;
 }
 

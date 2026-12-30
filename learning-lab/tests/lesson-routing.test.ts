@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement as h, type ComponentType, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { lessonRoute, explanationHref, conceptFromHash, conceptHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace, lessonParts, networkChapter, placeTitle, reloadHash } from '../src/lesson-routing.ts';
+import { lessonRoute, explanationHref, conceptFromHash, conceptHref, topicChapter, chapterTopic, explanationAnchor, openExplanation, rememberPlace, lastPlace, lessonParts, networkChapter, placeTitle, reloadHash, updateEntry } from '../src/lesson-routing.ts';
 import { practiceChapterIds } from '../src/practice/placement.ts';
 import { practiceTopics } from '../src/practice/all-catalog.ts';
 
@@ -211,6 +211,18 @@ test('the header of a concept is one row: lesson and path, a way back only when 
     assert.match(header, /<span aria-current="page"[^>]*>Softmax<\/span>/);
     assert.match(html, /<h2 id="concept-heading-softmax" tabindex="-1">Softmax: /);
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
+});
+
+test('the page works on when the browser refuses to write the history', () => {
+  const original = globalThis.window, calls: unknown[][] = [];
+  try {
+    globalThis.window = { history: { state: { kept: 1 }, replaceState: (...call: unknown[]) => { calls.push(call); throw new Error('SecurityError'); } } } as unknown as Window & typeof globalThis;
+    updateEntry({ tab: true }, '#vae'); updateEntry({ place: null });
+    assert.deepEqual(calls, [[{ kept: 1, tab: true }, '', '#vae'], [{ kept: 1, place: null }, '', undefined]]);
+  } finally { globalThis.window = original; }
+  // A direct call outside updateEntry would bring the blank page back.
+  const sources = readdirSync(new URL('../src/', import.meta.url)).filter(name => /\.tsx?$/.test(name) && name !== 'lesson-routing.ts');
+  for (const name of sources) assert.doesNotMatch(readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8'), /history\.(?:replace|push)State/, name);
 });
 
 test('a tab rewrites the address of its lesson without a jump, and a link still moves to the heading', async () => {
