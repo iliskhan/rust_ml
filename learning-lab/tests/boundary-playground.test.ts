@@ -1,9 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
 import { boundaryInputSize, boundaryLossGradient, boundaryMetrics, boundaryNeuronParameters, boundaryParameterCount, createBoundaryParameters, makeBoundaryDataset, makeBoundaryFinalTest, predictBoundary, traceBoundary, type BoundaryConfig, type BoundaryKind } from '../src/boundaryNetworkMath.ts';
 import { advanceBoundaryExperiment, BoundaryStorageWriter, boundaryComparisonDifferences, createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, mergeBoundaryEvaluationReceipts, restoreBoundaryRun, saveBoundaryRun } from '../src/boundaryExperiment.ts';
 import { boundaryEvaluationId, freezeBoundaryEvaluation, revealBoundaryEvaluation } from '../src/boundaryEvaluation.ts';
 import { boundaryWeightChoices, captureBoundarySlice, evaluateBoundarySlice } from '../src/boundaryDiagnosticsMath.ts';
+
+test('the map stands before the training buttons, the exact settings are folded, and a tap takes the nearest point within reach', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { BoundaryPlayground, nearestSample, stepsLeft } = await server.ssrLoadModule('/src/BoundaryPlayground.tsx');
+    const html = renderToStaticMarkup(h(LearningProvider, null, h(BoundaryPlayground)));
+    const places = ['boundary-map-figure', 'boundary-legend', 'boundary-lesson-training', '>100 шагов<', 'boundary-scores', 'Порог решения τ', 'boundary-lesson-start', 'Точные настройки обучения', 'boundary-lesson-probe"'].map(part => html.indexOf(part));
+    assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), String(places));
+    const fold = html.match(/<details class="boundary-exact">.*?Проверьте свою точку/s)![0];
+    for (const part of ['Целевой бюджет · полных эпох', 'До 10 эпох', 'Следующий пакет', 'Сброс вернёт начальные веса', 'L2 = ']) assert.ok(fold.includes(part), part);
+
+    const described = html.match(/aria-describedby="([^"]+)"[^>]*>Сброс</)![1];
+    assert.ok(!fold.includes(`id="${described}"`) && html.includes(`id="${described}">Сброс вернёт`));
+
+    assert.deepEqual([0, 120, 700, 900].map(step => stepsLeft(700, step)), [700, 580, 0, 0]);
+
+    // A map with a side of 400 CSS px: the reach of 12 px is .03.
+    const samples = [{ input: [.2, .5] }, { input: [.5, .5] }, { input: [.54, .5] }], tap = (x: number, y: number) => nearestSample(samples, [x / 400, y / 400], 12 / 400);
+    assert.equal(tap(90, 200), samples[0]);
+    assert.equal(tap(207, 200), samples[1]); assert.equal(tap(209, 200), samples[2]);
+    assert.equal(tap(80, 220), undefined);
+  } finally { console.error = originalError; await server.close(); }
+});
 
 test('data v2: nested balanced clean subsets, fixed validation and isolated rounded label corruption', () => {
   for (const kind of ['circles', 'moons', 'spiral'] as BoundaryKind[]) for (const seed of [7, 42, 1337]) {

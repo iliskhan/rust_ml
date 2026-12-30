@@ -5,6 +5,7 @@ import { practiceChapter } from './practice/placement';
 import { useId, useMemo, useState } from 'react';
 import { ConceptLink, useLearningActive } from './learning-context';
 import { Chart, Exercise, Range, TableScroll, fmt, plural } from './ui';
+import { LabStage } from './LabStage';
 import { useAnimationExample } from './useAnimationExample';
 import { streamSeed } from './streamSeed.ts';
 import { Scene3D } from './ThreeD';
@@ -119,11 +120,12 @@ export function VAECourse() {
         <p className="formula">μ = aμ·x + bμ<br />ℓ = aℓ·x + bℓ = log σ²<br />z = μ + exp(ℓ/2)·ε<br />x̂ = w·z + b</p>
         <p>Сейчас z = {fmt(trace.mu)} + {fmt(trace.sd)} × {fmt(epsilon)} = <strong>{fmt(trace.z)}</strong>. Восстановление отличается от входа на {fmt(trace.error)}.</p>
         <p className="note">Ползунки исследуют вычисление. Они не меняют веса. Кнопки обучения в разделе 3 обновят эту же модель во всех разделах.</p>
-      </section><section className="panel"><h3>2. Два разных распределения</h3>
+      </section><LabStage loose now={`Сейчас z = ${fmt(trace.mu)} + ${fmt(trace.sd)} × ${fmt(epsilon)} = ${fmt(trace.z)}. Восстановление отличается от входа на ${fmt(trace.error)}.`}>
         <Chart xLabel="скрытый код z" yLabel="плотность" xDomain={[Math.min(-4, trace.mu - 4 * trace.sd), Math.max(4, trace.mu + 4 * trace.sd)]} series={[
           { name: 'Prior p(z) = N(0, 1)', points: gaussianCurve(0, 1), dashed: true },
           { name: 'Энкодер q(z|x)', points: gaussianCurve(trace.mu, trace.sd) },
         ]} />
+      </LabStage><section className="panel"><h3>2. Два разных распределения</h3>
         <p><ConceptLink concept="latent-variable">Скрытая переменная</ConceptLink> z описывает то, что модель считает полезным. <strong>Prior</strong> p(z) — правило выбора z до наблюдения x. <strong>q(z|x)</strong> — ответ энкодера после наблюдения конкретного x; это приближение к posterior p(z|x).</p>
         <p>У кривой q центр {fmt(trace.mu)}, стандартное отклонение {fmt(trace.sd)}. Высота кривой — <ConceptLink concept="gaussian">плотность</ConceptLink>, а вероятность интервала — площадь под ней. Высота может превышать 1.</p>
         <details><summary>Почему это не обычный автоэнкодер</summary><p>Обычный автоэнкодер часто выдаёт точечный код и учится восстановлению. Здесь энкодер задаёт распределение, а декодер — вероятностную модель pθ(x|z). Выбор prior и KL связывает коды с правилом, из которого потом можно генерировать новые примеры.</p><p>«Variational» означает, что мы ищем удобное приближение qφ(z|x) к posterior. θ — параметры декодера; φ — параметры энкодера. Нормальное распределение — выбор этой модели, а не обязательное свойство любого VAE.</p></details>

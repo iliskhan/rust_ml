@@ -91,8 +91,8 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
 
   return <section className="hidden-representations" aria-labelledby={`${id}-heading`} data-step={step} data-layer={width ? layer + 1 : 'none'}>
     <span className="eyebrow">Что происходит между входом и ответом</span>
-    <h4 id={`${id}-heading`}>Как сеть преобразует точки</h4>
-    <p>Слева — исходные x₁ и x₂. Справа — ответы нейронов выбранного скрытого слоя: h = activation(Wa + b). Это те же {dataset.train.length} {plural(dataset.train.length, 'обучающая', 'обучающие', 'обучающих')} и {dataset.validation.length} проверочные точки, пропущенные через текущие веса сети.</p>
+    <h3 id={`${id}-heading`}>Как сеть преобразует точки</h3>
+    <p>Первая карта — исходные x₁ и x₂. Вторая — ответы нейронов выбранного скрытого слоя: h = activation(Wa + b). Это те же {dataset.train.length} {plural(dataset.train.length, 'обучающая', 'обучающие', 'обучающих')} и {dataset.validation.length} проверочные точки, пропущенные через текущие веса сети.</p>
     <p className="note hidden-source">{source} · шаг <strong>{step}</strong>. Проба {selectedPoint ? `${selectedPoint.id} (${selectedPoint.validation ? 'проверка' : 'обучение'})` : 'свободная'}: x = {vector(probe)}. Перед первым слоем a⁽⁰⁾ = {config.features === 'radial' ? '[u; v; u²+v²]' : '[u; v]'} = {vector(trace.activations[0])}; u=2x₁−1, v=2x₂−1.</p>
     <div className="hidden-controls">
       <label>Показать скрытый слой<select disabled={!width} value={layer} onChange={event => setChoice({ layer: Number(event.target.value), axes: [0, 1, 2], neuron: 0 })}>
@@ -106,18 +106,18 @@ export function HiddenRepresentations({ params, config, dataset, probe, onProbeC
     <div className="hidden-map-pair">
       <RepresentationPlot title="Входное пространство · 2D" points={points} positions={points.map(point => point.input)} probe={probe} axes={[{ label: 'Вход x₁', min: 0, max: 1 }, { label: 'Вход x₂', min: 0, max: 1 }]} onSelect={onProbeChange} />
       {width ? <RepresentationPlot title={`Слой ${layer + 1} · ${width === 1 ? '1D' : '2D'}`} points={points} positions={hidden.map(values => axes.slice(0, 2).map(axis => values[axis]))} probe={axes.slice(0, 2).map(axis => probeHidden[axis])} axes={[domains[0], domains[1]]} onSelect={onProbeChange} />
-        : <div className="hidden-empty"><h5>Скрытого представления нет</h5><p>В этой сети p = sigmoid(Wa⁽⁰⁾ + b). Вход сразу поступает в выходной нейрон. Добавьте скрытый слой в настройках сети, чтобы увидеть его координаты.</p><p>Для пробы: логит {fmt(trace.logit, 6)}; p = {fmt(trace.probability, 6)}.</p></div>}
+        : <div className="hidden-empty"><h4>Скрытого представления нет</h4><p>В этой сети p = sigmoid(Wa⁽⁰⁾ + b). Вход сразу поступает в выходной нейрон. Добавьте скрытый слой в настройках сети в главе 2, чтобы увидеть его координаты.</p><p>Для пробы: логит {fmt(trace.logit, 6)}; p = {fmt(trace.probability, 6)}.</p></div>}
     </div>
     <div className="boundary-legend" role="group" aria-label="Легенда представлений"><span><i className="boundary-key-circle" />Класс 0</span><span><i className="boundary-key-triangle" />Класс 1</span><span><i className="boundary-key-train" />T · обучение</span><span><i className="boundary-key-validation" />V · проверка</span><span><i className="boundary-key-probe" />Общая проба</span></div>
     {width > 0 && <p className="note">{width === 1 ? 'В слое один нейрон: его ответы лежат на одной оси h1. Вертикального признака нет; точки могут перекрываться.' : width > 2 ? `В слое ${width} ${plural(width, 'координата', 'координаты', 'координат')}. Плоская карта показывает только ${coordinate(axes[0])} и ${coordinate(axes[1])}: это выбор координат, не PCA и не всё пространство.` : 'У этого слоя две координаты — обе показаны на плоской карте.'} Совпадение на проекции само по себе не доказывает, что полные векторы совпадают или классы неразделимы. Диапазоны осей подстраиваются под текущие точки и пробу, масштабы независимы; видимые расстояния нельзя сравнивать между картами и шагами.</p>}
     <label className="hidden-point-selector">Выбрать точную точку общей пробы<select value={selectedPoint?.id ?? 'manual'} onChange={event => {
       const point = points.find(item => item.id === event.target.value);
       if (point) onProbeChange([...point.input]);
-    }}><option value="manual" disabled>Свободная проба · задаётся на карте выше или ползунками</option>{points.map(point => <option key={point.id} value={point.id}>{point.id} · {point.validation ? 'проверка' : 'обучение'} · класс {point.target} · x = {vector(point.input)}</option>)}</select></label>
-    <p className="note">Выбор по ID сохраняет точный вход без округления, даже если несколько точек перекрылись. Цвет, форма и ID одной точки совпадают на обеих картах; фиолетовая проба общая с картой решений выше.</p>
+    }}><option value="manual" disabled>Свободная проба · задаётся в главе 2, на карте или ползунками</option>{points.map(point => <option key={point.id} value={point.id}>{point.id} · {point.validation ? 'проверка' : 'обучение'} · класс {point.target} · x = {vector(point.input)}</option>)}</select></label>
+    <p className="note">Выбор по ID сохраняет точный вход без округления, даже если несколько точек перекрылись. Цвет, форма и ID одной точки совпадают на обеих картах; фиолетовая проба — та же, что на карте решений в главе 2.</p>
 
     {width > 0 && <>
-      <div className="hidden-probe-details"><h5>Числа выбранной пробы · слой {layer + 1}</h5>
+      <div className="hidden-probe-details"><h4>Числа выбранной пробы · слой {layer + 1}</h4>
         <p>Вход слоя a = {vector(trace.activations[layer])}<br />Суммы z = Wa + b = {vector(trace.preactivations[layer])}<br />Полный вектор h = {selectedLayer.activation}(z) = {vector(probeHidden)}</p>
         <label>Нейрон для разбора<select value={neuron} onChange={event => setChoice({ layer, axes, neuron: Number(event.target.value) })}>{Array.from({ length: width }, (_, i) => <option key={i} value={i}>Нейрон {i + 1} · {coordinate(i)} = {fmt(probeHidden[i], 6)}</option>)}</select></label>
         {neuronParameters && <AnalyzeNumbers snapshot={{ kind: 'dot-product', origin: `MLP · ${source} · шаг ${step}`, detail: `${selectedPoint?.id ?? 'Свободная проба'}; x = [${probe.map(exact).join('; ')}]; скрытый слой ${layer + 1}, нейрон ${neuron + 1}; z = ${exact(trace.preactivations[layer][neuron])}, h = ${exact(probeHidden[neuron])}`, inputs: trace.activations[layer], accumulation: 'bias-first', ...neuronParameters }} />}

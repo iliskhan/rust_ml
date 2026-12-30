@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
 import { decisionGrid, levelSegments } from '../src/decisionBoundaryMath.ts';
 import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, predictNetwork, XOR_DATA } from '../src/math.ts';
 import type { Vec3 } from '../src/scene3dMath.ts';
@@ -177,4 +181,34 @@ test('валидация: формы, разреженные/нечисловы�
     indices.forEach(index => { overflowing[index] = Number.MAX_VALUE; });
     assert.throws(() => decisionGrid(overflowing, .5), RangeError, 'переполнение скрытое насыщением активации');
   }
+});
+
+test('Часть 1: карта без своих кнопок, под ней ответ для точки и одна таблица с порогом ползунка, статус паузы говорит потерю и верные классы', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window, originalError = console.error;
+  // The server renderer warns about effects; browsers do not use this renderer.
+  console.error = () => {};
+  globalThis.window = { location: { hash: '' }, addEventListener() {}, removeEventListener() {} } as unknown as Window & typeof globalThis;
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx'), { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
+    const { fmtPlain } = await server.ssrLoadModule('/src/ui.tsx');
+    const render = (element: ReturnType<typeof h>) => renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, element)));
+    let state = createOptimizerState(createNetwork(42));
+
+    const { DecisionBoundaryLesson } = await server.ssrLoadModule('/src/DecisionBoundaryLesson.tsx');
+    const map = render(h(DecisionBoundaryLesson, { parameters: state.params, onPause() {}, children: '[кривая]' })).replace(/<rect[^>]*><\/rect>/g, '');
+    assert.doesNotMatch(map, /<button(?! type="button" class="concept-link")/);
+    assert.equal(map.split('<table').length, 2);
+    assert.match(map, /<svg [^>]*role="img" aria-labelledby="([^"]+)" aria-describedby="([^"]+)"[^>]*><title id="\1">[^]*?<desc id="\2">Горизонтальная ось — вход x₁, [^<]*Значения доступны в ползунках и таблице рядом\.<\/desc>/);
+    assert.match(map, /Выбранная точка \(0,5; 0,5\): p = [^]*<\/figure><table class="data-table"><caption>Предсказания четырёх примеров · порог τ = 0,5<\/caption>[^]*Порог решения τ[^]*\[кривая\][^]*Проверьте любую точку[^]*Вход x₁ выбранной точки/);
+
+    const status = (step: number) => {
+      const { loss, predictions } = networkLossGradient(state.params);
+      return `Обучение XOR на паузе. Шаг ${step}. BCE ${fmtPlain(loss, 5)}. Верных классов ${predictions.filter((p, i) => Number(p >= .5) === XOR_DATA[i].target).length} из 4.`;
+    };
+    const { NetworkLesson } = await server.ssrLoadModule('/src/Experiments.tsx');
+    assert.ok(render(h(NetworkLesson)).includes(`role="status">${status(0)}</p>`));
+    for (let step = 0; step < 100; step++) state = optimizerStep(state, networkLossGradient(state.params).grad, 'adam', { lr: .03 });
+    assert.equal(status(100), 'Обучение XOR на паузе. Шаг 100. BCE 0,03416. Верных классов 4 из 4.');
+  } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });

@@ -8,6 +8,7 @@ import { useLearningSync } from './useLearningSync';
 import { createGrading, type GradeCode, type GradingSnapshot } from './grading';
 import { createCloudDrafts } from './cloud-drafts';
 import { SectionBoundary } from '../SectionBoundary';
+import './practice.css';
 const PracticePanel = lazy(() => import('./PracticePanel').then(module => ({ default: module.PracticePanel })));
 
 type AccountState = Omit<PracticeAccountPanelProps, 'cloudAvailable'> & { cloud: PracticeCloud | null; saveDraft?: SaveCloudDraft; loadDraft?: LoadCloudDraft; gradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean };
@@ -215,7 +216,7 @@ function storedWork(topicId?: string, ownerId?: string) {
 }
 
 /** Code practice stays closed until the reader opens it, unless this browser already holds work on the topic. */
-export function PracticeSection({ lessonId, topicId, initialSelection, defaultOpen, headingLevel }: { lessonId: string; topicId?: string; initialSelection?: PracticeSelection; defaultOpen?: boolean; headingLevel?: 2 | 3 }) {
+export function PracticeSection({ lessonId, topicId, initialSelection, defaultOpen, headingLevel, label }: { lessonId: string; topicId?: string; initialSelection?: PracticeSelection; defaultOpen?: boolean; headingLevel?: 2 | 3; label?: string }) {
   const account = useContext(AccountContext);
   const ownerId = account?.user?.id;
   const scope = `${ownerId || 'guest'}/${topicId || lessonId}`;
@@ -238,9 +239,9 @@ export function PracticeSection({ lessonId, topicId, initialSelection, defaultOp
   const toggle = (opened: boolean) => setState({ scope, opened, moveFocus: true });
   const alwaysOpen = Boolean(defaultOpen || initialSelection);
   const closed = <section className="panel practice-closed">
-    <h3>Практика кодом — по желанию</h3>
+    <h3>Практика кодом — по желанию{label && `: ${label}`}</h3>
     <p className="note">Короткое задание на Python, JavaScript или Rust по этой теме. Урок можно пройти и без него.</p>
-    <div className="button-row"><button type="button" ref={state.moveFocus ? focusAndShow : undefined} onClick={() => toggle(true)}>Открыть практику</button></div>
+    <div className="button-row"><button type="button" ref={state.moveFocus ? focusAndShow : undefined} onClick={() => toggle(true)}>Открыть практику{label && <span className="visually-hidden">: {label}</span>}</button></div>
   </section>;
   const practice = <SectionBoundary title="Практика"><Suspense fallback={<p role="status" style={practiceSpace}>Загружаем практику…</p>}>
     {state.moveFocus && <p ref={focusOnMount} tabIndex={-1} className="note">Практика открыта.</p>}

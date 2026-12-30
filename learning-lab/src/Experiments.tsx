@@ -1,15 +1,19 @@
 import { useCourseSection } from './useCourseSection';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, quadratic, XOR_DATA, type OptimizerKind, type OptimizerOptions, type OptimizerState } from './math';
 import { Chart, Exercise, Range, fmt, fmtPlain } from './ui';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { Scene3D } from './ThreeD';
 import { functionSurface, quadraticHeight, networkHeight } from './lessonSceneMath';
-import { LessonOutline } from './LessonOutline';
+import { focusLessonSection, LessonOutline } from './LessonOutline';
+import { chapterTopic, networkChapter, networkChapters, topicChapter } from './lesson-routing';
 import { PracticeSection } from './practice/PracticeCloudProvider';
 import { DescentAnimation, XorAnimation } from './FilmExamples';
 import { useAnimationExample } from './useAnimationExample';
 import { PredictionExperiment } from './PredictionExperiment';
+import { LabStage } from './LabStage';
+import { OptimizerOpener } from './LessonOpener';
 
 const NetworkFlow3D = lazy(() => import('./NetworkFlow3D').then(module => ({ default: module.NetworkFlow3D })));
 const DecisionBoundaryLesson = lazy(() => import('./DecisionBoundaryLesson').then(module => ({ default: module.DecisionBoundaryLesson })));
@@ -17,7 +21,7 @@ const BoundaryPlayground = lazy(() => import('./BoundaryPlayground').then(module
 
 const kinds: OptimizerKind[] = ['sgd', 'momentum', 'adam'];
 const names = { sgd: 'SGD', momentum: 'Momentum', adam: 'Adam' };
-const colors = { sgd: '#27694e', momentum: '#b75d24', adam: '#6a52a0' };
+const colors = { sgd: '#0b6e8f', momentum: '#8f5a00', adam: '#6a52a0' };
 type Track = { state: OptimizerState; path: { x: number; y: number }[]; grad: number[]; delta: number[]; stopped: boolean };
 function makeTracks(): Record<OptimizerKind, Track> {
   return Object.fromEntries(kinds.map(kind => [kind, { state: createOptimizerState([-3, 1.5]), path: [{ x: -3, y: 1.5 }], grad: [-3, 12], delta: [0, 0], stopped: false }])) as Record<OptimizerKind, Track>;
@@ -40,7 +44,7 @@ export function OptimizerLesson() {
   const [lr, setLr] = useState(.12), [momentum, setMomentum] = useState(.9);
   const [beta1, setBeta1] = useState(.9), [beta2, setBeta2] = useState(.999);
   const [tracks, setTracks] = useState(makeTracks), [running, setRunning] = useState(false);
-  const [methodIndex, setMethodIndex, methodHeading] = useCourseSection('optimizers', 2);
+  const [methodIndex, setMethodIndex, methodHeading] = useCourseSection('optimizers', 0);
   const selected = kinds[methodIndex];
   const setSelected = (next: OptimizerKind) => setMethodIndex(kinds.indexOf(next));
   const filmExample = useAnimationExample({ lr, momentum, beta1, beta2, tracks, selected }, value => {
@@ -55,11 +59,13 @@ export function OptimizerLesson() {
   useEffect(() => { if (!active) setRunning(false); }, [active]);
   useEffect(() => { if (kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160)) setRunning(false); }, [tracks]);
   const t = tracks[selected], n = t.state.step, finished = kinds.every(k => tracks[k].stopped || tracks[k].state.step >= 160);
+  const now = `Сейчас: шаг ${Math.max(...kinds.map(k => tracks[k].state.step))}. L: ${kinds.map(k => `${k === 'momentum' ? k : names[k]} ${tracks[k].stopped ? `остановлен на шаге ${tracks[k].state.step}` : fmtPlain(quadratic(tracks[k].state.params).loss)}`).join(' · ')}`;
   function reset() { setRunning(false); setTracks(makeTracks()); }
   function change(setter: (n: number) => void, value: number) { setter(value); reset(); }
   return <>
     <p className="lesson-intro">Градиент показывает, в какую сторону ошибка растёт. Оптимизатор делает шаг в обратную сторону. Длину шага задаёт скорость обучения. Пример: число равно 2, градиент равен 4, скорость обучения 0,1. Шаг: 0,1 · 4 = 0,4. Новое число: 2 − 0,4 = 1,6. В уроке три способа шагать — SGD, momentum и Adam — стартуют из одной точки на одной поверхности.</p>
-    <p className="note">Точные названия, когда понадобятся: <ConceptLink concept="gradient">градиент</ConceptLink>, <ConceptLink concept="learning-rate">скорость обучения</ConceptLink>, <ConceptLink concept="adamw">Adam и AdamW</ConceptLink>. SGD — стохастический градиентный спуск, momentum — инерция.</p>
+    <OptimizerOpener />
+    <p className="note" style={{ marginTop: 'var(--s4)' }}>Точные названия, когда понадобятся: <ConceptLink concept="gradient">градиент</ConceptLink>, <ConceptLink concept="learning-rate">скорость обучения</ConceptLink>, <ConceptLink concept="adamw">Adam и AdamW</ConceptLink>. SGD — стохастический градиентный спуск, momentum — инерция.</p>
     <LessonOutline items={[{ id: 'optimizer-example', label: 'Пример' }, { id: 'optimizer-controls', label: 'Опыт' }, { id: 'optimizer-method', label: 'Градиент и шаг' }, { id: 'optimizer-summary', label: 'Итог' }]} />
     <div id="optimizer-example" className="lesson-anchor" tabIndex={-1} role="group" aria-label="Пример"><DescentAnimation videoRef={animationVideo} example={filmExample} onPlayback={() => setRunning(false)} /></div>
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
@@ -70,7 +76,7 @@ export function OptimizerLesson() {
         const settings = { lr: .3, momentum, beta1, beta2 }, before = makeTracks(), after = nextTracks(before, settings);
         const show = ({ sgd: { state } }: Record<OptimizerKind, Track>) => `Шаг ${state.step}: x = ${fmt(state.params[0])}, y = ${fmt(state.params[1])}, L = ${fmt(quadratic(state.params).loss)}`.replaceAll('-', '−');
         filmExample.apply({ ...settings, tracks: after, selected: 'sgd' });
-        return { correct: prediction === 0, before: show(before), after: show(after), explanation: prediction < 0
+        return { correct: prediction === 0, right: 0, before: show(before), after: show(after), explanation: prediction < 0
           ? 'По оси y шаг 0,30 · 12 = 3,6, а до минимума 1,5. Точка перелетела: y = −2,1, L выросла с 13,5 до 19,845.'
           : 'По оси y шаг равен 0,30 · 12 = 3,6. До минимума было только 1,5. Точка перелетела минимум: y = 1,5 − 3,6 = −2,1, и оказалась дальше, чем была.' };
       }} />
@@ -86,9 +92,11 @@ export function OptimizerLesson() {
         <div className="button-row"><button className="primary" onClick={() => { if (!running && !finished) step(); }} aria-disabled={running || finished}>Один шаг</button><button onClick={() => { if (running || !finished) setRunning(v => !v); }} aria-disabled={!running && finished}>{running ? 'Пауза' : 'Авто'}</button><button onClick={reset}>Сброс</button></div>
         <p className="note">Когда вы открываете понятие или другой урок, автоматические шаги останавливаются. Продолжить можно кнопкой «Авто».</p>
         <p className="note">Изменение настройки перезапускает все траектории. Максимум 160 шагов.</p>
-        <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmtPlain(v)).join('; ')}</td><td>{fmtPlain(quadratic(tracks[k].state.params).loss)}{tracks[k].stopped && ' · остановлен: уход за |50|'}</td></tr>)}</tbody></table>
+        <table className="data-table"><caption>Реальные координаты и потери</caption><thead><tr><th scope="col">Метод</th><th scope="col">Шаг</th><th scope="col">x; y</th><th scope="col">L</th></tr></thead><tbody>{kinds.map(k => <tr key={k}><th scope="row">{names[k]}</th><td>{tracks[k].state.step}</td><td>{tracks[k].state.params.map(v => fmtPlain(v)).join('; ')}</td><td>{fmtPlain(quadratic(tracks[k].state.params).loss)}</td></tr>)}</tbody></table>
+        {kinds.some(k => tracks[k].stopped) && <p className="note">Метод останавливается, когда координата уходит за |50|.</p>}
+        <p className="lab-now">{now}</p>
       </section>
-      <section className="panel"><h3>Траектории на поверхности потерь</h3>
+      <LabStage loose now={now}>
         <div className="surface-plot"><svg viewBox="0 0 440 290" role="img" aria-label="Траектории SGD, momentum и Adam на эллиптических линиях уровня L. Общий старт: x минус 3, y 1,5.">
           <defs><clipPath id="surface-clip"><rect x="45" y="15" width="365" height="225" /></clipPath></defs>
           <g clipPath="url(#surface-clip)">
@@ -98,12 +106,14 @@ export function OptimizerLesson() {
           </g><text x="45" y="259">−4</text><text x="223" y="259">0</text><text x="402" y="259">4</text><text x="7" y="21">2</text><text x="4" y="240">−2</text><text x="225" y="282">Вес x</text><text transform="translate(18 152) rotate(-90)">Вес y</text><text x="235" y="119">минимум</text>
         </svg></div>
         <div className="chart-legend">{kinds.map(k => <span key={k}><i style={{ background: colors[k] }} />{names[k]} · {k === 'sgd' ? 'сплошная' : k === 'momentum' ? 'штрихи' : 'точки'}</span>)}</div>
+      </LabStage>
+      <section className="panel"><h3>Траектории на поверхности потерь</h3>
         <p className="note">Потеря здесь — L = ½(x² + 8y²). Её градиент вычисляется точно, без случайных мини-пакетов. Эллипсы — одинаковые значения L; центр — минимум (0, 0). График ограничен x ∈ [−4, 4], y ∈ [−2, 2]; таблица сохраняет координаты вне окна.</p>
       </section>
     </div>
     <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: высота потери и пути трёх оптимизаторов</summary>
       <p>Представьте чашу. Два веса задают место на её основании, а высота — величину ошибки. Все три метода шагают по одной чаше. Поверните её: вдоль y склон круче, поэтому большой шаг легко переносит нас на другую сторону.</p>
-      {sceneOpened && <Scene3D title="Оптимизаторы на поверхности L" description="Настоящая функция L=½(x²+8y²) и координаты всех выполненных шагов. Это два веса и значение потери, а не три веса. Координаты за пределами окна остаются в таблице расчётов." axes={[{label:'Вес x',min:-4,max:4},{label:'Вес y',min:-2,max:2},{label:'Потеря L',min:0,max:24}]} surfaces={[{name:'L = ½(x² + 8y²)',rows:functionSurface([-4,4],[-2,2],quadraticHeight),opacity:.28}]} lines={kinds.map(k=>({name:names[k],color:colors[k],dashed:k!=='sgd',points:tracks[k].path.map(point=>[point.x,point.y,quadraticHeight(point.x,point.y)] as const)}))} points={kinds.map(k=>({name:`${names[k]} · текущий шаг`,color:colors[k],position:[tracks[k].state.params[0],tracks[k].state.params[1],quadraticHeight(tracks[k].state.params[0],tracks[k].state.params[1])] as const}))} />}
+      {sceneOpened && <Scene3D title="Оптимизаторы на поверхности L" description="Настоящая функция L=½(x²+8y²) и координаты всех выполненных шагов. Это два веса и значение потери, а не три веса. Координаты за пределами окна остаются в таблице расчётов." axes={[{label:'Вес x',min:-4,max:4},{label:'Вес y',min:-2,max:2},{label:'Потеря L',min:0,max:24}]} axisNames={['x','y','L']} surfaces={[{name:'L = ½(x² + 8y²)',rows:functionSurface([-4,4],[-2,2],quadraticHeight),opacity:.28}]} lines={kinds.map(k=>({name:names[k],color:colors[k],dashed:k!=='sgd',points:tracks[k].path.map(point=>[point.x,point.y,quadraticHeight(point.x,point.y)] as const)}))} points={kinds.map(k=>({name:`${names[k]} · текущий шаг`,color:colors[k],position:[tracks[k].state.params[0],tracks[k].state.params[1],quadraticHeight(tracks[k].state.params[0],tracks[k].state.params[1])] as const}))} />}
       <p className="note">Плоские контуры выше — взгляд на эту же функцию сверху. Масштабы весов и высоты различаются; угол на экране не измеряет величину градиента. <ConceptLink concept="gradient">Как высота связана с градиентом?</ConceptLink></p>
     </details>
     <section className="panel"><h3 ref={methodHeading} id="optimizer-method" className="lesson-anchor" tabIndex={-1}>Градиент и шаг — разные числа</h3>
@@ -112,8 +122,9 @@ export function OptimizerLesson() {
       {selected === 'adam' && <div className="formula">{n > 0 ? <>Шаг t = {n}: m̂ₓ = {fmt(t.state.m[0])} / {fmt(1 - beta1 ** n, 6)} = {fmt(t.state.m[0] / (1 - beta1 ** n))}<br />v̂ₓ = {fmt(t.state.v[0])} / {fmt(1 - beta2 ** n, 6)} = {fmt(t.state.v[0] / (1 - beta2 ** n))}</> : 'Сделайте шаг, чтобы увидеть поправку смещения оценок.'}<br />θₜ = θₜ₋₁ − η·m̂ₜ / (√v̂ₜ + 10⁻⁸)</div>}
       <details><summary>Зачем Adam исправляет смещение оценок?</summary><p>Adam хранит экспоненциальные средние градиента m и его квадрата v. Они начинают с нуля; ранние оценки занижены. Деление на 1−β₁ᵗ и 1−β₂ᵗ исправляет это начальное смещение. Это «bias correction» оценок, отдельное понятие от bias нейрона.</p><p>Инерция здесь использует v = μv + g, как SGD без dampening и Nesterov. Здесь v — накопленная скорость; у Adam той же буквой обозначен средний квадрат градиента. Adam — без weight decay и AMSGrad. Быстрый прогресс на этом примере не гарантирует сходимость на любой задаче. Для этой поверхности SGD сходится при 0 &lt; η &lt; 0,25; это следует из множителя 1−8η по оси y.</p></details>
     </section>
-    <PracticeSection lessonId="optimizers" topicId={`unit.optimizer.${selected}`} />
     <Exercise eyebrow="Проверьте себя" question="У SGD градиент gₓ = −3, η = 0,1. Как изменится x?" options={['На −3', 'На +0,3', 'На −0,3']} correct={1} explanation="Обновление Δx = −ηgₓ = +0,3. Градиент указывает рост потери, шаг идёт в обратную сторону." />
+    <h3 className="chapter-shelf">По желанию</h3>
+    <PracticeSection lessonId="optimizers" topicId={`unit.optimizer.${selected}`} label={names[selected]} />
     <section className="panel lesson-summary">
       <h3 id="optimizer-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
       <ul>
@@ -131,9 +142,23 @@ function initialExperiment(seed: number) {
   return { state, history: [{ x: 0, y: networkLossGradient(state.params).loss }] };
 }
 
+const networkTopic = (chapter: number) => topicChapter('network', networkChapters[chapter].places[0]);
+
 export function NetworkLesson() {
   const animationVideo = useRef<HTMLVideoElement>(null);
-  const active = useLearningActive();
+  const [topic, setTopic] = useCourseSection('network', networkTopic(0));
+  const chapter = networkChapter(chapterTopic('network', topic)!);
+  const active = useLearningActive() && chapter === 0;
+  function openNext() {
+    flushSync(() => setTopic(networkTopic(chapter + 1)));
+    focusLessonSection(networkChapters[chapter + 1].heading);
+  }
+  // Back from a chapter to the address without one, which showed chapter 1. The hook takes that address for a link of the menu and keeps the open chapter.
+  useEffect(() => {
+    const back = ({ oldURL, newURL }: HashChangeEvent) => { if (oldURL.includes('#network?topic=') && newURL.endsWith('#network')) setTopic(networkTopic(0)); };
+    window.addEventListener('hashchange', back);
+    return () => window.removeEventListener('hashchange', back);
+  }, []);
   const [sceneOpened, setSceneOpened] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false), [flowVisited, setFlowVisited] = useState(false);
   const [seed, setSeed] = useState(42), [lr, setLr] = useState(.03), [kind, setKind] = useState<OptimizerKind>('adam');
@@ -165,19 +190,44 @@ export function NetworkLesson() {
   useEffect(() => { if (state.step >= 4000) setRunning(false); }, [state.step]);
   const finished = state.step >= 4000, blocked = running || finished;
   function reset(newSeed = seed) { setRunning(false); setExperiment(initialExperiment(newSeed)); }
+  const right = result.predictions.filter((v, i) => Number(v >= .5) === XOR_DATA[i].target).length;
   const input = XOR_DATA[sample].input;
   const j = hiddenNode, p = state.params;
   const z = p[2 * j] * input[0] + p[2 * j + 1] * input[1] + p[8 + j];
   const hidden = Array.from({ length: 4 }, (_, i) => Math.tanh(p[2 * i] * input[0] + p[2 * i + 1] * input[1] + p[8 + i]));
   const logit = hidden.reduce((sum, h, i) => sum + p[12 + i] * h, p[16]);
   return <>
-    <p className="lesson-intro">Сеть — это несколько нейронов, которые вместе проводят границу между двумя группами точек. В уроке два отдельных опыта, у каждого свои веса. Первый: маленькая сеть учится правилу XOR. Ответ 1, когда два входа разные (0 и 1 или 1 и 0). Ответ 0, когда они одинаковые. Второй: лаборатория границ. Там вы выбираете данные и размер сети и смотрите, как линия между группами меняется при обучении.</p>
+    <p className="lesson-intro">Сеть — это несколько нейронов, которые вместе проводят границу между двумя группами точек. В уроке два отдельных опыта, у каждого свои веса. Первый: маленькая сеть учится правилу XOR. Ответ 1, когда два входа разные (0 и 1 или 1 и 0). Ответ 0, когда они одинаковые. Второй: лаборатория границ. Там вы выбираете данные и размер сети и смотрите, как линия между группами меняется при обучении. Урок разделён на четыре главы.</p>
     <p className="note">Один шаг обучения: сеть считает ответы, измеряет ошибку, проходит от ошибки назад и меняет свои числа. У сети XOR таких чисел 17. Точные названия, когда понадобятся: <ConceptLink concept="cross-entropy">бинарная кросс-энтропия</ConceptLink>, <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>.</p>
-    <LessonOutline items={[{ id: 'network-xor', label: 'XOR по шагам' }, { id: 'boundary-example', label: 'Ролик о границе' }, { id: 'boundary-experiment', label: 'Граница и обучение' }, { id: 'network-representations', label: 'Скрытые представления' }, { id: 'boundary-final-evaluation', label: 'Итоговая проверка' }, { id: 'network-summary', label: 'Итог' }]} />
-    <h3 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>Часть 1. Пошаговый пример: сеть XOR 2 → 4 → 1</h3>
-    <p className="note">2 → 4 → 1 — это два входа, четыре нейрона посередине (скрытый слой) и один выход. Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
+    <nav className="vg-chapters button-row" aria-label="Главы урока">{networkChapters.map(({ title }, i) => <button key={title} type="button" aria-pressed={chapter === i} aria-current={chapter === i ? 'step' : undefined} onClick={() => setTopic(networkTopic(i))}>{`${i + 1}. ${title}`}</button>)}</nav>
+    <LearningActivity active={chapter === 0}><div hidden={chapter !== 0}>
+    <h2 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>1. {networkChapters[0].title}</h2>
+    <p className="note">Сеть 2 → 4 → 1 — это два входа, четыре нейрона посередине (скрытый слой) и один выход. Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
     <XorAnimation videoRef={animationVideo} example={filmExample} onPlayback={pauseTraining} />
     <div onFocusCapture={() => animationVideo.current?.pause()} onPointerDownCapture={() => animationVideo.current?.pause()}>
+    <div className="lab-grid xor-lab"><section className="panel"><h3 id="xor-controls" className="lesson-anchor" tabIndex={-1}>Обучите маленькую сеть</h3>
+      <div className="controls"><label>Начальное состояние (seed)<select value={seed} onChange={e => { const v = Number(e.target.value); setSeed(v); reset(v); }}>{[42, 7, 1, 1337].map(v => <option value={v} key={v}>{v}</option>)}</select></label>
+      <label>Оптимизатор<select value={kind} onChange={e => { setKind(e.target.value as OptimizerKind); reset(); }}>{kinds.map(k => <option value={k} key={k}>{names[k]}</option>)}</select></label>
+      <Range label="Скорость обучения η" value={lr} min={.005} max={.1} step={.005} onChange={v => { setLr(v); reset(); }} /></div>
+      <p className="note">Одинаковый seed, метод и скорость дают тот же эксперимент после сброса. При Adam, η = 0,03 все предложенные seed решают XOR за 3000 шагов. Другие настройки могут обучаться медленнее.</p>
+      <div className="button-row"><button className="primary" aria-disabled={blocked} onClick={() => { if (!blocked) train(100); }}>100 шагов</button><button aria-disabled={blocked} onClick={() => { if (!blocked) train(1); }}>Один шаг</button><button aria-disabled={!running && finished} onClick={() => { if (running || !finished) setRunning(v => !v); }}>{running ? 'Пауза' : 'Автообучение'}</button><button onClick={() => reset()}>Сброс</button></div>
+      <p className="result">Шаг {state.step} · BCE <strong>{fmtPlain(result.loss, 5)}</strong> · верных классов при пороге 0,5: {right}/4</p>
+      <p className={finished ? 'note' : 'visually-hidden'} role="status">{finished ? 'Достигнут предел: 4000 шагов. Сброс начинает новый опыт.' : running ? 'Автообучение XOR идёт.' : `Обучение XOR на паузе. Шаг ${state.step}. BCE ${fmtPlain(result.loss, 5)}. Верных классов ${right} из 4.`}</p>
+    </section>
+    <Suspense fallback={<section className="panel"><p role="status">Загружается граница решений…</p></section>}>
+      <DecisionBoundaryLesson parameters={p} onPause={pauseTraining}>
+        <section className="panel"><h3>Потеря по мере обучения</h3><Chart series={[{ name: 'Средняя BCE', points: history }]} xLabel="Шаг оптимизатора" yLabel="Потеря L" xDomain={[0, Math.max(1, state.step)]} yDomain={[0, Math.max(...history.map(p => p.y)) * 1.05]} emptyText="Нажмите «100 шагов» — здесь появится кривая." /></section>
+      </DecisionBoundaryLesson>
+    </Suspense></div>
+    <details className="panel"><summary>Как устроен проход сети?</summary><p>Для каждого примера h = tanh(W₁x + b₁), z = W₂h + b₂, p = σ(z). Потеря берёт z непосредственно. Производная по z — (p−y)/4. Затем ∂L/∂W₂ⱼ = (∂L/∂z)hⱼ, а через tanh назад идёт множитель 1−hⱼ². Вклады четырёх примеров суммируются перед одним шагом.</p><p>Псевдослучайный генератор задаёт начальные веса, данные и порядок фиксированы. Здесь нет dropout, мини-пакетов, автоматического графа, GPU или интеграции с Rust API.</p></details>
+    <section className="panel"><h3>Разберите текущий прямой проход</h3><div className="controls inline-controls"><label>Пример<select value={sample} onChange={e => setSample(Number(e.target.value))}>{XOR_DATA.map((d, i) => <option value={i} key={i}>[{d.input.join('; ')}], y = {d.target}</option>)}</select></label><label>Скрытый нейрон<select value={hiddenNode} onChange={e => setHiddenNode(Number(e.target.value))}>{[0, 1, 2, 3].map(i => <option key={i} value={i}>h{i + 1}</option>)}</select></label></div><div className="formula">z{j + 1} = ({fmt(p[2 * j])})·{input[0]} + ({fmt(p[2 * j + 1])})·{input[1]} + ({fmt(p[8 + j])}) = {fmt(z)}<br />h{j + 1} = tanh({fmt(z)}) = {fmt(Math.tanh(z))}<br />z выхода = {hidden.map((h, i) => `(${fmt(p[12 + i])})·(${fmt(h)})`).join(' + ')} + ({fmt(p[16])}) = {fmt(logit)}<br />p = σ({fmt(logit)}) = {fmt(result.predictions[sample], 5)}</div></section>
+    <Exercise eyebrow="Проверьте себя" question="После сброса с тем же seed и настройками что произойдёт?" options={['Другие начальные веса', 'Те же веса и траектория обучения', 'Потеря сразу станет нулевой']} correct={1} explanation="Seed воспроизводит начальные параметры. Данные, порядок и вычисления здесь тоже фиксированы, поэтому повторяется весь эксперимент." />
+    <h3 className="chapter-shelf">По желанию</h3>
+    <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: как обученная сеть изгибает свой ответ</summary>
+      <p>У двух входов есть место на плоскости. Поднимем каждое место на высоту ответа сети. После обучения противоположные углы должны оказаться внизу, два других — наверху: именно этого требует XOR.</p>
+      {sceneOpened && <Scene3D title="Поверхность ответа XOR" description="Два входа и настоящая вероятность класса 1 из текущих 17 параметров сети. Высота является выходом, а не третьим входом. Сеть обучается только на четырёх углах." axes={[{label:'Вход x₁',min:0,max:1},{label:'Вход x₂',min:0,max:1},{label:'Вероятность класса 1',min:0,max:1}]} axisNames={['x₁','x₂','p']} surfaces={[{name:'Текущий ответ сети',rows:functionSurface([0,1],[0,1],(a,b)=>networkHeight(a,b,p))}]} points={XOR_DATA.map(d=>({name:`[${d.input.join('; ')}] · цель ${d.target}`,position:[d.input[0],d.input[1],networkHeight(...d.input,p)] as const}))} />}
+      <p className="note">Нажмите «100 шагов» выше — поверхность изменится вместе с весами. Карта цветов и таблица дают те же значения без вращения.</p>
+    </details>
     <details className="panel" onToggle={event => {
       const open = event.currentTarget.open;
       setFlowOpen(open);
@@ -187,32 +237,14 @@ export function NetworkLesson() {
         <NetworkFlow3D state={state} kind={kind} lr={lr} sample={sample} onSample={setSample} onTrainStep={() => train(1)} onPause={pauseTraining} />
       </Suspense></LearningActivity>}
     </details>
-    <div className="lab-grid"><section className="panel"><h3 id="xor-controls" className="lesson-anchor" tabIndex={-1}>Обучите маленькую сеть</h3>
-      <div className="controls"><label>Начальное состояние (seed)<select value={seed} onChange={e => { const v = Number(e.target.value); setSeed(v); reset(v); }}>{[42, 7, 1, 1337].map(v => <option value={v} key={v}>{v}</option>)}</select></label>
-      <label>Оптимизатор<select value={kind} onChange={e => { setKind(e.target.value as OptimizerKind); reset(); }}>{kinds.map(k => <option value={k} key={k}>{names[k]}</option>)}</select></label>
-      <Range label="Скорость обучения η" value={lr} min={.005} max={.1} step={.005} onChange={v => { setLr(v); reset(); }} /></div>
-      <div className="button-row"><button className="primary" aria-disabled={blocked} onClick={() => { if (!blocked) train(100); }}>100 шагов</button><button aria-disabled={blocked} onClick={() => { if (!blocked) train(1); }}>Один шаг</button><button aria-disabled={!running && finished} onClick={() => { if (running || !finished) setRunning(v => !v); }}>{running ? 'Пауза' : 'Автообучение'}</button><button onClick={() => reset()}>Сброс</button></div>
-      <p className="result">Шаг {state.step} · BCE <strong>{fmtPlain(result.loss, 5)}</strong> · верных классов {result.predictions.filter((v, i) => Number(v >= .5) === XOR_DATA[i].target).length}/4</p>
-      <p className="note network-training-status" role="status">{state.step >= 4000 ? 'Достигнут предел: 4000 шагов. Сброс начинает новый опыт.' : running ? 'Автообучение XOR идёт.' : `Обучение XOR на паузе. Итоговый шаг: ${state.step}.`}</p>
-      <p className="note">Одинаковый seed, метод и скорость дают тот же эксперимент после сброса. При Adam, η = 0,03 все предложенные seed решают XOR за 3000 шагов. Другие настройки могут обучаться медленнее.</p>
-    </section><section className="panel"><h3>Потеря по мере обучения</h3><Chart series={[{ name: 'Средняя BCE', points: history }]} xLabel="Шаг оптимизатора" yLabel="Потеря L" xDomain={[0, Math.max(1, state.step)]} yDomain={[0, Math.max(...history.map(p => p.y)) * 1.05]} /><table className="data-table"><caption>Предсказания четырёх примеров · порог 0,5</caption><thead><tr><th scope="col">Вход</th><th scope="col">Цель</th><th scope="col">p(класс 1)</th><th scope="col">Класс</th></tr></thead><tbody>{XOR_DATA.map((d, i) => <tr key={i}><th scope="row">{d.input.join('; ')}</th><td>{d.target}</td><td>{fmt(result.predictions[i], 4)}</td><td>{Number(result.predictions[i] >= .5)} {Number(result.predictions[i] >= .5) === d.target ? '✓' : '×'}</td></tr>)}</tbody></table></section></div>
-    <Suspense fallback={<section className="panel"><p role="status">Загружается граница решений…</p></section>}>
-      <DecisionBoundaryLesson parameters={p} step={state.step} onPause={pauseTraining} onTrain={train} />
-    </Suspense>
-    <details className="panel"><summary>Как устроен проход сети?</summary><p>Для каждого примера h = tanh(W₁x + b₁), z = W₂h + b₂, p = σ(z). Потеря берёт z непосредственно. Производная по z — (p−y)/4. Затем ∂L/∂W₂ⱼ = (∂L/∂z)hⱼ, а через tanh назад идёт множитель 1−hⱼ². Вклады четырёх примеров суммируются перед одним шагом.</p><p>Псевдослучайный генератор задаёт начальные веса, данные и порядок фиксированы. Здесь нет dropout, мини-пакетов, автоматического графа, GPU или интеграции с Rust API.</p></details>
-    <section className="panel"><h3>Разберите текущий прямой проход</h3><div className="controls inline-controls"><label>Пример<select value={sample} onChange={e => setSample(Number(e.target.value))}>{XOR_DATA.map((d, i) => <option value={i} key={i}>[{d.input.join('; ')}], y = {d.target}</option>)}</select></label><label>Скрытый нейрон<select value={hiddenNode} onChange={e => setHiddenNode(Number(e.target.value))}>{[0, 1, 2, 3].map(i => <option key={i} value={i}>h{i + 1}</option>)}</select></label></div><div className="formula">z{j + 1} = ({fmt(p[2 * j])})·{input[0]} + ({fmt(p[2 * j + 1])})·{input[1]} + ({fmt(p[8 + j])}) = {fmt(z)}<br />h{j + 1} = tanh({fmt(z)}) = {fmt(Math.tanh(z))}<br />z выхода = {hidden.map((h, i) => `(${fmt(p[12 + i])})·(${fmt(h)})`).join(' + ')} + ({fmt(p[16])}) = {fmt(logit)}<br />p = σ({fmt(logit)}) = {fmt(result.predictions[sample], 5)}</div></section>
-    <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: как обученная сеть изгибает свой ответ</summary>
-      <p>У двух входов есть место на плоскости. Поднимем каждое место на высоту ответа сети. После обучения противоположные углы должны оказаться внизу, два других — наверху: именно этого требует XOR.</p>
-      {sceneOpened && <Scene3D title="Поверхность ответа XOR" description="Два входа и настоящая вероятность класса 1 из текущих 17 параметров сети. Высота является выходом, а не третьим входом. Сеть обучается только на четырёх углах." axes={[{label:'Вход x₁',min:0,max:1},{label:'Вход x₂',min:0,max:1},{label:'Вероятность класса 1',min:0,max:1}]} surfaces={[{name:'Текущий ответ сети',rows:functionSurface([0,1],[0,1],(a,b)=>networkHeight(a,b,p))}]} points={XOR_DATA.map(d=>({name:`[${d.input.join('; ')}] · цель ${d.target}`,position:[d.input[0],d.input[1],networkHeight(...d.input,p)] as const}))} />}
-      <p className="note">Нажмите «100 шагов» выше — поверхность изменится вместе с весами. Карта цветов и таблица дают те же значения без вращения.</p>
-    </details>
-    <PracticeSection lessonId="network" topicId="unit.network.xor" />
-    <Exercise eyebrow="Проверьте себя" question="После сброса с тем же seed и настройками что произойдёт?" options={['Другие начальные веса', 'Те же веса и траектория обучения', 'Потеря сразу станет нулевой']} correct={1} explanation="Seed воспроизводит начальные параметры. Данные, порядок и вычисления здесь тоже фиксированы, поэтому повторяется весь эксперимент." />
+    <PracticeSection lessonId="network" topicId="unit.network.xor" label="сеть XOR" />
     </div>
-    <h3 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1}>Часть 2. Лаборатория границ: свои данные и своя сеть</h3>
-    <Suspense fallback={<section className="panel"><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground /></Suspense>
-    <section className="panel lesson-summary">
-      <h3 id="network-summary" className="lesson-anchor" tabIndex={-1}>Итог урока</h3>
+    </div></LearningActivity>
+    <h2 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1} hidden={chapter !== 1}>2. {networkChapters[1].title}</h2>
+    <Suspense fallback={<section className="panel" hidden={chapter === 0}><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground chapter={chapter} /></Suspense>
+    {chapter < networkChapters.length - 1 && <div className="vg-chapter-actions button-row" data-more-chapters><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
+    <section className="panel lesson-summary" hidden={chapter !== networkChapters.length - 1}>
+      <h2 id="network-summary" className="lesson-anchor" tabIndex={-1} style={{ fontSize: 'var(--t4)', lineHeight: 1.4, marginBottom: 14 }}>Итог урока</h2>
       <ul>
         <li>Один нейрон проводит прямую линию. Правило XOR прямой линией не разделить.</li>
         <li>Скрытый слой сначала пересчитывает точки в новые числа. В новых числах хватает одной ровной границы.</li>

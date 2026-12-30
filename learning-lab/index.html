@@ -16,10 +16,23 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="720" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      html{background:#f4f1e8;color:#14241d;font-family:"Segoe UI",system-ui,sans-serif}
+      @keyframes late{from{visibility:hidden}}
+    </style>
+    <noscript><style>#root{display:none}</style></noscript>
   </head>
   <body>
     <noscript>Для интерактивного учебника нужен JavaScript. Включите его и обновите страницу.</noscript>
-    <div id="root"></div>
+    <!-- React replaces the content of #root when it starts. The header repeats the one of src/App.tsx. -->
+    <div id="root">
+      <header class="site-header"><span class="brand"><span class="brand-mark" aria-hidden="true">r<span>·</span></span> <span>RustML <small>Лаборатория нейросетей</small></span></span><span class="header-actions"></span></header>
+      <div class="app-layout"><div class="main-content" role="status" style="grid-column:2">
+        <p>Загружаем учебник…</p>
+        <!-- !important keeps the delay of 8 s under the reduced motion rule of src/styles.css. -->
+        <p style="animation:late 0s 8s both!important">Страница не открылась? Проверьте подключение и обновите её. <a href="" onclick="location.reload();return false" style="display:inline-block;margin-top:4px;padding:10px 0">Обновить страницу</a></p>
+      </div></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -90,6 +90,18 @@ test('charts, scenes and concept pages name and mark up their parts correctly', 
       assert.doesNotMatch(note(.5), /выходит за диапазон|пропущены/);
       for (const x of [2, NaN]) assert.doesNotMatch(note(x), /role="status"|aria-live="(polite|assertive)"/);
     });
+    await t.test('a scene names its axes X, Y, Z unless it gets shorter real names', async () => {
+      const { default: Scene3D } = await server.ssrLoadModule('/src/Scene3D.tsx');
+      const axis = { label: 'x', min: 0, max: 1 };
+      const names = (axisNames?: [string, string, string]) => {
+        const html = renderToStaticMarkup(h(Scene3D, { title: 'Сцена', description: 'Одна точка.', axes: [axis, axis, axis], axisNames, points: [{ name: 'A', position: [0, 0, 0] }] }));
+        const texts = (pattern: RegExp) => [...html.matchAll(pattern)].map(match => match[1]);
+        return { drawing: texts(/class="scene3d-axis-name">([^<]+)</g), key: texts(/<li><strong>([^<]+)<\/strong>/g), table: texts(/<th scope="col">([^<]+)</g).slice(1, 4), buttons: texts(/<button>([^<]+)</g) };
+      };
+      const xyz = ['X', 'Y', 'Z'], real: [string, string, string] = ['x₁', 'x₂', 'a'];
+      assert.deepEqual(names(), { drawing: xyz, key: xyz, table: xyz, buttons: ['Спереди · X–Z', 'Сверху · X–Y', 'Сбросить вид'] });
+      assert.deepEqual(names(real), { drawing: real, key: real, table: real, buttons: ['Спереди · x₁–a', 'Сверху · x₁–x₂', 'Сбросить вид'] });
+    });
     await t.test('a concept page does not link to itself, use later ideas or announce numbers', async () => {
       const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
       const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');

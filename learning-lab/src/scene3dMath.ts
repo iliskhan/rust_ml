@@ -10,6 +10,8 @@ export type Scene3DProps = {
   description: string;
   showLegend?: boolean;
   axes: SceneAxes;
+  /** One or two characters each; X, Y, Z by default. */
+  axisNames?: readonly [string, string, string];
   surfaces?: readonly SceneSurface[];
   lines?: readonly SceneLine[];
   points?: readonly ScenePoint[];

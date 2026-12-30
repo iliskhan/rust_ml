@@ -1,3 +1,9 @@
+section.practice-closed{padding:.5rem 1rem}
+section.practice-closed>h3{margin:0;font-size:1.0625rem;line-height:1.4}
+section.practice-closed>.note{margin:0;max-width:none;font-size:.8125rem;line-height:1.5}
+section.practice-closed>.button-row{margin:0}
+@media(min-width:561px){section.practice-closed{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem}section.practice-closed>.note{grid-row:2}section.practice-closed>.button-row{grid-area:1/2/span 2}}
+@media(max-width:560px){section.practice-closed>.button-row{margin-top:.5rem}}
 .practice-panel{margin-top:28px;scroll-margin-top:20px}
 .practice-navigation .practice-search{margin:20px 0;padding:18px 0;border-block:1px solid var(--line)}
 .practice-navigation label{display:block;font-size:.875rem;font-weight:600;margin:8px 0}
@@ -9,6 +15,8 @@
 .practice-panel h2{font-size:1.4375rem;margin:8px 0 14px}
 .practice-panel h3{font-size:1.25rem;margin:24px 0 8px}
 .practice-panel>h3{margin:8px 0 14px}
+/* styles.css comes later and has a phone size of equal weight for `.panel>h3`. */
+.practice-panel.panel>h3{font-size:1.25rem}
 .practice-panel h4{font-size:1.0625rem;margin-bottom:10px}
 .practice-panel h5{font-size:1rem;margin-bottom:10px}
 .practice-panel p{margin:10px 0}

@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
 import { BoundaryLessonStore, boundaryLessonStorageKey, createLessonRecord, currentLessonAttempt, decodeLessonRecord, newThresholdAttempt, type BoundaryLessonLock } from '../src/boundaryLessonStorage.ts';
 import { checkThresholdLesson, createLessonAttempt, hiddenComparisonMismatches, hiddenLessonMismatches, lessonEvidence, thresholdLessonQuestion, thresholdObservationMismatches, type LessonObservation } from '../src/boundaryLessonMath.ts';
-import { createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, restoreBoundaryRun, saveBoundaryRun } from '../src/boundaryExperiment.ts';
+import { networkChapters } from '../src/lesson-routing.ts';
+import { advanceBoundaryExperiment, createBoundaryExperiment, decodeBoundaryWorkspace, encodeBoundaryWorkspace, initialBoundarySettings, restoreBoundaryRun, saveBoundaryRun, type BoundarySettings } from '../src/boundaryExperiment.ts';
 
 function memory() {
   const values = new Map<string, string>();
@@ -18,7 +23,7 @@ const testLock: BoundaryLessonLock = <T>(name: string, action: () => T): Promise
 class TestStore extends BoundaryLessonStore {
   constructor(storage: Pick<Storage, 'getItem' | 'setItem'>, scope: string) { super(storage, scope, testLock); }
 }
-test('the outlines of #optimizers and #network name existing parts in page order, XOR before the boundary lab', () => {
+test('the outline of #optimizers and the four chapters of #network name existing parts in page order, XOR before the boundary lab', () => {
   const read = (name: string) => readFileSync(new URL(`../src/${name}.tsx`, import.meta.url), 'utf8');
   const [, optimizers, network] = read('Experiments').split(/export function (?:Optimizer|Network)Lesson/);
   const lab = read('BoundaryPlayground').replace('<BoundaryFinalEvaluation ', () => read('BoundaryFinalEvaluation'));
@@ -29,7 +34,79 @@ test('the outlines of #optimizers and #network name existing parts in page order
     return ids;
   };
   outline(optimizers);
-  assert.equal(outline(network.replace('<BoundaryPlayground />', () => lab))[0], 'network-xor');
+  assert.match(network, /<nav className="vg-chapters[^>]*>\{networkChapters\.map\(/);
+  assert.deepEqual(networkChapters.map(({ title }) => title), ['XOR по шагам', 'Граница на своих данных', 'Что видит скрытый слой', 'Честная проверка']);
+  const page = network.replace('<BoundaryPlayground chapter={chapter} />', () => lab);
+  const headings = networkChapters.map(({ heading }) => page.indexOf(` id="${heading}"`));
+  assert.ok(headings.every((place, i) => place > (headings[i - 1] ?? 0)), String(headings));
+  for (const id of networkChapters.flatMap(({ places }) => places).filter(place => !place.startsWith('unit.'))) assert.ok(page.includes(` id="${id}"`), id);
+  const places = ['boundary-map-figure', 'boundary-legend', 'boundary-scores', 'boundary-threshold', 'boundary-lesson-start', 'boundary-map-notes'].map(name => lab.search(new RegExp(` (id|className)="${name}"`)));
+  assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), String(places));
+  const jumps = [...read('BoundaryLessons').matchAll(/targetId="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(jumps.includes('boundary-threshold'));
+  // A summary takes the focus itself. A tabindex of -1 on it or on its details would take the fold out of the Tab order.
+  for (const id of jumps) assert.match(lab, new RegExp(` id="${id}" tabIndex=\\{-1\\}|<summary id="${id}">`));
+  assert.doesNotMatch(lab, /<details[^>]*tabIndex/);
+});
+
+test('every part of the boundary lab is on the screen in exactly one chapter, and all of them stay mounted', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalError = console.error;
+  // The server renderer warns about effects; browsers do not use this renderer.
+  console.error = () => {};
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx'), { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
+    const { BoundaryPlayground } = await server.ssrLoadModule('/src/BoundaryPlayground.tsx');
+    /** The outer blocks of the lab. Whatever stands outside of them would be on the screen in every chapter. */
+    const blocks = (chapter: number) => {
+      const html = renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(BoundaryPlayground, { chapter }))));
+      const found: string[] = []; let depth = 0, start = 0;
+      for (const match of html.matchAll(/<(\/?)div\b[^>]*>/g)) {
+        if (!match[1]) { if (depth++ === 0) { assert.equal(html.slice(start, match.index), ''); start = match.index; } }
+        else if (--depth === 0) { found.push(html.slice(start, match.index)); start = match.index + match[0].length; }
+      }
+      assert.equal(html.slice(start), '');
+      return found;
+    };
+    const open = [0, 1, 2, 3].map(chapter => blocks(chapter).map(block => !block.startsWith('<div hidden="">')));
+    assert.deepEqual(open, [[false, false, false], [true, false, false], [false, true, false], [false, false, true]]);
+    const [lab, hidden, check] = blocks(1).map(block => block.replace(/<[^>]+>/g, ' '));
+    for (const [block, texts] of [[lab, ['Лаборатория границ', 'Данные и сеть', '3D: граница выбранной сети', 'один шаг обучения', 'обучение и проверка']], [hidden, ['3. Что видит скрытый слой', 'Как сеть преобразует точки', 'скрытый слой']], [check, ['4. Честная проверка', 'Уменьшается ли ошибка на новых точках?', 'Итоговая проверка на новых данных', 'порог и ошибки']]] as const)
+      for (const text of texts) assert.ok(block.includes(text), text);
+  } finally { console.error = originalError; await server.close(); }
+});
+
+test('the guided questions are three buttons, a question shows one step, and the sample keeps every seed', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
+  const originalWindow = globalThis.window;
+  try {
+    const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
+    const { BoundaryLessons, boundarySampleSettings } = await server.ssrLoadModule('/src/BoundaryLessons.tsx');
+    const { params } = createBoundaryExperiment(initialBoundarySettings).optimizer;
+    const render = (mode: 'free' | 'hidden' | 'threshold') => {
+      const record = { ...createLessonRecord('guest'), mode };
+      record.attempts.forEach(attempt => { attempt.prediction = 'Старый прогноз'; });
+      globalThis.window = { localStorage: { getItem: () => JSON.stringify(record), setItem: () => assert.fail('must not write') } } as unknown as Window & typeof globalThis;
+      return renderToStaticMarkup(h(LearningProvider, null, h(BoundaryLessons, { settings: initialBoundarySettings, step: 0, threshold: .5, probe: [.5, .5], params, onApplySample() {}, onTrainTo() {} })));
+    };
+    const [free, hidden, threshold] = (['free', 'hidden', 'threshold'] as const).map(render);
+    const choice = (html: string) => [...html.matchAll(/<button type="button" aria-pressed="(\w+)">([^<]+)</g)].map(match => `${match[2]} ${match[1]}`);
+    assert.deepEqual(choice(free), ['Свободный опыт true', 'Зачем скрытый слой? false', 'Порог и обучение false']);
+    assert.deepEqual(choice(threshold), ['Свободный опыт false', 'Зачем скрытый слой? false', 'Порог и обучение true']);
+    assert.ok(!free.includes('<select') && !free.includes('Дальше'));
+    for (const html of [hidden, threshold]) assert.match(html, /Шаг 1 из 4<.*Старый прогноз<\/textarea>.*Назад<.*Дальше</s);
+    assert.match(hidden, /Сохраните текущую работу в A\/B или JSON.*Поставить условия образца</s);
+    for (const later of ['семь раз', 'Затем «Обучить до шага 700»', 'Объясните наблюдение']) assert.ok(!hidden.includes(later), later);
+    assert.match(threshold.replace(/<[^>]+>/g, ''), /Остановите обучение\. Ползунком «Порог решения τ» рядом с картой измените τ\. Снимите результат без изменения весов и пробы\./);
+
+    const own: BoundarySettings = { kind: 'spiral', seed: 7, initSeed: 8, batchSeed: 9, config: { layers: [{ width: 3, activation: 'relu' }], features: 'radial' }, method: 'sgd', lr: .1, batchSize: 16, lambda: .2, data: { version: 2, trainSize: 48, labelNoise: .2 } };
+    const [a, b] = [false, true].map(hiddenLayer => {
+      const run = advanceBoundaryExperiment(createBoundaryExperiment(boundarySampleSettings(own, hiddenLayer)), 700);
+      assert.deepEqual([run.settings.seed, run.settings.initSeed, run.settings.batchSeed], [7, 8, 9]);
+      return { name: '', step: run.optimizer.step, settings: run.settings, threshold: .5, probe: [.5, .5], probability: .5, params: run.optimizer.params, trainLoss: null, validationLoss: null } satisfies LessonObservation;
+    });
+    assert.deepEqual(hiddenComparisonMismatches(a, b), []);
+  } finally { globalThis.window = originalWindow; await server.close(); }
 });
 
 test('no-code roundtrip preserves identity, draft, prediction, answer exposure, help and scope separately from workspace', async () => {

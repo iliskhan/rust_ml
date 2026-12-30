@@ -1,20 +1,42 @@
-.boundary-lessons { padding: 1rem; margin-block: 1rem; border: 1px solid #90a399; border-radius: .65rem; background: #f6faf7; min-width: 0; color: #20362b; }
-.boundary-lessons h4 { margin-top: 0; }
-.boundary-lessons label { display: grid; gap: .35rem; margin-block: .75rem; font-weight: 600; min-width: 0; }
-.boundary-lessons select, .boundary-lessons textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; color: #20362b; background: white; border: 1px solid #738b7d; border-radius: .3rem; padding: .5rem; min-height: 44px; }
-.boundary-lessons textarea { min-height: 6rem; resize: vertical; font-weight: 400; }
+.boundary-lessons { padding: 1rem; border: 1px solid #90a399; border-radius: .65rem; background: #f6faf7; min-width: 0; color: #20362b; }
+.boundary-lessons h4 { margin-block: 0 .5rem; }
+.boundary-lessons p { margin-block: .5rem; font-size: .9375rem; line-height: 1.6; }
+.boundary-lessons p:empty { margin: 0; }
+.boundary-lessons p.note { line-height: 1.5; }
+.boundary-lessons .button-row { margin-block: .5rem; }
+.boundary-lessons label { display: grid; gap: .35rem; margin-block: .5rem; font-size: .875rem; line-height: 1.5; font-weight: 600; min-width: 0; }
+.boundary-lessons select, .boundary-lessons textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; color: #20362b; background: white; border: 1px solid #738b7d; border-radius: .3rem; padding: .5rem; min-height: 44px; }
+.boundary-lessons textarea { min-height: 4rem; resize: vertical; font-weight: 400; }
 .boundary-lessons button { min-height: 44px; white-space: normal; }
+.boundary-lessons p > .concept-link { min-height: 0; }
 .boundary-lessons button:focus-visible, .boundary-lessons a:focus-visible, .boundary-lessons select:focus-visible, .boundary-lessons textarea:focus-visible, .boundary-lesson-table:focus-visible { outline: 3px solid #623fa0; outline-offset: 3px; }
-.boundary-lessons ol { padding-left: 1.4rem; }
-.boundary-lessons li { margin-block: .65rem; }
+.boundary-lesson-modes, .boundary-lesson-steps { display: flex; flex-wrap: wrap; gap: .5rem; }
+.boundary-lesson-modes button { flex: 1 1 5.25rem; padding: .35rem .25rem; font-size: .8125rem; }
+.boundary-lesson-step { scroll-margin-block: 1rem; }
+.boundary-lesson-steps { justify-content: space-between; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .875rem; }
+.boundary-lessons .boundary-lesson-goal { margin-top: .25rem; padding-top: 0; border-top: 0; }
+.boundary-lesson-goal[open] { border-bottom: 1px solid var(--line); }
+.boundary-playground .boundary-lesson-goal > summary { font-size: .875rem; font-weight: 400; }
 .boundary-lessons fieldset { min-width: 0; margin-block: 1rem; padding: .75rem; border: 1px solid #90a399; border-radius: .4rem; }
 .boundary-lessons legend { max-width: 100%; padding-inline: .3rem; font-weight: 700; overflow-wrap: anywhere; }
 .boundary-lesson-table { overflow-x: auto; max-width: 100%; margin-block: 1rem; }
-.boundary-lesson-table table { border-collapse: collapse; width: 100%; font-size: .9rem; }
-.boundary-lesson-table th, .boundary-lesson-table td { padding: .5rem; text-align: left; border-bottom: 1px solid #bbcabe; }
+.boundary-lesson-table table { border-collapse: collapse; width: 100%; font-size: .8125rem; line-height: 1.5; }
+.boundary-lesson-table th, .boundary-lesson-table td { padding: .4rem .25rem; text-align: left; border-bottom: 1px solid #bbcabe; }
 .boundary-lesson-table caption { text-align: left; padding-bottom: .5rem; }
 .boundary-lesson-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
 .boundary-lesson-error { color: #8a2920; padding: .75rem; background: #fff0eb; border: 1px solid #a44b36; border-radius: .3rem; }
 .boundary-lessons .note, .boundary-lessons p, .boundary-lessons a { overflow-wrap: anywhere; }
 .boundary-lessons .button-row { flex-wrap: wrap; }
 @media (max-width: 600px) { .boundary-lessons { padding: .75rem; } .boundary-lesson-answers { grid-template-columns: minmax(0, 1fr); gap: 0; } .boundary-lessons .button-row { display: grid; grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 360px) { .boundary-lesson-steps button { padding-inline: .5rem; } }
+#boundary-threshold .range-control { margin-bottom: 0; }
+/* A jump to the threshold lands low in the window, so that the map stays in sight above it, and on a wide screen beside it. */
+#boundary-threshold { scroll-margin-top: calc(100vh - 15rem); }
+/* The map has the left column to itself and stays in sight beside everything that changes it. */
+@media (min-width: 1001px) {
+  .boundary-playground .boundary-experiment-layout { grid-template-rows: repeat(5, auto) 1fr; }
+  .boundary-map-cell { grid-area: 1/1/7; align-self: stretch; }
+  .boundary-playground .boundary-experiment-layout > :not(.boundary-map-cell) { grid-column: 2; }
+  #boundary-threshold { scroll-margin-top: calc(var(--bar-1) + var(--bar-2) + 1rem); }
+  .boundary-playground .boundary-map-figure { position: sticky; top: calc(var(--bar-1) + var(--bar-2) + .5rem); }
+}

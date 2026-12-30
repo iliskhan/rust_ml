@@ -23,7 +23,7 @@ export function BoundaryFinalEvaluation({ experiment, threshold, receipts, busy,
   return <section className="boundary-final" id="boundary-final-evaluation" tabIndex={-1} aria-labelledby={`${id}-title`}>
     <span className="eyebrow">После выбора настроек</span>
     <h4 id={`${id}-title`}>Итоговая проверка на новых данных</h4>
-    <p>Выберите модель по validation, остановите обучение и запишите основание выбора. Сначала зафиксируйте веса и порог, затем откройте отдельные 32 чистые точки из того же распределения.</p>
+    <p>Выберите модель по validation, остановите обучение в главе 2 и запишите основание выбора. Сначала зафиксируйте веса и порог, затем откройте отдельные 32 чистые точки из того же распределения.</p>
     <label htmlFor={`${id}-criterion`}>Почему выбрана эта модель?</label>
     <textarea id={`${id}-criterion`} value={criterion} maxLength={500} rows={2} onChange={event => setCriterion(event.target.value)} placeholder="Например: validation BCE перестала снижаться; выбран меньший из сравнимых вариантов." />
     <details><summary>Какой итоговый набор использовать?</summary>
@@ -41,7 +41,7 @@ export function BoundaryFinalEvaluation({ experiment, threshold, receipts, busy,
       <p>Основание: {result.model.criterion}</p>
       {different && <p className="note">Текущий опыт уже изменён. Эта проверка относится к сохранённым весам и условиям снимка.</p>}
       {result.reused && <p className="note">Этот набор уже раскрывался. Повторная оценка использует знакомые данные.</p>}
-      {!result.revealed ? <><p>Ответы итогового набора ещё не открыты для этого снимка. Они не участвуют в обучении, картах и кривых выше.</p><button disabled={busy} onClick={() => { justRevealed.current = true; onReveal(); }}>Открыть итоговый результат</button></>
+      {!result.revealed ? <><p>Ответы итогового набора ещё не открыты для этого снимка. Они не участвуют в обучении, картах и кривых.</p><button disabled={busy} onClick={() => { justRevealed.current = true; onReveal(); }}>Открыть итоговый результат</button></>
         : result.metrics && <div className="boundary-final-result" role="group" aria-labelledby={`${id}-result`} tabIndex={-1}
           ref={node => { if (node && justRevealed.current) { justRevealed.current = false; node.focus(); } }}>
           <strong id={`${id}-result`}>{result.metrics.correct} / {result.metrics.total} верно · {fmt(result.metrics.accuracy * 100, 1)}%</strong>

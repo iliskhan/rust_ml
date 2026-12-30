@@ -9,11 +9,13 @@ import { optionOrder } from '../src/optionOrder.ts';
 
 type Outline = typeof import('../src/LessonOutline.tsx');
 type Prediction = typeof import('../src/PredictionExperiment.tsx');
-let server: ViteDevServer, outline: Outline, prediction: Prediction;
+type Exercise = typeof import('../src/ActionExercise.tsx');
+let server: ViteDevServer, outline: Outline, prediction: Prediction, exercise: Exercise;
 before(async () => {
   server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   outline = await server.ssrLoadModule('/src/LessonOutline.tsx') as Outline;
   prediction = await server.ssrLoadModule('/src/PredictionExperiment.tsx') as Prediction;
+  exercise = await server.ssrLoadModule('/src/ActionExercise.tsx') as Exercise;
 });
 after(() => server.close());
 
@@ -96,11 +98,30 @@ test('the fixed texts suit an experiment without a slider and without a change',
   for (const html of [before, after]) assert.doesNotMatch(html, /действи|ползун/i);
 });
 
-// No DOM in these tests: seen in a browser at 1280, 640, 390 and 320 px on #start, #neuron and #loss.
-test('the verdict is scrolled into view only after a press, the focused button stays, and a double click does not clear the result', () => {
+test('the answers close to the guess, and to what happened only when the experiment names it', () => {
+  const show = (answer: string, right?: number) => press({ ...base, unsure: 'Пока не знаю', run: () => ({ ...base.run(0), correct: false, right }) }, answer);
+  const lines = (html: string) => html.match(/<p class="prediction-answer">(.*?)<\/p>/)![1];
+  const named = show('Упадёт', 0);
+  assert.equal(lines(named), 'Прогноз: <strong>Упадёт</strong><br/>Получилось: <strong>Вырастет</strong>');
+  assert.equal(lines(show('Упадёт')), 'Прогноз: <strong>Упадёт</strong>');
+  assert.equal(lines(show('Пока не знаю', 2)), 'Прогноз: <strong>Пока не знаю</strong><br/>Получилось: <strong>Останется</strong>');
+  assert.deepEqual(labels(named), []);
+  assert.match(named, /<p class="prediction-question">Что изменится\?<\/p>/);
+});
+
+test('each of the two cards has one filled button', () => {
+  const filled = (html: string) => [...html.matchAll(/<button [^>]*class="primary"[^>]*>([^<]*)</g)].map(match => match[1]);
+  assert.deepEqual(filled(renderToStaticMarkup(h(prediction.PredictionExperiment, base))), ['Проверить на опыте']);
+  assert.deepEqual(filled(press(base, 'Вырастет')), []);
+  const task = { title: 'Задание', goal: '', startingConditions: '', hint: '', task: '', stateKey: '', onStart() {}, check: () => ({ passed: false, feedback: '' }) };
+  assert.deepEqual(filled(renderToStaticMarkup(h(exercise.ActionExercise, task))), ['Начать задание']);
+});
+
+// No DOM in these tests: seen in a browser at 1280, 844, 390, 360 and 320 px on #start and #neuron.
+test('the result is scrolled into view only after a press, the focused button stays, and a double click does not clear the result', () => {
   const source = readFileSync(new URL('../src/PredictionExperiment.tsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-  assert.match(source, /if \(!moved\.current\) return;[^]*?\.current\?\.focus\(\);\n[^\n]*\n    verdict\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n    again\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n  \}, \[result\]\);/);
-  assert.match(source, /<p ref=\{verdict\} className=/);
+  assert.match(source, /if \(!moved\.current\) return;[^]*?\.current\?\.focus\(\{ preventScroll: result !== null \}\);\n[^\n]*\n    answer\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n    again\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\n  \}, \[result\]\);/);
+  assert.match(source, /<p ref=\{answer\} className="prediction-answer">/);
   assert.match(source, /<button ref=\{again\} type="button" onClick=\{event => \{ if \(event\.detail > 1\) return;/);
 });
 
