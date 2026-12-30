@@ -1,8 +1,8 @@
 .chapter-list{margin-top:var(--s4)}
 .chapter-number{margin-top:var(--s5);font-size:var(--t1);color:var(--muted)}
-/* The line above the heading stays in view when a link or a button scrolls to the heading. */
-.chapter-title{margin:var(--s1) 0 var(--s5);scroll-margin-top:calc(var(--bar-1) + 3rem)}
+/* The line above the heading stays in view when a link or a button scrolls to the heading. The padding of html already holds --bar-1. */
+.chapter-title{margin:var(--s1) 0 var(--s5);scroll-margin-top:3rem}
 .chapter-main{max-width:72ch;margin-block:1.5rem}
 .chapter-shell .chapter-actions{margin-block:var(--s5)}
-@media(max-width:639px){.chapter-shell .chapter-tabs{display:none}}
-@media(min-width:640px){.chapter-shell .chapter-list{display:none}}
+@media(max-width:639px){.chapter-tabs.button-row{display:none}}
+@media(min-width:640px){label.chapter-list{display:none}}

@@ -115,7 +115,7 @@
 @media(max-width:560px){.boundary-playground .boundary-run-status{min-height:4.5em}.boundary-playground .boundary-setup{padding:10px 12px}.boundary-setup>summary{font-size:0.875rem}.boundary-settings{gap:12px}.boundary-layers{grid-template-columns:1fr}.boundary-training .button-row button{flex:1 1 auto;padding:9px 10px}.boundary-probe-card{padding:15px 12px}.boundary-settings>label,.boundary-layers label{font-size:0.75rem}.boundary-playground select{font-size:1rem}:is(.boundary-playground,.boundary-3d) .boundary-check{font-size:0.75rem}.boundary-scores{gap:8px}.boundary-scores>div{padding:10px 8px}.boundary-readout{gap:10px}}
 @media(max-width:380px){.boundary-settings{grid-template-columns:1fr}.boundary-training .button-row button{flex-basis:42%}}
 /* #network has a bar of chapters and no row «В этом уроке», so a heading stops at the top of the window. */
-[data-lesson=network] :is(.lesson-anchor,#network-representations,#boundary-lesson-diagnostics){scroll-margin-top:calc(var(--bar-1) + 1rem)}
+[data-lesson=network] :is(.lesson-anchor,#network-representations,#boundary-lesson-diagnostics){scroll-margin-top:1rem}
 .chapter-shelf{margin:var(--s5) 0 var(--s3)}
 /* The first block of a card needs no line and no space above it. */
 .boundary-playground>.boundary-diagnostics{margin-top:0}

@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom';
 import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, quadratic, XOR_DATA, type OptimizerKind, type OptimizerOptions, type OptimizerState } from './math';
 import { Chart, Exercise, Range, fmt, fmtPlain } from './ui';
+import { ChapterPicker } from './ChapterShell';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { Scene3D } from './ThreeD';
 import { functionSurface, quadraticHeight, networkHeight } from './lessonSceneMath';
@@ -197,7 +198,7 @@ export function NetworkLesson() {
   return <>
     <p className="lesson-intro">Сеть — это несколько нейронов, которые вместе проводят границу между двумя группами точек. В уроке два отдельных опыта, у каждого свои веса. Первый: маленькая сеть учится правилу XOR. Ответ 1, когда два входа разные (0 и 1 или 1 и 0). Ответ 0, когда они одинаковые. Второй: лаборатория границ. Там вы выбираете данные и размер сети и смотрите, как линия между группами меняется при обучении. Урок разделён на четыре главы.</p>
     <p className="note">Один шаг обучения: сеть считает ответы, измеряет ошибку, проходит от ошибки назад и меняет свои числа. У сети XOR таких чисел 17. Точные названия, когда понадобятся: <ConceptLink concept="cross-entropy">бинарная кросс-энтропия</ConceptLink>, <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>.</p>
-    <nav className="vg-chapters button-row" aria-label="Главы урока">{networkChapters.map(({ title }, i) => <button key={title} type="button" aria-pressed={chapter === i} aria-current={chapter === i ? 'step' : undefined} onClick={() => setTopic(networkTopic(i))}>{`${i + 1}. ${title}`}</button>)}</nav>
+    <ChapterPicker titles={networkChapters.map(({ title }) => title)} chapter={chapter} onChange={i => setTopic(networkTopic(i))} />
     <LearningActivity active={chapter === 0}><div hidden={chapter !== 0}>
     <h2 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>1. {networkChapters[0].title}</h2>
     <p className="note">Сеть 2 → 4 → 1 — это два входа, четыре нейрона посередине (скрытый слой) и один выход. Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>

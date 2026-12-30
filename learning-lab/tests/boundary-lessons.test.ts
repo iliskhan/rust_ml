@@ -34,7 +34,7 @@ test('the outline of #optimizers and the four chapters of #network name existing
     return ids;
   };
   outline(optimizers);
-  assert.match(network, /<nav className="vg-chapters[^>]*>\{networkChapters\.map\(/);
+  assert.match(network, /<ChapterPicker titles=\{networkChapters\.map\(/);
   assert.deepEqual(networkChapters.map(({ title }) => title), ['XOR по шагам', 'Граница на своих данных', 'Что видит скрытый слой', 'Честная проверка']);
   const page = network.replace('<BoundaryPlayground chapter={chapter} />', () => lab);
   const headings = networkChapters.map(({ heading }) => page.indexOf(` id="${heading}"`));
