@@ -1,13 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { getConcept } from '../concepts'
 import { gradedFixtures, originalExercise, practiceRelease, practiceTopics, sameFunctionAsFirst, type PracticeExercise, type PracticeLanguage, type PracticeTopic } from './all-catalog'
-import { browserPracticeStore, browserStorage, practiceStorageKey, primaryLanguageKey, PracticeStorageError, shouldAdoptDraft, solutionShown, type LocalPracticeStore, type LocalPracticeRecord, type PracticeScope } from './local-progress'
+import { browserPracticeStore, browserStorage, practiceStorageKey, PracticeStorageError, shouldAdoptDraft, solutionShown, type LocalPracticeStore, type LocalPracticeRecord, type PracticeScope } from './local-progress'
 import './practice.css'
 import type { CloudAttempt } from './cloud'
 import type { GradeCode } from './grading'
-import { hideExamplesUntilQuiz } from './practice-overlays'
-import { countFirstTries, helpNames, knownAnswers, readTopicWork, recordAnswer } from './progress/learning-progress'
-import { languagePreferenceKey } from './progress-sync'
+import { hideExamplesUntilQuiz, taskParts } from './practice-overlays'
+import { countFirstTries, helpNames, knownAnswers, lastAnswer, readTopicWork, recordAnswer } from './progress/learning-progress'
 import { ExplanationLink, QuizQuestion, shownValue } from './QuizQuestion'
 
 const languageLabels: Record<PracticeLanguage, string> = { python: 'Python', javascript: 'JavaScript', rust: 'Rust' }
@@ -34,8 +33,21 @@ const typedNumber = (text: string) => /^[+−-]?(\d+([.,]\d+)?|[.,]\d+)$/.test(t
 /** A long fraction may be rounded to two or more decimals. */
 const matches = (text: string, value: number, expected: number) => {
   const decimals = text.split(/[.,]/)[1]?.length ?? 0
-  return Math.abs(value - expected) <= (decimals >= 2 ? .5 * 10 ** -decimals : 0) + 1e-6
+  return Math.abs(value - expected) <= (decimals >= 2 ? .5 * 10 ** -decimals : 0) + 1e-8
 }
+/** One field per number of a result, as [name, number]; the only number needs no name. No fields for a result that is not one to six numbers. */
+const answerFields = (result: unknown): [string, number][] => {
+  const numbers = typeof result === 'number' ? [['', result] as const] : Object.entries(result as object)
+  return numbers.length > 6 || numbers.some(([, number]) => typeof number !== 'number') ? []
+    : numbers.map(([key, number]) => [numbers.length < 2 ? '' : Array.isArray(result) ? `${Number(key) + 1}-е число` : key, number])
+}
+const judge = (text: string, expected: number) => {
+  const number = typedNumber(text)
+  return !text ? 'empty' : number === null ? 'unreadable' : matches(text, number, expected) ? 'right' : 'wrong'
+}
+/** The mark of a checked field: a sign, words and a colour. */
+const marks = { right: ['✓ ', 'Совпало', 'feedback-correct'], wrong: ['↻ ', 'Пока не совпало', 'feedback-retry'], empty: ['', 'не заполнено'], unreadable: ['', 'не число'] }
+const ordinals = ['первое', 'второе', 'третье', 'четвёртое', 'пятое', 'шестое']
 /** What the published exercise is in its topic; its own title stays the heading below. */
 const exerciseKind = (topic: PracticeTopic, exercise: PracticeExercise) => exercise === topic.exercises[0] ? 'С разбором' : exercise.evidenceScope === 'repeat' ? 'Повторение' : sameFunctionAsFirst(topic, exercise) ? 'Новый пример' : 'Новая функция'
 const blankRecord = (): LocalPracticeRecord => ({ version: 1, draft: null, help: [], history: [] })
@@ -70,54 +82,62 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
   const focusFirst = useRef(Boolean(selected))
   // «Следующее задание» disappears with its exercise, so the title of the next one takes the focus.
   const focusTitle = useRef(false)
+  // The list of languages stands in the code block of the editor, which another language replaces: the block stays open, and the new list takes the focus and the place of the old one, although the card of the last answer above it is gone.
+  const oldListTop = useRef<number | null>(null), languageList = useRef<HTMLSelectElement>(null)
   useEffect(() => { focusFirst.current = false }, [])
   useEffect(() => {
-    const syncPrimary = () => {
+    const list = languageList.current
+    if (list && oldListTop.current !== null) {
+      list.focus({ preventScroll: true });
+      (list.closest('.explorer-frame') ?? document.scrollingElement!).scrollTop += list.getBoundingClientRect().top - oldListTop.current
+    }
+    oldListTop.current = null
+  }, [language])
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const update = () => {
+      redraw(count => count + 1) // The marks on the exercise buttons.
       try { setPrimary(store.getPrimaryLanguage(practiceRelease, ownerId)) }
       catch (error) { setNotice(errorMessage(error)) }
     }
-    const syncStorage = (event: StorageEvent) => { if (event.key === null || event.key === primaryLanguageKey(practiceRelease, ownerId) || (ownerId && event.key === languagePreferenceKey(practiceRelease, ownerId))) syncPrimary() }
-    window.addEventListener('rustml-practice-language', syncPrimary)
-    window.addEventListener('rustml-practice-change', syncPrimary)
-    window.addEventListener('storage', syncStorage)
-    return () => { window.removeEventListener('rustml-practice-language', syncPrimary); window.removeEventListener('rustml-practice-change', syncPrimary); window.removeEventListener('storage', syncStorage) }
+    const events = ['rustml-practice-language', 'rustml-practice-change', 'storage']
+    events.forEach(name => window.addEventListener(name, update))
+    return () => events.forEach(name => window.removeEventListener(name, update))
   }, [store, ownerId])
   const topic = topics.find(t => t.id === topicId) ?? topics[0]
   const exercise = topic?.exercises.find(e => e.id === exerciseId) ?? topic?.exercises[0]
   // A concept dialog embeds the practice of its own concept, so a link to it would lead nowhere.
-  const isConcept = Boolean(topic?.id.startsWith('concept.')), hasExplanation = Boolean(topic?.sourceSection) && !(isConcept && topic.id === chapterTopic)
+  const explanation = topic?.sourceSection && !(topic.id.startsWith('concept.') && topic.id === chapterTopic) && <ExplanationLink topic={topic} />
+  const settings = <>
+    <div className="practice-selectors"><label htmlFor={`${id}-language`}>Язык черновика<select id={`${id}-language`} ref={languageList} value={language} disabled={saving} onChange={event => { oldListTop.current = event.target.getBoundingClientRect().top; setLanguage(event.target.value as PracticeLanguage) }}>{Object.entries(languageLabels).map(([key, title]) => <option value={key} key={key}>{title}{key === primary ? ' · основной' : ''}</option>)}</select></label></div>
+    <details>
+      <summary>Настройки практики</summary>
+      <p className="note">Основной маршрут: {languageLabels[primary]}. Работа на других языках сохраняется отдельно. Смена языка открывает его собственный черновик.</p>
+      <div className="button-row"><button type="button" aria-disabled={language === primary || saving} onClick={async () => {
+        if (language === primary || saving) return
+        setSaving(true)
+        try {
+          await store.setPrimaryLanguage(practiceRelease, language, ownerId); setPrimary(language); window.dispatchEvent(new Event('rustml-practice-language'))
+          setNotice(`Основной язык на этом устройстве: ${languageLabels[language]}. ${ownerId ? 'Выбор отправится при синхронизации прогресса. ' : ''}История других языков сохранена.`)
+        } catch (error) { setNotice(errorMessage(error)) }
+        finally { setSaving(false) }
+      }}>Сделать {languageLabels[language]} основным</button></div>
+      <p className="note">Версия заданий: {practiceRelease}.</p>
+    </details>
+  </>
 
   return <section className="practice-panel panel" id={`${id}-practice`} aria-labelledby={`${id}-title`}>
-    <span className="eyebrow">Практика</span>
     <Heading id={`${id}-title`}>{topic?.title ?? 'Заданий пока нет'}</Heading>
-    <p>{ownerId ? 'Ответы и история помощи сохраняются в аккаунте.' : 'Без входа ответы и код не отправляются на сервер.'} Вопрос проверяет понимание.</p>
     {!topic || !exercise ? <p className="note">Для этого урока в текущем выпуске ещё нет практики. Чтение урока доступно без ограничений.</p> : <>
-      <div className="practice-selectors">
-        <label htmlFor={`${id}-topic`}>Тема<select id={`${id}-topic`} value={topic.id} disabled={saving} onChange={event => { setTopicId(event.target.value); setExerciseId('') }}>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
-        <label htmlFor={`${id}-language`}>Язык черновика<select id={`${id}-language`} value={language} disabled={saving} onChange={event => setLanguage(event.target.value as PracticeLanguage)}>{Object.entries(languageLabels).map(([key, title]) => <option value={key} key={key}>{title}{key === primary ? ' · основной' : ''}</option>)}</select></label>
-      </div>
-      <div role="group" aria-labelledby={`${id}-exercises`} className="practice-exercises">
-        <span id={`${id}-exercises`}>Задание</span>
-        <div className="button-row">{topic.exercises.map((e, index) => <button type="button" key={e.id} aria-pressed={e === exercise} disabled={saving} onClick={() => setExerciseId(e.id)}>{index + 1} · {exerciseKind(topic, e)}</button>)}</div>
-      </div>
+      {explanation && <p className="practice-source">{explanation}</p>}
+      {topics.length > 1 && <div className="practice-selectors"><label htmlFor={`${id}-topic`}>Тема<select id={`${id}-topic`} value={topic.id} disabled={saving} onChange={event => { setTopicId(event.target.value); setExerciseId('') }}>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label></div>}
+      <div role="group" aria-label="Задание" className="practice-exercises button-row">{readTopicWork(store, topic, practiceRelease, ownerId).map((work, index) => {
+        const e = work.exercise, right = lastAnswer(work)
+        return <button type="button" key={e.id} aria-pressed={e === exercise} disabled={saving} onClick={() => setExerciseId(e.id)}>{index + 1} · {exerciseKind(topic, e)}{right !== undefined && <><span aria-hidden="true"> {right ? '✓' : '↻'}</span><span className="visually-hidden">{right ? 'ответ верный' : 'можно вернуться'}</span></>}</button>
+      })}</div>
       {exercise.evidenceScope === 'repeat' ? <p className="practice-mode">Задания 2 и 3 — повторение: примеры в них те же, что в задании 1. Поэтому зачёт «сам» (код прошёл проверку без помощи) эта тема пока не даёт.</p>
         : exercise !== topic.exercises[0] && sameFunctionAsFirst(topic, exercise) && <p className="practice-mode">Функция та же, что в задании 1. Новое здесь — пример. Сначала посчитайте его руками.</p>}
-      {hasExplanation && <p><ExplanationLink topic={topic}>{isConcept ? 'Разобрать основание' : 'Вернуться к объяснению'}: {topic.title}</ExplanationLink></p>}
-      <p className="note">Предпосылки: {topic.prerequisites.map(prerequisiteTitle).join(', ') || 'достаточно текущего объяснения'}.</p>
-      <details>
-        <summary>Настройки практики</summary>
-        <p className="note">Основной маршрут: {languageLabels[primary]}. Работа на других языках сохраняется отдельно. Смена языка открывает его собственный черновик.</p>
-        <div className="button-row"><button type="button" disabled={language === primary || saving} onClick={async () => {
-          setSaving(true)
-          try {
-            await store.setPrimaryLanguage(practiceRelease, language, ownerId); setPrimary(language); window.dispatchEvent(new Event('rustml-practice-language'))
-            setNotice(`Основной язык на этом устройстве: ${languageLabels[language]}. ${ownerId ? 'Выбор отправится при синхронизации прогресса. ' : ''}История других языков сохранена.`)
-          } catch (error) { setNotice(errorMessage(error)) }
-          finally { setSaving(false) }
-        }}>Сделать {languageLabels[language]} основным</button></div>
-        <p className="note">Версия заданий: {practiceRelease}.</p>
-      </details>
-      <PracticeEditor key={`${ownerId || 'guest'}/${practiceRelease}/${exercise.id}/${language}`} topic={topic} exercise={exercise} original={originalExercise(topic, exercise)} explanation={hasExplanation && <ExplanationLink topic={topic} />} focusTitle={focusTitle} onExercise={next => { focusTitle.current = true; setExerciseId(next) }} scope={{ releaseId: practiceRelease, exerciseId: exercise.id, language, ownerId }} store={store} autoFocus={focusFirst.current} onSaving={setSaving} onSaveCloudDraft={onSaveCloudDraft} onLoadCloudDraft={onLoadCloudDraft} onGradeCode={onGradeCode} hasPendingGrade={hasPendingGrade} signInAvailable={signInAvailable} headingLevel={headingLevel} />
+      <PracticeEditor key={`${ownerId || 'guest'}/${practiceRelease}/${exercise.id}/${language}`} topic={topic} exercise={exercise} original={originalExercise(topic, exercise)} explanation={explanation} settings={settings} keepCodeOpen={oldListTop.current !== null} focusTitle={focusTitle} onExercise={next => { focusTitle.current = true; setExerciseId(next) }} scope={{ releaseId: practiceRelease, exerciseId: exercise.id, language, ownerId }} store={store} autoFocus={focusFirst.current} onSaving={setSaving} onSaveCloudDraft={onSaveCloudDraft} onLoadCloudDraft={onLoadCloudDraft} onGradeCode={onGradeCode} hasPendingGrade={hasPendingGrade} signInAvailable={signInAvailable} headingLevel={headingLevel} />
     </>}
     {notice && <p role="status" aria-live="polite" className="practice-notice">{notice}</p>}
   </section>
@@ -126,31 +146,49 @@ export function PracticePanel({ lessonId, topicId: chapterTopic, ownerId, initia
 /** One open example as a task: the result is not in the page until the reader has an answer or asks for it. */
 function Example({ input, output, extra, column }: { input: string; output: string; extra: boolean; column: string }) {
   const id = useId()
-  const expected = readOutput(output)
-  const [value, setValue] = useState('')
-  const [message, setMessage] = useState('')
+  const expected = readOutput(output), fields = answerFields(expected)
+  const [values, setValues] = useState(() => fields.map(() => ''))
+  // The texts of the last check: a verdict never stands next to another number.
+  const [checked, setChecked] = useState<string[]>([])
   const [misses, setMisses] = useState(0)
   const [shown, setShown] = useState(false)
   const given = <td id={id}><code>{shownValue(JSON.parse(input))}</code>{extra && <div>ещё пример</div>}</td>
-  if (typeof expected !== 'number') return <tr>{given}<td><button type="button" aria-describedby={id} onClick={() => setShown(!shown)}>{shown ? 'Скрыть результат' : 'Показать результат'}</button>{shown && <code>{shownValue(expected)}</code>}</td></tr>
+  const request = <button type="button" className={fields.length ? 'quiet' : undefined} aria-describedby={id} onClick={() => setShown(!shown)}>{shown ? 'Скрыть результат' : 'Показать результат'}</button>
+  const result = shown && <code>{shownValue(expected)}</code>
+  if (!fields.length) return <tr>{given}<td>{request}{result}</td></tr>
+  const verdicts = fields.map(([, number], index) => judge(values[index].trim(), number))
+  const count = (verdict: string) => verdicts.filter(item => item === verdict).length
+  const right = count('right'), wrong = ordinals.filter((_, index) => verdicts[index] === 'wrong'), several = fields.length > 1, sample = 'Введите число, например 13 или −0,7.'
+  const message = values.some((value, index) => value !== checked[index]) ? ''
+    : !right && !wrong.length ? sample
+    : right === fields.length ? several ? 'Совпало.' : `Совпало: ${shownValue(fields[0][1])}.`
+    : several ? [`Совпало ${right} из ${fields.length}.`,
+      wrong.length && `Проверьте ${new Intl.ListFormat('ru').format(wrong)} число${misses > 1 ? ': ожидаемое стоит под полем' : ''}.`,
+      count('empty') && `Не заполнено ${count('empty')}.`, count('unreadable') && sample].filter(Boolean).join(' ')
+    : misses > 1 ? `Снова не совпало. Ожидается ${shownValue(fields[0][1])}. Найдите шаг, где числа разошлись.` : `Пока не совпало. У вас ${values[0].trim()}. Пересчитайте по формуле выше и сверьте ещё раз.`
   function compare() {
-    if (message) return // Nothing was changed since the last answer, so it is not a second mistake.
-    const text = value.trim(), number = typedNumber(text)
-    if (number === null) return setMessage('Введите число, например 6 или −0,5.')
-    if (matches(text, number, expected as number)) return setMessage(`Совпало: ${shownValue(expected)}.`)
-    setMisses(misses + 1)
-    setMessage(misses ? `Не совпало. Ожидается ${shownValue(expected)}. Найдите шаг, где числа разошлись.` : `Не совпало. У вас ${text}. Пересчитайте по формуле выше и сверьте ещё раз.`)
+    setChecked(values)
+    // A wrong number that stays from the last check is not a second mistake.
+    if (values.some((value, index) => verdicts[index] === 'wrong' && typedNumber(value.trim()) !== typedNumber(checked[index]?.trim() ?? ''))) setMisses(misses + 1)
   }
+  const inputs = fields.map(([name, number], index) => {
+    const verdict = values[index] === checked[index] && verdicts[index], mark = `${id}-mark-${index}`
+    // No inputMode: the decimal keyboard of iOS has no minus sign.
+    const field = <input key={index} type="text" autoComplete="off" maxLength={24} aria-labelledby={`${several ? `${id}-name-${index}` : column} ${id}`} aria-describedby={several ? verdict ? mark : undefined : message ? `${id}-verdict` : undefined} value={values[index]} onChange={event => setValues(values => values.map((value, other) => other === index ? event.target.value : value))} />
+    return several ? <label key={index}>
+      <span id={`${id}-name-${index}`}>{name}</span>{field}
+      {verdict && <span id={mark} className={marks[verdict][2]}><span aria-hidden="true">{marks[verdict][0]}</span>{marks[verdict][1]}{verdict === 'wrong' && misses > 1 && `. Ожидается ${shownValue(number)}`}</span>}
+    </label> : field
+  })
   return <tr>{given}
     <td><form onSubmit={event => { event.preventDefault(); compare() }}>
-      {/* No inputMode: the decimal keyboard of iOS has no minus sign. */}
-      <input type="text" autoComplete="off" maxLength={24} aria-labelledby={`${column} ${id}`} value={value} onChange={event => { setValue(event.target.value); setMessage('') }} />
-      <button aria-describedby={id}>Сверить</button>
-    </form><p role="status">{message}</p></td>
+      {several ? <div className="practice-fields">{inputs}</div> : inputs}
+      <button aria-describedby={id}>Сверить</button>{typeof expected !== 'number' && request}
+    </form><p role="status" id={`${id}-verdict`} className={!message ? undefined : wrong.length ? 'feedback-retry' : right === fields.length ? 'feedback-correct' : undefined}>{message}</p>{result}</td>
   </tr>
 }
 
-function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, original, scope, store, autoFocus, onSaving, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable, headingLevel }: { topic: PracticeTopic; exercise: PracticeExercise; explanation: ReactNode; focusTitle: RefObject<boolean>; onExercise: (exerciseId: string) => void; original?: PracticeExercise; scope: PracticeScope; store: LocalPracticeStore; autoFocus: boolean; onSaving: (saving: boolean) => void; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean; headingLevel: 2 | 3 }) {
+function PracticeEditor({ topic, exercise, explanation, settings, keepCodeOpen, focusTitle, onExercise, original, scope, store, autoFocus, onSaving, onSaveCloudDraft, onLoadCloudDraft, onGradeCode, hasPendingGrade, signInAvailable, headingLevel }: { topic: PracticeTopic; exercise: PracticeExercise; explanation: ReactNode; settings: ReactNode; keepCodeOpen: boolean; focusTitle: RefObject<boolean>; onExercise: (exerciseId: string) => void; original?: PracticeExercise; scope: PracticeScope; store: LocalPracticeStore; autoFocus: boolean; onSaving: (saving: boolean) => void; onSaveCloudDraft?: SaveCloudDraft; onLoadCloudDraft?: LoadCloudDraft; onGradeCode?: GradeCode; hasPendingGrade?: (scope: PracticeScope) => boolean; signInAvailable?: boolean; headingLevel: 2 | 3 }) {
   const id = useId()
   const Title = headingLevel === 3 ? 'h4' : 'h3', PartTitle = headingLevel === 3 ? 'h5' : 'h4'
   const [initial] = useState(() => {
@@ -178,19 +216,19 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   const [visibleHelp, setVisibleHelp] = useState<string[]>(initial.record.help.map(h => h.kind))
   const [historyOpen, setHistoryOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(visibleHelp.length > 0)
-  // An untouched starter is not work, an unreadable record is. Drafts in the other languages are named only in the table inside the code block. Opened help has its own block.
-  const hasWork = (answers: boolean) => (Object.keys(languageLabels) as PracticeLanguage[]).some(language => {
+  // An untouched starter is not code of the reader, an unreadable record may hold some. Drafts in the other languages are named only in the table inside the code block. Answers and opened help show themselves above and below it.
+  const hasCode = () => (Object.keys(languageLabels) as PracticeLanguage[]).some(language => {
     try {
-      const { draft, history } = store.read({ ...scope, language })
-      return (answers && history.length > 0) || (draft !== null && draft.code !== exercise.starter[language])
+      const { draft } = store.read({ ...scope, language })
+      return draft !== null && draft.code !== exercise.starter[language]
     } catch { return true }
   })
-  // The code starts open when it holds work or a message about it; a closed editor could not take the requested focus.
+  // The code starts open when it holds the reader's text or a message about it: only then the editor takes the requested focus.
   const [codeOpen, setCodeOpen] = useState(() => {
-    if (autoFocus || initial.error || edit.dirty || edit.conflict || hasWork(true)) return true
+    if (keepCodeOpen || initial.error || edit.dirty || edit.conflict || hasCode()) return true
     try { return Boolean(hasPendingGrade?.(scope)) } catch { return false } // The effect below reports this error.
   })
-  // Work can appear later in #practice or in another tab, while the lesson keeps this editor. An answer given here must not open the code.
+  // Code can appear later in #practice or in another tab, while the lesson keeps this editor.
   const workShown = useRef(codeOpen)
   const title = useRef<HTMLHeadingElement>(null)
   // The requested focus goes to the reader's own text; without it, to the task, because the starter stands far below it.
@@ -251,7 +289,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
           edit.revision = next.draft.revision; edit.code = next.draft.code; edit.dirty = false; edit.status = edit.error = ''
         } else if (replaced && edit.dirty) persist(edit.code)
       } catch (error) { edit.error ||= errorMessage(error) }
-      if (!workShown.current && (edit.dirty || hasWork(false))) { workShown.current = true; setCodeOpen(true) }
+      if (!workShown.current && (edit.dirty || hasCode())) { workShown.current = true; setCodeOpen(true) }
       redraw(count => count + 1)
     }
     if (edit.dirty && !edit.views.size && !edit.error) edit.status = 'Есть несохранённый код из этой сессии. Сохраните или скачайте файл.'
@@ -315,6 +353,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
     finally { setHelpBusy(false) }
   }
 
+  const { task, contract } = taskParts(exercise)
   const following = topic.exercises[topic.exercises.indexOf(exercise) + 1]
   // After the last exercise the only step left in the topic is a question without an answer.
   const next = following ?? topicWork.find(work => work.exercise !== exercise && !knownAnswers({ ...scope, exerciseId: work.exercise.id }, work.answers).length)?.exercise
@@ -335,10 +374,10 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   ].filter(Boolean).join(' ')
 
   // In a few exercises an example contains the answer to the question: there the examples follow it, so opening them moves nothing above.
-  const examplesLast = hideExamplesUntilQuiz.has(exercise.id), fixtures = gradedFixtures(exercise), byHand = typeof readOutput(fixtures[0].output) === 'number'
+  const examplesLast = hideExamplesUntilQuiz.has(exercise.id), examplesHidden = examplesLast && !explained && !answers.includes(true), fixtures = gradedFixtures(exercise), byHand = fixtures.some(fixture => answerFields(readOutput(fixture.output)).length)
   const examples = <div className="practice-examples">
     <PartTitle>Посчитайте сами</PartTitle>
-    {examplesLast && !explained && !answers.includes(true) ? <p className="note">Примеры откроются после верного ответа или кнопки «Показать разбор» (она появляется после второй ошибки): в них есть ответ на вопрос.</p> : <>
+    {examplesHidden ? <p className="note">Примеры откроются после верного ответа или кнопки «Показать разбор» (она появляется после второй ошибки): в них есть ответ на вопрос.</p> : <>
       <table className="data-table"><caption>Посчитайте пример сами, потом сверьте.</caption><thead><tr><th scope="col">Дано</th><th scope="col" id={`${id}-answer`}>{byHand ? 'Ваш ответ' : 'Результат'}</th></tr></thead>
         <tbody>{fixtures.map((fixture, index) => <Example key={index} input={fixture.input} output={fixture.output} extra={index >= exercise.fixtures.length} column={`${id}-answer`} />)}</tbody></table>
       <p className="note">{byHand && 'Длинную дробь можно округлить до сотых. '}Это проверка счёта руками. Код здесь не запускается.</p>
@@ -379,18 +418,22 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
   return <div className="practice-editor">
     <Title ref={title} tabIndex={-1}>{exercise.title}</Title>
     <div className="practice-statement">
-      <p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div>
+      <div className="formula">{exercise.formula}</div><p>{task}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}
       {original && <details><summary>Исходное условие этой функции</summary><p>{original.prompt}</p>{original.contractNote && <p className="note">{original.contractNote}</p>}<div className="formula">{original.formula}</div></details>}
       {!examplesLast && examples}
     </div>
-    <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => setExplained(true)} onAnswer={async (answer, right) => { setAnswers([...answers, right]); setRecord(await recordAnswer(store, scope, answers, answer, right)) }}>{nextStep}</QuizQuestion>
+    <QuizQuestion exercise={exercise} answers={answers} explained={explained} explanation={!explained && explanation} remind={!topicWork.find(work => work.exercise === exercise)!.unreadable} onExplain={() => setExplained(true)} onAnswer={async (answer, right) => { setAnswers([...answers, right]); setRecord(await recordAnswer(store, scope, answers, answer, right)) }}>{nextStep}</QuizQuestion>
     {examplesLast && examples}
     <details id={`${id}-details`} className="practice-code" open={codeOpen} onToggle={event => setCodeOpen(event.currentTarget.open)}>
       <summary>Написать код</summary>
-      <label htmlFor={`${id}-code`}>Ваш код · {languageLabels[scope.language]}</label>
+      {settings}
+      <div className="formula">{exercise.formula}</div>
+      {!examplesHidden && <table className="data-table practice-examples"><caption className="visually-hidden">Первый пример</caption><thead><tr><th scope="col">Дано</th><th scope="col" id={`${id}-needed`}>Нужно</th></tr></thead><tbody><Example input={fixtures[0].input} output={fixtures[0].output} extra={false} column={`${id}-needed`} /></tbody></table>}
+      {contract && <><PartTitle>Точные требования к коду</PartTitle><p>{contract}</p></>}
+      <div className="practice-code-label"><label htmlFor={`${id}-code`}>Ваш код · {languageLabels[scope.language]}</label><button type="button" className="quiet" onClick={() => title.current?.focus()}>К условию ↑</button></div>
       <textarea id={`${id}-code`} autoFocus={autoFocus && ownText} value={code} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" rows={16} aria-describedby={`${id}-save ${id}-execution`} onChange={event => persist(event.target.value)} />
       <p id={`${id}-save`} className="note">{record.draft ? `На этом устройстве сохранена версия ${record.draft.revision}.` : code === exercise.starter[scope.language] ? 'Стартовый фрагмент. Дополните свою функцию.' : 'Этот код ещё не сохранён на устройстве.'}</p>
-      <p className="note">{onSaveCloudDraft ? 'Автосохранение — в этом браузере. Чтобы перенести текущий код на другое устройство, нажмите «Сохранить в аккаунте».' : 'Чтобы перенести код на другое устройство, скачайте файл.'}{onGradeCode && ' Сохранение не проверяет код.'}</p>
+      <p className="note">{scope.ownerId ? 'Ответы и история помощи сохраняются в аккаунте.' : 'Без входа ответы и код не отправляются на сервер.'} {onSaveCloudDraft ? 'Автосохранение — в этом браузере. Чтобы перенести текущий код на другое устройство, нажмите «Сохранить в аккаунте».' : 'Чтобы перенести код на другое устройство, скачайте файл.'}{onGradeCode && ' Сохранение не проверяет код.'}</p>
       <div className="button-row">
         <button type="button" onClick={() => download()}>Скачать .{extensions[scope.language]}</button>
         <button type="button" disabled={busy || Boolean(conflict)} onClick={() => { edit.blocked = false; persist(code, 'Код сохранён на этом устройстве.') }}>Сохранить на устройстве</button>
@@ -424,6 +467,7 @@ function PracticeEditor({ topic, exercise, explanation, focusTitle, onExercise, 
     {!codeOpen && messages}
     <details className="practice-help" open={helpOpen} onToggle={event => setHelpOpen(event.currentTarget.open)}>
       <summary>Нужна помощь</summary>
+      {topic.prerequisites.length > 0 && <p className="note">Сначала посмотрите: {topic.prerequisites.map(prerequisiteTitle).join(', ')}.</p>}
       <p className="note">Каждый открытый шаг запоминается. Зачёт «сам» значит, что код прошёл проверку без помощи. После любого шага он за это задание на этом языке не ставится, а после шага «Готовый код» — и за другие задания с таким же решением.</p>
       <ol>{steps.map(({ kind, name, content }, index) => { const opened = visibleHelp.includes(kind); return <li key={kind}>
         <button type="button" disabled={index > reached} aria-disabled={gradingBusy || helpBusy || opened} onClick={() => void openHelp(kind, `Шаг ${index + 1}. ${name}`)}>Шаг {index + 1}. {name}{opened && ' · открыт'}</button>

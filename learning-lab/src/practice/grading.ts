@@ -29,7 +29,7 @@ export function gradeMessage(attempt: CloudAttempt) {
   if (attempt.status === 'running') return 'Сервер запускает ваш код на открытых примерах.'
   if (attempt.status === 'error') return 'Проверка сейчас не работает. Код сохранён. Отправьте его позже ещё раз.'
   const count = `${attempt.passed_tests} из ${attempt.expected_tests}`
-  if (attempt.verdict !== 'pass') return failures[attempt.error_kind ?? ''] ?? `Совпало ${count} открытых примеров. Посчитайте каждый пример руками в блоке «Посчитайте сами» и сравните с тем, что возвращает ваш код.`
+  if (attempt.verdict !== 'pass') return failures[attempt.error_kind ?? ''] ?? `Совпало ${count} открытых примеров. Посчитайте каждый пример руками в блоке «Посчитайте сами». Что вернул ваш код, эта страница не показывает: запустите его у себя и сравните.`
   // The server counts every opened step of help, and it counts per exercise and language.
   return `Все открытые примеры совпали: ${count}. ${attempt.assistance === 'none' ? 'Помощь в этом задании на этом языке не открывалась. Сервер проверил только эти примеры, а не любые входы.' : 'Помощь открывалась, поэтому зачёт «сам» не выдан.'}`
 }

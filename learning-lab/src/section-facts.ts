@@ -31,6 +31,9 @@ function startedChapters(storage: Pick<Storage, 'length' | 'key'>, chapters: str
   return started.size;
 }
 
+/** The facts as one line. «открыт» stands alone or not at all: every other fact says more. */
+export const factLine = (id: string, last: string | null, ownerId?: string) => sectionFacts(factStorage, id, last, ownerId).filter((fact, _, all) => fact !== 'открыт' || all.length === 1).join(' · ');
+
 /** All true facts about the reader's work in a section, in a fixed order. `last` is the result of lastPlace.
  *  Pass `factStorage`: `browserStorage` cannot list the keys of the practice records. */
 export function sectionFacts(storage: Pick<Storage, 'getItem' | 'length' | 'key'> | undefined, id: string, last: string | null, ownerId?: string): string[] {

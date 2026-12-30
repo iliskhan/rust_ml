@@ -7,6 +7,7 @@
 .concept-search-header { display:flex; align-items:start; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 .concept-search-header h2 { font-size:1.5rem; }
 .concept-search-dialog p { font-size:.875rem; margin:16px 0; }
+.concept-search-dialog .concept-search-count:empty { margin:0; }
 .concept-search-dialog label { font-size:.875rem; }
 .concept-search-dialog input { display:block; width:100%; min-height:46px; padding:10px; margin-top:5px; border:1px solid var(--field-border); border-radius:6px; background:var(--paper); color:var(--deep); font-size:1rem; }
 .concept-search-dialog h3 { font-size:.875rem; margin:18px 0 4px; color:var(--muted); }
@@ -19,3 +20,12 @@
 .concept-search-results span { font-size:.8125rem; font-weight:400; line-height:1.65; margin-top:4px; color:#4d6151; }
 @media(max-width:1050px){.site-header .header-note{display:none}}
 @media(max-width:560px){.site-header:has(.header-actions){min-height:60px;padding-block:8px}.site-header{gap:12px}.site-header .brand small,.site-header .header-link{display:none}.concept-search-trigger kbd{display:none}.concept-search-dialog{padding:18px}.concept-search-header h2{font-size:1.375rem}.concept-search-header button{min-height:44px}}
+/* A phone shows the field at once and at the same place for any number of results. */
+@media(max-width:560px){
+  .concept-search-dialog[open]{display:flex;flex-direction:column;margin-top:16px}
+  .concept-search-header{flex-wrap:nowrap;align-items:center;gap:8px;margin-bottom:8px}
+  .concept-search-header h2{font-size:1.25rem}
+  .concept-search-header button{flex:none;padding-inline:10px;font-size:.8125rem}
+  .concept-search-dialog .concept-search-count{margin-bottom:0}
+  .concept-search-help{order:1}
+}

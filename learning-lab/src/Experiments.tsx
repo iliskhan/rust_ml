@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom';
 import { createNetwork, createOptimizerState, networkLossGradient, optimizerStep, quadratic, XOR_DATA, type OptimizerKind, type OptimizerOptions, type OptimizerState } from './math';
 import { Chart, Exercise, Range, fmt, fmtPlain } from './ui';
+import { ChapterPicker } from './ChapterShell';
 import { ConceptLink, LearningActivity, useLearningActive } from './learning-context';
 import { Scene3D } from './ThreeD';
 import { functionSurface, quadraticHeight, networkHeight } from './lessonSceneMath';
@@ -40,7 +41,7 @@ function nextTracks(tracks: Record<OptimizerKind, Track>, options: OptimizerOpti
 export function OptimizerLesson() {
   const animationVideo = useRef<HTMLVideoElement>(null);
   const active = useLearningActive();
-  const [sceneOpened, setSceneOpened] = useState(false);
+  const [sceneOpen, setSceneOpen] = useState<boolean>(); // undefined: never opened, so the scene is not loaded
   const [lr, setLr] = useState(.12), [momentum, setMomentum] = useState(.9);
   const [beta1, setBeta1] = useState(.9), [beta2, setBeta2] = useState(.999);
   const [tracks, setTracks] = useState(makeTracks), [running, setRunning] = useState(false);
@@ -111,9 +112,9 @@ export function OptimizerLesson() {
         <p className="note">Потеря здесь — L = ½(x² + 8y²). Её градиент вычисляется точно, без случайных мини-пакетов. Эллипсы — одинаковые значения L; центр — минимум (0, 0). График ограничен x ∈ [−4, 4], y ∈ [−2, 2]; таблица сохраняет координаты вне окна.</p>
       </section>
     </div>
-    <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: высота потери и пути трёх оптимизаторов</summary>
+    <details className="panel" onToggle={event => setSceneOpen(event.currentTarget.open)}><summary>3D: высота потери и пути трёх оптимизаторов</summary>
       <p>Представьте чашу. Два веса задают место на её основании, а высота — величину ошибки. Все три метода шагают по одной чаше. Поверните её: вдоль y склон круче, поэтому большой шаг легко переносит нас на другую сторону.</p>
-      {sceneOpened && <Scene3D title="Оптимизаторы на поверхности L" description="Настоящая функция L=½(x²+8y²) и координаты всех выполненных шагов. Это два веса и значение потери, а не три веса. Координаты за пределами окна остаются в таблице расчётов." axes={[{label:'Вес x',min:-4,max:4},{label:'Вес y',min:-2,max:2},{label:'Потеря L',min:0,max:24}]} axisNames={['x','y','L']} surfaces={[{name:'L = ½(x² + 8y²)',rows:functionSurface([-4,4],[-2,2],quadraticHeight),opacity:.28}]} lines={kinds.map(k=>({name:names[k],color:colors[k],dashed:k!=='sgd',points:tracks[k].path.map(point=>[point.x,point.y,quadraticHeight(point.x,point.y)] as const)}))} points={kinds.map(k=>({name:`${names[k]} · текущий шаг`,color:colors[k],position:[tracks[k].state.params[0],tracks[k].state.params[1],quadraticHeight(tracks[k].state.params[0],tracks[k].state.params[1])] as const}))} />}
+      {sceneOpen !== undefined && <LearningActivity active={sceneOpen}><Scene3D title="Оптимизаторы на поверхности L" description="Настоящая функция L=½(x²+8y²) и координаты всех выполненных шагов. Это два веса и значение потери, а не три веса. Координаты за пределами окна остаются в таблице расчётов." axes={[{label:'Вес x',min:-4,max:4},{label:'Вес y',min:-2,max:2},{label:'Потеря L',min:0,max:24}]} axisNames={['x','y','L']} surfaces={[{name:'L = ½(x² + 8y²)',rows:functionSurface([-4,4],[-2,2],quadraticHeight),opacity:.28}]} lines={kinds.map(k=>({name:names[k],color:colors[k],dashed:k!=='sgd',points:tracks[k].path.map(point=>[point.x,point.y,quadraticHeight(point.x,point.y)] as const)}))} points={kinds.map(k=>({name:`${names[k]} · текущий шаг`,color:colors[k],position:[tracks[k].state.params[0],tracks[k].state.params[1],quadraticHeight(tracks[k].state.params[0],tracks[k].state.params[1])] as const}))} /></LearningActivity>}
       <p className="note">Плоские контуры выше — взгляд на эту же функцию сверху. Масштабы весов и высоты различаются; угол на экране не измеряет величину градиента. <ConceptLink concept="gradient">Как высота связана с градиентом?</ConceptLink></p>
     </details>
     <section className="panel"><h3 ref={methodHeading} id="optimizer-method" className="lesson-anchor" tabIndex={-1}>Градиент и шаг — разные числа</h3>
@@ -159,7 +160,7 @@ export function NetworkLesson() {
     window.addEventListener('hashchange', back);
     return () => window.removeEventListener('hashchange', back);
   }, []);
-  const [sceneOpened, setSceneOpened] = useState(false);
+  const [sceneOpen, setSceneOpen] = useState<boolean>(); // undefined: never opened, so the scene is not loaded
   const [flowOpen, setFlowOpen] = useState(false), [flowVisited, setFlowVisited] = useState(false);
   const [seed, setSeed] = useState(42), [lr, setLr] = useState(.03), [kind, setKind] = useState<OptimizerKind>('adam');
   const [experiment, setExperiment] = useState(() => initialExperiment(42)), [running, setRunning] = useState(false);
@@ -199,7 +200,7 @@ export function NetworkLesson() {
   return <>
     <p className="lesson-intro">Сеть — это несколько нейронов, которые вместе проводят границу между двумя группами точек. В уроке два отдельных опыта, у каждого свои веса. Первый: маленькая сеть учится правилу XOR. Ответ 1, когда два входа разные (0 и 1 или 1 и 0). Ответ 0, когда они одинаковые. Второй: лаборатория границ. Там вы выбираете данные и размер сети и смотрите, как линия между группами меняется при обучении. Урок разделён на четыре главы.</p>
     <p className="note">Один шаг обучения: сеть считает ответы, измеряет ошибку, проходит от ошибки назад и меняет свои числа. У сети XOR таких чисел 17. Точные названия, когда понадобятся: <ConceptLink concept="cross-entropy">бинарная кросс-энтропия</ConceptLink>, <ConceptLink concept="backpropagation">обратное распространение</ConceptLink>.</p>
-    <nav className="vg-chapters button-row" aria-label="Главы урока">{networkChapters.map(({ title }, i) => <button key={title} type="button" aria-pressed={chapter === i} aria-current={chapter === i ? 'step' : undefined} onClick={() => setTopic(networkTopic(i))}>{`${i + 1}. ${title}`}</button>)}</nav>
+    <ChapterPicker titles={networkChapters.map(({ title }) => title)} chapter={chapter} onChange={i => setTopic(networkTopic(i))} />
     <LearningActivity active={chapter === 0}><div hidden={chapter !== 0}>
     <h2 id="network-xor" className="lesson-anchor lesson-part" tabIndex={-1}>1. {networkChapters[0].title}</h2>
     <p className="note">Сеть 2 → 4 → 1 — это два входа, четыре нейрона посередине (скрытый слой) и один выход. Здесь все четыре примера участвуют в обучении. Для новой задачи нужны <ConceptLink concept="train-validation-test">раздельные выборки</ConceptLink> и <ConceptLink concept="evaluation">проверка качества</ConceptLink>. Когда вы открываете понятие, автообучение останавливается, а веса сохраняются.</p>
@@ -223,9 +224,9 @@ export function NetworkLesson() {
     <section className="panel"><h3>Разберите текущий прямой проход</h3><div className="controls inline-controls"><label>Пример<select value={sample} onChange={e => setSample(Number(e.target.value))}>{XOR_DATA.map((d, i) => <option value={i} key={i}>[{d.input.join('; ')}], y = {d.target}</option>)}</select></label><label>Скрытый нейрон<select value={hiddenNode} onChange={e => setHiddenNode(Number(e.target.value))}>{[0, 1, 2, 3].map(i => <option key={i} value={i}>h{i + 1}</option>)}</select></label></div><div className="formula">z{j + 1} = ({fmt(p[2 * j])})·{input[0]} + ({fmt(p[2 * j + 1])})·{input[1]} + ({fmt(p[8 + j])}) = {fmt(z)}<br />h{j + 1} = tanh({fmt(z)}) = {fmt(Math.tanh(z))}<br />z выхода = {hidden.map((h, i) => `(${fmt(p[12 + i])})·(${fmt(h)})`).join(' + ')} + ({fmt(p[16])}) = {fmt(logit)}<br />p = σ({fmt(logit)}) = {fmt(result.predictions[sample], 5)}</div></section>
     <Exercise eyebrow="Проверьте себя" question="После сброса с тем же seed и настройками что произойдёт?" options={['Другие начальные веса', 'Те же веса и траектория обучения', 'Потеря сразу станет нулевой']} correct={1} explanation="Seed воспроизводит начальные параметры. Данные, порядок и вычисления здесь тоже фиксированы, поэтому повторяется весь эксперимент." />
     <h3 className="chapter-shelf">По желанию</h3>
-    <details className="panel" onToggle={event => { if (event.currentTarget.open) setSceneOpened(true); }}><summary>3D: как обученная сеть изгибает свой ответ</summary>
+    <details className="panel" onToggle={event => setSceneOpen(event.currentTarget.open)}><summary>3D: как обученная сеть изгибает свой ответ</summary>
       <p>У двух входов есть место на плоскости. Поднимем каждое место на высоту ответа сети. После обучения противоположные углы должны оказаться внизу, два других — наверху: именно этого требует XOR.</p>
-      {sceneOpened && <Scene3D title="Поверхность ответа XOR" description="Два входа и настоящая вероятность класса 1 из текущих 17 параметров сети. Высота является выходом, а не третьим входом. Сеть обучается только на четырёх углах." axes={[{label:'Вход x₁',min:0,max:1},{label:'Вход x₂',min:0,max:1},{label:'Вероятность класса 1',min:0,max:1}]} axisNames={['x₁','x₂','p']} surfaces={[{name:'Текущий ответ сети',rows:functionSurface([0,1],[0,1],(a,b)=>networkHeight(a,b,p))}]} points={XOR_DATA.map(d=>({name:`[${d.input.join('; ')}] · цель ${d.target}`,position:[d.input[0],d.input[1],networkHeight(...d.input,p)] as const}))} />}
+      {sceneOpen !== undefined && <LearningActivity active={sceneOpen}><Scene3D title="Поверхность ответа XOR" description="Два входа и настоящая вероятность класса 1 из текущих 17 параметров сети. Высота является выходом, а не третьим входом. Сеть обучается только на четырёх углах." axes={[{label:'Вход x₁',min:0,max:1},{label:'Вход x₂',min:0,max:1},{label:'Вероятность класса 1',min:0,max:1}]} axisNames={['x₁','x₂','p']} surfaces={[{name:'Текущий ответ сети',rows:functionSurface([0,1],[0,1],(a,b)=>networkHeight(a,b,p))}]} points={XOR_DATA.map(d=>({name:`[${d.input.join('; ')}] · цель ${d.target}`,position:[d.input[0],d.input[1],networkHeight(...d.input,p)] as const}))} /></LearningActivity>}
       <p className="note">Нажмите «100 шагов» выше — поверхность изменится вместе с весами. Карта цветов и таблица дают те же значения без вращения.</p>
     </details>
     <details className="panel" onToggle={event => {
@@ -242,7 +243,7 @@ export function NetworkLesson() {
     </div></LearningActivity>
     <h2 id="boundary-example" className="lesson-anchor lesson-part" tabIndex={-1} hidden={chapter !== 1}>2. {networkChapters[1].title}</h2>
     <Suspense fallback={<section className="panel" hidden={chapter === 0}><p role="status">Загружается лаборатория границ…</p></section>}><BoundaryPlayground chapter={chapter} /></Suspense>
-    {chapter < networkChapters.length - 1 && <div className="vg-chapter-actions button-row" data-more-chapters><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
+    {chapter < networkChapters.length - 1 && <div className="button-row" data-more-chapters><button type="button" className="primary" onClick={openNext}>Дальше: {networkChapters[chapter + 1].title} →</button></div>}
     <section className="panel lesson-summary" hidden={chapter !== networkChapters.length - 1}>
       <h2 id="network-summary" className="lesson-anchor" tabIndex={-1} style={{ fontSize: 'var(--t4)', lineHeight: 1.4, marginBottom: 14 }}>Итог урока</h2>
       <ul>

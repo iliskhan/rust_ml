@@ -1,10 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { chapterTopic, lastPlace, lessonParts, lessonRoute, placeHref, rememberPlace } from './lesson-routing';
+import { browserStorage } from './practice/local-progress';
 import './learning-ux.css';
 
 export function focusLessonSection(id: string) {
   const target = document.getElementById(id);
   target?.focus({ preventScroll: true });
   target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+
+/** Moves the focus to the last heading above the text that is read, without a scroll. */
+export function focusReadingPlace() {
+  const heading = [...document.querySelectorAll<HTMLElement>('main :is(h1, h2, h3)')].filter(item => item.getClientRects().length && item.getBoundingClientRect().top <= 140).at(-1);
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
 }
 
 /**
@@ -29,9 +39,17 @@ export function LessonOutline({ items }: { items: { id: string; label: string }[
       frame = 0;
       // A closed lesson stays in the page without boxes, so it has no positions to compare.
       if (!nav.current?.getClientRects().length) return;
-      const list = ids.split(' '), targets = list.map(id => document.getElementById(id)), page = document.documentElement;
-      setCurrent(currentPart(targets.map(target => target && target.getBoundingClientRect().top), innerHeight,
-        list.indexOf(document.activeElement?.id ?? ''), scrollY + innerHeight >= page.scrollHeight - 1));
+      const list = ids.split(' '), targets = list.map(id => document.getElementById(id));
+      const partAt = (headings: string[]) => currentPart(headings.map(id => document.getElementById(id)?.getBoundingClientRect().top ?? null), innerHeight,
+        headings.indexOf(document.activeElement?.id ?? ''), scrollY + innerHeight >= document.documentElement.scrollHeight - 1);
+      setCurrent(partAt(list));
+      const lessonId = nav.current.closest<HTMLElement>('[data-lesson]')!.dataset.lesson!;
+      if (lessonRoute(window.location.hash).lessonId === lessonId && lessonParts[lessonId]) {
+        const starts = lessonParts[lessonId].map(part => part.from);
+        // On a phone a link leaves the heading of the first lab below the reading line. The focus is on it, so the reader is in that part.
+        const place = placeHref(lessonId, chapterTopic(lessonId, Math.max(partAt(starts), document.activeElement?.id === starts[0] ? 0 : -1)));
+        if (lastPlace(browserStorage, [lessonId]) !== place) rememberPlace(browserStorage, place);
+      }
       setMissing(list.filter((_, i) => !targets[i]).join(' '));
       if (targets.every(Boolean)) clearInterval(timer);
     };

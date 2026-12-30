@@ -46,7 +46,6 @@
 
 .chart-data th {
   min-width: 7em;
-  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
@@ -62,6 +61,15 @@
   color: var(--ink-2);
   font-size: var(--t2);
   line-height: 1.5;
+}
+
+/* A word or a number in it is never cut: a table that is too wide scrolls. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll table {
+  overflow-wrap: break-word;
 }
 
 /* A wide table (only it is a region) has a shadow at its right edge. The cover scrolls with the table and hides the shadow at its end. */

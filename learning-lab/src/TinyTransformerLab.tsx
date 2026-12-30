@@ -63,8 +63,6 @@ export function TinyTransformerLab() {
       <span>E[token] + P[t]</span><span>LayerNorm → Q/K/V → causal softmax → O</span><span>+ residual</span>
       <span>LayerNorm → FFN</span><span>+ residual → h → logits → CE</span>
     </div>
-    <p><strong>Первый опыт:</strong> оставьте η=0,08 и нажмите «120 шагов SGD». Сравните train и validation,
-      затем выберите Wq или E и проверьте, как сумма вкладов потерь отдельных токенов изменила общий вес.</p>
 
     <div className="tiny-columns">
       <section>
@@ -90,7 +88,7 @@ export function TinyTransformerLab() {
       </section>
       <section>
         <h4>Обучение и проверка на других префиксах</h4>
-        <Chart xLabel="Шаг SGD" yLabel="Средняя cross-entropy, нат" series={[
+        <Chart xLabel="Шаг SGD" yLabel="Средняя cross-entropy, нат" emptyText="Нажмите «120 шагов SGD» — здесь появится кривая." series={[
           { name: 'Train', points: run.history.map(p => ({ x: p.step, y: p.train })) },
           { name: 'Validation', points: run.history.map(p => ({ x: p.step, y: p.validation })), dashed: true },
         ]} />
@@ -101,7 +99,7 @@ export function TinyTransformerLab() {
       </section>
     </div>
 
-    <details open>
+    <details>
       <summary>Forward и backward следующего учебного примера</summary>
       <p>Разбираем train {run.steps % 2 + 1}: {text(sequence)}. Именно его использует следующий шаг SGD.
         L = (ℓ₀ + ℓ₁ + ℓ₂ + ℓ₃)/4 = {fmt(trace.loss, 6)} нат; ∂L/∂L = 1.</p>

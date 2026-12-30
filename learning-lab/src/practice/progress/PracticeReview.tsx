@@ -16,7 +16,7 @@ function Question({ question, store, last, onAnswer, onNext }: { question: Revie
   const skipped = answers === before && !explained
   return <>
     <details><summary>Условие задания</summary><p>{exercise.prompt}</p>{exercise.contractNote && <p className="note">{exercise.contractNote}</p>}<div className="formula">{exercise.formula}</div></details>
-    <QuizQuestion exercise={exercise} answers={answers} explained={explained} onExplain={() => { setExplained(true); onAnswer(false) }} onAnswer={(answer, right) => {
+    <QuizQuestion exercise={exercise} answers={answers} explained={explained} explanation={!explained && <ExplanationLink topic={question.topic} />} onExplain={() => { setExplained(true); onAnswer(false) }} onAnswer={(answer, right) => {
       setAnswers([...answers, right]); onAnswer(right && !explained)
       // A later entry of a history that already has an answer, so the first answer stays the first.
       return recordAnswer(store, scope, answers, answer, right)
@@ -33,9 +33,8 @@ export function PracticeReview({ topics, store }: { topics: TopicWork[]; store: 
   const title = useRef<HTMLHeadingElement>(null)
   // The pressed button leaves with its question, so the heading of the next step takes the focus.
   useEffect(() => { title.current?.focus() }, [round?.questions, round?.at])
-  // A browser that blocks storage keeps no answers, so there would never be anything to repeat.
-  if (topics.every(({ exercises }) => exercises.every(work => work.unreadable))) return null
   const ready = reviewQuestions(topics), question = round?.questions[round.at]
+  if (!round && ready.length < reviewSize) return null
   const start = (label: string) => <div className="button-row"><button type="button" onClick={() => setRound({ questions: ready, at: 0, first: [] })}>{label}</button></div>
   const answered = round?.first.filter(right => right !== undefined) ?? []
   return <section className="panel practice-panel practice-review" aria-labelledby={`${id}-title`}>
@@ -49,7 +48,7 @@ export function PracticeReview({ topics, store }: { topics: TopicWork[]; store: 
       <p>{answered.length ? `Сразу верно: ${answered.filter(Boolean).length} из ${answered.length}.` : 'Все вопросы пропущены.'}</p>
       {answered.includes(false) && <ul>{round.questions.filter((_, i) => round.first[i] === false).map(({ topic }) => <li key={topic.id}>{topic.title} — <ExplanationLink topic={topic}>к объяснению</ExplanationLink></li>)}</ul>}
       {start('Начать ещё раз')}
-    </> : ready.length < reviewSize ? <p>Здесь появятся вопросы из тем, где вы уже отвечали. {topics.filter(({ exercises }) => exercises.some(work => work.answers.length)).length < reviewSize ? 'Пока таких тем меньше трёх.' : 'Вопросы для обсуждения не повторяются, поэтому подходящих тем пока меньше трёх.'}</p> : <>
+    </> : <>
       <p>{ready.length} {plural(ready.length, 'вопрос', 'вопроса', 'вопросов')} из тем, где вы уже отвечали. Числа в вопросах вы уже видели: это повторение, а не новая проверка.</p>
       {start('Начать')}
       <p className="note">Пропуски не считаются. Повторять можно когда угодно. Счёт «с первой попытки» повторение не меняет.</p>

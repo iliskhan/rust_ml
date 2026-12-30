@@ -207,6 +207,6 @@ export const chapterTraining: Record<string, Place> = {
 export function placeLink([id, name]: Place): { href: string; text: string } {
   const lesson = Object.keys(practiceChapterIds).find(key => practiceChapterIds[key].includes(id));
   if (!lesson) return { href: `#${id}`, text: `урок «${lessonTitle(id)}»` };
-  const kind = lesson === 'transformer' ? 'раздел' : 'лаборатория';
+  const kind = lesson === 'transformer' ? 'глава' : 'опыт';
   return { href: explanationHref(lesson, id), text: `${kind} ${practiceChapterIds[lesson].indexOf(id) + 1} «${name}» урока «${lessonTitle(lesson)}»` };
 }

@@ -4,7 +4,7 @@ import { browserPracticeStore, type LocalPracticeStore } from '../local-progress
 import type { PracticeCloud } from '../cloud'
 import { practiceLessonLabels } from '../placement'
 import { plural } from '../../format'
-import { countFirstTries, countLearningExercises, describeTopicWork, helpNames, progressLanguageLabels, progressLanguages, readAccountProgress, readLearningProgress, type AccountProgressCatalog, type AccountTopicProgress, type ExerciseLearningProgress, type ExerciseWork, type TopicWork } from './learning-progress'
+import { countFirstTries, countLearningExercises, describeTopicWork, lastAnswer, progressLanguageLabels, progressLanguages, readAccountProgress, readLearningProgress, type AccountProgressCatalog, type AccountTopicProgress, type ExerciseLearningProgress, type ExerciseWork, type TopicWork } from './learning-progress'
 import './practice-progress.css'
 
 export type PracticeProgressProps = {
@@ -15,12 +15,11 @@ export type PracticeProgressProps = {
 type AccountState = { status: 'loading' | 'ready' | 'error'; rows: AccountTopicProgress[]; message?: string }
 const cloudOwnerId = (cloud?: PracticeCloud | null) => { try { return cloud?.session?.user.id } catch { return undefined } }
 const time = ({ lastActivityAt }: TopicWork) => lastActivityAt ? Date.parse(lastActivityAt) : 0
-const verdict = ({ correct }: { correct: boolean }) => correct ? 'верен' : 'неверен'
-const describeExercise = ({ answers, help, drafts }: ExerciseWork) => [
-  answers.length ? `Ответов на вопрос: ${answers.length}, первый ${verdict(answers[0])}${answers.length > 1 ? `, последний ${verdict(answers.at(-1)!)}` : ''}` : 'Ответа на вопрос нет',
-  help.length ? `помощь открывалась: ${helpNames(help)}` : 'помощь не открывалась',
-  drafts.length ? `черновик на этом устройстве: ${drafts.map(language => progressLanguageLabels[language]).join(', ')}` : 'черновика на этом устройстве нет',
-].join('; ') + '.'
+const marks = { right: ['✓', 'ответ верный'], retry: ['↻', 'можно вернуться'], none: ['–', 'нет ответа'], unreadable: ['!', 'запись не читается'] }
+type MarkState = keyof typeof marks
+/** The last stored answer decides, in whatever language of the code it was given. */
+const markOf = (work: ExerciseWork): MarkState => { const right = lastAnswer(work); return work.unreadable ? 'unreadable' : right === undefined ? 'none' : right ? 'right' : 'retry' }
+const Mark = ({ state }: { state: MarkState }) => <span className={`practice-progress-mark is-${state}`} aria-hidden="true">{marks[state][0]}</span>
 
 /** Standalone view: parent supplies the current owner and cloud catalog metadata. */
 export function PracticeProgress({ ownerId, store: suppliedStore, topics = practiceTopics, releaseId = practiceRelease, cloud, accountCatalog, onOpenExercise }: PracticeProgressProps) {
@@ -32,6 +31,7 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
   const [selection, select] = useState<{ ownerId?: string; releaseId: string; language: PracticeLanguage } | null>(null)
   const [lessonId, setLessonId] = useState('')
   const [showAll, setShowAll] = useState(false)
+  const [showRules, setShowRules] = useState<boolean>()
   const [account, setAccount] = useState<{ ownerId: string; catalog: AccountProgressCatalog; state: AccountState } | null>(null)
   const local = readLearningProgress(store, topics, releaseId, ownerId)
   const language = selection && selection.ownerId === ownerId && selection.releaseId === releaseId ? selection.language : local.primaryLanguage
@@ -80,60 +80,83 @@ export function PracticeProgress({ ownerId, store: suppliedStore, topics = pract
   const accountCompleted = independentRows.reduce((sum, row) => sum + row.completed, 0)
   const accountPrimary = accountState?.rows.find(row => row.isPrimary)?.language
   const work = local.topics.filter(({ topic }) => inCourse(topic))
-  const started = blocked ? [] : work.filter(({ topic, exercises, lastActivityAt }) => lastActivityAt !== null || exercises.some(exercise => exercise.unreadable) || accountState?.rows.some(row => row.topicId === topic.id && row.passed > 0)).sort((a, b) => time(b) - time(a))
+  const started = blocked ? [] : work.filter(({ topic, exercises, lastActivityAt }) => lastActivityAt !== null || exercises.some(exercise => exercise.unreadable || lastAnswer(exercise) !== undefined) || accountState?.rows.some(row => row.topicId === topic.id && row.passed > 0)).sort((a, b) => time(b) - time(a))
   const untouched = work.filter(topic => !started.includes(topic)), firstTries = countFirstTries(started.flatMap(({ exercises }) => exercises))
-  const row = (item: TopicWork) => <details key={item.topic.id} className="practice-progress-topic">
-    <summary>{describeTopicWork(item, accountState?.rows)}</summary>
-    <ul>{item.exercises.map(exercise => <li key={exercise.exercise.id}>
-      <strong>{exercise.exercise.title}</strong>. {blocked ? 'Запись недоступна.' : exercise.unreadable ? 'Запись не читается. Откройте задание: там её можно скачать и начать заново.' : describeExercise(exercise)}
-      {onOpenExercise && <button type="button" onClick={() => onOpenExercise({ topicId: item.topic.id, scope: exercise.scope })}>Открыть {exercise.exercise.title}</button>}
+  // Two texts send the reader to the button «Обновить прогресс», which stands among the rules.
+  const rulesOpen = showRules ?? (!blocked && unreadable > 0 || accountState?.status === 'error')
+  const startedRow = (item: TopicWork) => {
+    const first = (state: MarkState) => item.exercises.find(work => markOf(work) === state)
+    const next = first('unreadable') ?? first('none') ?? first('retry') ?? item.exercises[0]
+    return <li key={item.topic.id}>
+      <strong>{item.topic.title}</strong>
+      <ol>{item.exercises.map(work => <li key={work.exercise.id}><Mark state={markOf(work)} /><span className="visually-hidden">{marks[markOf(work)][1]}</span></li>)}</ol>
+      <span>{describeTopicWork(item, accountState?.rows).split('; ').at(-1)}</span>
+      {next.unreadable && <p className="note">Запись не читается. Откройте задание: там её можно скачать и начать заново.</p>}
+      {onOpenExercise && <button type="button" onClick={() => onOpenExercise({ topicId: item.topic.id, scope: next.scope })}>Продолжить<span className="visually-hidden">: {next.exercise.title}</span></button>}
+    </li>
+  }
+  const untouchedRow = (item: TopicWork) => <details key={item.topic.id} className="practice-progress-topic">
+    <summary>{describeTopicWork(item)}</summary>
+    <ul>{item.exercises.map(({ exercise, scope }) => <li key={exercise.id}>
+      {blocked && 'Запись недоступна. '}{onOpenExercise ? <button type="button" onClick={() => onOpenExercise({ topicId: item.topic.id, scope })}>Открыть {exercise.title}</button> : exercise.title}
     </li>)}</ul>
   </details>
 
   return <section className="panel practice-progress" aria-labelledby={`${id}-title`}>
-    <span className="eyebrow">Учебный прогресс · {releaseId}</span>
     <h2 id={`${id}-title`}>Мой прогресс</h2>
-    <p>{ownerId && cloud ? 'История текущего аккаунта синхронизируется между устройствами. Состояние синхронизации показано рядом с аккаунтом.' : ownerId ? 'Локальные записи текущего аккаунта на этом устройстве.' : 'Гостевые записи на этом устройстве.'} Основной язык: {progressLanguageLabels[local.primaryLanguage]}. Код и помощь записываются отдельно для каждого языка, ответы на вопросы считаются вместе.</p>
     {local.primaryError && <p role="alert">{local.primaryError}</p>}
     <div className="practice-progress-controls">
       <label htmlFor={`${id}-course`}>Курс<select id={`${id}-course`} value={selectedLesson} onChange={event => setLessonId(event.target.value)}>
         <option value="">Все курсы</option>{lessons.map(value => <option key={value} value={value}>{practiceLessonLabels[value] ?? value}</option>)}
       </select></label>
-      <button type="button" onClick={() => { refreshLocal(n => n + 1); refreshAccount(n => n + 1) }}>Обновить прогресс</button>
     </div>
-    <p className="note">{ownerId && cloud ? 'Черновики показаны только с этого устройства. ' : ''}Черновик и верный ответ не подтверждают проверку кода или самостоятельное освоение темы. {cloud?.gradingAvailable ? 'Серверный зачёт учитывает проверенные открытые примеры и историю помощи.' : 'Серверная оценка кода пока отключена.'}</p>
     {topics.length === 0 ? <p role="status">В этом выпуске нет упражнений.</p> : <>
       {blocked ? <p role="alert">Браузер не даёт прочитать записи практики, поэтому прогресса здесь нет.</p>
         : unreadable > 0 && <p role="alert">Не удалось прочитать записей: {unreadable}. Их данные не изменены; числа могут быть неполными. Повторите чтение кнопкой «Обновить прогресс».</p>}
       {started.length ? <>
         <h3>Начатые темы: {started.length}</h3>
+        <p className="note practice-progress-legend" aria-hidden="true">{(['right', 'retry', 'none'] as const).map(state => <span key={state}><Mark state={state} /> {marks[state][1]}</span>)}</p>
+        {[...new Set(started.map(({ topic }) => topic.lessonId))].map(value => <section key={value}>
+          <h4>{practiceLessonLabels[value] ?? value}</h4>
+          <ul className="practice-progress-map">{started.filter(({ topic }) => topic.lessonId === value).map(startedRow)}</ul>
+        </section>)}
+      </> : !blocked && <p role="status">Записей о практике{selectedLesson && ' этого курса'} пока нет. Откройте любую тему: порядок свободный.</p>}
+      {untouched.length > 0 && <>
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Скрыть' : 'Показать'} {started.length ? `не начатые темы: ${untouched.length}` : `все ${untouched.length} ${plural(untouched.length, 'тему', 'темы', 'тем')}`}</button>
+        {showAll && untouched.map(untouchedRow)}
+      </>}
+    </>}
+    {ownerId && <>
+      <h3>Подтверждение в аккаунте</h3>
+      {!!accountState?.rows.length && <div className="practice-progress-controls"><label htmlFor={`${id}-language`}>Язык кода<select id={`${id}-language`} value={language} onChange={event => select({ ownerId, releaseId, language: event.target.value as PracticeLanguage })}>
+        {progressLanguages.map(value => <option key={value} value={value}>{progressLanguageLabels[value]}{value === local.primaryLanguage ? ' · основной' : ''}</option>)}
+      </select></label></div>}
+      {!cloud ? <p>Облачный прогресс ещё не подключён. Показаны локальные записи этого аккаунта.</p> :
+        !accountCatalog || accountCatalog.releaseKey !== releaseId ? <p>Для этого выпуска ещё не загружена карта серверных тем.</p> :
+        cloudOwnerId(cloud) !== ownerId ? <p>Сессия текущего аккаунта недоступна. Войдите снова для загрузки прогресса.</p> :
+        !accountState || accountState.status === 'loading' ? <p role="status">Загружаем прогресс текущего аккаунта…</p> :
+        accountState.status === 'error' ? <p role="alert">{accountState.message}</p> :
+        accountRows.length === 0 ? <p role="status">В аккаунте ещё нет данных прогресса для выбранного выпуска, курса и языка.</p> : <>
+          <p role="status">Серверные требования вне повторного банка: {accountCompleted} / {accountTotal}. Данные есть для {accountRows.length} / {shownTopics.length} {plural(shownTopics.length, 'темы', 'тем', 'тем')} на {progressLanguageLabels[language]}. Основной язык аккаунта: {accountPrimary ? progressLanguageLabels[accountPrimary] : 'не указан в ответе сервера'}.</p>
+          <ul>{accountRows.map(row => <li key={row.topicId}>{shownTopics.find(topic => topic.id === row.topicId)?.title}: {repeatTopics.has(row.topicId)
+            ? `повторение, проверено ${row.passed} / ${row.total} заданий. Самостоятельное освоение этим банком не подтверждается. История попыток сохранена.`
+            : <>выполнено {row.completed} / {row.total} требований; проверка кода пройдена: {row.passed}, включая решения с помощью. {row.total > 0 && row.completed === row.total ? 'Тема подтверждена сервером.' : 'Остались требования, включая самостоятельный перенос, если он обязателен.'}</>}</li>)}</ul>
+        </>}
+    </>}
+    <button type="button" className="practice-progress-rules" aria-expanded={rulesOpen} aria-controls={`${id}-rules`} onClick={() => setShowRules(!rulesOpen)}>Что здесь записано</button>
+    <div id={`${id}-rules`} hidden={!rulesOpen}>
+      <span className="eyebrow">Учебный прогресс · {releaseId}</span>
+      <p>{ownerId && cloud ? 'История текущего аккаунта синхронизируется между устройствами. Состояние синхронизации показано рядом с аккаунтом.' : ownerId ? 'Локальные записи текущего аккаунта на этом устройстве.' : 'Гостевые записи на этом устройстве.'} Основной язык: {progressLanguageLabels[local.primaryLanguage]}. Код и помощь записываются отдельно для каждого языка, ответы на вопросы считаются вместе.</p>
+      <p className="note">{ownerId && cloud ? 'Черновики показаны только с этого устройства. ' : ''}Черновик и верный ответ не подтверждают проверку кода или самостоятельное освоение темы. {cloud?.gradingAvailable ? 'Серверный зачёт учитывает проверенные открытые примеры и историю помощи.' : 'Серверная оценка кода пока отключена.'}</p>
+      {started.length > 0 && <>
         <div role="status">
           {firstTries.answered > 0 && <p>Вопросы: {firstTries.right} из {firstTries.answered} отвеченных верно с первой попытки.</p>}
           {languages.filter(row => row.language === local.primaryLanguage || row.drafts + row.helped > 0).map(row => <p key={row.language}>{progressLanguageLabels[row.language]}: темы с кодом — {row.withCode}; помощь открывалась в {row.helped} {plural(row.helped, 'задании', 'заданиях', 'заданиях')}.</p>)}
         </div>
         <p className="note">«С первой попытки» значит, что первый ответ на вопрос был верным. Вопросы для обсуждения, где есть варианты «Да…» и «Нет…», сюда не входят: их легко угадать.</p>
-        {started.map(row)}
-      </> : !blocked && <p role="status">Записей о практике{selectedLesson && ' этого курса'} пока нет. Откройте любую тему: порядок свободный.</p>}
-      {untouched.length > 0 && <>
-        <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Скрыть' : 'Показать'} {started.length ? `не начатые темы: ${untouched.length}` : `все ${untouched.length} ${plural(untouched.length, 'тему', 'темы', 'тем')}`}</button>
-        {showAll && untouched.map(row)}
       </>}
-    </>}
-    <h3>Подтверждение в аккаунте</h3>
-    {!!accountState?.rows.length && <div className="practice-progress-controls"><label htmlFor={`${id}-language`}>Язык кода<select id={`${id}-language`} value={language} onChange={event => select({ ownerId, releaseId, language: event.target.value as PracticeLanguage })}>
-      {progressLanguages.map(value => <option key={value} value={value}>{progressLanguageLabels[value]}{value === local.primaryLanguage ? ' · основной' : ''}</option>)}
-    </select></label></div>}
-    {!ownerId ? <p>Проверки кода на сервере есть только у аккаунта. Гостевые записи хранятся отдельно от него.</p> :
-      !cloud ? <p>Облачный прогресс ещё не подключён. Показаны локальные записи этого аккаунта.</p> :
-      !accountCatalog || accountCatalog.releaseKey !== releaseId ? <p>Для этого выпуска ещё не загружена карта серверных тем.</p> :
-      cloudOwnerId(cloud) !== ownerId ? <p>Сессия текущего аккаунта недоступна. Войдите снова для загрузки прогресса.</p> :
-      !accountState || accountState.status === 'loading' ? <p role="status">Загружаем прогресс текущего аккаунта…</p> :
-      accountState.status === 'error' ? <p role="alert">{accountState.message}</p> :
-      accountRows.length === 0 ? <p role="status">В аккаунте ещё нет данных прогресса для выбранного выпуска, курса и языка.</p> : <>
-        <p role="status">Серверные требования вне повторного банка: {accountCompleted} / {accountTotal}. Данные есть для {accountRows.length} / {shownTopics.length} {plural(shownTopics.length, 'темы', 'тем', 'тем')} на {progressLanguageLabels[language]}. Основной язык аккаунта: {accountPrimary ? progressLanguageLabels[accountPrimary] : 'не указан в ответе сервера'}.</p>
-        <ul>{accountRows.map(row => <li key={row.topicId}>{shownTopics.find(topic => topic.id === row.topicId)?.title}: {repeatTopics.has(row.topicId)
-          ? `повторение, проверено ${row.passed} / ${row.total} заданий. Самостоятельное освоение этим банком не подтверждается. История попыток сохранена.`
-          : <>выполнено {row.completed} / {row.total} требований; проверка кода пройдена: {row.passed}, включая решения с помощью. {row.total > 0 && row.completed === row.total ? 'Тема подтверждена сервером.' : 'Остались требования, включая самостоятельный перенос, если он обязателен.'}</>}</li>)}</ul>
-      </>}
+      {!ownerId && <><h3>Подтверждение в аккаунте</h3><p>Проверки кода на сервере есть только у аккаунта. Гостевые записи хранятся отдельно от него.</p></>}
+      <button type="button" onClick={() => { setShowRules(true); refreshLocal(n => n + 1); refreshAccount(n => n + 1) }}>Обновить прогресс</button>
+    </div>
   </section>
 }

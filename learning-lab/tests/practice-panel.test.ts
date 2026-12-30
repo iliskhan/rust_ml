@@ -39,7 +39,7 @@ export function mount(element) {
     if (!node || typeof node !== 'object') return node
     // The only class components are error boundaries: without an error they show their children.
     // A host element that takes the focus while it mounts leaves its tag name; a test can put its own element into the ref later.
-    if (typeof node.type === 'string' && node.props.ref && typeof node.props.ref === 'object') node.props.ref.current ??= { focus: () => { root.focused = node.type } }
+    if (typeof node.type === 'string' && node.props.ref && typeof node.props.ref === 'object') node.props.ref.current ??= { focus: () => { root.focused = node.type }, closest: () => null, getBoundingClientRect: () => ({ top: 0 }) }
     if (typeof node.type !== 'function' || node.type.prototype instanceof Component) return { type: node.type, props: { ...node.props, children: expand(node.props.children, path + '.') } }
     const id = path + node.type.name + ':' + node.key
     if (!root.instances.has(id)) root.instances.set(id, { cells: [], root })
@@ -69,7 +69,7 @@ const define = (name: string, value: unknown) => { originals.set(name, Object.ge
 const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { if (full) throw new Error('quota'); values.set(key, value) }, removeItem: (key: string) => { values.delete(key) }, get length() { return values.size }, key: (index: number) => [...values.keys()][index] ?? null }
 const network = { onLine: true, locks: { request: async (_name: string, action: () => unknown) => { await lock; return action() } } }
 const focused = { code: 0 }, body = {}
-const document = Object.assign(new EventTarget(), { visibilityState: 'visible', body, activeElement: body as object, getElementById: () => ({ focus: () => { focused.code++ } }), createElement: () => { const link = { href: '', download: '', click: () => { links.push(link) } }; return link } })
+const document = Object.assign(new EventTarget(), { visibilityState: 'visible', scrollingElement: { scrollTop: 0 }, body, activeElement: body as object, getElementById: () => ({ focus: () => { focused.code++ } }), createElement: () => { const link = { href: '', download: '', click: () => { links.push(link) } }; return link } })
 const user = { id: 'user-a', email: 'a@example.com' }, auth = { access_token: 'access-a', refresh_token: 'refresh-a', expires_at: Date.now() / 1000 + 3600, user }
 const cloudUrl = 'https://practice.supabase.co', sessionKey = `rustml-auth:${cloudUrl}`
 const store = () => new LocalPracticeStore(storage, async (_name, action) => action())
@@ -93,7 +93,9 @@ before(async () => {
     root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false },
     ssr: { noExternal: ['react'] },
     define: { 'import.meta.env.VITE_SUPABASE_URL': 'globalThis.practiceCloudUrl', 'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('sb_publishable_test') },
-    plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? hooks : undefined }],
+    plugins: [{ name: 'test-hooks', enforce: 'pre', resolveId: id => id === 'react' || id === 'react/jsx-dev-runtime' ? '\0test-hooks' : undefined, load: id => id === '\0test-hooks' ? hooks : undefined,
+      // One test gives the statement its own parts.
+      transform: (code, id) => id.endsWith('/practice-overlays.ts') ? code.replace('export const taskParts =', 'export const taskParts = exercise => (globalThis.practiceTaskParts ?? taskPartsOf)(exercise);\nconst taskPartsOf =') : undefined }],
   })
   mount = (await server.ssrLoadModule('react')).mount
   Panel = (await server.ssrLoadModule('/src/practice/PracticePanel.tsx')).PracticePanel;
@@ -133,6 +135,7 @@ const answerWith = async (root: Root, exerciseId: string, right: boolean, wrongI
   radios(root)[right ? order.indexOf(correctIndex) : order.map((_, shown) => shown).filter(shown => order[shown] !== correctIndex)[wrongIndex]].props.onChange(); root.render()
   button(root, 'Проверить ответ').props.onClick(); await settle(root)
 }
+const buttons = (root: Root) => all(root, node => node.type === 'button' && node.props['aria-pressed'] !== undefined).map(text)
 const quiz = (root: Root) => all(root, node => node.props.className === 'practice-quiz')[0]
 const summary = (root: Root) => text(all(root, node => String(node.props.className).includes('practice-summary'))[0])
 const help = (root: Root) => all(root, node => node.type === 'details' && node.props.className === 'practice-help')[0]
@@ -352,7 +355,7 @@ test('a requested exercise without the reader\'s text takes the focus on its tit
     assert.equal(title.props.tabIndex, -1)
     assert.equal(root.focused, onTitle ? 'h3' : undefined, String(draft))
     assert.equal(editor({ ...root, tree: root.first }).props.autoFocus, !onTitle)
-    assert.equal(code(root).props.open, true)
+    assert.equal(code(root).props.open, !onTitle)
     root.unmount()
   }
   values.clear()
@@ -454,6 +457,8 @@ test('the panel shows short numbers, a true name for every exercise and no outda
   assert.match(repeat[1], /^Задания 2 и 3 — повторение: примеры в них те же, что в задании 1\./)
 })
 
+/** The one to six numbers of a result that have a field each; no other result has fields. */
+const answerNumbers = (output: string): number[] => { const result = JSON.parse(output), numbers = typeof result === 'number' ? [result] : Object.values(result); return numbers.length < 7 && numbers.every(number => typeof number === 'number') ? numbers as number[] : [] }
 /** «x = [1, 2]», one key per line. */
 const given = (input: string) => Object.entries(JSON.parse(input)).map(([key, value]) => `${key} = ${JSON.stringify(value).replaceAll(',', ', ').replaceAll('-', '−')}`).join('\n')
 
@@ -467,15 +472,19 @@ const work = { version: 1, draft: null, help: [], history: [] }, at = '2026-12-2
 
 test('the task and the question come before the code, which is closed until there is work in it', () => {
   const id = 'unit.neuron.dense.transfer-a', key = practiceStorageKey({ releaseId: practiceRelease, exerciseId: id, language: 'python' })
-  const starter = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!.starter.python
+  const { starter: { python: starter }, formula, fixtures } = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!
   const root = show(id), order = all(root, () => true), at0 = (match: (node: Node) => boolean) => order.findIndex(match)
   assert.ok(at0(node => node.props.className === 'practice-statement') < at0(node => node.props.className === 'practice-quiz'))
   assert.ok(at0(node => node.props.className === 'practice-quiz') < at0(node => node.type === 'textarea'))
   assert.equal(code(root).props.open, false)
+  assert.equal(text(order[at0(node => node.props.className === 'practice-statement') + 1]), formula, 'the formula stands right under the title of the task')
+  const above = all({ ...root, tree: code(root) } as Root, node => node.props.className === 'formula' || node.type === 'code' || node.type === 'textarea').map(node => node.type === 'textarea' ? 'editor' : text(node))
+  assert.deepEqual(above, [formula, given(fixtures[0].input), 'editor'], 'the formula and the first example stand again right above the code')
+  button(root, 'К условию ↑').props.onClick(); assert.equal(root.focused, 'h3')
   root.unmount()
   for (const [record, expected] of [
     [{ ...work, draft: { code: starter, revision: 1, updatedAt: at } }, false], [{ ...work, draft: { code: 'mine', revision: 1, updatedAt: at } }, true],
-    [{ ...work, help: [{ kind: 'hint-0', openedAt: at }] }, false], [{ ...work, history: [{ answer: 0, correct: false, at, draftRevision: 0 }] }, true],
+    [{ ...work, help: [{ kind: 'hint-0', openedAt: at }] }, false], [{ ...work, history: [{ answer: 0, correct: false, at, draftRevision: 0 }] }, false],
   ] as const) {
     values.set(key, JSON.stringify(record))
     const root = show(id)
@@ -497,11 +506,28 @@ test('the task and the question come before the code, which is closed until ther
   pending.unmount()
 })
 
+test('the language is chosen inside the code, which stays open and keeps the focus in the list', async () => {
+  const root = show('unit.neuron.dense.guided'), languages = () => all({ ...root, tree: code(root) } as Root, node => node.type === 'select')[0]
+  assert.match(text(help(root)), /^Нужна помощьСначала посмотрите: [^.]+\./)
+  code(root).props.onToggle({ currentTarget: { open: true } }); root.render()
+  document.scrollingElement.scrollTop = 1000
+  languages().props.onChange({ target: { value: 'rust', getBoundingClientRect: () => ({ top: 150 }) } }); root.render()
+  assert.deepEqual([languages().props.value, code(root).props.open, root.focused], ['rust', true, 'select'])
+  assert.equal(document.scrollingElement.scrollTop, 850, 'the new list stands 150 px higher, so the page follows it')
+  button(root, 'Сделать Rust основным').props.onClick(); await settle(root)
+  assert.match(text(languages()), /Rust · основной/)
+  root.focused = undefined; pick(root, 'unit.neuron.dense.transfer-a')
+  assert.deepEqual([code(root).props.open, root.focused], [false, undefined], 'another exercise starts with closed code')
+  root.unmount()
+  const first = show('concept.vector.guided'); assert.match(text(help(first)), /^Нужна помощьКаждый/, 'a topic without prerequisites names none'); first.unmount()
+})
+
 test('work that another place adds opens the code, an answer given here does not', async () => {
   const id = 'unit.neuron.dense.guided', rust: PracticeScope = { releaseId: practiceRelease, exerciseId: id, language: 'rust' }
-  const root = show(id)
+  let root = show(id)
   await answerWith(root, id, false)
-  assert.match(visible(root.tree), /Не совпало\. .+ Попробуйте ещё раз\./); assert.equal(code(root).props.open, false)
+  assert.match(visible(root.tree), /↻ Пока не совпало.+ Попробуйте ещё раз\./); assert.equal(code(root).props.open, false)
+  root.unmount(); root = show(id); assert.equal(code(root).props.open, false, 'nor does it on return')
   await store().saveDraft(rust, 'fn mine() {}', 0); await settle(root)
   assert.equal(code(root).props.open, true); assert.match(visible(root.tree), /Rustверсия 1/)
   code(root).props.onToggle({ currentTarget: { open: false } }); root.render()
@@ -537,7 +563,7 @@ test('closing the code hides no error, no conflict and no way to repair a damage
 
 test('an open example shows its result only on request, and not before a question that it answers', async () => {
   const outputs = (root: Root) => all(root, node => node.type === 'td').map(text)
-  const dense = show('unit.architecture.dense.guided')
+  const dense = show('unit.neuron.dense.transfer-a')
   assert.ok(outputs(dense).filter((_, i) => i % 2).slice(0, 2).every(cell => cell === 'Показать результат'))
   button(dense, 'Показать результат').props.onClick(); dense.render()
   assert.match(outputs(dense)[1], /^Скрыть результат\[/, 'the pressed button stays, so the focus stays')
@@ -550,6 +576,7 @@ test('an open example shows its result only on request, and not before a questio
     const root = show(id)
     assert.match(text(root.tree), /Посчитайте самиПримеры откроются после верного ответа или кнопки «Показать разбор» \(она появляется после второй ошибки\)/)
     assert.ok(!all(root, node => node.type === 'caption').some(node => text(node).startsWith('Посчитайте пример')), id)
+    assert.doesNotMatch(text(code(root)), /Дано/, `${id}: the example above the code waits too`)
     root.unmount()
   }
   const quadratic = show('concept.function.guided'), shown = () => all(quadratic, node => node.type === 'caption').some(node => text(node).startsWith('Посчитайте пример'))
@@ -585,7 +612,7 @@ test('a reader sees only the buttons that can work, one line that says why, and 
     assert.match(text(all(root, node => String(node.props.id).endsWith('-execution'))[0]), line)
     assert.ok((text(root.tree).match(/освоени/g) ?? []).length === 0, 'the panel never speaks of mastery')
     assert.equal(cloud.test(buttons), 'onGradeCode' in props)
-    assert.match(text(root.tree), 'ownerId' in props ? /история помощи сохраняются в аккаунте/ : /Без входа ответы и код не отправляются на сервер\./)
+    assert.match(text(code(root)), 'ownerId' in props ? /история помощи сохраняются в аккаунте/ : /Без входа ответы и код не отправляются на сервер\./)
     const known = new Set(all(root, node => node.props.id).filter(node => text(node)).map(node => node.props.id))
     for (const node of all(root, node => node.props['aria-describedby'])) for (const described of node.props['aria-describedby'].split(' ')) assert.ok(known.has(described), described)
     root.unmount()
@@ -607,18 +634,86 @@ test('a hand answer is compared before the result is in the page', () => {
   assert.equal(text(row()), 'x = [1, 2]\nw = [2, −1]\nb = 3Сверить')
   const field = all(root, node => node.props.type === 'text')[0]
   assert.deepEqual(field.props['aria-labelledby'].split(' ').map((id: string) => text(all(root, node => node.props.id === id)[0])), ['Ваш ответ', given('{"x":[1,2],"w":[2,-1],"b":3}')])
-  enter('abc'); assert.equal(cell(), 'Введите число, например 6 или −0,5.')
+  assert.equal(field.props['aria-describedby'], undefined)
+  for (const unread of ['', 'abc']) { enter(unread); assert.equal(cell(), 'Введите число, например 13 или −0,7.') }
   const samples = cell().match(/−?\d+(?:,\d+)?/g)!.map(sample => Number(sample.replace('−', '-').replace(',', '.')))
-  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) for (const { output } of gradedFixtures(exercise)) assert.ok(!samples.includes(JSON.parse(output)), `${exercise.id}: the sample gives the result away`)
-  enter('5'); assert.equal(cell(), 'Не совпало. У вас 5. Пересчитайте по формуле выше и сверьте ещё раз.')
+  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) for (const { output } of gradedFixtures(exercise)) assert.ok(!answerNumbers(output).some(number => samples.includes(number)), `${exercise.id}: the sample gives the result away`)
+  enter('5'); assert.equal(cell(), 'Пока не совпало. У вас 5. Пересчитайте по формуле выше и сверьте ещё раз.')
+  const wrong = all(root, node => node.props.type === 'text')[0], verdict = all(root, node => node.props.id === wrong.props['aria-describedby'])[0]
+  assert.equal(text(verdict), cell(), 'the field is described by its verdict'); assert.equal(verdict.props.className, 'feedback-retry')
   send(); assert.match(cell(), /У вас 5/, 'the same number twice is one mistake')
-  enter('−3'); assert.equal(cell(), 'Не совпало. Ожидается 3. Найдите шаг, где числа разошлись.')
+  enter('5,0 '); assert.match(cell(), /^Пока не совпало\. У вас 5,0\./, 'and in another spelling too')
+  enter('−3'); assert.equal(cell(), 'Снова не совпало. Ожидается 3. Найдите шаг, где числа разошлись.')
   for (const right of ['3', '3,0', '+3.00']) { enter(right); assert.equal(cell(), 'Совпало: 3.', right) }
   root.unmount()
   const loss = show('unit.loss.mse.guided')
   const judge = (value: string) => { all(loss, node => node.props.type === 'text')[0].props.onChange({ target: { value } }); loss.render(); all(loss, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); loss.render(); return text(all({ ...loss, tree: all(loss, node => node.type === 'table')[0] } as Root, node => node.props.role === 'status')[0]) }
-  assert.match(judge('2,6'), /^Не совпало/); assert.match(judge('2,51'), /^Не совпало/); assert.equal(judge('2,5'), 'Совпало: 2.5.')
+  assert.match(judge('2,6'), /^Пока не совпало/); assert.match(judge('2,51'), /^Снова не совпало/); assert.equal(judge('2,5'), 'Совпало: 2.5.')
   loss.unmount()
+  for (const [id, value, mark] of [['unit.neuron.activation.relu.transfer-b', '0', '↻ Пока не совпало'], ['unit.neuron.activation.relu.transfer-b', '0,000001', '✓ Совпало'], ['unit.network.representations.transfer-a', '1', '✓ Совпало']]) {
+    const small = show(id), first = () => ({ ...small, tree: all(small, node => node.type === 'tr')[1] }) as Root
+    all(first(), node => node.type === 'input')[0].props.onChange({ target: { value } }); small.render()
+    all(first(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); small.render()
+    assert.equal(text(all(first(), node => String(node.props.id).endsWith('-mark-0'))[0]), mark, `${id}: ${value}`)
+    small.unmount()
+  }
+})
+
+test('several numbers of one result are marked one by one, and an empty field is not a miss', () => {
+  const root = show('unit.backprop.shared.guided'), row = () => ({ ...root, tree: all(root, node => node.type === 'tr')[1] }) as Root
+  const fields = () => all(row(), node => node.type === 'input'), line = () => all(row(), node => node.props.role === 'status')[0]
+  const enter = (index: number, value: string) => { fields()[index].props.onChange({ target: { value } }); root.render() }
+  const send = () => { all(row(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); root.render(); return text(line()) }
+  const marks = () => fields().map(field => text(all(row(), node => node.props.id && node.props.id === field.props['aria-describedby'])[0]))
+  assert.deepEqual(marks(), ['', '', '', '', ''])
+  assert.equal(send(), 'Введите число, например 13 или −0,7.')
+  assert.deepEqual(marks(), Array(5).fill('не заполнено')); assert.equal(line().props.className, undefined)
+  enter(0, '7'); assert.deepEqual(marks().slice(0, 2), ['', 'не заполнено'], 'only the changed field loses its mark'); assert.equal(text(line()), '')
+  assert.equal(send(), 'Совпало 1 из 5. Не заполнено 4.')
+  enter(1, '−56'); enter(2, 'abc')
+  assert.equal(send(), 'Совпало 1 из 5. Проверьте второе число. Не заполнено 2. Введите число, например 13 или −0,7.')
+  assert.deepEqual(marks(), ['✓ Совпало', '↻ Пока не совпало', 'не число', 'не заполнено', 'не заполнено']); assert.equal(line().props.className, 'feedback-retry')
+  enter(2, '45.0'); send()
+  assert.equal(marks()[1], '↻ Пока не совпало', 'a wrong number that nobody changed is not a second mistake')
+  enter(3, '3'); assert.equal(send(), 'Совпало 2 из 5. Проверьте второе и четвёртое число: ожидаемое стоит под полем. Не заполнено 1.')
+  assert.deepEqual(marks(), ['✓ Совпало', '↻ Пока не совпало. Ожидается 56', '✓ Совпало', '↻ Пока не совпало. Ожидается 30', 'не заполнено'])
+  enter(1, '56,00'); enter(3, '+30'); enter(4, '15'); assert.equal(send(), 'Совпало.'); assert.equal(line().props.className, 'feedback-correct')
+  root.unmount()
+})
+
+test('every example with one to six numbers has a field for each, and the check finds the one that is wrong', async () => {
+  const ordinals = ['первое', 'второе', 'третье', 'четвёртое', 'пятое', 'шестое'], typed = (number: number) => String(Number(number.toPrecision(12))).replace('-', '−').replace('.', ',')
+  let withFields = 0
+  for (const exercise of practiceTopics.flatMap(topic => topic.exercises)) {
+    const root = show(exercise.id, {}, true), fixtures = gradedFixtures(exercise)
+    if (hideExamplesUntilQuiz.has(exercise.id)) await answerWith(root, exercise.id, true)
+    const table = () => ({ ...root, tree: all(root, node => node.type === 'table' && text(node).startsWith('Посчитайте пример'))[0] }) as Root
+    const some = fixtures.some(({ output }) => answerNumbers(output).length)
+    if (some) withFields++
+    assert.equal(text(all(table(), node => node.type === 'th')[1]), some ? 'Ваш ответ' : 'Результат', exercise.id)
+    fixtures.forEach(({ input, output }, index) => {
+      const cell = () => ({ ...root, tree: all(table(), node => node.type === 'td')[index * 2 + 1] }) as Root, name = `${exercise.id}, example ${index + 1}`
+      const result = JSON.parse(output), numbers = answerNumbers(output), several = numbers.length > 1
+      const names = !several ? [] : Array.isArray(result) ? numbers.map((_, place) => `${place + 1}-е число`) : Object.keys(result)
+      assert.equal(text(cell().tree), `${names.join('')}${numbers.length ? 'Сверить' : ''}${typeof result === 'number' ? '' : 'Показать результат'}`, `${name}: the result is not in the page`)
+      const fields = () => all(cell(), node => node.type === 'input')
+      assert.deepEqual(fields().map(field => field.props.value), numbers.map(() => ''))
+      fields().forEach((field, place) => assert.deepEqual(field.props['aria-labelledby'].split(' ').map((id: string) => text(all(table(), node => node.props.id === id)[0]).replace('ещё пример', '')), [names[place] ?? 'Ваш ответ', given(input)], name))
+      const check = (values: number[]) => {
+        fields().forEach((field, place) => field.props.onChange({ target: { value: typed(values[place]) } })); root.render()
+        all(cell(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} }); root.render()
+        return text(all(cell(), node => node.props.role === 'status')[0])
+      }
+      numbers.forEach((_, changed) => {
+        const line = check(numbers.map((number, place) => place === changed ? number + 1 : number))
+        assert.ok(line.startsWith(several ? `Совпало ${numbers.length - 1} из ${numbers.length}. Проверьте ${ordinals[changed]} число` : 'Пока не совпало. '), `${name}: ${line}`)
+        if (several) assert.deepEqual(fields().map(field => text(all(cell(), node => node.props.id === field.props['aria-describedby'])[0])), numbers.map((number, place) => place !== changed ? '✓ Совпало' : `↻ Пока не совпало${changed ? `. Ожидается ${typed(number).replace(',', '.')}` : ''}`), name)
+      })
+      if (numbers.length) assert.match(check(numbers), several ? /^Совпало\.$/ : /^Совпало: /, name)
+    })
+    root.unmount()
+  }
+  assert.equal(withFields, 367)
 })
 
 test('a miss shows no answer, and only the first answer counts as the first try', async () => {
@@ -626,47 +721,93 @@ test('a miss shows no answer, and only the first answer counts as the first try'
   const verdict = (root: Root) => text(all(root, node => node.props.role === 'status' && node.props['aria-live'] === 'polite' && !node.props.className)[0])
   let root = show(id)
   await answerWith(root, id, true)
-  assert.equal(verdict(root), `Верно с первой попытки. ${explanation}`)
-  assert.match(text(quiz(root)), /✓ верно/); assert.equal(summary(root), 'Вопросы: 1 из 3 с первой попытки. Код не проверялся. Все следующие темы открыты.')
-  await answerWith(root, id, true); assert.equal(verdict(root), `Верно. ${explanation}`)
+  assert.equal(verdict(root), `✓ Верно с первой попытки${explanation}`)
+  assert.deepEqual([text(quiz(root)).match(/[✓✗↻]/g), all(root, node => node.props.className === 'practice-verdict feedback-correct').length], [['✓'], 1], 'one mark'); assert.equal(summary(root), 'Вопросы: 1 из 3 с первой попытки. Код не проверялся. Все следующие темы открыты.')
+  await answerWith(root, id, true); assert.equal(verdict(root), `✓ Верно${explanation}`)
   root.unmount(); values.clear()
 
   root = show(id)
   assert.equal(summary(root), 'В этой теме пока нет записанных ответов. Код не проверялся. Все следующие темы открыты.')
   await answerWith(root, id, false)
-  assert.equal(verdict(root), `Не совпало. ${reasons[0]} Попробуйте ещё раз.`)
+  assert.equal(verdict(root), `↻ Пока не совпало${reasons[0]} Попробуйте ещё раз.`)
+  assert.deepEqual([text(quiz(root)).match(/[✓✗↻]/g), all(root, node => node.props.className === 'practice-verdict feedback-retry').length], [['↻'], 1], 'one mark')
   assert.ok(!button(root, 'Показать разбор') && !button(root, 'Следующее задание') && !text(root.tree).includes(explanation))
   await answerWith(root, id, true)
-  assert.equal(verdict(root), `Верно со второй попытки. ${explanation}`); assert.match(summary(root), /^Вопросы: 0 из 3/)
+  assert.equal(verdict(root), `✓ Верно со второй попытки${explanation}`); assert.match(summary(root), /^Вопросы: 0 из 3/)
   root.unmount()
   const lesson = show(affine.exercises[2].id), workspace = show(affine.exercises[2].id)
   await answerWith(workspace, affine.exercises[2].id, false); await settle(lesson)
-  await answerWith(lesson, affine.exercises[2].id, true); assert.match(verdict(lesson), /^Верно со второй попытки/, 'the answer in the other section counts')
+  await answerWith(lesson, affine.exercises[2].id, true); assert.match(verdict(lesson), /^✓ Верно со второй попытки/, 'the answer in the other section counts')
   lesson.unmount(); workspace.unmount()
   // The question is the same in another language of the code.
   const rust = open({ lessonId: 'neuron', topicId: affine.id, initialSelection: { topicId: affine.id, scope: { releaseId: practiceRelease, exerciseId: id, language: 'rust' } } })
-  await answerWith(rust, id, true); assert.equal(verdict(rust), `Верно. ${explanation}`); assert.match(summary(rust), /^Вопросы: 0 из 3/)
+  await answerWith(rust, id, true); assert.equal(verdict(rust), `✓ Верно${explanation}`); assert.match(summary(rust), /^Вопросы: 0 из 3/)
   rust.unmount(); values.clear()
 
   root = show(id)
   await answerWith(root, id, false); await answerWith(root, id, false, 1)
-  assert.equal(verdict(root), `Снова не совпало. ${reasons[1]}`); assert.ok(!text(root.tree).includes(explanation))
+  assert.equal(verdict(root), `↻ Снова не совпало${reasons[1]}`); assert.ok(!text(root.tree).includes(explanation))
   button(root, 'Показать разбор').props.onClick(); root.render()
   assert.equal(verdict(root), `Правильный ответ: «${answer}». ${explanation}`)
   assert.ok(button(root, 'Показать разбор'), 'the pressed button stays, so the focus stays'); assert.ok(button(root, 'Следующее задание'))
   await answerWith(root, id, true)
-  assert.equal(verdict(root), `Верно, но уже после разбора. Это не считается ответом без помощи. ${explanation}`)
+  assert.equal(verdict(root), `✓ Верно, но уже после разбораЭто не считается ответом без помощи. ${explanation}`)
   root.unmount()
 
   const discussion = practiceTopics.flatMap(topic => topic.exercises).find(guessableQuiz)!
   root = show(discussion.id)
   assert.match(text(quiz(root)), /^Вопрос для обсуждения/)
-  // No text for the chosen option: the common one.
-  await answerWith(root, discussion.id, false); assert.equal(verdict(root), 'Не совпало. Ответ пока не показываем: подумайте ещё раз и выберите снова.')
-  await answerWith(root, discussion.id, false, 1); assert.equal(verdict(root), 'Снова не совпало.')
+  // No text for the chosen option: the common one. Here the panel stands inside its own explanation, so it has no link.
+  const common = 'Сверьте свой ответ с формулой или объяснением и выберите снова'
+  await answerWith(root, discussion.id, false); assert.equal(verdict(root), `↻ Пока не совпало${common}.`)
+  await answerWith(root, discussion.id, false, 1); assert.equal(verdict(root), `↻ Снова не совпало${common}.`)
   await answerWith(root, discussion.id, true)
-  assert.match(verdict(root), /^Верно\. .*объясните вслух, почему/); assert.match(summary(root), /^Вопросы: 0 из [12] с первой попытки\. Вопросы для обсуждения в счёт не входят\./)
+  assert.match(verdict(root), /^✓ Верно[^ ].*объясните вслух, почему/); assert.match(summary(root), /^Вопросы: 0 из [12] с первой попытки\. Вопросы для обсуждения в счёт не входят\./)
   root.unmount()
+  const plain = 'unit.vae.generate.guided'
+  root = show(plain); await answerWith(root, plain, false)
+  assert.equal(verdict(root), `↻ Пока не совпало${common}: ← К объяснению`)
+  root.unmount()
+})
+
+test('a returning reader finds the last answer in one sentence and on the button of the exercise', async () => {
+  const ordinary = 'unit.neuron.dense.transfer-b', yesNo = 'concept.dot-product.transfer-a', right = '✓ответ верный', retry = '↻можно вернуться'
+  const reminder = (root: Root) => text(quiz(root)).match(/Вы уже отвечали: .* Можно ответить ещё раз\./)?.[0]
+  for (const [id, answers, said, mark] of [
+    [ordinary, [true], 'верно с первой попытки', right], [ordinary, [false, true], 'верно, но не с первой попытки', right], [ordinary, [false], 'пока не совпало', retry], [ordinary, [true, false], 'пока не совпало', retry],
+    [yesNo, [true], 'верно', right], [yesNo, [false], 'пока не совпало', retry],
+  ] as const) {
+    values.clear()
+    const root = show(id), bare = buttons(root), { exercises } = practiceTopics.find(topic => topic.exercises.some(exercise => exercise.id === id))!
+    assert.equal(guessableQuiz(exercises.find(exercise => exercise.id === id)!), id === yesNo)
+    assert.equal(reminder(root), undefined); assert.doesNotMatch(bare.join(), /[✓↻]/)
+    for (const answer of answers) await answerWith(root, id, answer)
+    const marked = bare.map((name, index) => exercises[index].id === id ? `${name} ${mark}` : name), remembered = `Вы уже отвечали: ${said}. Можно ответить ещё раз.`
+    assert.deepEqual(buttons(root), marked, 'the mark appears with the answer'); assert.equal(reminder(root), undefined, 'the card says it')
+    root.unmount()
+    const again = show(id)
+    assert.deepEqual([buttons(again), reminder(again)], [marked, remembered]); assert.ok(radios(again).every(radio => !radio.props.checked))
+    all({ ...again, tree: code(again) } as Root, node => node.type === 'select')[0].props.onChange({ target: { value: 'rust', getBoundingClientRect: () => ({ top: 0 }) } }); again.render()
+    assert.deepEqual([buttons(again), reminder(again)], [marked, remembered], 'the question is the same in another language of the code')
+    again.unmount()
+  }
+  values.set(practiceStorageKey({ releaseId: practiceRelease, exerciseId: yesNo, language: 'rust' }), '{broken')
+  const damaged = show(yesNo); assert.equal(reminder(damaged), undefined, 'an unreadable record may hold a later answer'); assert.doesNotMatch(buttons(damaged).join(), /[✓↻]/); damaged.unmount()
+})
+
+test('the exact requirements stand right above the editor, and only when the statement has them', () => {
+  const id = 'unit.neuron.dense.guided', { prompt } = practiceTopics.flatMap(topic => topic.exercises).find(exercise => exercise.id === id)!
+  const inside = (root: Root, tree: unknown) => all({ ...root, tree } as Root, node => ['h4', 'h5', 'p', 'textarea'].includes(node.type)).map(node => node.type === 'textarea' ? 'editor' : text(node))
+  const statement = (root: Root) => all(root, node => node.props.className === 'practice-statement')[0]
+  try {
+    page.practiceTaskParts = ({ prompt }: PracticeExercise) => ({ task: prompt, contract: '' })
+    const whole = show(id); assert.ok(inside(whole, statement(whole)).includes(prompt)); assert.doesNotMatch(text(whole.tree), /Точные требования/); whole.unmount()
+    page.practiceTaskParts = () => ({ task: 'Сложите числа.', contract: 'Длина 1–64.' })
+    const root = show(id), above = inside(root, code(root)), editor = above.indexOf('editor')
+    assert.ok(inside(root, statement(root)).includes('Сложите числа.')); assert.ok(!text(statement(root)).includes('Длина 1–64.'))
+    assert.deepEqual(above.slice(editor - 2, editor), ['Точные требования к коду', 'Длина 1–64.'])
+    root.unmount()
+  } finally { delete page.practiceTaskParts }
 })
 
 test('one step follows the answer, and its exercise takes the focus on the title', async () => {
@@ -683,8 +824,6 @@ test('one step follows the answer, and its exercise takes the focus on the title
   await answerWith(root, exercises[0].id, true); pick(root, exercises[2].id)
   await answerWith(root, exercises[2].id, true)
   assert.match(text(quiz(root)), /В этой теме вы ответили на все вопросы\.← К объяснению$/)
-  root.focused = undefined; all(root, node => node.type === 'select')[1].props.onChange({ target: { value: 'rust' } }); root.render()
-  assert.equal(root.focused, undefined, 'a change of the language keeps the focus in the list')
   root.unmount()
 })
 
@@ -701,16 +840,19 @@ test('answers that storage refused count until the page is closed', async () => 
       assert.deepEqual([knownAnswers(scope, []), knownAnswers({ ...scope, ownerId: 'ann' }, [])], [[false, false], []], 'the answers of a guest are not the answers of an account')
       pick(root, exercises[1].id); await answerWith(root, exercises[1].id, false); await answerWith(root, exercises[1].id, false); pick(root, exercises[0].id)
       await answerWith(root, exercises[0].id, true)
-      assert.match(text(quiz(root)), /Верно с 3-й попытки\..*Ответ не записан/)
+      assert.match(text(quiz(root)), /Верно с 3-й попытки.*Ответ не записан/)
       button(root, 'Следующее задание →').props.onClick(); root.render(); button(root, '3 · ').props.onClick(); root.render()
       await answerWith(root, exercises[2].id, true)
       assert.match(text(quiz(root)), /В этой теме вы ответили на все вопросы\./); assert.ok(!button(root, 'Ответить на вопрос задания'))
       root.unmount()
+      if (read === getItem) { const progress = mount({ type: Progress, key: null, props: {} }); assert.match(all(progress, node => node.type === 'li').map(text).join('\n'), /Momentum и история движения.*✓ответ верный/, 'a topic without one stored answer has its row too'); progress.unmount() }
       full = false; storage.getItem = getItem
-      const freed = show(exercises[1].id); await answerWith(freed, exercises[1].id, true); assert.match(text(quiz(freed)), /Верно с 3-й попытки\./)
+      const freed = show(exercises[1].id); await answerWith(freed, exercises[1].id, true); assert.match(text(quiz(freed)), /Верно с 3-й попытки/)
       assert.match(summary(freed), /Вопросы: 0 из 3 с первой попытки/, 'the count agrees with the message'); freed.unmount()
       const again = show(exercises[1].id); await answerWith(again, exercises[1].id, true)
-      assert.match(text(quiz(again)), /Верно\. /, 'a stored answer after refused ones is the fourth, not the first'); again.unmount()
+      assert.match(text(quiz(again)), /✓ Верно(?! с)/, 'a stored answer after refused ones is the fourth, not the first'); again.unmount()
+      const view = mount({ type: Progress, key: null, props: {} })
+      assert.match(text(view.tree), /(✓ответ верный){3}/, '«Мой прогресс» has the marks of the exercise buttons'); view.unmount()
     } finally { full = false; storage.getItem = getItem }
   }
 })
@@ -748,7 +890,6 @@ test('the panel texts hold for the whole catalogue', () => {
     if (topic.exercises[0].evidenceScope === 'repeat') assert.equal(topic.exercises.length, 3, `${topic.id}: «Задания 2 и 3 — повторение»`)
   }
   for (const exercise of exercises) {
-    assert.equal(new Set(gradedFixtures(exercise).map(fixture => typeof JSON.parse(fixture.output) === 'number')).size, 1, `${exercise.id}: one kind of result, so one set of columns`)
     for (const [language, guard] of [['python', /raise /], ['javascript', /throw /], ['rust', /Err\(/]] as const) assert.match(exercise.solution[language], guard, `${exercise.id}: «Сначала этот код проверяет входные данные»`)
   }
 })
@@ -793,7 +934,8 @@ test('an empty course does not hide that other courses have records', async () =
 })
 
 test('the progress view lists started topics, newest first, and folds the rest', async () => {
-  const opened: object[] = [], openProgress = () => mount({ type: Progress, key: null, props: { onOpenExercise: (next: object) => opened.push(next) } })
+  // An account of its own: earlier tests left refused answers of the guest.
+  const ownerId = 'reader', opened: object[] = [], openProgress = () => mount({ type: Progress, key: null, props: { ownerId, onOpenExercise: (next: object) => opened.push(next) } })
   const empty = openProgress()
   assert.match(text(empty.tree), /Записей о практике пока нет\. Откройте любую тему: порядок свободный\./); assert.deepEqual(topicRows(empty), [])
   const toggle = button(empty, 'Показать все 136 тем')
@@ -801,16 +943,15 @@ test('the progress view lists started topics, newest first, and folds the rest',
   assert.equal(topicRows(empty).length, 136); assert.ok(button(empty, 'Скрыть все 136 тем').props['aria-expanded'])
   empty.unmount()
 
-  const put = (exerciseId: string, language: string, record: object) => values.set(practiceStorageKey({ releaseId: practiceRelease, exerciseId, language: language as 'rust' }), JSON.stringify({ ...work, ...record }))
+  const put = (exerciseId: string, language: string, record: object) => values.set(practiceStorageKey({ releaseId: practiceRelease, ownerId, exerciseId, language: language as 'rust' }), JSON.stringify({ ...work, ...record }))
   put(affine.exercises[0].id, 'python', { history: [{ answer: 0, correct: false, at: '2026-12-01T08:00:00.000Z', draftRevision: 0 }, { answer: 1, correct: true, at, draftRevision: 0 }] })
   put('unit.loss.mse.guided', 'rust', { draft: { code: 'mine', revision: 1, updatedAt: '2026-12-26T08:00:00.000Z' }, help: [{ kind: 'hint-0', openedAt: at }] })
   const root = openProgress()
-  assert.deepEqual(topicRows(root), ['MSE и средняя ошибка — вопросы 0 из 3; с первой попытки 0; код: черновик (Rust)', 'Взвешенная сумма и bias — вопросы 1 из 3; с первой попытки 0; код: нет'])
+  assert.deepEqual(all(root, node => node.props.className === 'practice-progress-map').map(text), ['MSE и средняя ошибка–нет ответа–нет ответа–нет ответакод: черновик (Rust)Продолжить: Квадраты ошибок и mean reduction', 'Взвешенная сумма и bias✓ответ верный–нет ответа–нет ответакод: нетПродолжить: Контроль A · подобрать bias под новый target'])
   assert.match(text(root.tree), /Вопросы: 0 из 1 отвеченных верно с первой попытки\.Python: темы с кодом — 0; помощь открывалась в 0 заданиях\.Rust: темы с кодом — 1; помощь открывалась в 1 задании\.«/)
-  assert.match(text(root.tree), /Ответов на вопрос: 2, первый неверен, последний верен; помощь не открывалась/)
   assert.ok(button(root, 'Показать не начатые темы: 134')); assert.doesNotMatch(text(root.tree), /[Сс]амопроверк|%/)
   all(root, node => node.type === 'li')[0].props.children.at(-1).props.onClick()
-  assert.deepEqual(opened, [{ topicId: 'unit.loss.mse', scope: { releaseId: practiceRelease, exerciseId: 'unit.loss.mse.guided', language: 'rust', ownerId: undefined } }], 'the button opens the language that holds the work')
+  assert.deepEqual(opened, [{ topicId: 'unit.loss.mse', scope: { releaseId: practiceRelease, exerciseId: 'unit.loss.mse.guided', language: 'rust', ownerId } }], 'the button opens the language that holds the work')
   root.unmount()
 
   const blocked = mount({ type: Progress, key: null, props: { store: new LocalPracticeStore({ getItem() { throw new Error('blocked') }, setItem() {} }) } })
@@ -821,9 +962,9 @@ test('the progress view lists started topics, newest first, and folds the rest',
 test('a chapter opens on the exercise that holds the work, in whatever language, and else on the first one', async () => {
   const started = (topicId: string, lessonId = 'optimizers') => { const root = open({ lessonId, topicId }), found = [text(all(root, node => node.type === 'button' && node.props['aria-pressed'])[0]).slice(0, 1), all(root, node => node.type === 'select').map(node => node.props.value)]; assert.equal(root.focused, undefined); root.unmount(); return found.flat() }
   const rust = (exerciseId: string) => practiceStorageKey({ releaseId: practiceRelease, exerciseId, language: 'rust' }), sgd = 'unit.optimizer.sgd', softmax = 'unit.transformer.attention.softmax'
-  assert.deepEqual(started(sgd), ['1', sgd, 'python'])
-  values.set(rust(`${sgd}.transfer-b`), '{broken'); assert.deepEqual(started(sgd), ['3', sgd, 'python'], 'an unreadable record is work')
-  await store().recordHelp({ releaseId: practiceRelease, exerciseId: `${sgd}.transfer-a`, language: 'rust' }, 'hint-0'); assert.deepEqual(started(sgd), ['2', sgd, 'python'], 'the first one of several')
+  assert.deepEqual(started(sgd), ['1', 'python'], 'one topic needs no list of topics')
+  values.set(rust(`${sgd}.transfer-b`), '{broken'); assert.deepEqual(started(sgd), ['3', 'python'], 'an unreadable record is work')
+  await store().recordHelp({ releaseId: practiceRelease, exerciseId: `${sgd}.transfer-a`, language: 'rust' }, 'hint-0'); assert.deepEqual(started(sgd), ['2', 'python'], 'the first one of several')
   values.set(rust(`${softmax}.transfer-a`), JSON.stringify({ ...work, draft: { code: 'mine', revision: 1, updatedAt: at } }))
   assert.deepEqual(started('unit.transformer.attention', 'transformer'), ['2', softmax, 'python'], 'a chapter with two topics')
   const lesson = open({ lessonId: 'neuron' }); assert.equal(all(lesson, node => node.type === 'select')[0].props.value, practiceTopics.find(topic => topic.lessonId === 'neuron')!.id, 'the practice page has no chapter'); lesson.unmount()
@@ -851,14 +992,16 @@ test('the review asks three met questions, stores one answer for each and takes 
   const met = ['unit.neuron.affine.guided', 'concept.dot-product.guided', 'unit.loss.mse.guided'], put = (id: string, n: number) => values.set(practiceStorageKey(scopeOf(id)), JSON.stringify({ ...work, history: [{ answer: 0, correct: true, at: day(n), draftRevision: 0 }] }))
   const openReview = () => mount({ type: Review, key: null, props: { topics: readLearningProgress(store(), practiceTopics, practiceRelease).topics, store: store() } })
   put(met[0], 1); put(met[1], 2)
-  const waiting = openReview(); assert.match(text(waiting.tree), /Пока таких тем меньше трёх\.$/); assert.ok(!button(waiting, 'Начать')); waiting.unmount()
+  const waiting = openReview(); assert.equal(text(waiting.tree), '', 'two met topics are not enough'); waiting.unmount()
   put(met[2], 3)
   const root = openReview(), title = () => text(all(root, node => node.type === 'h3')[0]), press = async (name: string) => { root.focused = undefined; button(root, name).props.onClick(); await settle(root) }
   assert.match(text(root.tree), /^Повторить знакомое3 вопроса из тем, где вы уже отвечали\./); assert.equal(root.focused, undefined)
   await press('Начать'); assert.equal(title(), 'Вопрос 1 из 3 · Взвешенная сумма и bias'); assert.equal(root.focused, 'h3')
   assert.ok(!button(root, 'К объяснению') && !all(root, node => node.type === 'a').length)
-  await answerWith(root, met[0], false); await answerWith(root, met[0], true)
-  assert.match(text(quiz(root)), /Верно\. /); assert.ok(all(root, node => node.type === 'a').length)
+  assert.doesNotMatch(text(root.tree), /Вы уже отвечали:/)
+  await answerWith(root, met[0], false)
+  await answerWith(root, met[0], true)
+  assert.match(text(quiz(root)), /✓ Верно(?! с)/); assert.equal(all(root, node => node.type === 'a').length, 1)
   assert.deepEqual(store().read(scopeOf(met[0])).history.map(entry => entry.correct), [true, false, true], 'the first answer stays the first')
   await press('Следующий вопрос →'); assert.equal(root.focused, 'h3'); await press('Пропустить вопрос →')
   await answerWith(root, met[2], true); await press('Закончить повторение')
@@ -877,7 +1020,7 @@ test('the review asks three met questions, stores one answer for each and takes 
   assert.match(text(read.tree), /Сразу верно: 0 из 1\..+ — к объяснениюНачать ещё раз$/, 'an explanation opened without an answer is not a skip'); read.unmount()
   put(met[0], 4); put(met[2], 5); values.set(practiceStorageKey(scopeOf(met[1])), JSON.stringify({ ...work, history: [{ answer: 1, correct: false, at: day(1), draftRevision: 0 }] }))
   full = true
-  for (const [right, said] of [[false, /Снова не совпало/], [true, /Верно с 3-й попытки/]] as const) {
+  for (const [right, said] of [[false, /Снова не совпало.*выберите снова: К объяснению/], [true, /Верно с 3-й попытки/]] as const) {
     const round = openReview(); button(round, 'Начать').props.onClick(); await settle(round)
     await answerWith(round, met[1], right); assert.match(text(quiz(round)), said, 'a refused answer of an earlier round counts'); round.unmount()
   }
@@ -987,7 +1130,7 @@ test('∇L and the step never cover the names of the minimum and the contours, a
 })
 
 test('a concept dialog has no link to itself, while the practice page keeps the link', () => {
-  const link = 'Разобрать основание'
+  const link = 'К объяснению'
   const dialog = open({ lessonId: 'math', topicId: 'concept.gradient' }), workspace = open({ lessonId: 'math' })
   assert.ok(!text(dialog.tree).includes(link))
   assert.ok(text(workspace.tree).includes(link))

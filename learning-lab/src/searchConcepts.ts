@@ -24,7 +24,7 @@ const wordEnd = '(?![\\p{L}\\p{N}])';
 /** The start of a word as typed (unless only whole words count), or a whole word that differs only in its ending. */
 const wordPattern = (word: string, whole: boolean) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${escape(word)}${whole ? wordEnd : ''}|${escape(stem(word))}${ending}?${wordEnd})`, 'u');
 
-const fillers = /^(?:что|такое|как|это|в|и|на|с|для)$/;
+const fillers = /^(?:что|такое|как|это|в|и|на|с|для|почему|работает)$/;
 /** Words of a query without the quotes and punctuation around them. Signs inside a word stay: «∇L», «E[X]», «dot-product». */
 function queryWords(query: string) {
   const words = normalize(query).split(/\s+/).map(word => word.replace(/^[«»"'“”„(.,;:!?…]+|[«»"'“”„).,;:!?…]+$/g, '')).filter(Boolean);
@@ -37,11 +37,13 @@ export type SearchEntry<T> = { item: T; fields: string[] };
 export const searchEntry = <T>(item: T, fields: string[]): SearchEntry<T> => ({ item, fields: fields.map(normalize) });
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+/** The field of each word in every item; -1 is a missing word. */
+const rankEntries = <T>(words: RegExp[], entries: readonly SearchEntry<T>[]) =>
+  entries.map(({ item, fields }) => ({ item, ranks: words.map(word => fields.findIndex(field => word.test(field))) }));
 
 /** Items that contain every word of the query, the best match first. An empty query gives all items in their own order. */
 export function searchEntries<T>(query: string, entries: readonly SearchEntry<T>[], whole = false): T[] {
-  const words = queryWords(query).map(word => wordPattern(word, whole));
-  return entries.map(({ item, fields }) => ({ item, ranks: words.map(word => fields.findIndex(field => word.test(field))) }))
+  return rankEntries(queryWords(query).map(word => wordPattern(word, whole)), entries)
     .filter(({ ranks }) => !ranks.includes(-1))
     .sort((a, b) => sum(a.ranks) - sum(b.ranks)).map(({ item }) => item);
 }
@@ -54,6 +56,7 @@ const aliases: Record<string, string> = {
   'learning-rate': 'градиентный спуск sgd lr шаг обучения как менять настройки',
   evaluation: 'accuracy precision recall f1 точность полнота метрика',
   regularization: 'dropout дропаут l2 weight decay',
+  overfitting: 'оверфиттинг',
   'batches-epochs': 'батч мини-батч',
   softmax: 'софтмакс',
   gaussian: 'нормальное распределение',
@@ -77,20 +80,21 @@ const index = concepts.map(concept => searchEntry(concept, [
   `${concept.example} ${concept.observe} ${concept.formal} ${concept.limits}`,
 ]));
 
-export const searchConcepts = (query: string) => searchEntries(query, index);
-
 export type SearchHit = { kind: 'lesson' | 'chapter' | 'concept'; id: string; title: string; href?: string; conceptId?: string; note: string };
 
 /** Other common words for a lesson or a chapter, by the id of its hit. */
 const placeAliases: Record<string, string> = {
-  neuron: 'neuron вес',
+  neuron: 'neuron вес смещение bias',
   loss: 'loss лосс ошибка потеря',
   backprop: 'backprop backpropagation бэкпроп бекпроп',
-  optimizers: 'sgd adam адам momentum',
+  optimizers: 'sgd adam адам momentum импульс',
   network: 'нейросеть',
   word2vec: 'embedding эмбеддинг',
-  transformer: 'трансформер',
+  transformer: 'трансформер chatgpt gpt',
+  transfer: 'дообучение лора',
+  quantization: 'квантование',
   gan: 'ган',
+  diffusion: 'диффузия диффузионная',
   gnn: 'граф',
   rl: 'q-learning награда',
   'text-representations': 'bpe токен tokenizer токенизатор',
@@ -98,8 +102,10 @@ const placeAliases: Record<string, string> = {
 };
 /** Phrases that lead to a place only as a whole: «градиент» alone means the concept, not the optimizers. */
 const phrases: [phrase: string, id: string][] = [
-  ['насколько ошиблась сеть', 'loss'], ['ошибка сети', 'loss'],
+  ['с чего начать', 'start'],
+  ['насколько ошиблась сеть', 'loss'], ['ошибка сети', 'loss'], ['почему сеть ошибается', 'loss'],
   ['gradient descent', 'optimizers'], ['градиентный спуск', 'optimizers'], ['как менять настройки', 'optimizers'], ['как менять веса', 'optimizers'],
+  ['функция активации', 'unit.neuron.activation'], ['рекуррентная сеть', 'unit.architecture.rnn'],
   ['векторы слов', 'word2vec'], ['слова в числа', 'text-representations'],
 ];
 /** Chapters that readers look for by name and that have no card of their own in the curriculum. */
@@ -109,12 +115,14 @@ const namedChapters = [
   { lesson: 'architectures', chapter: 'unit.architecture.rnn', title: 'RNN: один шаг', names: 'рекуррентная' },
   { lesson: 'architectures', chapter: 'unit.architecture.lstm', title: 'LSTM: память и ворота', names: 'память' },
   { lesson: 'transformer', chapter: 'unit.transformer.attention', title: 'Внимание (attention)', names: 'self-attention аттеншн' },
+  { lesson: 'transformer', chapter: 'unit.transformer.cache', title: 'KV-cache: память при генерации', names: 'кэш кеш' },
+  { lesson: 'transformer', chapter: 'unit.transformer.generation', title: 'Генерация текста: обучение и выбор токена', names: 'сэмплирование' },
 ];
 
 const mainName = (title: string) => title.split(':')[0];
 const conceptHit = ({ id, title, idea }: typeof concepts[number]): SearchHit => ({ kind: 'concept', id, title: mainName(title), conceptId: id, note: idea });
 const chapterHit = (id: string, title: string, lesson: string, chapter: string): SearchHit =>
-  ({ kind: 'chapter', id, title, href: explanationHref(lesson, chapter), note: `Глава урока «${lessonTitle(lesson)}»` });
+  ({ kind: 'chapter', id, title, href: explanationHref(lesson, chapter), note: `${lesson === 'advanced' || lesson === 'frontiers' ? 'Опыт' : 'Глава'} урока «${lessonTitle(lesson)}»` });
 const named = (hit: SearchHit, title: string, names = '', text: string[] = []) => ({ hit, names: [mainName(title), names], text: [title, ...text] });
 
 const targets = [
@@ -125,6 +133,8 @@ const targets = [
   ...curriculum.flatMap(({ id, title, summary, lesson, chapter }) => lesson && chapter ? [named(chapterHit(id, title, lesson, chapter), title, placeAliases[id], [summary])] : []),
   ...concepts.map(concept => named(conceptHit(concept), concept.title, `${aliases[concept.id] ?? ''} ${concept.id}`)),
 ];
+/** What the search shows before a query: the lesson list, then the concepts. */
+export const contents = targets.map(({ hit }) => hit).filter(hit => hit.kind !== 'chapter');
 const byName = targets.map(({ hit, names }) => searchEntry(hit, names));
 const byText = targets.map(({ hit, names, text }) => searchEntry(hit, [...names, ...text]));
 
@@ -140,6 +150,18 @@ function lookup(query: string, whole = query.trim().length <= 4): SearchHit[] {
   return hits.length || !whole ? hits.slice(0, 12) : lookup(query, false);
 }
 
+const kindOrder = ['lesson', 'chapter', 'concept'];
+/** Up to five places with the most words of a query that no place has in full. Descriptions count only when no name fits, as in `lookup`. */
+function nearest(query: string): SearchHit[] {
+  // A short word counts only whole; a Russian one of two letters says nothing («не», «от»).
+  const words = queryWords(query).filter(word => !fillers.test(word) && !/^[а-я]{1,2}$/.test(word)).map(word => wordPattern(word, word.length <= 4));
+  const ranked = rankEntries(words, byText).map(({ item, ranks }) => ({ item, ranks, found: ranks.filter(rank => rank >= 0).length }));
+  const most = Math.max(1, ...ranked.map(({ found }) => found)), best = ranked.filter(({ found }) => found === most);
+  const inNames = best.filter(({ ranks }) => ranks.every(rank => rank < 2));
+  return (inNames.length ? inNames : best).sort((a, b) => sum(a.ranks) - sum(b.ranks)).slice(0, 5)
+    .map(({ item }) => item).sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind));
+}
+
 const latin = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", russian = 'йцукенгшщзхъфывапролджэячсмитьбюё';
 const otherLayout = (query: string) => [...query.toLowerCase()].map(key => russian[latin.indexOf(key)] ?? latin[russian.indexOf(key)] ?? key).join('');
 
@@ -153,13 +175,14 @@ function oneEdit(a: string, b: string) {
 const repairTypos = (query: string) => queryWords(query)
   .map(word => word.length < 5 || lookup(word).length ? word : vocabulary.find(known => oneEdit(word, known)) ?? word).join(' ');
 
-/** Lessons, then chapters, then concepts. `corrected` is the query that was used when the typed one finds nothing. */
-export function searchAll(query: string): { hits: SearchHit[]; corrected?: string } {
+/** Lessons, then chapters, then concepts. `corrected` is the query that was used when the typed one finds nothing; `near` hits lack some of its words. */
+export function searchAll(query: string): { hits: SearchHit[]; corrected?: string; near?: boolean } {
   const hits = lookup(query);
   if (hits.length) return { hits };
   for (const corrected of [otherLayout(query.trim()), repairTypos(query)]) {
     const repaired = lookup(corrected);
     if (repaired.length) return { hits: repaired, corrected };
   }
-  return { hits: [] };
+  const near = nearest(repairTypos(query));
+  return near.length ? { hits: near, near: true } : { hits: [] };
 }

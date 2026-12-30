@@ -1,8 +1,7 @@
 import { useCourseSection } from './useCourseSection';
 import { SharedTopicFilm, pauseCourseFilms } from './GenerativeTopicFilms';
-import { PracticeSection } from './practice/PracticeCloudProvider';
-import { practiceChapter } from './practice/placement';
-import { useId, useMemo, useState } from 'react';
+import { ChapterShell, focusChapter } from './ChapterShell';
+import { useMemo, useState } from 'react';
 import { ConceptLink, useLearningActive } from './learning-context';
 import { Chart, Exercise, Range, TableScroll, fmt, plural } from './ui';
 import { LabStage } from './LabStage';
@@ -45,7 +44,7 @@ function VaeEncoderScene({ parameters, x, epsilon, beta }: { parameters: number[
     <details><summary>Плоский срез и численная проверка</summary>
       <Chart series={[{ name: `q(z|x), x=${fmt(x)}`, points: scene.slice.map(p => ({ x: p[1], y: p[2] })) }]} xLabel="Скрытый код z" yLabel="Плотность q(z|x)" xDomain={[scene.slice[0][1], scene.slice.at(-1)![1]]} />
       <p className="formula">q(z|x) = exp(−½((z−μ)/σ)²)/(σ√(2π))<br />q(μ|x)={fmt(scene.mean[2], 5)}; q(μ+σε|x)={fmt(scene.sample[2], 5)}</p>
-      <p>Ползунки x и ε над сценой управляют этим же срезом и точкой. Обучение в следующем разделе меняет всю поверхность.</p>
+      <p>Ползунки x и ε над сценой управляют этим же срезом и точкой. Обучение в следующей главе меняет всю поверхность.</p>
     </details>
   </>;
 }
@@ -57,7 +56,7 @@ export function VAECourse() {
   const [priorZ, setPriorZ] = useState(0), [outputNoise, setOutputNoise] = useState(0), [sampleSeed, setSampleSeed] = useState(0);
   const [inputA, setInputA] = useState(-1), [inputB, setInputB] = useState(2), [mix, setMix] = useState(0.5);
   const [showEncoderScene, setShowEncoderScene] = useState(false);
-  const active = useLearningActive(), selectId = useId();
+  const active = useLearningActive();
   const trainingBlocked = !active || run.step >= TRAINING_LIMIT;
   // The four films use one model, so they share one saved copy of the learner's settings.
   const filmExample = useAnimationExample({ beta, rate, run, x, epsilon, parameter, priorZ, outputNoise, sampleSeed, inputA, inputB, mix }, value => { setBeta(value.beta); setRate(value.rate); setRun(value.run); setX(value.x); setEpsilon(value.epsilon); setParameter(value.parameter); setPriorZ(value.priorZ); setOutputNoise(value.outputNoise); setSampleSeed(value.sampleSeed); setInputA(value.inputA); setInputB(value.inputB); setMix(value.mix); }, FILM_SETTINGS);
@@ -77,7 +76,7 @@ export function VAECourse() {
 
   function move(index: number) {
     setChapter(index);
-    requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); heading.current?.scrollIntoView({ block: 'start' }); });
+    focusChapter(heading);
   }
   function changeBeta(value: number) {
     if (value === beta) return;
@@ -104,11 +103,8 @@ export function VAECourse() {
 
   return <section onClickCapture={pauseCourseFilms} onChangeCapture={pauseCourseFilms} className="vae-course vg-course" aria-label="Интерактивный курс VAE">
     <p className="vg-intro">VAE учится придумывать числа, похожие на примеры. Сначала разберём один проход, затем действительно обучим маленькую модель. Термины со стрелкой открывают объяснение с возвратом сюда.</p>
-    <nav className="vg-chapters" aria-label="Разделы курса VAE">{SECTIONS.map(([name, title], i) => <button key={name} aria-pressed={chapter === i} aria-current={chapter === i ? 'step' : undefined} title={title} onClick={() => setChapter(i)}><span>{i + 1}</span>{name}</button>)}</nav>
-    <label className="vg-mobile-navigation" htmlFor={selectId}>Раздел VAE<select id={selectId} value={chapter} onChange={e => setChapter(Number(e.target.value))}>{SECTIONS.map(([name, title], i) => <option key={name} value={i}>{i + 1}. {name} — {title}</option>)}</select></label>
-    <div className="vg-heading"><span>Раздел {chapter + 1} из {SECTIONS.length}</span><h2 tabIndex={-1} ref={heading}>{SECTIONS[chapter][1]}</h2></div>
-
-    <div hidden={chapter !== 0}>
+    <ChapterShell lessonId="vae" titles={SECTIONS.map(section => section[0])} subtitles={SECTIONS.map(section => section[1])} chapter={chapter} onChange={setChapter} heading={heading}>
+    <>
       <p className="vg-idea">Представьте прибор — энкодер (encoder), который описывает вкус яблока одним скрытым числом z. Для яблока x он выдаёт не единственный «верный код», а область возможных кодов. Декодер (decoder) пытается по выбранному коду восстановить x.</p>
       <SharedTopicFilm slug="vaeposterior" example={filmExample} />
       <h3 id="vaeposterior-lab" tabIndex={-1}>Ваш опыт</h3>
@@ -119,7 +115,7 @@ export function VAECourse() {
         <div className="vg-flow" role="group" aria-label="Числовой путь VAE"><div><small>Пример</small><strong>x = {fmt(x)}</strong></div><b aria-hidden="true">→</b><div><small>Энкодер q(z|x)</small><strong>μ = {fmt(trace.mu)}</strong><span>σ = {fmt(trace.sd)}</span></div><b aria-hidden="true">→</b><div><small>Выбранный код</small><strong>z = {fmt(trace.z)}</strong></div><b aria-hidden="true">→</b><div><small>Среднее декодера</small><strong>x̂ = {fmt(trace.reconstruction)}</strong></div></div>
         <p className="formula">μ = aμ·x + bμ<br />ℓ = aℓ·x + bℓ = log σ²<br />z = μ + exp(ℓ/2)·ε<br />x̂ = w·z + b</p>
         <p>Сейчас z = {fmt(trace.mu)} + {fmt(trace.sd)} × {fmt(epsilon)} = <strong>{fmt(trace.z)}</strong>. Восстановление отличается от входа на {fmt(trace.error)}.</p>
-        <p className="note">Ползунки исследуют вычисление. Они не меняют веса. Кнопки обучения в разделе 3 обновят эту же модель во всех разделах.</p>
+        <p className="note">Ползунки исследуют вычисление. Они не меняют веса. Кнопки обучения в главе 3 обновят эту же модель во всех главах.</p>
       </section><LabStage loose now={`Сейчас z = ${fmt(trace.mu)} + ${fmt(trace.sd)} × ${fmt(epsilon)} = ${fmt(trace.z)}. Восстановление отличается от входа на ${fmt(trace.error)}.`}>
         <Chart xLabel="скрытый код z" yLabel="плотность" xDomain={[Math.min(-4, trace.mu - 4 * trace.sd), Math.max(4, trace.mu + 4 * trace.sd)]} series={[
           { name: 'Prior p(z) = N(0, 1)', points: gaussianCurve(0, 1), dashed: true },
@@ -131,9 +127,9 @@ export function VAECourse() {
         <details><summary>Почему это не обычный автоэнкодер</summary><p>Обычный автоэнкодер часто выдаёт точечный код и учится восстановлению. Здесь энкодер задаёт распределение, а декодер — вероятностную модель pθ(x|z). Выбор prior и KL связывает коды с правилом, из которого потом можно генерировать новые примеры.</p><p>«Variational» означает, что мы ищем удобное приближение qφ(z|x) к posterior. θ — параметры декодера; φ — параметры энкодера. Нормальное распределение — выбор этой модели, а не обязательное свойство любого VAE.</p></details>
       </section></div>
       <Exercise question="При генерации нового примера без входного x откуда берут z?" options={['Из prior p(z)', 'Из энкодера q(z|x), которому x неизвестен', 'Всегда берут z = 0']} correct={0} explanation="У нового примера ещё нет x для энкодера. Берём z из prior и используем декодер; среднее декодера можно превратить в случайный x с его выходным шумом." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 1}>
+    <>
       <p className="vg-idea">У модели две заботы: объяснить пример и не унести его коды слишком далеко от prior. Для β=1 их сумма — отрицательная <ConceptLink concept="elbo">ELBO</ConceptLink>; её минимизируют.</p>
       <SharedTopicFilm slug="vaeelbo" example={filmExample} />
       <h3 id="vaeelbo-lab" tabIndex={-1}>Ваш опыт</h3>
@@ -162,9 +158,9 @@ export function VAECourse() {
         {showEncoderScene && <VaeEncoderScene parameters={run.parameters} x={x} epsilon={epsilon} beta={beta} />}
       </details>
       <Exercise question="Если μ = 0 и σ = 1, чему равен KL(q || N(0,1))?" options={['0: распределения совпадают', '1: стандартное отклонение равно 1', 'Нельзя узнать без конкретного ε']} correct={0} explanation="В формуле ½(μ²+σ²−1−log σ²) все слагаемые сокращаются. KL — свойство двух распределений, оно не зависит от выбранного ε." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 2}>
+    <>
       <p className="vg-idea">Модель видит 64 фиксированных числа вокруг 0,65; на каждом шаге получает 16 из них и воспроизводимые нормальные ε.</p>
       <SharedTopicFilm slug="vaetraining" example={filmExample} />
       <h3 id="vaetraining-lab" tabIndex={-1}>Ваш опыт</h3>
@@ -189,9 +185,9 @@ export function VAECourse() {
         <p className="note">Нижняя линия использует z=μ, без шума. Потери выше учитывают весь q(z|x), а не только эту линию. Хранятся последние 220 измерений истории.</p>
       </section></div>
       <Exercise question="β выросло, суммарная цель выросла без шага SGD. Значит ли это, что веса стали хуже?" options={['Да, модель испортилась', 'Нет: изменился способ оценивания тех же весов', 'KL обязательно стал отрицательным']} correct={1} explanation="При тех же параметрах NLL и KL прежние. Новый множитель β меняет их сумму. Поэтому история при смене β начинается заново." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 3}>
+    <>
       <SharedTopicFilm slug="vaegeneration" example={filmExample} />
       <h3 id="vaegeneration-lab" tabIndex={-1}>Ваш опыт</h3>
       <p className="vg-idea">Теперь энкодер не нужен: берём z из prior, передаём декодеру и получаем распределение нового x. Путь между кодами позволяет плавно менять результат.</p>
@@ -204,7 +200,7 @@ export function VAECourse() {
         <button onClick={() => setSampleSeed(seed => seed + 1)}>Новая воспроизводимая выборка из 64 чисел</button>
         <p className="note">Набор №{sampleSeed + 1}. После обучения он использует новые веса и те же z/ξ, чтобы различать изменение модели и смену случайных чисел.</p>
       </section><section className="panel"><h3>Что создаёт текущая модель</h3>
-        {run.step === 0 && <p className="vg-observation">Модель ещё не обучалась: 0 шагов. Обучение — в разделе 3.</p>}
+        {run.step === 0 && <p className="vg-observation">Модель ещё не обучалась: 0 шагов. Обучение — в главе 3.</p>}
         <Chart xLabel="значение x" yLabel="плотность" series={[
           { name: '64 учебных числа, сглажено', points: sampleDensity(VAE_DATA) },
           { name: 'Точная плотность модели pθ(x)', points: plotPoints(v => gaussianDensity(v, run.parameters[5], Math.sqrt(run.parameters[4] ** 2 + VAE_NOISE_SD ** 2))) },
@@ -220,9 +216,9 @@ export function VAECourse() {
         <p className="formula">z(t) = (1−t)μ(A) + tμ(B)<br />= (1−{fmt(mix)}) × {fmt(zA)} + {fmt(mix)} × {fmt(zB)} = {fmt(interpolatedZ)}<br />decoder(z(t)) = <strong>{fmt(vaeDecode(run.parameters, interpolatedZ))}</strong></p>
       </div><div><Chart xLabel="доля пути t" yLabel="среднее декодера" xDomain={[0, 1]} series={[{ name: 'Путь', points: plotPoints(t => vaeDecode(run.parameters, (1 - t) * zA + t * zB), 0, 1) }, { name: 'Текущее t', points: [{ x: mix, y: vaeDecode(run.parameters, interpolatedZ) }] }]} /><p>Мы берём средние q для A и B и выключаем выходной шум. У нашего линейного декодера путь — прямая. У глубокой модели он может быть нелинейным; плавность сама по себе не гарантирует осмысленных промежуточных объектов.</p></div></div></section>
       <Exercise question="Среднее декодера и полноценная выборка из гауссова декодера — одно и то же?" options={['Да, всегда', 'Нет: выборка ещё включает шум с σx', 'Выборка требует энкодер']} correct={1} explanation="Декодер задаёт p(x|z), здесь N(wz+b, σx²). Взять его среднее — значит выбрать центральное значение, а не учесть весь разброс." />
-    </div>
+    </>
 
-    <div hidden={chapter !== 4}>
+    <>
       <p className="vg-idea">VAE — способ учить вероятностную модель. Размер z, устройство сетей, prior и распределение декодера можно менять. Маленькая лаборатория показывает механизм, но не возможности всех VAE.</p>
       <section className="panel"><h3>β: удобные коды или точное восстановление?</h3><p>В <a href="https://openreview.net/forum?id=Sy2fzU9gl" target="_blank" rel="noreferrer">β-VAE</a> коэффициент β управляет силой KL. Большой β поощряет q приблизиться к prior; за это часто приходится платить менее точным восстановлением. Это компромисс, а не универсальная настройка «лучше».</p>
         <p>Текущее β={fmt(beta)}. При β=0 отклонение кодов от prior больше не штрафуется: хорошо восстановить учебные x ещё не значит хорошо генерировать из N(0,1). При β=1 возвращается обычная цель −ELBO.</p>
@@ -239,14 +235,13 @@ export function VAECourse() {
       </tbody></table></TableScroll>
       <p className="vg-observation">Предел конкретной реализации: pθ(x) всегда нормально, потому что x=wz+b+σxξ. Два отдельных пика, богатые изображения и осмысленные признаки требуют другой мощности модели. Большая сеть сама по себе не устраняет <ConceptLink concept="overfitting">переобучение</ConceptLink>.</p>
       <Exercise question="Хорошее восстановление на учебных примерах при β=0 доказывает хорошую генерацию из prior?" options={['Да, это одно и то же', 'Нет: коды могут уйти в области, редко посещаемые prior', 'Да, если использовать больше случайного шума']} correct={1} explanation="Энкодер выбирает коды по x, а генерация берёт z из prior. Без связи между этими распределениями декодер может плохо работать на кодах, приходящих при генерации." />
-    </div>
-
-    <PracticeSection lessonId="vae" topicId={practiceChapter('vae', chapter)} /><div className="vg-chapter-actions"><button disabled={chapter === 0} onClick={() => move(chapter - 1)}>{chapter > 0 ? `←\u00a0${SECTIONS[chapter - 1][0]}` : '← Предыдущий раздел'}</button><button disabled={chapter === SECTIONS.length - 1} onClick={() => move(chapter + 1)}>{chapter < SECTIONS.length - 1 ? `Дальше: ${SECTIONS[chapter + 1][0]}\u00a0→` : 'Следующий раздел →'}</button></div>
+    </>
+    </ChapterShell>
     <details className="vg-sources"><summary>Первичные источники и границы вычислений</summary><ul>
       <li><a href="https://arxiv.org/abs/1312.6114" target="_blank" rel="noreferrer">Kingma & Welling — Auto-Encoding Variational Bayes</a>: ELBO, reparameterization, Gaussian KL и вероятностные энкодер и декодер.</li>
       <li><a href="https://arxiv.org/abs/1906.02691" target="_blank" rel="noreferrer">Kingma & Welling — An Introduction to Variational Autoencoders</a>: вывод и расширения VAE.</li>
       <li><a href="https://openreview.net/forum?id=Sy2fzU9gl" target="_blank" rel="noreferrer">Higgins et al. — β-VAE</a>: компромисс восстановления и ограничения latent-представления.</li>
       <li><a href="https://proceedings.neurips.cc/paper/2015/hash/8d55a249e6baa5c06772297520da2051-Abstract.html" target="_blank" rel="noreferrer">Sohn et al. — Learning Structured Output Representation using Deep Conditional Generative Models</a>: conditional VAE.</li>
-    </ul><p>Модель одномерная и линейная, σx декодера фиксировано. Числа и градиенты вычисляются в браузере; обучение — настоящий mini-batch SGD с ограничением нормы градиента, без backend. Точные posterior и ожидание NLL доступны благодаря линейности; для общей глубокой VAE эти упрощения неприменимы. Настройки и веса сохраняются при переходе между разделами, автоматического обучения нет.</p></details>
+    </ul><p>Модель одномерная и линейная, σx декодера фиксировано. Числа и градиенты вычисляются в браузере; обучение — настоящий mini-batch SGD с ограничением нормы градиента, без backend. Точные posterior и ожидание NLL доступны благодаря линейности; для общей глубокой VAE эти упрощения неприменимы. Настройки и веса сохраняются при переходе между главами, автоматического обучения нет.</p></details>
   </section>;
 }

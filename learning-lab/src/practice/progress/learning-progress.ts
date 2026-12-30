@@ -87,6 +87,8 @@ export function knownAnswers(scope: PracticeScope, stored: readonly { correct: b
   const kept = refused.get(questionKey(scope)) ?? []
   return kept.length > stored.length ? kept : stored.map(({ correct }) => correct)
 }
+/** Whether the last answer was right; undefined without an answer. An unreadable record may hide a later one. */
+export const lastAnswer = ({ scope, answers, unreadable }: ExerciseWork) => unreadable ? undefined : knownAnswers(scope, answers).at(-1)
 /** `known` holds the answers before this one. */
 export async function recordAnswer(store: LocalPracticeStore, scope: PracticeScope, known: readonly boolean[], answer: number, right: boolean) {
   const key = questionKey(scope), all = [...known, right]

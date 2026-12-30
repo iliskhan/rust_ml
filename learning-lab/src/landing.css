@@ -33,5 +33,9 @@ main:has(.lesson-body:not([hidden]) [data-more-chapters]) nav.lesson-next .lesso
 .pipeline-section .pipeline button strong{font-size:1rem;font-weight:650}
 /* The sidebar starts below the page header, so its last rows are outside the window until the page is scrolled. */
 .sidebar{scroll-padding-block:6rem}
-@media(max-width:800px){.sidebar .desktop-lesson-nav.open{max-height:70dvh;overflow:auto;margin-top:8px;padding:14px 8px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}}
+/* On a phone the list is a layer under the header row. A click beside it reaches .sidebar, which closes it. */
+@media(max-width:800px){
+  .sidebar .desktop-lesson-nav.open{position:absolute;inset:3.25rem 0 auto;max-height:75vh;overflow:auto;overscroll-behavior:contain;padding:14px 10px;border-bottom:1px solid var(--line);background:var(--paper)}
+  .sidebar:has(.open)::before{content:"";position:fixed;inset:3.25rem 0 0;background:#14241d66}
+}
 [data-lesson=sources] .panel>h2{margin-bottom:14px;font-size:var(--t4);line-height:1.4}

@@ -3,12 +3,13 @@ import { practiceRelease, practiceTopics } from './all-catalog';
 import { PracticeAccount, PracticeSection, usePracticeAccount } from './PracticeCloudProvider';
 import { formerPracticeLabels, practiceLessonLabels } from './placement';
 import type { PracticeSelection } from './PracticePanel';
+import { focusLessonSection } from '../LessonOutline';
 import { SectionBoundary } from '../SectionBoundary';
-import { plural } from '../format';
 import { browserPracticeStore } from './local-progress';
 import { progressLanguageLabels, readLearningProgress } from './progress/learning-progress';
 import { findPracticeTopics, latestPracticeWork } from './progress/practice-navigation';
 import { PracticeReview } from './progress/PracticeReview';
+import '../concept-search.css';
 import './practice.css';
 const PracticeLearningProgress = lazy(() => import('./PracticeLearningProgress').then(module => ({ default: module.PracticeLearningProgress })));
 
@@ -19,14 +20,13 @@ export function PracticeWorkspace() {
   const id = useId();
   const [showProgress, setShowProgress] = useState(false);
   const [query, setQuery] = useState('');
-  const [resultId, setResultId] = useState('');
   const [store] = useState(browserPracticeStore);
   const [revision, refresh] = useState(0);
   const ownerId = account?.user?.id;
   const progress = useMemo(() => readLearningProgress(store, practiceTopics, practiceRelease, ownerId), [store, ownerId, revision]);
   const recent = latestPracticeWork(progress);
   const results = findPracticeTopics(practiceTopics, query, formerPracticeLabels, practiceLessonLabels);
-  const result = results.find(row => row.topic.id === resultId) ?? results[0];
+  const openResult = ({ topic, exercise }: typeof results[number]) => openExercise({ topicId: topic.id, scope: { releaseId: practiceRelease, exerciseId: exercise.id, language: progress.primaryLanguage, ownerId } });
   useEffect(() => {
     let timer = 0;
     // Every keystroke saves a draft; reading all records once after a pause is enough for this summary.
@@ -46,33 +46,25 @@ export function PracticeWorkspace() {
     setNavigation(previous => ({ selection: next, revision: (previous?.revision ?? 0) + 1 }));
   }
   return <>
-    {recent && <section className="panel practice-resume">
+    {recent && <section className="panel practice-closed practice-resume">
       <p>Последняя работа {ownerId ? 'этого аккаунта' : 'гостя'}: <strong>{recent.title}</strong> · {progressLanguageLabels[recent.scope.language]}.</p>
-      <div className="button-row"><button type="button" onClick={() => openExercise(recent)}>Продолжить последнюю работу</button></div>
       <p className="note">По записям на этом устройстве. Это не подтверждение освоения.</p>
+      <div className="button-row"><button type="button" onClick={() => openExercise(recent)}>Продолжить последнюю работу</button></div>
     </section>}
-    <PracticeAccount />
-    <PracticeReview key={ownerId ?? 'guest'} topics={progress.topics} store={store} />
+    {account && <p className="note"><span role="status">{account.error || account.status}</span> <button type="button" className="quiet" onClick={() => focusLessonSection('practice-account-title')}>Аккаунт и черновики ↓</button></p>}
     <section className="panel practice-navigation">
       <h2>Практика по темам</h2>
-      <p>Выберите тему, разберите формулу и допишите небольшой фрагмент на своём языке. Задания также доступны после соответствующих уроков.</p>
       {progress.primaryError && <p role="alert">{progress.primaryError}</p>}
       {progress.languages.some(row => row.counts.unreadable > 0) && <p role="alert">Часть записей недоступна. Сведения о последней работе могут быть неполными; подробности — в «Мой прогресс».</p>}
       <form className="practice-search" onSubmit={event => {
         event.preventDefault();
-        if (result) openExercise({ topicId: result.topic.id, scope: { releaseId: practiceRelease, exerciseId: result.exercise.id, language: progress.primaryLanguage, ownerId } });
+        if (results.length) openResult(results[0]);
       }}>
         <label htmlFor={`${id}-search`}>Найти тему или задание</label>
-        <input id={`${id}-search`} type="search" value={query} placeholder="Например, softmax или градиент" aria-describedby={`${id}-search-help`} onChange={event => { setQuery(event.target.value); setResultId(''); }} />
-        <p id={`${id}-search-help`} className="note">По всем {practiceTopics.length} {plural(practiceTopics.length, 'теме', 'темам', 'темам')}, названиям заданий и разделов. Открывается черновик на основном языке: {progressLanguageLabels[progress.primaryLanguage]}.</p>
+        <input id={`${id}-search`} type="search" value={query} placeholder="Например, softmax или градиент" onChange={event => setQuery(event.target.value)} />
         {query.trim() && <>
-          <p role="status">{results.length ? `Найдено тем: ${results.length}.` : 'Ничего не найдено. Попробуйте другое слово или выберите раздел ниже.'}</p>
-          {result && <>
-            <label htmlFor={`${id}-result`}>Результаты поиска</label>
-            <select id={`${id}-result`} value={result.topic.id} onChange={event => setResultId(event.target.value)}>{results.map(row => <option key={row.topic.id} value={row.topic.id}>{row.topic.title} · {practiceLessonLabels[row.topic.lessonId] ?? row.topic.lessonId}</option>)}</select>
-            <p>{result.topic.title} → {result.exercise.title}</p>
-            <button type="submit">Открыть найденное задание</button>
-          </>}
+          <p className="note"><span role="status">{results.length ? `Найдено тем: ${results.length}.` : 'Ничего не найдено. Попробуйте другое слово или выберите раздел ниже.'}</span></p>
+          {results.length > 0 && <ul className="concept-search-results" aria-label="Результаты поиска">{results.map(row => <li key={row.topic.id}><button type="button" onClick={() => openResult(row)}><strong>{row.topic.title}</strong><span>{practiceLessonLabels[row.topic.lessonId] ?? row.topic.lessonId}</span></button></li>)}</ul>}
         </>}
       </form>
       <label htmlFor="practice-route">Раздел практики</label>
@@ -81,5 +73,7 @@ export function PracticeWorkspace() {
     </section>
     <div id={`${id}-progress`} hidden={!showProgress}>{showProgress && <SectionBoundary title="Мой прогресс"><Suspense fallback={<p role="status">Загружаем прогресс…</p>}><PracticeLearningProgress onOpenExercise={openExercise} /></Suspense></SectionBoundary>}</div>
     <PracticeSection key={`${lessonId}/${navigation?.revision ?? 0}`} lessonId={lessonId} initialSelection={selection} defaultOpen />
+    <PracticeReview key={ownerId ?? 'guest'} topics={progress.topics} store={store} />
+    <PracticeAccount />
   </>;
 }

@@ -30,8 +30,10 @@ test('chapter locators remain exactly the inventory order; indices never replace
     ids.forEach((id,i)=>assert.equal(practiceChapter(route,i),id));
     assert.equal(practiceChapter(route,ids.length),undefined);
   }
+  const read=(file:string)=>readFileSync(new URL(`../src/${file}.tsx`,import.meta.url),'utf8');
+  assert.ok(read('ChapterShell').includes('practiceChapter(lessonId, chapter)'));
   for(const [file,route,index]of [['TransformerCourse','transformer','chapter'],['AdvancedArchitecturesCourse','advanced','chapter'],['FrontierCourse','frontiers','chapter'],['VAECourse','vae','chapter'],['GANCourse','gan','chapter'],['DiffusionCourse','diffusion','chapter'],['GNNCourse','gnn','section'],['RLCourse','rl','section']]){
-    const source=readFileSync(new URL(`../src/${file}.tsx`,import.meta.url),'utf8');
-    assert.ok(source.includes(`practiceChapter('${route}', ${index})`),file);
+    const source=read(file);
+    assert.ok(source.includes(`practiceChapter('${route}', ${index})`)||source.includes(`<ChapterShell lessonId="${route}"`),file);
   }
 });

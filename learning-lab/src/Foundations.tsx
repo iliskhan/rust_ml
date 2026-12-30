@@ -494,7 +494,7 @@ export function BackpropLesson() {
       <p>Проверка конечной разностью независимо оценивает наклон: немного увеличим и уменьшим параметр, каждый раз пересчитаем весь прямой проход. Остальные параметры остаются фиксированными.</p>
       <Range label="Показатель ε в 10ⁿ" value={epsilonPower} min={-6} max={-1} step={1} onChange={setEpsilonPower} />
       <div className="formula">ε = {fmtPlain(epsilon)}<br />∂L/∂θ ≈ [L(θ + ε) − L(θ − ε)] / (2ε)</div>
-      <table className="data-table"><caption>Аналитический и численный градиенты</caption><thead><tr><th scope="col">Параметр θ</th><th scope="col">Обратный проход</th><th scope="col">Конечная разность</th><th scope="col">Абсолютная разница</th></tr></thead><tbody>
+      <table className="data-table"><caption>Аналитический и численный градиенты</caption><thead><tr><th scope="col">θ</th><th scope="col">Обратный проход</th><th scope="col">Конечная разность</th><th scope="col">Абсолютная разница</th></tr></thead><tbody>
         {(['x', 'w'] as const).map((key, i) => <tr key={key}><th scope="row">{key}</th><td>{fmt(gradients[key], 6)}</td><td>{fmt(numerical[i], 6)}</td><td>{fmt(Math.abs(gradients[key] - numerical[i]))}</td></tr>)}
       </tbody></table>
       <p className="note">Маленькая разница подтверждает градиент в этой точке. Большое ε искажает наклон, слишком маленькое усиливает округление. Нулевой градиент в особой точке сам по себе не проверяет все ветви — сравните несколько x и w.</p>

@@ -1,3 +1,4 @@
+import { lessonTitle } from './lessonList.ts';
 import { practiceChapter, practiceChapterIds } from './practice/placement.ts';
 
 export function lessonRoute(hash: string) {
@@ -27,6 +28,11 @@ export function topicChapter(lessonId: string, topicId: string | null) {
 /** The inverse of topicChapter. */
 export const chapterTopic = (lessonId: string, index: number): string | null => practiceChapter(lessonId, index) ?? null;
 
+/** Safari throws after many calls in a short time. A refused write loses only the way back to the place or the chapter in the address. */
+export function updateEntry(state: object, href?: string): void {
+  try { window.history.replaceState({ ...window.history.state, ...state }, '', href); } catch { /* The page works without it. */ }
+}
+
 const placeKey = 'rustml-last-lesson';
 
 /** The clean address of a lesson, without an open concept; null for service pages and for a hash that is not a lesson id. */
@@ -49,6 +55,13 @@ export function lastPlace(storage: Pick<Storage, 'getItem'> | undefined, knownId
   } catch { return null; }
 }
 
+/** The address after a reload: a bare lesson gets the part that was open in it. A link to a part wins. */
+export function reloadHash(hash: string, place: string | null): string {
+  const { lessonId, topicId } = lessonRoute(hash), stored = lessonRoute(place ?? ''), concept = conceptFromHash(hash);
+  if (topicId || !stored.topicId || stored.lessonId !== lessonId) return hash;
+  return concept ? conceptHref(lessonId, stored.topicId, concept) : explanationHref(lessonId, stored.topicId);
+}
+
 export function explanationAnchor(lessonId: string, topicId: string | null) {
   const anchors: Record<string, string[]> = {
     neuron: ['neuron-result', 'neuron-activation', 'neuron-batch'],
@@ -59,6 +72,14 @@ export function explanationAnchor(lessonId: string, topicId: string | null) {
   return anchors[lessonId]?.[topicChapter(lessonId, topicId)];
 }
 
+/** The inverse of explanationAnchor for the lessons with an outline: the parts in the order of their topics.
+ *  The address of a part holds from the heading `from` on. That of the first part leads past its film, so it does not hold before. */
+export const lessonParts: Record<string, { title: string; from: string }[]> = {
+  neuron: [{ title: 'Один нейрон', from: 'neuron-result' }, { title: 'Активация', from: 'neuron-part-2' }, { title: 'Несколько нейронов', from: 'neuron-batch' }],
+  loss: [{ title: 'MSE для чисел', from: 'loss-mse-controls' }, { title: 'BCE для «да или нет»', from: 'loss-part-2' }],
+  backprop: [{ title: 'Два пути', from: 'backprop-walkthrough' }, { title: 'Проверка', from: 'backprop-check' }],
+};
+
 /** The chapters of #network in reading order. The first place is the topic that the address of the chapter names. */
 export const networkChapters = [
   { title: 'XOR по шагам', heading: 'network-xor', places: ['unit.network.xor'] },
@@ -67,6 +88,13 @@ export const networkChapters = [
   { title: 'Честная проверка', heading: 'network-final-check', places: ['unit.network.diagnostics', 'boundary-lesson-diagnostics', 'boundary-final-evaluation'] },
 ];
 export const networkChapter = (topicOrAnchor: string) => networkChapters.findIndex(({ heading, places }) => heading === topicOrAnchor || places.includes(topicOrAnchor));
+
+/** The name of a place: the lesson, and its part where the part has a name of its own. */
+export function placeTitle(lessonId: string, topicId?: string | null): string {
+  const index = topicChapter(lessonId, topicId ?? null);
+  const part = lessonId === 'network' ? networkChapters[networkChapter(chapterTopic(lessonId, index) ?? '')] : lessonParts[lessonId]?.[index];
+  return part ? `${lessonTitle(lessonId).split(':')[0]} — ${part.title}` : lessonTitle(lessonId);
+}
 
 export function openExplanation(event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; currentTarget: HTMLAnchorElement; preventDefault: () => void }) {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

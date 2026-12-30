@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { concepts } from '../src/concepts.ts';
-import { isSearchShortcut, searchAll, searchConcepts, searchEntries, searchEntry } from '../src/searchConcepts.ts';
+import { lessonList } from '../src/lessonList.ts';
+import { contents, isSearchShortcut, searchAll, searchEntries, searchEntry } from '../src/searchConcepts.ts';
+
+/** The concepts that the search dialog shows for a query. */
+const searchConcepts = (query: string) => { const { hits, near } = searchAll(query); return near ? [] : hits.filter(hit => hit.kind === 'concept'); };
 
 test('concept search accepts titles, IDs and Russian case independently of route', () => {
   assert.ok(searchConcepts('  ЛОГАРИФМ  ').some(item => item.id === 'logarithm'));
   assert.ok(searchConcepts('dot-product').some(item => item.id === 'dot-product'));
-  assert.deepEqual(searchConcepts(''), concepts);
   assert.deepEqual(searchConcepts('несуществующийтермин123'), []);
 });
 
@@ -66,9 +69,35 @@ test('the same search works for other entries: an earlier field ranks higher', (
 test('one search finds lessons, chapters and concepts', () => {
   assert.deepEqual(searchAll('Свежие идеи').hits[0], { kind: 'lesson', id: 'frontiers', title: 'Свежие идеи: 16 отдельных опытов', href: '#frontiers', note: 'CLIP, flow matching, EGNN, DPO, JEPA, KAN и обучение архитектур' });
   const lora = searchAll('LoRA').hits[0];
-  assert.deepEqual([lora.kind, lora.href, lora.note], ['chapter', '#advanced?topic=unit.advanced.lora', 'Глава урока «Вокруг Transformer: 10 опытов»']);
+  assert.deepEqual([lora.kind, lora.href, lora.note], ['chapter', '#advanced?topic=unit.advanced.lora', 'Опыт урока «Вокруг Transformer: 10 опытов»']);
+  assert.equal(searchAll('CNN').hits.find(hit => hit.kind === 'chapter')!.note.slice(0, 11), 'Глава урока');
   const slope = searchAll('наклон').hits[0];
   assert.deepEqual([slope.kind, slope.conceptId, slope.title, slope.href], ['concept', 'slope', 'Наклон', undefined]);
+});
+
+test('everyday questions and other names lead to their place', () => {
+  const first = (query: string) => { const [hit] = searchAll(query).hits; return hit?.href ?? hit?.conceptId; };
+  for (const [query, target] of Object.entries({
+    оверфиттинг: 'overfitting', дообучение: '#advanced?topic=unit.advanced.lora', chatgpt: '#transformer', gpt: '#transformer', 'как работает ChatGPT': '#transformer',
+    диффузия: '#diffusion', импульс: '#optimizers', лора: '#advanced?topic=unit.advanced.lora', квантование: '#frontiers?topic=unit.frontier.quantization', кэш: '#transformer?topic=unit.transformer.cache',
+    'функция активации': '#neuron?topic=unit.neuron.activation', 'рекуррентная сеть': '#architectures?topic=unit.architecture.rnn', 'генерация текста': '#transformer?topic=unit.transformer.generation',
+    'почему сеть ошибается': '#loss', 'с чего начать': '#start', 'С чего мне начать?': '#start',
+  })) { assert.equal(first(query), target, query); assert.equal(searchAll(query).near, undefined, query); }
+});
+
+test('without a full match the search gives at most five places with the most words and says so', () => {
+  const near = (query: string) => { const { hits, near } = searchAll(query); assert.ok(near && hits.length <= 5, query); return hits.map(hit => hit.id); };
+  assert.equal(near('почему градиент взрывается')[0], 'gradient', 'a name goes before a description');
+  assert.deepEqual(near('зачем нужен bias в нейроне'), ['neuron'], 'two words go before one');
+  assert.deepEqual(near('галлюцинации chatgpt'), ['transformer']);
+  assert.equal(near('почему градент взрывается')[0], 'gradient', 'the repaired word counts');
+  const kinds = searchAll('как сеть запоминает прошлые слова').hits.map(hit => ['lesson', 'chapter', 'concept'].indexOf(hit.kind));
+  assert.deepEqual(kinds, [...kinds].sort(), 'the order of the dialog, so Enter opens the first one');
+  for (const query of ['галлюцинации', 'погода в москве', 'не от котлет', 'как работает']) assert.deepEqual(searchAll(query), { hits: [] }, query);
+});
+
+test('before a query the lesson list comes first and the concepts below', () => {
+  assert.deepEqual(contents.map(hit => hit.id), [...lessonList, ...concepts].map(item => item.id));
 });
 
 test('the search shortcut follows the physical K key under a non-Latin layout only', () => {

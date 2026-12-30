@@ -12,7 +12,7 @@
 |---|---|
 | [implementation-plan.md](implementation-plan.md) | 41 пакет работ в трёх выпусках: файлы, тексты, приёмка, решения и отклонённое |
 | [plan-critiques.json](plan-critiques.json) | Замечания трёх критиков к первой версии плана |
-| [acceptance-r4.md](acceptance-r4.md), [acceptance-r5.md](acceptance-r5.md) | Что проверено в браузере в выпусках 4 и 5 и что осталось |
+| [acceptance-r4.md](acceptance-r4.md), [acceptance-r5.md](acceptance-r5.md), [acceptance-r6.md](acceptance-r6.md) | Что проверено в браузере в выпусках 4, 5 и 6 и что осталось |
 | [reports/](reports) | Девять отчётов с замерами |
 | [mockups/](mockups) | Макеты главной и урока «Нейрон и слои» рядом со снимками «как было» |
 

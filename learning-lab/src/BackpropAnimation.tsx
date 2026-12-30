@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { sharedGraph } from './math'
-import { fmt } from './ui'
+import { fmt, TableScroll } from './ui'
 import { LessonAnimation } from './LessonAnimation'
 import type { AnimationExampleControls } from './useAnimationExample'
 
@@ -30,7 +30,7 @@ export function BackpropAnimation({ videoRef, x, w, target, example }: {
         <li><strong>Два обратных вклада.</strong> Через квадрат приходит 40 · 12 = 480, через прямую ветвь — 40 · 1 = 40. Оба пути зависят от одного q.</li>
         <li><strong>Сложение в общем узле.</strong> ∂L/∂q = 480 + 40 = 520. Затем ∂L/∂w = 520 · x = 1040 и ∂L/∂x = 520 · w = 1560. Если оставить только последний вклад, один путь потеряется.</li>
       </ol>
-      <table className="data-table"><caption>Фиксированный пример ролика: x = 2, w = 3, y = 2</caption>
+      <TableScroll label="Числа ролика"><table className="data-table"><caption>Фиксированный пример ролика: x = 2, w = 3, y = 2</caption>
         <thead><tr><th scope="col">Величина</th><th scope="col">Расчёт</th><th scope="col">Значение</th></tr></thead>
         <tbody>
           <tr><th scope="row">Общий узел q</th><td>x · w</td><td>{fmt(values.q)}</td></tr>
@@ -42,6 +42,6 @@ export function BackpropAnimation({ videoRef, x, w, target, example }: {
           <tr><th scope="row">∂L/∂w</th><td>(∂L/∂q) · x</td><td>{fmt(gradients.w)}</td></tr>
           <tr><th scope="row">∂L/∂x</th><td>(∂L/∂q) · w</td><td>{fmt(gradients.x)}</td></tr>
         </tbody>
-      </table>
+      </table></TableScroll>
   </LessonAnimation>
 }

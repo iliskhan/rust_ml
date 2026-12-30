@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { checkMission, missionTitles, pageTitles, roleNames, searchRows, type InstanceId, type MissionId } from './firstStepsMath';
 import { missions, searchTable, type Block, type Lab } from './firstStepsMissions';
 import { missionLabel, readFirstSteps, writeMission, type Mission, type MissionEvent, type Result } from './firstStepsRecord';
-import { explanationHref, lessonRoute, rememberPlace } from './lesson-routing';
+import { explanationHref, lessonRoute, rememberPlace, updateEntry } from './lesson-routing';
 import { focusLessonSection, LessonOutline } from './LessonOutline';
 import { optionOrder } from './optionOrder';
 import { browserStorage } from './practice/local-progress';
@@ -290,7 +290,7 @@ export function FirstSteps() {
   }, [request]);
   function keepAddress(id: MissionId) {
     const href = explanationHref('start', id);
-    window.history.replaceState({ ...window.history.state, tab: true }, '', href);
+    updateEntry({ tab: true }, href);
     rememberPlace(browserStorage, href);
   }
   function choose(next: MissionId) {

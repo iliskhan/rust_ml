@@ -82,9 +82,7 @@ test('CSS: small text reaches 4.5:1 and marks and field borders reach 3:1', () =
     ['orange chart line', '#b75d24', paper, 3], ['graph edge', '#6f8375', paper, 3],
     // Contours and the ∇L label drawn in ConceptLesson.tsx.
     ['contour line', '#778c78', '#f5f8f2', 3], ['gradient label', '#9f4a19', '#f5f8f2', 4.5],
-    ['number of concepts found', root('--muted'), page, 4.5],
   ];
-  assert.equal(value('concept-lessons.css', '.curriculum-dictionary .curriculum-search-status', 'color'), 'var(--muted)');
   for (const [name, foreground, background, minimum] of pairs) {
     const actual = contrast(foreground, background);
     assert.ok(actual >= minimum, `${name}: ${foreground} on ${background} is ${actual.toFixed(2)}:1, needs ${minimum}:1`);

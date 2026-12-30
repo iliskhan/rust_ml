@@ -49,7 +49,7 @@ test('a chapter offers existing concepts and lessons; a lab and its training lab
     const index = topicChapter(lesson, topic);
     assert.ok(text.includes(` ${index + 1} «${chapters[lesson][index]}» урока «`), text);
   }
-  assert.equal(placeLink(['unit.transformer.cache', 'KV-cache']).text, 'раздел 7 «KV-cache» урока «Transformer по шагам»');
+  assert.equal(placeLink(['unit.transformer.cache', 'KV-cache']).text, 'глава 7 «KV-cache» урока «Transformer по шагам»');
 });
 
 test('every number of an example comes from the math of its lab', () => {
@@ -116,7 +116,7 @@ test('a chapter shows its opening above the lab, its main idea below it and the 
     const { LearningProvider } = await server.ssrLoadModule('/src/learning-context.tsx');
     const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
     const html = (component: ComponentType) => renderToStaticMarkup(h(LearningProvider, null, h(PracticeCloudProvider, null, h(component))));
-    const render = (component: ComponentType) => html(component).replace(/<(?!div[^>]* data-\w+-lab=)[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    const render = (component: ComponentType) => html(component).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
     let checked = 0;
     for (const [lesson, file] of [['advanced', 'AdvancedArchitecturesCourse'], ['frontiers', 'FrontierCourse']] as const) {
       const source = readFileSync(new URL(`../src/${file}.tsx`, import.meta.url), 'utf8');
@@ -124,9 +124,12 @@ test('a chapter shows its opening above the lab, its main idea below it and the 
       const chapters = [...source.matchAll(/\{ title: '([^']+)', subtitle: '([^']+)', component: (\w+) \}/g)].map(([, title, subtitle, lab]) => ({ title, subtitle, ...labs.get(lab)! }));
       assert.equal(chapters.length, practiceChapterIds[lesson]!.length, file);
       const Course = (await server.ssrLoadModule(`/src/${file}.tsx`))[file] as ComponentType;
-      const course = html(Course), names = chapters.map((chapter, i) => `${i + 1}. ${chapter.title}`);
-      assert.deepEqual([...course.matchAll(/<button aria-label="(\d+\. [^"]+)"/g)].map(match => match[1]), names, 'the tabs keep their order');
+      location.hash = `#${lesson}`;
+      const course = html(Course), names = chapters.map((chapter, i) => `${i + 1}. ${chapter.title} — ${chapter.subtitle}`);
+      assert.deepEqual([...course.matchAll(/<button[^>]*><strong>(\d+\. [^<]+)<\/strong> <span>([^<]+)/g)].map(match => `${match[1]} — ${match[2]}`), names, 'the buttons keep their order and say what is inside');
       assert.deepEqual([...course.matchAll(/<option value="(\d+)"[^>]*>([^<]+)/g)].map(match => [Number(match[1]), match[2]]), names.map((name, i) => [i, name]));
+      const first = lesson === 'advanced' ? 1 : 0;
+      assert.ok(course.includes(`>${chapters[first].title}: ${chapters[first].subtitle}</h2>`), `#${lesson} opens ${chapters[first].title}`);
       if (lesson === 'frontiers') {
         const labels = [...course.matchAll(/<optgroup label="([^"]+)"/g)].map(match => match[1]);
         assert.equal(labels.length, 4);
@@ -135,7 +138,7 @@ test('a chapter shows its opening above the lab, its main idea below it and the 
       for (const [index, topic] of practiceChapterIds[lesson]!.entries()) {
         location.hash = `#${lesson}?topic=${topic}`;
         const page = render(Course), chapter = chapters[index], opening = chapterOpenings[topic];
-        const parts = [` ${chapter.title}: ${chapter.subtitle} `, opening.why, opening.example, opening.first, ...(chapterConcepts(topic).length ? ['Пригодится:'] : []), ...(chapterBase[topic] ?? []).map(place => placeLink(place).text), '-lab=', opening.main, ...(chapterTraining[topic] ? [placeLink(chapterTraining[topic]).text] : []), 'Открыть практику', index ? `← ${chapters[index - 1].title} ` : '← Предыдущая лаборатория ', chapters[index + 1] ? ` Дальше: ${chapters[index + 1].title} →` : ' Следующая лаборатория →'];
+        const parts = [` Опыт ${index + 1} из ${chapters.length} ${chapter.title}: ${chapter.subtitle} `, opening.why, opening.example, opening.first, ...(chapterConcepts(topic).length ? ['Пригодится:'] : []), ...(chapterBase[topic] ?? []).map(place => placeLink(place).text), 'Загружается лаборатория…', opening.main, ...(chapterTraining[topic] ? [placeLink(chapterTraining[topic]).text] : []), 'Открыть практику', ...(chapters[index + 1] ? [` Дальше: ${chapters[index + 1].title} · ${index + 2} из ${chapters.length} →`] : []), ...(index ? [`← ${chapters[index - 1].title} `] : [])];
         const places = parts.map(part => page.indexOf(part));
         assert.ok(places.every((place, i) => place > (places[i - 1] ?? -1)), `${topic}: ${JSON.stringify(parts.map((part, i) => [part.slice(0, 40), places[i]]))}`);
         const labels = [...opening.first.matchAll(/«([^»]+)»/g)].map(match => match[1]);
