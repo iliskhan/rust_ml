@@ -49,7 +49,7 @@ test('a chapter offers existing concepts and lessons; a lab and its training lab
     const index = topicChapter(lesson, topic);
     assert.ok(text.includes(` ${index + 1} «${chapters[lesson][index]}» урока «`), text);
   }
-  assert.equal(placeLink(['unit.transformer.cache', 'KV-cache']).text, 'раздел 7 «KV-cache» урока «Transformer по шагам»');
+  assert.equal(placeLink(['unit.transformer.cache', 'KV-cache']).text, 'глава 7 «KV-cache» урока «Transformer по шагам»');
 });
 
 test('every number of an example comes from the math of its lab', () => {

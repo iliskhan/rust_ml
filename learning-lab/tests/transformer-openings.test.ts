@@ -81,7 +81,10 @@ test('a chapter shows the opening, the film, the lead of the lab, the main idea,
       // On this page a part of the lesson is «глава»; «раздел» is a page of the menu, and its link stands outside the course.
       assert.doesNotMatch(page, /[Рр]аздел(?:[аеуы]|ом|ов|ам|ами|ах)?(?![а-яё])/, topic);
       const links = [...page.matchAll(/href="(#advanced[^"]*)"/g)].map(match => match[1]);
-      assert.deepEqual(new Set(links), new Set([`#advanced?topic=${full}`]), topic);
+      // Chapter 1 sends to the BPE experiment and chapter 5 to SwiGLU; the sources fold of every chapter names the whole Transformer.
+      const exact = [full, ...i === 0 ? ['unit.advanced.bpe'] : [], ...i === 4 ? ['unit.advanced.swiglu'] : []];
+      assert.deepEqual([...new Set(links)].sort(), exact.map(id => `#advanced?topic=${id}`).sort(), topic);
+      for (const id of exact) assert.ok(topicChapter('advanced', id) >= 0, id);
     }
   } finally { globalThis.window = originalWindow; console.error = originalError; await server.close(); }
 });

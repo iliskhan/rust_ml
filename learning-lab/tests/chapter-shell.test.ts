@@ -27,7 +27,7 @@ test('the rule of RL chapter 2: the reward of a move plus γ times the value of 
   assert.ok(Math.abs(right - .86) < 1e-12, String(right));
 });
 
-test('VAE and GAN: chapter line, main idea after the question, one filled button on and none in the last chapter; experiments: a list with subtitles that folds', async () => {
+test('VAE, GAN, Diffusion, GNN and RL: chapter line, main idea after the question, one filled button on and none in the last chapter; experiments: a list with subtitles that folds', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, hmr: false } });
   const originalWindow = globalThis.window, originalError = console.error;
   const location = { hash: '' };
@@ -39,6 +39,7 @@ test('VAE and GAN: chapter line, main idea after the question, one filled button
     const { PracticeCloudProvider } = await server.ssrLoadModule('/src/practice/PracticeCloudProvider.tsx');
     const courses: Record<string, ComponentType> = {
       vae: (await server.ssrLoadModule('/src/VAECourse.tsx')).VAECourse, gan: (await server.ssrLoadModule('/src/GANCourse.tsx')).GANCourse,
+      diffusion: (await server.ssrLoadModule('/src/DiffusionCourse.tsx')).DiffusionCourse, gnn: (await server.ssrLoadModule('/src/GNNCourse.tsx')).GNNCourse, rl: (await server.ssrLoadModule('/src/RLCourse.tsx')).RLCourse,
     };
     for (const [lesson, Course] of Object.entries(courses)) for (const [i, topic] of practiceChapterIds[lesson].entries()) {
       location.hash = `#${lesson}?topic=${topic}`;

@@ -234,4 +234,3 @@ p.feedback-retry::before{content:"↻ ";content:"↻ " / "";font-weight:700;colo
 }
 
 /* The small line above the heading of a chapter stays in sight. The course styles load later, so the selector is longer than theirs. */
-.main-content .lesson-body :is(.tc-chapter-heading,.dc-heading,.vg-heading,.gr-heading) h2{scroll-margin-top:2rem}
