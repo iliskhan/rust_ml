@@ -64,6 +64,10 @@
   line-height: 1.5;
 }
 
+.table-scroll {
+  overflow-x: auto;
+}
+
 /* A wide table (only it is a region) has a shadow at its right edge. The cover scrolls with the table and hides the shadow at its end. */
 .table-scroll[role=region] {
   background:
